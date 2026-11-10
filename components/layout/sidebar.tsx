@@ -1,0 +1,275 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+import { useTheme } from "@/components/providers/theme-provider";
+import {
+  CreditCard,
+  Home,
+  ArrowRightLeft,
+  Sparkles,
+  Calendar,
+  Zap,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  Sun,
+  Moon,
+  Monitor,
+  ShieldCheck,
+} from "lucide-react";
+
+interface NavItem {
+  label: string;
+  shortLabel: string;
+  href: string;
+  icon: React.ElementType;
+}
+
+const navItems: NavItem[] = [
+  { label: "Dashboard", shortLabel: "Home", href: "/", icon: Home },
+  { label: "My Cards", shortLabel: "Cards", href: "/cards", icon: CreditCard },
+  {
+    label: "Transfer Partners",
+    shortLabel: "Partners",
+    href: "/transfer-partners",
+    icon: ArrowRightLeft,
+  },
+  {
+    label: "Transfer Bonuses",
+    shortLabel: "Bonuses",
+    href: "/transfer-bonuses",
+    icon: Sparkles,
+  },
+  { label: "Benefit Calendar", shortLabel: "Calendar", href: "/calendar", icon: Calendar },
+  { label: "Spend Optimizer", shortLabel: "Optimize", href: "/optimizer", icon: Zap },
+];
+
+const mobileNavItems = navItems.filter((item) =>
+  ["/", "/cards", "/transfer-partners", "/calendar", "/optimizer"].includes(item.href)
+);
+
+function isActiveRoute(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(href + "/");
+}
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = React.useState(false);
+  const { theme, setTheme } = useTheme();
+
+  const cycleTheme = () => {
+    const next = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
+    setTheme(next);
+  };
+
+  const ThemeIcon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
+  const themeLabel =
+    theme === "dark" ? "Dark mode" : theme === "light" ? "Light mode" : "System theme";
+
+  return (
+    <>
+      {/* Desktop sticky sidebar */}
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-screen shrink-0 lg:flex flex-col border-r border-border bg-card",
+          "transition-all duration-300 ease-in-out",
+          collapsed ? "w-[72px]" : "w-64"
+        )}
+      >
+        {/* Logo / brand */}
+        <div
+          className={cn(
+            "flex h-16 items-center border-b border-border px-4",
+            collapsed ? "justify-center" : "gap-3"
+          )}
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <CreditCard className="h-5 w-5" />
+          </div>
+          <div className={cn("min-w-0", collapsed && "sr-only")}>
+            <div className="text-base font-semibold tracking-tight text-foreground leading-tight">
+              CardTracker
+            </div>
+            <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <ShieldCheck className="h-3 w-3 text-emerald-500" />
+              <span>Local IndexedDB</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
+          <ul className="flex flex-col gap-1">
+            {navItems.map((item) => {
+              const active = isActiveRoute(pathname, item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                      collapsed && "justify-center px-2"
+                    )}
+                    title={collapsed ? item.label : undefined}
+                  >
+                    <item.icon className="h-5 w-5 shrink-0" />
+                    <span
+                      className={cn(
+                        "truncate transition-opacity duration-200",
+                        collapsed ? "sr-only" : "opacity-100"
+                      )}
+                    >
+                      {item.label}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        {/* Footer controls */}
+        <div className="border-t border-border p-3 space-y-1">
+          <button
+            type="button"
+            onClick={cycleTheme}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+              "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+              collapsed && "justify-center px-2"
+            )}
+            title={themeLabel}
+          >
+            <ThemeIcon className="h-4 w-4 shrink-0" />
+            <span className={cn("truncate", collapsed && "sr-only")}>{themeLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+              "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+              collapsed && "justify-center px-2"
+            )}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? (
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            ) : (
+              <>
+                <ChevronLeft className="h-4 w-4 shrink-0" />
+                <span>Collapse</span>
+              </>
+            )}
+          </button>
+
+          <Link
+            href="/settings"
+            className={cn(
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              isActiveRoute(pathname, "/settings")
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+              collapsed && "justify-center px-2"
+            )}
+            title={collapsed ? "Settings" : undefined}
+            aria-label="Settings"
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            <span className={cn("truncate", collapsed && "sr-only")}>Settings</span>
+          </Link>
+        </div>
+      </aside>
+
+      {/* Mobile top bar */}
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur-md lg:hidden">
+        <Link href="/" className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <CreditCard className="h-4 w-4" />
+          </div>
+          <span className="font-semibold tracking-tight text-foreground">CardTracker</span>
+        </Link>
+
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/transfer-bonuses"
+            className={cn(
+              "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
+              isActiveRoute(pathname, "/transfer-bonuses")
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+            )}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Bonuses</span>
+          </Link>
+          <button
+            type="button"
+            onClick={cycleTheme}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+            title={themeLabel}
+            aria-label={themeLabel}
+          >
+            <ThemeIcon className="h-4 w-4" />
+          </button>
+          <Link
+            href="/settings"
+            className={cn(
+              "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+              isActiveRoute(pathname, "/settings")
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+            )}
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Settings className="h-4 w-4" />
+          </Link>
+        </div>
+      </header>
+
+      {/* Mobile bottom navigation bar */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 flex lg:hidden border-t border-border bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/80"
+        role="navigation"
+        aria-label="Mobile navigation"
+      >
+        <ul className="flex w-full">
+          {mobileNavItems.map((item) => {
+            const active = isActiveRoute(pathname, item.href);
+            return (
+              <li key={item.href} className="relative flex-1">
+                <Link
+                  href={item.href}
+                  className={cn(
+                    "flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-medium transition-colors",
+                    active
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <item.icon
+                    className={cn("h-5 w-5", active && "drop-shadow-sm")}
+                    strokeWidth={active ? 2.5 : 2}
+                  />
+                  <span className="truncate">{item.shortLabel}</span>
+                  {active && (
+                    <span className="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-primary" />
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
+  );
+}

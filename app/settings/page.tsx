@@ -1,0 +1,489 @@
+"use client";
+
+import * as React from "react";
+// import Link from "next/link";
+import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useTheme } from "@/components/providers/theme-provider";
+import { usePwa } from "@/components/providers/pwa-provider";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { cn, formatDate, toISODateString } from "@/lib/utils";
+import type { DatabaseBackup, ThemeMode } from "@/lib/types";
+import {
+  Download,
+  Upload,
+  Sun,
+  Moon,
+  Monitor,
+  Trash2,
+  RefreshCw,
+  // Database,
+  Smartphone,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+} from "lucide-react";
+
+export default function SettingsPage() {
+  const {
+    loading,
+    cardsWithDetails,
+    walletCards,
+    transferPartners,
+    activeBonuses,
+    expiredBonuses,
+    pointValuations,
+    updatePointValuation,
+    resetPointValuations,
+    // deleteCustomCard,
+    exportDatabaseBackup,
+    importDatabaseBackup,
+    // syncDefaultCatalog,
+    resetAllData,
+    // seedSampleBonusesOnly,
+    lastWeeklySyncAt,
+    nextWeeklySyncAt,
+  } = useTrackerData();
+
+  const { theme, setTheme } = useTheme();
+  const { canInstall, isInstalled, promptInstall } = usePwa();
+
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [statusMessage, setStatusMessage] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const [pendingImport, setPendingImport] = React.useState<DatabaseBackup | null>(null);
+  const [resetConfirmOpen, setResetConfirmOpen] = React.useState(false);
+
+  const targetCurrencies = React.useMemo(
+    () => new Set(cardsWithDetails.map((c) => c.pointsCurrency)),
+    [cardsWithDetails]
+  );
+
+  const visibleValuations = React.useMemo(
+    () => pointValuations.filter((v) => targetCurrencies.has(v.currency)),
+    [pointValuations, targetCurrencies]
+  );
+
+  const visibleBenefitsCount = React.useMemo(
+    () => cardsWithDetails.reduce((sum, c) => sum + c.benefits.length, 0),
+    [cardsWithDetails]
+  );
+
+  const visibleEarnRatesCount = React.useMemo(
+    () => cardsWithDetails.reduce((sum, c) => sum + c.earnRates.length, 0),
+    [cardsWithDetails]
+  );
+
+  const visibleBonusesCount = activeBonuses.length + expiredBonuses.length;
+
+  // Hidden: custom cards management
+  // const customCards = React.useMemo(() => cards.filter((c) => c.isCustom), [cards]);
+
+  const handleExport = async () => {
+    try {
+      const backup = await exportDatabaseBackup();
+      const json = JSON.stringify(backup, null, 2);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cardtracker-backup-${toISODateString(new Date())}.json`;
+      document.createElement("body")?.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setStatusMessage({ type: "success", text: "Exported full backup JSON." });
+    } catch {
+      setStatusMessage({ type: "error", text: "Failed to export backup." });
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as DatabaseBackup;
+      if (!parsed || typeof parsed !== "object" || !parsed.data || !Array.isArray(parsed.data.cards)) {
+        setStatusMessage({
+          type: "error",
+          text: "Invalid backup file format. Expected CardTracker JSON export.",
+        });
+        return;
+      }
+      setPendingImport(parsed);
+    } catch {
+      setStatusMessage({ type: "error", text: "Could not parse JSON file." });
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const confirmImport = async (mode: "merge" | "replace") => {
+    if (!pendingImport) return;
+    try {
+      await importDatabaseBackup(pendingImport, mode);
+      setPendingImport(null);
+      setStatusMessage({
+        type: "success",
+        text: `Backup ${mode === "replace" ? "restored" : "merged"} successfully.`,
+      });
+    } catch {
+      setStatusMessage({ type: "error", text: "Failed to import backup into IndexedDB." });
+    }
+  };
+
+  if (loading) {
+    return <div className="h-96 animate-pulse rounded-xl bg-muted" />;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Settings</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Manage theme preferences, card database, JSON backup &amp; restore, and offline PWA mode.
+        </p>
+      </div>
+
+      {statusMessage && (
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 rounded-lg border px-4 py-3 text-sm",
+            statusMessage.type === "success"
+              ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
+              : "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
+          )}
+        >
+          <span>{statusMessage.text}</span>
+          <button
+            type="button"
+            onClick={() => setStatusMessage(null)}
+            className="text-xs underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Appearance & PWA */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Appearance</CardTitle>
+            <CardDescription>
+              Switch between light, dark, or automatic system theme.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { mode: "light", label: "Light", icon: Sun },
+                  { mode: "dark", label: "Dark", icon: Moon },
+                  { mode: "system", label: "System", icon: Monitor },
+                ] as { mode: ThemeMode; label: string; icon: React.ElementType }[]
+              ).map(({ mode, label, icon: Icon }) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setTheme(mode)}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-2 rounded-lg border p-3 text-xs font-medium transition-colors",
+                    theme === mode
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border hover:bg-muted"
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Offline &amp; Installable App (PWA)</CardTitle>
+            <CardDescription>
+              All data lives locally in your browser&apos;s IndexedDB — no servers or accounts.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2.5 text-sm">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                <span>Local IndexedDB Storage</span>
+              </div>
+              <Badge variant="success">Active</Badge>
+            </div>
+
+            {isInstalled ? (
+              <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400">
+                <Smartphone className="h-4 w-4" />
+                <span>Installed as standalone app</span>
+              </div>
+            ) : canInstall ? (
+              <Button onClick={promptInstall} className="w-full" size="sm">
+                <Smartphone className="h-4 w-4" />
+                Install CardTracker App
+              </Button>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Tip: In Chrome/Edge/Safari, use your browser&apos;s &ldquo;Install App&rdquo; or
+                &ldquo;Add to Home Screen&rdquo; menu to install CardTracker offline.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Automatic Weekly Server Sync */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Clock className="h-4 w-4 text-emerald-500" />
+            Automatic Weekly Server Sync
+          </CardTitle>
+          <CardDescription>
+            The server automatically pulls catalog &amp; transfer bonus updates once every 7 days and
+            caches them locally. No direct API requests are triggered from the website.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2 text-sm">
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Last Weekly Sync</div>
+              <div className="mt-0.5 font-semibold">
+                {lastWeeklySyncAt ? formatDate(lastWeeklySyncAt) : "Pending initial server sync"}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Next Scheduled Update</div>
+              <div className="mt-0.5 font-semibold">
+                {nextWeeklySyncAt ? formatDate(nextWeeklySyncAt) : "Every 7 days"}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Import / Export JSON */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Backup &amp; Restore (JSON)</CardTitle>
+          <CardDescription>
+            Export all your wallet cards, benefit usage, custom cards, transfer ratios, and bonuses
+            to a JSON file or restore from a backup.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Target Cards</div>
+              <div className="text-xl font-bold">{cardsWithDetails.length}</div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">In Your Wallet</div>
+              <div className="text-xl font-bold">{walletCards.length}</div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Benefits / Earn Rates</div>
+              <div className="text-xl font-bold">
+                {visibleBenefitsCount} / {visibleEarnRatesCount}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Partners / Bonuses</div>
+              <div className="text-xl font-bold">
+                {transferPartners.length} / {visibleBonusesCount}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={handleExport}>
+              <Download className="h-4 w-4" />
+              Export Backup JSON
+            </Button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+            <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+              <Upload className="h-4 w-4" />
+              Import Backup JSON
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Default Point Valuations */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle className="text-base">Point Currency Valuations</CardTitle>
+            <CardDescription>
+              Used across the Category Spend Optimizer to compute effective return %.
+            </CardDescription>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              await resetPointValuations();
+              setStatusMessage({ type: "success", text: "Point valuations reset to defaults." });
+            }}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Reset Defaults
+          </Button>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleValuations.length === 0 ? (
+            <p className="col-span-full text-xs text-muted-foreground">
+              Point valuations are currently cleared locally. Click Reset Defaults to restore.
+            </p>
+          ) : (
+            visibleValuations.map((v) => (
+              <div
+                key={v.currency}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
+              >
+                <span className="truncate text-sm font-medium">{v.currencyName}</span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Input
+                    type="number"
+                    step="0.05"
+                    min="0.1"
+                    max="10"
+                    className="h-8 w-20 text-right font-mono text-xs"
+                    value={v.centsPerPoint}
+                    onChange={(e) =>
+                      updatePointValuation(v.currency, v.currencyName, Number(e.target.value))
+                    }
+                  />
+                  <span className="text-xs text-muted-foreground">¢</span>
+                </div>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Hidden: Card Database Maintenance & Custom Cards (non-target cards hidden) */}
+
+      {/* Danger Zone */}
+      <Card className="border-red-300 dark:border-red-900">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base text-red-600 dark:text-red-400">
+            <AlertTriangle className="h-4 w-4" />
+            Danger Zone
+          </CardTitle>
+          <CardDescription>
+            Clear your local IndexedDB database and restore factory default data.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="destructive" onClick={() => setResetConfirmOpen(true)}>
+            <Trash2 className="h-4 w-4" />
+            Reset All Local Data
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Import Preview Modal */}
+      <Dialog
+        open={pendingImport !== null}
+        onOpenChange={(open) => !open && setPendingImport(null)}
+      >
+        <DialogContent className="relative">
+          <DialogClose onClose={() => setPendingImport(null)} />
+          <DialogHeader>
+            <DialogTitle>Import Backup JSON</DialogTitle>
+            <DialogDescription>
+              Backup exported on{" "}
+              {pendingImport?.exportedAt
+                ? new Date(pendingImport.exportedAt).toLocaleString()
+                : "unknown date"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 rounded-lg bg-muted/60 p-3 text-sm">
+            <div>Cards: {pendingImport?.data.cards?.length ?? 0}</div>
+            <div>Wallet Cards: {pendingImport?.data.userCards?.length ?? 0}</div>
+            <div>Benefits: {pendingImport?.data.benefits?.length ?? 0}</div>
+            <div>Transfer Partners: {pendingImport?.data.transferPartners?.length ?? 0}</div>
+            <div>Transfer Bonuses: {pendingImport?.data.transferBonuses?.length ?? 0}</div>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Choose <strong>Merge</strong> to add/update records from the backup alongside current data,
+            or <strong>Replace All</strong> to wipe current data and restore strictly from the backup.
+          </p>
+          <DialogFooter className="flex-wrap">
+            <Button variant="outline" onClick={() => setPendingImport(null)}>
+              Cancel
+            </Button>
+            <Button variant="outline" onClick={() => confirmImport("merge")}>
+              Merge
+            </Button>
+            <Button variant="destructive" onClick={() => confirmImport("replace")}>
+              Replace All
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reset Confirmation Modal */}
+      <Dialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
+        <DialogContent className="relative">
+          <DialogClose onClose={() => setResetConfirmOpen(false)} />
+          <DialogHeader>
+            <DialogTitle>Reset All Data?</DialogTitle>
+            <DialogDescription>
+              This removes all wallet cards, custom cards, benefit usage logs, and transfer bonuses
+              from your browser&apos;s IndexedDB and restores default catalog data.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResetConfirmOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                await resetAllData();
+                setResetConfirmOpen(false);
+                setStatusMessage({
+                  type: "success",
+                  text: "All local data has been reset to defaults.",
+                });
+              }}
+            >
+              Yes, Reset Everything
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+

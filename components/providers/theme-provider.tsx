@@ -1,0 +1,90 @@
+"use client";
+
+import * as React from "react";
+import type { ThemeMode } from "@/lib/types";
+
+interface ThemeContextValue {
+  theme: ThemeMode;
+  resolvedTheme: "light" | "dark";
+  setTheme: (theme: ThemeMode) => void;
+}
+
+const THEME_STORAGE_KEY = "cardtracker-theme";
+const THEME_CHANGE_EVENT = "cardtracker-theme-change";
+
+const ThemeContext = React.createContext<ThemeContextValue>({
+  theme: "system",
+  resolvedTheme: "light",
+  setTheme: () => {},
+});
+
+export function useTheme() {
+  return React.useContext(ThemeContext);
+}
+
+function subscribeThemeStore(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(THEME_CHANGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(THEME_CHANGE_EVENT, callback);
+  };
+}
+
+function getThemeSnapshot(): ThemeMode {
+  const saved = localStorage.getItem(THEME_STORAGE_KEY);
+  if (saved === "light" || saved === "dark" || saved === "system") {
+    return saved;
+  }
+  return "system";
+}
+
+function getThemeServerSnapshot(): ThemeMode {
+  return "system";
+}
+
+function subscribeSystemDark(callback: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function getSystemDarkSnapshot(): boolean {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+function getSystemDarkServerSnapshot(): boolean {
+  return false;
+}
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const theme = React.useSyncExternalStore(
+    subscribeThemeStore,
+    getThemeSnapshot,
+    getThemeServerSnapshot
+  );
+
+  const systemDark = React.useSyncExternalStore(
+    subscribeSystemDark,
+    getSystemDarkSnapshot,
+    getSystemDarkServerSnapshot
+  );
+
+  const resolvedTheme: "light" | "dark" =
+    theme === "dark" || (theme === "system" && systemDark) ? "dark" : "light";
+
+  React.useEffect(() => {
+    document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
+  }, [resolvedTheme]);
+
+  const setTheme = React.useCallback((next: ThemeMode) => {
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+  }, []);
+
+  return (
+    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  );
+}
