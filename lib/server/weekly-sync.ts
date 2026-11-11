@@ -6,6 +6,11 @@ import {
   normalizeCardApiCard,
   type CardApiRawCard,
 } from "@/lib/server/cardapi";
+import {
+  getServerTransferDatabase,
+  getTransferDatabaseKey,
+} from "@/lib/server/transfer-database";
+import { PARTNER_IDS } from "@/lib/transfer-catalog";
 import type { LiveCardCandidate, TransferBonus } from "@/lib/types";
 import { toISODateString } from "@/lib/utils";
 
@@ -21,6 +26,7 @@ export interface WeeklyCatalogSnapshot {
   cards: LiveCardCandidate[];
   bonuses: TransferBonus[];
   attribution?: string;
+  transferDbUpdatedAt?: string;
 }
 
 interface RawListResponse {
@@ -55,56 +61,76 @@ const PROGRAM_TO_CARD_ID: Record<string, string> = {
   "capital-one": "card-capital-one-venture-x",
   bilt: "card-bilt-mastercard",
   "wells-fargo": "card-wf-autograph-journey",
+  "us-bank": "card-usbank-altitude-reserve",
 };
 
 const PARTNER_SLUG_MAP: Record<string, string> = {
-  "marriott-bonvoy": "partner-marriott-bonvoy",
-  "virgin-red": "partner-virgin-atlantic-flying-club",
-  "virgin-atlantic-flying-club": "partner-virgin-atlantic-flying-club",
-  "asia-miles": "partner-cathay-pacific-asia-miles",
-  "british-airways-club": "partner-british-airways-avios",
-  avios: "partner-british-airways-avios",
-  "flying-blue": "partner-air-france-klm-flying-blue",
-  aeroplan: "partner-air-canada-aeroplan",
-  "hilton-honors": "partner-hilton-honors",
-  "ihg-one-rewards": "partner-ihg-one-rewards",
-  "world-of-hyatt": "partner-world-of-hyatt",
-  "wyndham-rewards": "partner-wyndham-rewards",
-  "choice-privileges": "partner-choice-privileges",
-  "accor-live-limitless": "partner-accor-live-limitless",
-  lifemiles: "partner-avianca-lifemiles",
-  "jetblue-trueblue": "partner-jetblue-trueblue",
-  "qatar-privilege-club": "partner-qatar-airways-privilege-club",
-  "iberia-club": "partner-iberia-plus",
-  "aer-lingus-aerclub": "partner-aer-lingus-aerclub",
-  krisflyer: "partner-singapore-krisflyer",
-  "emirates-skywards": "partner-emirates-skywards",
-  "united-mileageplus": "partner-united-mileageplus",
-  "delta-skymiles": "partner-delta-skymiles",
-  "ana-mileage-club": "partner-ana-mileage-club",
-  "qantas-frequent-flyer": "partner-qantas-frequent-flyer",
-  "turkish-miles-and-smiles": "partner-turkish-airlines-miles-smiles",
-  "etihad-guest": "partner-etihad-guest",
-  "southwest-rapid-rewards": "partner-southwest-rapid-rewards",
-  "alaska-mileage-plan": "partner-alaska-airlines-mileage-plan",
-  "american-aadvantage": "partner-american-airlines-aadvantage",
+  "marriott-bonvoy": PARTNER_IDS.MARRIOTT,
+  "virgin-red": PARTNER_IDS.VIRGIN_RED,
+  "virgin-atlantic-flying-club": PARTNER_IDS.VIRGIN_ATLANTIC,
+  "asia-miles": PARTNER_IDS.CATHAY,
+  "british-airways-club": PARTNER_IDS.BRITISH_AIRWAYS,
+  avios: PARTNER_IDS.BRITISH_AIRWAYS,
+  "flying-blue": PARTNER_IDS.AIR_FRANCE_KLM,
+  aeroplan: PARTNER_IDS.AIR_CANADA,
+  "hilton-honors": PARTNER_IDS.HILTON,
+  "ihg-one-rewards": PARTNER_IDS.IHG,
+  "world-of-hyatt": PARTNER_IDS.HYATT,
+  "wyndham-rewards": PARTNER_IDS.WYNDHAM,
+  "choice-privileges": PARTNER_IDS.CHOICE,
+  "accor-live-limitless": PARTNER_IDS.ACCOR,
+  "i-prefer": PARTNER_IDS.I_PREFER,
+  "leaders-club": PARTNER_IDS.LEADERS_CLUB,
+  lifemiles: PARTNER_IDS.AVIANCA,
+  "jetblue-trueblue": PARTNER_IDS.JETBLUE,
+  "qatar-privilege-club": PARTNER_IDS.QATAR,
+  "iberia-club": PARTNER_IDS.IBERIA,
+  "aer-lingus-aerclub": PARTNER_IDS.AER_LINGUS,
+  "finnair-plus": PARTNER_IDS.FINNAIR,
+  krisflyer: PARTNER_IDS.SINGAPORE,
+  "emirates-skywards": PARTNER_IDS.EMIRATES,
+  "united-mileageplus": PARTNER_IDS.UNITED,
+  "delta-skymiles": PARTNER_IDS.DELTA,
+  "ana-mileage-club": PARTNER_IDS.ANA,
+  "qantas-frequent-flyer": PARTNER_IDS.QANTAS,
+  "turkish-miles-and-smiles": PARTNER_IDS.TURKISH,
+  "etihad-guest": PARTNER_IDS.ETIHAD,
+  "southwest-rapid-rewards": PARTNER_IDS.SOUTHWEST,
+  "alaska-mileage-plan": PARTNER_IDS.ALASKA,
+  "atmos-rewards": PARTNER_IDS.ALASKA,
+  "american-aadvantage": PARTNER_IDS.AMERICAN,
+  "aeromexico-rewards": PARTNER_IDS.AEROMEXICO,
+  "copa-connectmiles": PARTNER_IDS.COPA,
+  "jal-mileage-bank": PARTNER_IDS.JAL,
+  "tap-miles-and-go": PARTNER_IDS.TAP,
+  "thai-royal-orchid-plus": PARTNER_IDS.THAI,
+  "eva-air-infinity-mileagelands": PARTNER_IDS.EVA_AIR,
+  "spirit-free-spirit": PARTNER_IDS.SPIRIT,
+  "frontier-miles": PARTNER_IDS.FRONTIER,
+  "lufthansa-miles-and-more": PARTNER_IDS.LUFTHANSA,
+  "sas-eurobonus": PARTNER_IDS.SAS,
+  "ethiopian-shebamiles": PARTNER_IDS.ETHIOPIAN,
+  "air-india-maharaja-club": PARTNER_IDS.AIR_INDIA,
+  "vietnam-lotusmiles": PARTNER_IDS.VIETNAM,
+  "hainan-fortune-wings": PARTNER_IDS.HAINAN,
+  "amtrak-guest-rewards": PARTNER_IDS.AMTRAK,
 };
 
 const globalStore = globalThis as unknown as {
-  __cardTrackerSnapshotCache?: WeeklyCatalogSnapshot | null;
-  __cardTrackerRefreshPromise?: Promise<WeeklyCatalogSnapshot | null> | null;
-  __cardTrackerSchedulerStarted?: boolean;
+  __howCardSnapshotCache?: WeeklyCatalogSnapshot | null;
+  __howCardRefreshPromise?: Promise<WeeklyCatalogSnapshot | null> | null;
+  __howCardSchedulerStarted?: boolean;
 };
 
 async function readSnapshotFromDisk(): Promise<WeeklyCatalogSnapshot | null> {
-  if (globalStore.__cardTrackerSnapshotCache) {
-    return globalStore.__cardTrackerSnapshotCache;
+  if (globalStore.__howCardSnapshotCache) {
+    return globalStore.__howCardSnapshotCache;
   }
   try {
     const raw = await fs.readFile(SNAPSHOT_PATH, "utf8");
     const parsed = JSON.parse(raw) as WeeklyCatalogSnapshot;
     if (parsed && typeof parsed.fetchedAt === "string" && Array.isArray(parsed.cards)) {
-      globalStore.__cardTrackerSnapshotCache = parsed;
+      globalStore.__howCardSnapshotCache = parsed;
       return parsed;
     }
   } catch {
@@ -192,16 +218,48 @@ async function fetchWeeklyTransferBonuses(): Promise<{
   }
 }
 
+async function ensureSnapshotTransferDbRef(
+  snapshot: WeeklyCatalogSnapshot
+): Promise<WeeklyCatalogSnapshot> {
+  const transferDbUpdatedAt = getTransferDatabaseKey();
+  const legacyRecord = snapshot as WeeklyCatalogSnapshot & { transferDatabase?: unknown };
+  const hasLegacyEmbeddedDb = "transferDatabase" in legacyRecord;
+
+  if (snapshot.transferDbUpdatedAt === transferDbUpdatedAt && !hasLegacyEmbeddedDb) {
+    return snapshot;
+  }
+
+  await getServerTransferDatabase();
+
+  const { transferDatabase: _removed, ...rest } = legacyRecord;
+  void _removed;
+  const updated: WeeklyCatalogSnapshot = {
+    ...rest,
+    transferDbUpdatedAt,
+  };
+  globalStore.__howCardSnapshotCache = updated;
+
+  try {
+    await fs.mkdir(SNAPSHOT_DIR, { recursive: true });
+    await fs.writeFile(SNAPSHOT_PATH, JSON.stringify(updated), "utf8");
+  } catch (err) {
+    console.warn("[weekly-sync] Unable to persist updated transferDbUpdatedAt to snapshot:", err);
+  }
+
+  return updated;
+}
+
 async function performWeeklyRefresh(
   existing: WeeklyCatalogSnapshot | null
 ): Promise<WeeklyCatalogSnapshot | null> {
   const [cards, bonusResult] = await Promise.all([
     fetchCardApiWeeklyCards(),
     fetchWeeklyTransferBonuses(),
+    getServerTransferDatabase(),
   ]);
 
   if (cards.length === 0 && bonusResult.bonuses.length === 0) {
-    return existing;
+    return existing ? ensureSnapshotTransferDbRef(existing) : null;
   }
 
   const now = new Date();
@@ -212,9 +270,10 @@ async function performWeeklyRefresh(
     cards: cards.length > 0 ? cards : (existing?.cards ?? []),
     bonuses: bonusResult.bonuses.length > 0 ? bonusResult.bonuses : (existing?.bonuses ?? []),
     attribution: bonusResult.attribution ?? existing?.attribution,
+    transferDbUpdatedAt: getTransferDatabaseKey(),
   };
 
-  globalStore.__cardTrackerSnapshotCache = snapshot;
+  globalStore.__howCardSnapshotCache = snapshot;
 
   try {
     await fs.mkdir(SNAPSHOT_DIR, { recursive: true });
@@ -232,25 +291,25 @@ async function performWeeklyRefresh(
  */
 export async function getWeeklyCatalogSnapshot(): Promise<WeeklyCatalogSnapshot | null> {
   const existing = await readSnapshotFromDisk();
-  if (isSnapshotFresh(existing)) {
-    return existing;
+  if (isSnapshotFresh(existing) && existing) {
+    return ensureSnapshotTransferDbRef(existing);
   }
 
-  if (!globalStore.__cardTrackerRefreshPromise) {
-    globalStore.__cardTrackerRefreshPromise = performWeeklyRefresh(existing).finally(() => {
-      globalStore.__cardTrackerRefreshPromise = null;
+  if (!globalStore.__howCardRefreshPromise) {
+    globalStore.__howCardRefreshPromise = performWeeklyRefresh(existing).finally(() => {
+      globalStore.__howCardRefreshPromise = null;
     });
   }
 
-  return globalStore.__cardTrackerRefreshPromise;
+  return globalStore.__howCardRefreshPromise;
 }
 
 /**
  * Starts the server-side weekly scheduler once per Node.js process.
  */
 export function startWeeklyServerSyncScheduler(): void {
-  if (globalStore.__cardTrackerSchedulerStarted) return;
-  globalStore.__cardTrackerSchedulerStarted = true;
+  if (globalStore.__howCardSchedulerStarted) return;
+  globalStore.__howCardSchedulerStarted = true;
 
   // Initial check shortly after server boot
   const bootTimer = setTimeout(() => {

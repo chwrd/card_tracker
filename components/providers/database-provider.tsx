@@ -3,7 +3,11 @@
 import * as React from "react";
 import { db } from "@/lib/db";
 import { ensureDefaultStateCache } from "@/lib/default-cache";
-import { mergeWeeklySnapshotIntoDb } from "@/lib/db-sync";
+import {
+  mergeTransferDatabaseIntoDb,
+  mergeWeeklySnapshotIntoDb,
+  type TransferDatabasePayload,
+} from "@/lib/db-sync";
 import type { LiveCardCandidate, TransferBonus } from "@/lib/types";
 import {
   SEED_VERSION,
@@ -11,7 +15,9 @@ import {
   getDefaultCards,
   getDefaultEarnRates,
   getDefaultBenefits,
+  getDefaultTransferEcosystems,
   getDefaultTransferPartners,
+  getDefaultEcosystemTransfers,
   getDefaultCardTransfers,
   getDefaultPointValuations,
   getDefaultTransferBonuses,
@@ -86,15 +92,39 @@ export async function seedMissingDefaults(
   const defaultEarnRates = getDefaultEarnRates();
   const defaultBenefits = getDefaultBenefits();
 
+  const defaultCardMap = new Map(defaultCards.map((c) => [c.id, c]));
   const missingCards = defaultCards.filter((c) => !cardIds.has(c.id));
   const refreshedTargetCards = defaultCards.filter((c) =>
     TARGET_REFRESH_CARD_IDS.has(c.id)
   );
+  const cardsNeedingEcosystemSync = existingCards
+    .filter((existing) => !TARGET_REFRESH_CARD_IDS.has(existing.id))
+    .map((existing) => {
+      const def = defaultCardMap.get(existing.id);
+      if (!def) return null;
+      if (
+        existing.ecosystemId === def.ecosystemId &&
+        existing.transferRatioScale === def.transferRatioScale
+      ) {
+        return null;
+      }
+      return {
+        ...existing,
+        ecosystemId: def.ecosystemId,
+        transferRatioScale: def.transferRatioScale,
+      };
+    })
+    .filter((c): c is NonNullable<typeof c> => c !== null);
   const missingEarnRates = defaultEarnRates.filter(
     (e) => !earnRateIds.has(e.id) || TARGET_REFRESH_CARD_IDS.has(e.cardId)
   );
   const missingOrUpdatedBenefits = defaultBenefits
-    .filter((b) => !benefitMap.has(b.id) || TARGET_REFRESH_CARD_IDS.has(b.cardId))
+    .filter(
+      (b) =>
+        !cardIds.has(b.cardId) ||
+        benefitMap.has(b.id) ||
+        TARGET_REFRESH_CARD_IDS.has(b.cardId)
+    )
     .map((b) => {
       const existing = benefitMap.get(b.id);
       if (existing) {
@@ -107,11 +137,70 @@ export async function seedMissingDefaults(
       return b;
     });
 
-  const missingPartners = getDefaultTransferPartners().filter((p) => !partnerIds.has(p.id));
-  const missingTransfers = getDefaultCardTransfers().filter((t) => !transferIds.has(t.id));
+  const defaultPartners = getDefaultTransferPartners();
+  const missingPartners = defaultPartners.filter((p) => !partnerIds.has(p.id));
+  const refreshedPartners = defaultPartners.filter((p) => partnerIds.has(p.id));
+  const defaultEcosystems = getDefaultTransferEcosystems();
+  const defaultEcosystemMap = new Map(defaultEcosystems.map((e) => [e.id, e]));
+  const defaultEcosystemTransfers = getDefaultEcosystemTransfers();
+  const defaultEcoTransferMap = new Map(
+    defaultEcosystemTransfers.map((et) => [`${et.ecosystemId}:${et.partnerId}`, et])
+  );
+  const defaultTransfers = getDefaultCardTransfers();
+  const defaultTransferIds = new Set(defaultTransfers.map((t) => t.id));
+  const obsoleteSeedTransferIds = existingTransfers
+    .filter((t) => {
+      if (!t.id.startsWith("transfer-") || defaultTransferIds.has(t.id)) return false;
+      const defCard = defaultCardMap.get(t.cardId);
+      const ecoId = defCard?.ecosystemId;
+      if (ecoId) {
+        const et = defaultEcoTransferMap.get(`${ecoId}:${t.partnerId}`);
+        if (et) {
+          const eco = defaultEcosystemMap.get(ecoId);
+          const inheritedRatio = Number(
+            (et.ratio * (defCard.transferRatioScale ?? 1)).toFixed(4)
+          );
+          const inheritedMin = et.minTransfer ?? eco?.defaultMinTransfer;
+          if (t.ratio !== inheritedRatio || t.minTransfer !== inheritedMin) {
+            return false; // Preserve user-customized ratio or minimum
+          }
+        }
+      }
+      return true;
+    })
+    .map((t) => t.id);
+  const missingTransfers = defaultTransfers.filter((t) => !transferIds.has(t.id));
+  const updatedDefaultTransfers = defaultTransfers.filter((t) => {
+    const existing = existingTransfers.find((et) => et.id === t.id);
+    return (
+      existing &&
+      !existing.disabled &&
+      (existing.ratio !== t.ratio || existing.minTransfer !== t.minTransfer)
+    );
+  });
+  const defaultValuations = getDefaultPointValuations();
   const missingValuations = includeValuations
-    ? getDefaultPointValuations().filter((v) => !valuationCurrencies.has(v.currency))
+    ? defaultValuations.filter((v) => !valuationCurrencies.has(v.currency))
     : [];
+  const valuationsNeedingTpg = existingValuations
+    .map((existing) => {
+      const def = defaultValuations.find((v) => v.currency === existing.currency);
+      if (!def) return null;
+      if (
+        existing.tpgValuationCpp === def.tpgValuationCpp &&
+        existing.tpgPreviousValuationCpp === def.tpgPreviousValuationCpp &&
+        existing.tpgValuationUpdatedAt === def.tpgValuationUpdatedAt
+      ) {
+        return null;
+      }
+      return {
+        ...existing,
+        tpgValuationCpp: def.tpgValuationCpp,
+        tpgPreviousValuationCpp: def.tpgPreviousValuationCpp,
+        tpgValuationUpdatedAt: def.tpgValuationUpdatedAt,
+      };
+    })
+    .filter((v): v is NonNullable<typeof v> => v !== null);
 
   await db.transaction(
     "rw",
@@ -120,6 +209,8 @@ export async function seedMissingDefaults(
       db.earnRates,
       db.benefits,
       db.transferPartners,
+      db.transferEcosystems,
+      db.ecosystemTransfers,
       db.cardTransfers,
       db.pointValuations,
       db.transferBonuses,
@@ -128,6 +219,9 @@ export async function seedMissingDefaults(
     ],
     async () => {
       if (missingCards.length > 0) await db.cards.bulkAdd(missingCards);
+      if (cardsNeedingEcosystemSync.length > 0) {
+        await db.cards.bulkPut(cardsNeedingEcosystemSync);
+      }
       if (refreshedTargetCards.length > 0) {
         await db.cards.bulkPut(
           refreshedTargetCards.map((c) => {
@@ -140,6 +234,7 @@ export async function seedMissingDefaults(
                   signupMinSpend: existing.signupMinSpend,
                   signupMinSpendMonths: existing.signupMinSpendMonths,
                   applicationRules: existing.applicationRules,
+                  cardType: existing.cardType ?? c.cardType,
                   lastSyncedAt: existing.lastSyncedAt,
                 }
               : c;
@@ -159,8 +254,20 @@ export async function seedMissingDefaults(
         await db.benefits.bulkPut(missingOrUpdatedBenefits);
       }
       if (missingPartners.length > 0) await db.transferPartners.bulkAdd(missingPartners);
+      if (refreshedPartners.length > 0) await db.transferPartners.bulkPut(refreshedPartners);
+      await db.transferEcosystems.bulkPut(defaultEcosystems);
+      await db.ecosystemTransfers.bulkPut(defaultEcosystemTransfers);
+      if (obsoleteSeedTransferIds.length > 0) {
+        await db.cardTransfers.bulkDelete(obsoleteSeedTransferIds);
+      }
       if (missingTransfers.length > 0) await db.cardTransfers.bulkAdd(missingTransfers);
+      if (updatedDefaultTransfers.length > 0) {
+        await db.cardTransfers.bulkPut(updatedDefaultTransfers);
+      }
       if (missingValuations.length > 0) await db.pointValuations.bulkAdd(missingValuations);
+      if (valuationsNeedingTpg.length > 0) {
+        await db.pointValuations.bulkPut(valuationsNeedingTpg);
+      }
 
       if (includeWallet) {
         const missingWalletCards = getDefaultUserCards().filter(
@@ -217,18 +324,36 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           nextSyncAt: string | null;
           cards: LiveCardCandidate[];
           bonuses: TransferBonus[];
+          transferDbUpdatedAt?: string;
         };
-        if (!snapshot.fetchedAt) return;
+        const transferDbKey = snapshot.transferDbUpdatedAt ?? null;
+        if (!snapshot.fetchedAt && !transferDbKey) return;
 
-        ensureDefaultStateCache(snapshot);
+        if (snapshot.fetchedAt) {
+          ensureDefaultStateCache(snapshot);
+        }
 
         const clearedSetting = await db.appSettings.get("localDataCleared");
         if (clearedSetting?.value === "true") return;
 
-        const lastSync = await db.appSettings.get("lastWeeklySyncAt");
-        if (lastSync?.value === snapshot.fetchedAt) return;
+        const [lastSync, lastTransferDb] = await Promise.all([
+          db.appSettings.get("lastWeeklySyncAt"),
+          db.appSettings.get("lastTransferDbUpdatedAt"),
+        ]);
+        const sameSnapshot = !snapshot.fetchedAt || lastSync?.value === snapshot.fetchedAt;
+        const sameTransferDb = !transferDbKey || lastTransferDb?.value === transferDbKey;
+        if (sameSnapshot && sameTransferDb) return;
 
-        await mergeWeeklySnapshotIntoDb(snapshot);
+        if (!sameSnapshot) {
+          await mergeWeeklySnapshotIntoDb(snapshot);
+        }
+        if (!sameTransferDb) {
+          const tdbRes = await fetch("/api/transfer-database");
+          if (tdbRes.ok) {
+            const tdb = (await tdbRes.json()) as TransferDatabasePayload;
+            await mergeTransferDatabaseIntoDb(tdb);
+          }
+        }
         if (!cancelled) {
           refresh();
         }
@@ -267,9 +392,50 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               includeValuations: true,
             });
           } else {
-            const valCount = await db.pointValuations.count();
+            const [valCount, ecoCount, ecoTransferCount, existingCards, existingPartners] =
+              await Promise.all([
+                db.pointValuations.count(),
+                db.transferEcosystems.count(),
+                db.ecosystemTransfers.count(),
+                db.cards.toArray(),
+                db.transferPartners.toArray(),
+              ]);
             if (valCount === 0) {
               await db.pointValuations.bulkAdd(getDefaultPointValuations());
+            }
+            const defaultCardMap = new Map(getDefaultCards().map((c) => [c.id, c]));
+            const defaultPartnersWithLogos = getDefaultTransferPartners().filter((p) =>
+              Boolean(p.logoUrl || p.darkLogoUrl)
+            );
+            const partnerById = new Map(existingPartners.map((p) => [p.id, p]));
+            const needsCardVisualSync = existingCards.some(
+              (c) => TARGET_CARD_ID_SET.has(c.id) && !c.imageUrl
+            );
+            const needsEcosystemSync =
+              ecoCount === 0 ||
+              ecoTransferCount === 0 ||
+              existingCards.some((c) => {
+                const def = defaultCardMap.get(c.id);
+                return Boolean(
+                  def &&
+                    (c.ecosystemId !== def.ecosystemId ||
+                      c.transferRatioScale !== def.transferRatioScale)
+                );
+              });
+            const needsPartnerLogoSync = defaultPartnersWithLogos.some((dp) => {
+              const existing = partnerById.get(dp.id);
+              return Boolean(
+                existing &&
+                  ((dp.logoUrl && !existing.logoUrl) ||
+                    (dp.darkLogoUrl && !existing.darkLogoUrl))
+              );
+            });
+            if (needsCardVisualSync || needsEcosystemSync || needsPartnerLogoSync) {
+              await seedMissingDefaults({
+                includeWallet: false,
+                includeBonuses: false,
+                includeValuations: false,
+              });
             }
           }
         }

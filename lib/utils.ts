@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { BenefitResetPeriod, SpendCategory } from "./types";
+import type { Benefit, BenefitResetPeriod, SpendCategory } from "./types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -180,6 +180,7 @@ export function getCurrencyLabel(currency: string): string {
     bilt_points: 'Bilt Points',
     wells_fargo_rewards: 'Wells Fargo Rewards',
     us_bank_points: 'U.S. Bank Points',
+    rove_miles: 'Rove Miles',
     airline_miles: 'Airline Miles',
     hotel_points: 'Hotel Points',
     cash_back: 'Cash Back',
@@ -198,6 +199,10 @@ export function getResetPeriodLabel(period: BenefitResetPeriod): string {
     cardmember_year: 'Cardmember Year',
   };
   return labels[period] || period;
+}
+
+export function getBenefitAnnualLabel(benefit: Pick<Benefit, 'type' | 'annualValue'>): string {
+  return `${formatCurrency(benefit.annualValue)} total annual ${benefit.type === 'credit' ? 'credit' : 'value'}`;
 }
 
 export function formatRatio(ratio: number, bonusPercent = 0): string {
@@ -221,4 +226,29 @@ export function getIssuerColor(issuer: string): string {
     custom: '#6B7280',
   };
   return colors[issuer] || colors.custom;
+}
+
+/**
+ * Returns true if a 6-digit hex color is light enough that dark foreground text
+ * provides better legibility than white text.
+ */
+export function isLightHexColor(hex: string): boolean {
+  const clean = hex.replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return false;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return luminance > 0.32;
+}
+
+/**
+ * Builds a tonal gradient background matching the card's color while preserving text contrast.
+ */
+export function getCardSurfaceGradient(color: string): string {
+  if (isLightHexColor(color)) {
+    return `linear-gradient(135deg, color-mix(in srgb, ${color} 85%, white) 0%, ${color} 52%, color-mix(in srgb, ${color} 72%, #18181b) 100%)`;
+  }
+  return `linear-gradient(135deg, ${color} 0%, color-mix(in srgb, ${color} 85%, #09090b) 62%, #09090b 125%)`;
 }

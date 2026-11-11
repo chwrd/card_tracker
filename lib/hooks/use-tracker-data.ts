@@ -18,6 +18,16 @@ import {
   generateId,
   toISODateString,
 } from "@/lib/utils";
+import {
+  ASPIRATIONAL_CURRENCY_VALUATIONS,
+  CONSERVATIVE_CURRENCY_VALUATIONS,
+  PROGRAM_VALUATIONS_SETTING_KEY,
+  createValuationResolver,
+  getPresetProgramCpp,
+  getVisibleCardValuations,
+  type CardValuationEntry,
+  type ValuationPreset,
+} from "@/lib/valuations";
 import type {
   Benefit,
   BenefitResetPeriod,
@@ -27,11 +37,13 @@ import type {
   CreditCard,
   DatabaseBackup,
   EarnRate,
+  EcosystemTransfer,
   PartnerType,
   PointsCurrency,
   PointValuation,
   SpendCategory,
   TransferBonus,
+  TransferEcosystem,
   TransferPartner,
   UserCard,
   WalletCardWithDetails,
@@ -45,10 +57,13 @@ export interface TrackerState {
   earnRates: EarnRate[];
   benefits: Benefit[];
   transferPartners: TransferPartner[];
+  transferEcosystems: TransferEcosystem[];
+  ecosystemTransfers: EcosystemTransfer[];
   cardTransfers: CardTransfer[];
   transferBonuses: TransferBonus[];
   userCards: UserCard[];
   pointValuations: PointValuation[];
+  programValuations: Record<string, number>;
   optimizerMonthlySpend: Record<SpendCategory, number>;
   todayStr: string;
   lastWeeklySyncAt: string | null;
@@ -76,10 +91,13 @@ export function useTrackerData() {
     earnRates: [],
     benefits: [],
     transferPartners: [],
+    transferEcosystems: [],
+    ecosystemTransfers: [],
     cardTransfers: [],
     transferBonuses: [],
     userCards: [],
     pointValuations: [],
+    programValuations: {},
     optimizerMonthlySpend: { ...EMPTY_MONTHLY_SPEND },
     todayStr: "",
     lastWeeklySyncAt: null,
@@ -96,10 +114,13 @@ export function useTrackerData() {
         earnRates,
         benefits,
         transferPartners,
+        transferEcosystems,
+        ecosystemTransfers,
         cardTransfers,
         transferBonuses,
         userCards,
         pointValuations,
+        programValuationsSetting,
         spendSetting,
         localClearedSetting,
         lastSyncSetting,
@@ -109,15 +130,32 @@ export function useTrackerData() {
         db.earnRates.toArray(),
         db.benefits.toArray(),
         db.transferPartners.toArray(),
+        db.transferEcosystems.toArray(),
+        db.ecosystemTransfers.toArray(),
         db.cardTransfers.toArray(),
         db.transferBonuses.toArray(),
         db.userCards.toArray(),
         db.pointValuations.toArray(),
+        db.appSettings.get(PROGRAM_VALUATIONS_SETTING_KEY),
         db.appSettings.get("optimizerMonthlySpend"),
         db.appSettings.get("localDataCleared"),
         db.appSettings.get("lastWeeklySyncAt"),
         db.appSettings.get("nextWeeklySyncAt"),
       ]);
+
+      const programValuations: Record<string, number> = {};
+      if (programValuationsSetting?.value) {
+        try {
+          const parsed = JSON.parse(programValuationsSetting.value) as Record<string, unknown>;
+          for (const [key, val] of Object.entries(parsed)) {
+            if (typeof val === "number" && Number.isFinite(val) && val > 0) {
+              programValuations[key] = val;
+            }
+          }
+        } catch {
+          // ignore malformed saved program valuations
+        }
+      }
 
       let optimizerMonthlySpend =
         localClearedSetting?.value === "true"
@@ -143,10 +181,13 @@ export function useTrackerData() {
           earnRates,
           benefits,
           transferPartners,
+          transferEcosystems,
+          ecosystemTransfers,
           cardTransfers,
           transferBonuses,
           userCards,
           pointValuations,
+          programValuations,
           optimizerMonthlySpend,
           todayStr: toISODateString(new Date()),
           lastWeeklySyncAt: lastSyncSetting?.value ?? null,
@@ -183,13 +224,75 @@ export function useTrackerData() {
       benefitsByCard.set(benefit.cardId, list);
     }
 
-    const transfersByCard = new Map<string, (CardTransfer & { partner: TransferPartner })[]>();
+    const ecoMap = new Map<string, TransferEcosystem>();
+    for (const eco of state.transferEcosystems) ecoMap.set(eco.id, eco);
+
+    const ecoTransfersByEco = new Map<string, EcosystemTransfer[]>();
+    for (const et of state.ecosystemTransfers) {
+      const list = ecoTransfersByEco.get(et.ecosystemId) ?? [];
+      list.push(et);
+      ecoTransfersByEco.set(et.ecosystemId, list);
+    }
+
+    const overridesByCard = new Map<string, CardTransfer[]>();
+    const overrideByCardPartner = new Map<string, CardTransfer>();
     for (const tr of state.cardTransfers) {
-      const partner = partnerMap.get(tr.partnerId);
-      if (!partner) continue;
-      const list = transfersByCard.get(tr.cardId) ?? [];
-      list.push({ ...tr, partner });
-      transfersByCard.set(tr.cardId, list);
+      const list = overridesByCard.get(tr.cardId) ?? [];
+      list.push(tr);
+      overridesByCard.set(tr.cardId, list);
+      overrideByCardPartner.set(`${tr.cardId}::${tr.partnerId}`, tr);
+    }
+
+    const joinedCardTransfers: CardTransfer[] = [];
+    const transfersByCard = new Map<string, (CardTransfer & { partner: TransferPartner })[]>();
+    for (const card of state.cards) {
+      const seenPartnerIds = new Set<string>();
+      const cardJoined: CardTransfer[] = [];
+
+      if (card.ecosystemId) {
+        const eco = ecoMap.get(card.ecosystemId);
+        const ecoLinks = ecoTransfersByEco.get(card.ecosystemId) ?? [];
+        const scale = card.transferRatioScale ?? 1;
+
+        for (const et of ecoLinks) {
+          seenPartnerIds.add(et.partnerId);
+          const override = overrideByCardPartner.get(`${card.id}::${et.partnerId}`);
+          if (override?.disabled) continue;
+
+          if (override) {
+            cardJoined.push({
+              ...override,
+              minTransfer: override.minTransfer ?? et.minTransfer ?? eco?.defaultMinTransfer,
+            });
+          } else {
+            cardJoined.push({
+              id: `joined::${card.id}::${et.partnerId}`,
+              cardId: card.id,
+              partnerId: et.partnerId,
+              pointsCurrency: (eco?.pointsCurrency ?? card.pointsCurrency) as PointsCurrency,
+              ratio: Number((et.ratio * scale).toFixed(4)),
+              minTransfer: et.minTransfer ?? eco?.defaultMinTransfer,
+            });
+          }
+        }
+      }
+
+      for (const tr of overridesByCard.get(card.id) ?? []) {
+        if (seenPartnerIds.has(tr.partnerId) || tr.disabled) continue;
+        seenPartnerIds.add(tr.partnerId);
+        cardJoined.push(tr);
+      }
+
+      const cardTransfersWithPartners: (CardTransfer & { partner: TransferPartner })[] = [];
+      for (const tr of cardJoined) {
+        joinedCardTransfers.push(tr);
+        const partner = partnerMap.get(tr.partnerId);
+        if (!partner) continue;
+        cardTransfersWithPartners.push({ ...tr, partner });
+      }
+      if (cardTransfersWithPartners.length > 0) {
+        transfersByCard.set(card.id, cardTransfersWithPartners);
+      }
     }
 
     // Hidden non-target cards: keep full records in IndexedDB, expose only target/default cards in UI
@@ -225,6 +328,19 @@ export function useTrackerData() {
       valuationsMap.set(v.currency, v.centsPerPoint);
     }
 
+    const valuationCtx = {
+      pointValuations: state.pointValuations,
+      programValuations: state.programValuations,
+      transferPartners: state.transferPartners,
+      transferEcosystems: state.transferEcosystems,
+    };
+    const resolveCardVal = createValuationResolver(valuationCtx);
+    const cardValuationsMap = new Map<string, CardValuationEntry>();
+    for (const card of cardsWithDetails) {
+      cardValuationsMap.set(card.id, resolveCardVal(card));
+    }
+    const visibleCardValuations = getVisibleCardValuations(cardsWithDetails, valuationCtx);
+
     const todayStr = state.todayStr;
     const activeBonuses: TransferBonus[] = [];
     const upcomingBonuses: TransferBonus[] = [];
@@ -248,12 +364,15 @@ export function useTrackerData() {
     return {
       cardMap,
       partnerMap,
+      cardTransfers: joinedCardTransfers,
       cardsWithDetails,
       cardDetailsMap,
       walletByCardId,
       walletCards,
       activeWalletCards,
       valuationsMap,
+      cardValuationsMap,
+      visibleCardValuations,
       activeBonuses,
       upcomingBonuses,
       expiredBonuses,
@@ -509,8 +628,10 @@ export function useTrackerData() {
 
       if (existing) {
         await db.cardTransfers.update(existing.id, {
+          pointsCurrency: input.pointsCurrency,
           ratio: input.ratio,
           minTransfer: input.minTransfer,
+          disabled: false,
         });
       } else {
         await db.cardTransfers.add({
@@ -520,6 +641,7 @@ export function useTrackerData() {
           pointsCurrency: input.pointsCurrency,
           ratio: input.ratio,
           minTransfer: input.minTransfer,
+          disabled: false,
         });
       }
       refresh();
@@ -529,7 +651,55 @@ export function useTrackerData() {
 
   const deleteCardTransfer = React.useCallback(
     async (transferId: string) => {
-      await db.cardTransfers.delete(transferId);
+      if (transferId.startsWith("joined::")) {
+        const rest = transferId.slice("joined::".length);
+        const sepIdx = rest.indexOf("::");
+        if (sepIdx > 0) {
+          const cardId = rest.slice(0, sepIdx);
+          const partnerId = rest.slice(sepIdx + 2);
+          const [card, existing] = await Promise.all([
+            db.cards.get(cardId),
+            db.cardTransfers
+              .where("cardId")
+              .equals(cardId)
+              .filter((t) => t.partnerId === partnerId)
+              .first(),
+          ]);
+          if (existing) {
+            await db.cardTransfers.update(existing.id, { disabled: true, ratio: 0 });
+          } else {
+            await db.cardTransfers.put({
+              id: `override-${cardId}-${partnerId}`,
+              cardId,
+              partnerId,
+              pointsCurrency: card?.pointsCurrency ?? "ultimate_rewards",
+              ratio: 0,
+              disabled: true,
+            });
+          }
+        }
+        refresh();
+        return;
+      }
+
+      const existing = await db.cardTransfers.get(transferId);
+      if (existing) {
+        const card = await db.cards.get(existing.cardId);
+        if (card?.ecosystemId) {
+          const ecoLink = await db.ecosystemTransfers
+            .filter(
+              (et) =>
+                et.ecosystemId === card.ecosystemId && et.partnerId === existing.partnerId
+            )
+            .first();
+          if (ecoLink) {
+            await db.cardTransfers.update(existing.id, { disabled: true, ratio: 0 });
+            refresh();
+            return;
+          }
+        }
+        await db.cardTransfers.delete(transferId);
+      }
       refresh();
     },
     [refresh]
@@ -550,7 +720,9 @@ export function useTrackerData() {
         type: input.type,
         program: input.program.trim() || input.name.trim(),
         alliance: input.alliance?.trim() || undefined,
-        logoEmoji: input.logoEmoji || (input.type === "airline" ? "✈️" : "🏨"),
+        logoEmoji:
+          input.logoEmoji ||
+          (input.type === "airline" ? "✈️" : input.type === "rail" ? "🚆" : "🏨"),
       });
       refresh();
       return id;
@@ -584,10 +756,18 @@ export function useTrackerData() {
 
   const updatePointValuation = React.useCallback(
     async (currency: PointsCurrency, currencyName: string, centsPerPoint: number) => {
+      const parsed = Number(centsPerPoint);
+      if (!Number.isFinite(parsed) || parsed <= 0) return;
+      const existing = await db.pointValuations.get(currency);
+      const def = getDefaultPointValuations().find((v) => v.currency === currency);
       await db.pointValuations.put({
         currency,
         currencyName,
-        centsPerPoint: Math.max(0.1, Number(centsPerPoint) || 1),
+        centsPerPoint: Math.max(0.1, Math.min(10, parsed)),
+        tpgValuationCpp: existing?.tpgValuationCpp ?? def?.tpgValuationCpp,
+        tpgPreviousValuationCpp:
+          existing?.tpgPreviousValuationCpp ?? def?.tpgPreviousValuationCpp,
+        tpgValuationUpdatedAt: existing?.tpgValuationUpdatedAt ?? def?.tpgValuationUpdatedAt,
       });
       refresh();
     },
@@ -595,10 +775,125 @@ export function useTrackerData() {
   );
 
   const resetPointValuations = React.useCallback(async () => {
-    await db.pointValuations.clear();
-    await db.pointValuations.bulkAdd(getDefaultPointValuations());
+    await db.transaction("rw", [db.pointValuations, db.appSettings], async () => {
+      await db.pointValuations.clear();
+      await db.pointValuations.bulkAdd(getDefaultPointValuations());
+      await db.appSettings.delete(PROGRAM_VALUATIONS_SETTING_KEY);
+    });
     refresh();
   }, [refresh]);
+
+  const updateCardValuation = React.useCallback(
+    async (
+      entry: Pick<CardValuationEntry, "key" | "kind" | "currency" | "label" | "tpgValuationCpp">,
+      centsPerPoint: number
+    ) => {
+      const parsed = Number(centsPerPoint);
+      if (!Number.isFinite(parsed) || parsed <= 0) return;
+      const clamped = Math.max(0.1, Math.min(10, parsed));
+
+      if (entry.kind === "currency") {
+        await updatePointValuation(entry.currency, entry.label, clamped);
+        return;
+      }
+
+      const existingSetting = await db.appSettings.get(PROGRAM_VALUATIONS_SETTING_KEY);
+      let next: Record<string, number> = {};
+      if (existingSetting?.value) {
+        try {
+          next = JSON.parse(existingSetting.value) as Record<string, number>;
+        } catch {
+          next = {};
+        }
+      }
+      if (
+        entry.tpgValuationCpp != null &&
+        Math.abs(clamped - entry.tpgValuationCpp) < 1e-6
+      ) {
+        delete next[entry.key];
+      } else {
+        next[entry.key] = clamped;
+      }
+
+      if (Object.keys(next).length === 0) {
+        await db.appSettings.delete(PROGRAM_VALUATIONS_SETTING_KEY);
+      } else {
+        await db.appSettings.put({
+          key: PROGRAM_VALUATIONS_SETTING_KEY,
+          value: JSON.stringify(next),
+        });
+      }
+      refresh();
+    },
+    [refresh, updatePointValuation]
+  );
+
+  const applyValuationPreset = React.useCallback(
+    async (preset: ValuationPreset) => {
+      if (preset === "balanced") {
+        await resetPointValuations();
+        return;
+      }
+
+      const currencyMap =
+        preset === "conservative"
+          ? CONSERVATIVE_CURRENCY_VALUATIONS
+          : ASPIRATIONAL_CURRENCY_VALUATIONS;
+
+      const existingVals = await db.pointValuations.toArray();
+      const sourceVals =
+        existingVals.length > 0 ? existingVals : getDefaultPointValuations();
+      const defaultByCurrency = new Map(
+        getDefaultPointValuations().map((v) => [v.currency, v])
+      );
+
+      const updatedCurrencies = sourceVals.map((v) => {
+        const def = defaultByCurrency.get(v.currency);
+        return {
+          currency: v.currency,
+          currencyName: v.currencyName,
+          centsPerPoint: Math.max(0.1, currencyMap[v.currency] ?? v.centsPerPoint),
+          tpgValuationCpp: v.tpgValuationCpp ?? def?.tpgValuationCpp,
+          tpgPreviousValuationCpp:
+            v.tpgPreviousValuationCpp ?? def?.tpgPreviousValuationCpp,
+          tpgValuationUpdatedAt: v.tpgValuationUpdatedAt ?? def?.tpgValuationUpdatedAt,
+        };
+      });
+
+      const entries = getVisibleCardValuations(derived.cardsWithDetails, {
+        pointValuations: sourceVals,
+        programValuations: {},
+        transferPartners: state.transferPartners,
+        transferEcosystems: state.transferEcosystems,
+      });
+      const nextProgramOverrides: Record<string, number> = {};
+      for (const entry of entries) {
+        if (entry.kind === "program") {
+          nextProgramOverrides[entry.key] = getPresetProgramCpp(preset, entry);
+        }
+      }
+
+      await db.transaction("rw", [db.pointValuations, db.appSettings], async () => {
+        await db.pointValuations.bulkPut(updatedCurrencies);
+        if (Object.keys(nextProgramOverrides).length === 0) {
+          await db.appSettings.delete(PROGRAM_VALUATIONS_SETTING_KEY);
+        } else {
+          await db.appSettings.put({
+            key: PROGRAM_VALUATIONS_SETTING_KEY,
+            value: JSON.stringify(nextProgramOverrides),
+          });
+        }
+      });
+      refresh();
+    },
+    [
+      derived.cardsWithDetails,
+      refresh,
+      resetPointValuations,
+      state.transferEcosystems,
+      state.transferPartners,
+    ]
+  );
 
   const updateOptimizerMonthlySpend = React.useCallback(
     async (next: Record<SpendCategory, number>) => {
@@ -634,6 +929,8 @@ export function useTrackerData() {
       earnRates,
       benefits,
       transferPartners,
+      transferEcosystems,
+      ecosystemTransfers,
       cardTransfers,
       transferBonuses,
       userCards,
@@ -644,6 +941,8 @@ export function useTrackerData() {
       db.earnRates.toArray(),
       db.benefits.toArray(),
       db.transferPartners.toArray(),
+      db.transferEcosystems.toArray(),
+      db.ecosystemTransfers.toArray(),
       db.cardTransfers.toArray(),
       db.transferBonuses.toArray(),
       db.userCards.toArray(),
@@ -652,13 +951,15 @@ export function useTrackerData() {
     ]);
 
     return {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       data: {
         cards,
         earnRates,
         benefits,
         transferPartners,
+        transferEcosystems,
+        ecosystemTransfers,
         cardTransfers,
         transferBonuses,
         userCards,
@@ -678,6 +979,8 @@ export function useTrackerData() {
           db.earnRates,
           db.benefits,
           db.transferPartners,
+          db.transferEcosystems,
+          db.ecosystemTransfers,
           db.cardTransfers,
           db.transferBonuses,
           db.userCards,
@@ -691,6 +994,8 @@ export function useTrackerData() {
               db.earnRates.clear(),
               db.benefits.clear(),
               db.transferPartners.clear(),
+              db.transferEcosystems.clear(),
+              db.ecosystemTransfers.clear(),
               db.cardTransfers.clear(),
               db.transferBonuses.clear(),
               db.userCards.clear(),
@@ -703,6 +1008,8 @@ export function useTrackerData() {
           if (d.earnRates?.length) await db.earnRates.bulkPut(d.earnRates);
           if (d.benefits?.length) await db.benefits.bulkPut(d.benefits);
           if (d.transferPartners?.length) await db.transferPartners.bulkPut(d.transferPartners);
+          if (d.transferEcosystems?.length) await db.transferEcosystems.bulkPut(d.transferEcosystems);
+          if (d.ecosystemTransfers?.length) await db.ecosystemTransfers.bulkPut(d.ecosystemTransfers);
           if (d.cardTransfers?.length) await db.cardTransfers.bulkPut(d.cardTransfers);
           if (d.transferBonuses?.length) await db.transferBonuses.bulkPut(d.transferBonuses);
           if (d.userCards?.length) await db.userCards.bulkPut(d.userCards);
@@ -781,6 +1088,8 @@ export function useTrackerData() {
     updateTransferBonus,
     deleteTransferBonus,
     updatePointValuation,
+    updateCardValuation,
+    applyValuationPreset,
     resetPointValuations,
     updateOptimizerMonthlySpend,
     resetOptimizerMonthlySpend,

@@ -4,12 +4,15 @@ import * as React from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { CardArtwork } from "@/components/cards/card-artwork";
 import {
   cn,
   daysUntil,
   formatCurrency,
   formatDate,
+  getCardSurfaceGradient,
   getIssuerLabel,
+  isLightHexColor,
 } from "@/lib/utils";
 import type { CardWithDetails, UserCard } from "@/lib/types";
 import { Calendar, ArrowUpRight, CheckCircle2 } from "lucide-react";
@@ -39,40 +42,84 @@ export function CreditCardTile({
   const topEarnRates = card.earnRates
     .filter((r) => r.multiplier > 1)
     .slice(0, 3);
+  const isLight = isLightHexColor(card.color);
 
   return (
     <div className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all hover:shadow-md">
       {/* Card Visual Header */}
       <Link
         href={`/cards/${card.id}`}
-        className="relative flex flex-col justify-between p-4 text-white transition-opacity hover:opacity-95"
+        className={cn(
+          "relative flex flex-col justify-between p-4 transition-opacity hover:opacity-95",
+          isLight ? "text-zinc-950" : "text-white"
+        )}
         style={{
-          background: `linear-gradient(135deg, ${card.color} 0%, ${card.color}dd 65%, #09090b 125%)`,
+          background: getCardSurfaceGradient(card.color),
           minHeight: compact ? "116px" : "136px",
         }}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xl leading-none" aria-hidden>
-              {card.iconEmoji}
-            </span>
-            <span className="truncate text-xs font-medium uppercase tracking-wider text-white/80">
+            {!card.imageUrl && (
+              <span className="text-xl leading-none" aria-hidden>
+                {card.iconEmoji}
+              </span>
+            )}
+            <span
+              className={cn(
+                "truncate text-xs font-medium uppercase tracking-wider",
+                isLight ? "text-zinc-800" : "text-white/80"
+              )}
+            >
               {getIssuerLabel(card.issuer)}
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider backdrop-blur-sm">
+            <span
+              className={cn(
+                "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider backdrop-blur-sm",
+                isLight ? "bg-black/10 text-zinc-900" : "bg-white/15 text-white"
+              )}
+            >
               {card.network}
             </span>
-            <ArrowUpRight className="h-4 w-4 text-white/75 opacity-0 transition-opacity group-hover:opacity-100" />
+            <ArrowUpRight
+              className={cn(
+                "h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100",
+                isLight ? "text-zinc-800" : "text-white/75"
+              )}
+            />
           </div>
         </div>
 
-        <div className="mt-4">
-          <h3 className="text-base font-semibold leading-snug tracking-tight text-white line-clamp-1">
+        {card.imageUrl && (
+          <div className={cn("flex items-center justify-center", compact ? "my-3.5" : "my-4")}>
+            <CardArtwork
+              card={card}
+              size="lg"
+              className={cn(
+                "transition-transform duration-300 group-hover:scale-[1.03]",
+                compact ? "w-56 sm:w-60" : "w-64 sm:w-72"
+              )}
+            />
+          </div>
+        )}
+
+        <div className={card.imageUrl ? undefined : "mt-4"}>
+          <h3
+            className={cn(
+              "text-base font-semibold leading-snug tracking-tight line-clamp-1",
+              isLight ? "text-zinc-950" : "text-white"
+            )}
+          >
             {card.name}
           </h3>
-          <div className="mt-1 flex items-center justify-between text-xs text-white/85">
+          <div
+            className={cn(
+              "mt-1 flex items-center justify-between text-xs",
+              isLight ? "text-zinc-800" : "text-white/85"
+            )}
+          >
             <span className="truncate">{card.pointsCurrencyName}</span>
             <span className="font-mono font-semibold shrink-0">
               {card.annualFee === 0 ? "No AF" : `${formatCurrency(card.annualFee)}/yr`}

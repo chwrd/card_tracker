@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CardArtwork } from "@/components/cards/card-artwork";
 import {
   formatCurrency,
   getCurrencyLabel,
@@ -85,6 +86,7 @@ const CURRENCY_OPTIONS: { value: PointsCurrency; label: string }[] = [
   { value: "bilt_points", label: "Bilt Points" },
   { value: "wells_fargo_rewards", label: "Wells Fargo Rewards" },
   { value: "us_bank_points", label: "U.S. Bank Points" },
+  { value: "rove_miles", label: "Rove Miles" },
   { value: "airline_miles", label: "Airline Miles" },
   { value: "hotel_points", label: "Hotel Points" },
   { value: "cash_back", label: "Cash Back" },
@@ -275,12 +277,7 @@ export function QuickAddCardDialog({
                       className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className="flex h-10 w-14 shrink-0 items-center justify-center rounded-md text-lg text-white shadow-sm"
-                          style={{ backgroundColor: card.color }}
-                        >
-                          {card.iconEmoji}
-                        </div>
+                        <CardArtwork card={card} size="sm" />
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="truncate text-sm font-semibold">{card.name}</span>

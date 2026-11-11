@@ -92,7 +92,7 @@ export function Sidebar() {
           </div>
           <div className={cn("min-w-0", collapsed && "sr-only")}>
             <div className="text-base font-semibold tracking-tight text-foreground leading-tight">
-              CardTracker
+              howcard
             </div>
             <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
               <ShieldCheck className="h-3 w-3 text-emerald-500" />
@@ -195,7 +195,7 @@ export function Sidebar() {
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <CreditCard className="h-4 w-4" />
           </div>
-          <span className="font-semibold tracking-tight text-foreground">CardTracker</span>
+          <span className="font-semibold tracking-tight text-foreground">howcard</span>
         </Link>
 
         <div className="flex items-center gap-1.5">

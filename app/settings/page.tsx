@@ -8,7 +8,7 @@ import { usePwa } from "@/components/providers/pwa-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
 import {
   Dialog,
   DialogClose,
@@ -43,8 +43,8 @@ export default function SettingsPage() {
     transferPartners,
     activeBonuses,
     expiredBonuses,
-    pointValuations,
-    updatePointValuation,
+    visibleCardValuations,
+    updateCardValuation,
     resetPointValuations,
     // deleteCustomCard,
     exportDatabaseBackup,
@@ -67,16 +67,6 @@ export default function SettingsPage() {
 
   const [pendingImport, setPendingImport] = React.useState<DatabaseBackup | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = React.useState(false);
-
-  const targetCurrencies = React.useMemo(
-    () => new Set(cardsWithDetails.map((c) => c.pointsCurrency)),
-    [cardsWithDetails]
-  );
-
-  const visibleValuations = React.useMemo(
-    () => pointValuations.filter((v) => targetCurrencies.has(v.currency)),
-    [pointValuations, targetCurrencies]
-  );
 
   const visibleBenefitsCount = React.useMemo(
     () => cardsWithDetails.reduce((sum, c) => sum + c.benefits.length, 0),
@@ -101,7 +91,7 @@ export default function SettingsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `cardtracker-backup-${toISODateString(new Date())}.json`;
+      a.download = `howcard-backup-${toISODateString(new Date())}.json`;
       document.createElement("body")?.appendChild(a);
       a.click();
       a.remove();
@@ -121,7 +111,7 @@ export default function SettingsPage() {
       if (!parsed || typeof parsed !== "object" || !parsed.data || !Array.isArray(parsed.data.cards)) {
         setStatusMessage({
           type: "error",
-          text: "Invalid backup file format. Expected CardTracker JSON export.",
+          text: "Invalid backup file format. Expected howcard JSON export.",
         });
         return;
       }
@@ -241,12 +231,12 @@ export default function SettingsPage() {
             ) : canInstall ? (
               <Button onClick={promptInstall} className="w-full" size="sm">
                 <Smartphone className="h-4 w-4" />
-                Install CardTracker App
+                Install howcard App
               </Button>
             ) : (
               <p className="text-xs text-muted-foreground">
                 Tip: In Chrome/Edge/Safari, use your browser&apos;s &ldquo;Install App&rdquo; or
-                &ldquo;Add to Home Screen&rdquo; menu to install CardTracker offline.
+                &ldquo;Add to Home Screen&rdquo; menu to install howcard offline.
               </p>
             )}
           </CardContent>
@@ -341,9 +331,9 @@ export default function SettingsPage() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <div>
-            <CardTitle className="text-base">Point Currency Valuations</CardTitle>
+            <CardTitle className="text-base">Point Valuations</CardTitle>
             <CardDescription>
-              Used across the Category Spend Optimizer to compute effective return %.
+              TPG valuation defaults (with custom overrides) used in the Spend Optimizer to compute effective return %.
             </CardDescription>
           </div>
           <Button
@@ -351,7 +341,7 @@ export default function SettingsPage() {
             variant="outline"
             onClick={async () => {
               await resetPointValuations();
-              setStatusMessage({ type: "success", text: "Point valuations reset to defaults." });
+              setStatusMessage({ type: "success", text: "Point valuations reset to TPG defaults." });
             }}
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -359,28 +349,37 @@ export default function SettingsPage() {
           </Button>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleValuations.length === 0 ? (
+          {visibleCardValuations.length === 0 ? (
             <p className="col-span-full text-xs text-muted-foreground">
               Point valuations are currently cleared locally. Click Reset Defaults to restore.
             </p>
           ) : (
-            visibleValuations.map((v) => (
+            visibleCardValuations.map((v) => (
               <div
-                key={v.currency}
+                key={v.key}
                 className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
               >
-                <span className="truncate text-sm font-medium">{v.currencyName}</span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 truncate text-sm font-medium">
+                    <span className="truncate">{v.label}</span>
+                    {v.isCustomized && (
+                      <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                        Custom
+                      </span>
+                    )}
+                  </div>
+                  {v.tpgValuationCpp != null && (
+                    <div className="text-[11px] text-muted-foreground">
+                      TPG Nov 2026: {v.tpgValuationCpp}¢/pt
+                    </div>
+                  )}
+                </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <Input
-                    type="number"
-                    step="0.05"
-                    min="0.1"
-                    max="10"
-                    className="h-8 w-20 text-right font-mono text-xs"
+                  <ValuationNumberInput
                     value={v.centsPerPoint}
-                    onChange={(e) =>
-                      updatePointValuation(v.currency, v.currencyName, Number(e.target.value))
-                    }
+                    ariaLabel={`${v.label} valuation in cents per point`}
+                    className="h-8 w-20 text-right font-mono text-xs"
+                    onValueChange={(nextValue) => void updateCardValuation(v, nextValue)}
                   />
                   <span className="text-xs text-muted-foreground">¢</span>
                 </div>

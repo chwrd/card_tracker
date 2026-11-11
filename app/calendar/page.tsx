@@ -20,11 +20,13 @@ import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
+import { CardArtwork } from "@/components/cards/card-artwork";
 import {
   cn,
   daysUntil,
   formatCurrency,
   formatDate,
+  getBenefitAnnualLabel,
   getResetPeriodLabel,
   parseLocalDate,
   toISODateString,
@@ -49,6 +51,7 @@ interface CalendarEvent {
   cardName: string;
   cardEmoji: string;
   cardColor: string;
+  cardImageUrl?: string;
   title: string;
   value: number;
   usedValue?: number;
@@ -103,6 +106,14 @@ export default function CalendarPage() {
     for (const { userCard, card } of activeWalletCards) {
       if (cardFilter !== "all" && card.id !== cardFilter) continue;
 
+      const cardMeta = {
+        cardId: card.id,
+        cardName: card.name,
+        cardEmoji: card.iconEmoji,
+        cardColor: card.color,
+        cardImageUrl: card.imageUrl,
+      };
+
       // Renewal event in selectedYear (using renewalDate's month/day if same year or recurring anniversary)
       const renewalParsed = parseLocalDate(userCard.renewalDate);
       const rMonth = renewalParsed.getMonth();
@@ -118,10 +129,7 @@ export default function CalendarPage() {
         day: rDay,
         month: rMonth,
         year: selectedYear,
-        cardId: card.id,
-        cardName: card.name,
-        cardEmoji: card.iconEmoji,
-        cardColor: card.color,
+        ...cardMeta,
         title:
           card.annualFee > 0
             ? `Annual Fee Renewal (${formatCurrency(card.annualFee)})`
@@ -153,10 +161,7 @@ export default function CalendarPage() {
               day: d,
               month: m,
               year: selectedYear,
-              cardId: card.id,
-              cardName: card.name,
-              cardEmoji: card.iconEmoji,
-              cardColor: card.color,
+              ...cardMeta,
               title: b.name,
               value: Math.round(b.annualValue / 12),
               usedValue: isCurrentPeriod ? b.usedValue : undefined,
@@ -177,10 +182,7 @@ export default function CalendarPage() {
               day: lastDay,
               month: m,
               year: selectedYear,
-              cardId: card.id,
-              cardName: card.name,
-              cardEmoji: card.iconEmoji,
-              cardColor: card.color,
+              ...cardMeta,
               title: b.name,
               value: Math.round(b.annualValue / 4),
               usedValue: isCurrentPeriod ? b.usedValue : undefined,
@@ -201,10 +203,7 @@ export default function CalendarPage() {
               day: lastDay,
               month: m,
               year: selectedYear,
-              cardId: card.id,
-              cardName: card.name,
-              cardEmoji: card.iconEmoji,
-              cardColor: card.color,
+              ...cardMeta,
               title: b.name,
               value: Math.round(b.annualValue / 2),
               usedValue: isCurrentPeriod ? b.usedValue : undefined,
@@ -220,10 +219,7 @@ export default function CalendarPage() {
             day: 31,
             month: 11,
             year: selectedYear,
-            cardId: card.id,
-            cardName: card.name,
-            cardEmoji: card.iconEmoji,
-            cardColor: card.color,
+            ...cardMeta,
             title: b.name,
             value: b.annualValue,
             usedValue: selectedYear === actualYear ? b.usedValue : undefined,
@@ -243,10 +239,7 @@ export default function CalendarPage() {
             day: d,
             month: actualMonth,
             year: selectedYear,
-            cardId: card.id,
-            cardName: card.name,
-            cardEmoji: card.iconEmoji,
-            cardColor: card.color,
+            ...cardMeta,
             title: b.name,
             value: b.annualValue,
             usedValue: selectedYear === actualYear ? b.usedValue : undefined,
@@ -496,13 +489,23 @@ export default function CalendarPage() {
                           <span
                             key={ev.id}
                             className={cn(
-                              "truncate rounded px-1 py-0.5 text-[10px] font-medium",
+                              "flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-medium min-w-0",
                               ev.kind === "renewal"
                                 ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
                                 : "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
                             )}
                           >
-                            {ev.cardEmoji} {ev.title}
+                            <CardArtwork
+                              card={{
+                                id: ev.cardId,
+                                name: ev.cardName,
+                                color: ev.cardColor,
+                                iconEmoji: ev.cardEmoji,
+                                imageUrl: ev.cardImageUrl,
+                              }}
+                              size="2xs"
+                            />
+                            <span className="truncate">{ev.title}</span>
                           </span>
                         ))}
                         {dayEvents.length > 2 && (
@@ -543,8 +546,17 @@ export default function CalendarPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span>{ev.cardEmoji}</span>
+                        <div className="flex items-center gap-2">
+                          <CardArtwork
+                            card={{
+                              id: ev.cardId,
+                              name: ev.cardName,
+                              color: ev.cardColor,
+                              iconEmoji: ev.cardEmoji,
+                              imageUrl: ev.cardImageUrl,
+                            }}
+                            size="xs"
+                          />
                           <Link
                             href={`/cards/${ev.cardId}`}
                             className="truncate text-sm font-semibold hover:underline"
@@ -554,6 +566,10 @@ export default function CalendarPage() {
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {ev.cardName} • {formatDate(ev.dateStr)}
+                          {ev.kind === "benefit" &&
+                            ev.benefit &&
+                            ev.benefit.annualValue > 0 &&
+                            ` • ${getBenefitAnnualLabel(ev.benefit)}`}
                         </p>
                       </div>
                       <Badge variant={ev.kind === "renewal" ? "warning" : "success"}>
@@ -739,7 +755,7 @@ export default function CalendarPage() {
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span>{card.iconEmoji}</span>
+                      <CardArtwork card={card} size="sm" />
                       <Link
                         href={`/cards/${card.id}`}
                         className="text-sm font-semibold hover:underline"
@@ -765,6 +781,9 @@ export default function CalendarPage() {
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {card.name} • Resets {formatDate(benefit.resetDate)}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {benefit.description || getBenefitAnnualLabel(benefit)}
                     </div>
                     <div className="flex items-center gap-3 max-w-md">
                       <Progress value={benefit.usedValue} max={benefit.annualValue} />

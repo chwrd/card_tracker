@@ -2,16 +2,37 @@ import type {
   CreditCard,
   EarnRate,
   Benefit,
-  TransferPartner,
   CardTransfer,
   TransferBonus,
-  PointValuation,
   BenefitResetPeriod,
   UserCard,
 } from './types';
 import { getNextResetDate, toISODateString } from './utils';
+import {
+  ECOSYSTEM_IDS,
+  PARTNER_IDS,
+  TPG_TRANSFER_GUIDE_URL,
+  TPG_VALUATIONS_URL,
+  getDefaultEcosystemTransfers,
+  getDefaultPointValuations,
+  getDefaultTransferEcosystems,
+  getDefaultTransferPartners,
+  getOtherTpgValuations,
+} from './transfer-catalog';
 
-export const SEED_VERSION = 5;
+export {
+  ECOSYSTEM_IDS,
+  PARTNER_IDS,
+  TPG_TRANSFER_GUIDE_URL,
+  TPG_VALUATIONS_URL,
+  getDefaultEcosystemTransfers,
+  getDefaultPointValuations,
+  getDefaultTransferEcosystems,
+  getDefaultTransferPartners,
+  getOtherTpgValuations,
+};
+
+export const SEED_VERSION = 14;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -98,47 +119,33 @@ export const TARGET_CARD_IDS = [
 
 export const TARGET_CARD_ID_SET = new Set<string>(TARGET_CARD_IDS);
 
-// ─── Partner IDs ─────────────────────────────────────────────────────────────
-const PARTNER_IDS = {
-  UNITED: 'partner-united-mileageplus',
-  SOUTHWEST: 'partner-southwest-rapid-rewards',
-  BRITISH_AIRWAYS: 'partner-british-airways-avios',
-  AIR_FRANCE_KLM: 'partner-air-france-klm-flying-blue',
-  SINGAPORE: 'partner-singapore-krisflyer',
-  VIRGIN_ATLANTIC: 'partner-virgin-atlantic-flying-club',
-  IBERIA: 'partner-iberia-plus',
-  AER_LINGUS: 'partner-aer-lingus-aerclub',
-  JETBLUE: 'partner-jetblue-trueblue',
-  EMIRATES: 'partner-emirates-skywards',
-  AIR_CANADA: 'partner-air-canada-aeroplan',
-  DELTA: 'partner-delta-skymiles',
-  ANA: 'partner-ana-mileage-club',
-  CATHAY: 'partner-cathay-pacific-asia-miles',
-  ETIHAD: 'partner-etihad-guest',
-  AVIANCA: 'partner-avianca-lifemiles',
-  QANTAS: 'partner-qantas-frequent-flyer',
-  HAWAIIAN: 'partner-hawaiian-airlines-hawaiianmiles',
-  EL_AL: 'partner-el-al-matmid-club',
-  TURKISH: 'partner-turkish-airlines-miles-smiles',
-  THAI: 'partner-thai-airways-royal-orchid-plus',
-  EVA_AIR: 'partner-eva-air-infinity-mileagelands',
-  QATAR: 'partner-qatar-airways-privilege-club',
-  FINNAIR: 'partner-finnair-plus',
-  TAP: 'partner-tap-miles-go',
-  ALASKA: 'partner-alaska-airlines-mileage-plan',
-  AMERICAN: 'partner-american-airlines-aadvantage',
-  HYATT: 'partner-world-of-hyatt',
-  MARRIOTT: 'partner-marriott-bonvoy',
-  IHG: 'partner-ihg-one-rewards',
-  HILTON: 'partner-hilton-honors',
-  WYNDHAM: 'partner-wyndham-rewards',
-  CHOICE: 'partner-choice-privileges',
-  ACCOR: 'partner-accor-live-limitless',
-} as const;
+const CARD_ECOSYSTEM_BINDINGS: Record<string, { ecosystemId: string; transferRatioScale?: number }> = {
+  [CARD_IDS.CSP]: { ecosystemId: ECOSYSTEM_IDS.CHASE_UR },
+  [CARD_IDS.CSR]: { ecosystemId: ECOSYSTEM_IDS.CHASE_UR },
+  [CARD_IDS.CIP]: { ecosystemId: ECOSYSTEM_IDS.CHASE_UR },
+  [CARD_IDS.AMEX_GOLD]: { ecosystemId: ECOSYSTEM_IDS.AMEX_MR },
+  [CARD_IDS.AMEX_PLAT]: { ecosystemId: ECOSYSTEM_IDS.AMEX_MR },
+  [CARD_IDS.AMEX_GREEN]: { ecosystemId: ECOSYSTEM_IDS.AMEX_MR },
+  [CARD_IDS.AMEX_BBP]: { ecosystemId: ECOSYSTEM_IDS.AMEX_MR },
+  [CARD_IDS.AMEX_BG]: { ecosystemId: ECOSYSTEM_IDS.AMEX_MR },
+  [CARD_IDS.AMEX_BP]: { ecosystemId: ECOSYSTEM_IDS.AMEX_MR },
+  [CARD_IDS.CITI_PREMIER]: { ecosystemId: ECOSYSTEM_IDS.CITI_TY },
+  [CARD_IDS.CITI_DC]: { ecosystemId: ECOSYSTEM_IDS.CITI_TY, transferRatioScale: 0.7 },
+  [CARD_IDS.CITI_CC]: { ecosystemId: ECOSYSTEM_IDS.CITI_TY, transferRatioScale: 0.7 },
+  [CARD_IDS.CAP1_VX]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
+  [CARD_IDS.CAP1_VX_BIZ]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
+  [CARD_IDS.CAP1_V]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
+  [CARD_IDS.CAP1_V_ONE]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
+  [CARD_IDS.CAP1_SAVOR]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
+  [CARD_IDS.BILT]: { ecosystemId: ECOSYSTEM_IDS.BILT },
+  [CARD_IDS.WF_AUTOGRAPH_JOURNEY]: { ecosystemId: ECOSYSTEM_IDS.WELLS_FARGO },
+  [CARD_IDS.WF_AUTOGRAPH]: { ecosystemId: ECOSYSTEM_IDS.WELLS_FARGO },
+  [CARD_IDS.USB_ALTITUDE_RESERVE]: { ecosystemId: ECOSYSTEM_IDS.US_BANK },
+};
 
 // ─── Cards (56 Popular Cards) ────────────────────────────────────────────────
 export function getDefaultCards(): CreditCard[] {
-  return [
+  const cards: CreditCard[] = [
     // Chase Ultimate Rewards & Co-Branded
     {
       id: CARD_IDS.CSP,
@@ -149,8 +156,9 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'Ultimate Rewards',
       annualFee: 95,
       isCustom: false,
-      color: '#003087',
+      color: '#0A4776',
       iconEmoji: '💎',
+      imageUrl: '/cards/sapphire-preferred.png',
       externalSlug: 'chase-sapphire-preferred-credit-card',
     },
     {
@@ -246,8 +254,9 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'United MileagePlus',
       annualFee: 150,
       isCustom: false,
-      color: '#002244',
+      color: '#0E325D',
       iconEmoji: '🛫',
+      imageUrl: '/cards/united-explorer.png',
       externalSlug: 'united-explorer-card',
     },
     {
@@ -465,8 +474,9 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'Delta SkyMiles',
       annualFee: 350,
       isCustom: false,
-      color: '#3B4D6B',
+      color: '#A1A8AD',
       iconEmoji: '🛫',
+      imageUrl: '/cards/delta-platinum.png',
       externalSlug: 'delta-skymiles-platinum-card',
     },
     {
@@ -490,8 +500,9 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'Hilton Honors',
       annualFee: 150,
       isCustom: false,
-      color: '#104C91',
+      color: '#19375B',
       iconEmoji: '🌟',
+      imageUrl: '/cards/hilton-surpass.png',
       externalSlug: 'hilton-honors-surpass-card',
     },
     {
@@ -603,8 +614,9 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'Capital One Miles',
       annualFee: 395,
       isCustom: false,
-      color: '#D03027',
+      color: '#0F314D',
       iconEmoji: '✈️',
+      imageUrl: '/cards/venture-x.png',
       externalSlug: 'capital-one-venture-x',
     },
     {
@@ -832,6 +844,11 @@ export function getDefaultCards(): CreditCard[] {
       iconEmoji: '🛫',
     },
   ];
+
+  return cards.map((card) => {
+    const binding = CARD_ECOSYSTEM_BINDINGS[card.id];
+    return binding ? { ...card, ...binding } : card;
+  });
 }
 
 // ─── Earn Rates ──────────────────────────────────────────────────────────────
@@ -1153,8 +1170,8 @@ export function getDefaultBenefits(): Benefit[] {
   return [
     // Chase Sapphire Preferred
     makeBenefit('benefit-csp-hotel-credit', CARD_IDS.CSP, '$100 Chase Travel Hotel Credit', '$100 annual statement credit on hotel stays booked through Chase Travel', 'credit', 100, 'cardmember_year'),
-    makeBenefit('benefit-csp-doordash-credit', CARD_IDS.CSP, '$120 DoorDash Grocery/Retail Credit', 'Up to $10/month promo credit on eligible non-restaurant DoorDash orders', 'credit', 120, 'monthly'),
-    makeBenefit('benefit-csp-global-entry', CARD_IDS.CSP, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years', 'credit', 30, 'cardmember_year'),
+    makeBenefit('benefit-csp-doordash-credit', CARD_IDS.CSP, '$10 Monthly DoorDash Grocery/Retail Credit', '$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-csp-global-entry', CARD_IDS.CSP, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
     makeBenefit('benefit-csp-apple-tv', CARD_IDS.CSP, 'Complimentary Apple TV (1 Year)', 'Complimentary 1-year Apple TV subscription (activate by Dec 31, 2026)', 'perk', 180, 'annual'),
     makeBenefit('benefit-csp-dashpass', CARD_IDS.CSP, 'DoorDash DashPass', 'Complimentary DoorDash DashPass membership', 'perk', 120, 'annual'),
     makeBenefit('benefit-csp-trip-cancel', CARD_IDS.CSP, 'Trip Cancellation & Emergency Evacuation', 'Up to $10,000/person trip cancellation & $100,000 emergency evacuation coverage', 'insurance', 0, 'annual'),
@@ -1163,18 +1180,18 @@ export function getDefaultBenefits(): Benefit[] {
     // Chase Sapphire Reserve
     makeBenefit('benefit-csr-travel-credit', CARD_IDS.CSR, '$300 Annual Travel Credit', '$300 annual statement credit for travel purchases', 'credit', 300, 'cardmember_year'),
     makeBenefit('benefit-csr-priority-pass', CARD_IDS.CSR, 'Priority Pass Lounge Access', 'Unlimited Priority Pass Select & Chase Sapphire Lounge visits', 'access', 429, 'annual'),
-    makeBenefit('benefit-csr-global-entry', CARD_IDS.CSR, 'Global Entry/TSA PreCheck Credit', 'Up to $120 credit for Global Entry, TSA PreCheck, or NEXUS every 4 years', 'credit', 30, 'cardmember_year'),
-    makeBenefit('benefit-csr-dashpass', CARD_IDS.CSR, 'DoorDash DashPass & $5 Monthly Credit', 'Complimentary DashPass and monthly restaurant/retail credits', 'perk', 96, 'monthly'),
+    makeBenefit('benefit-csr-global-entry', CARD_IDS.CSR, 'Global Entry/TSA PreCheck Credit', 'Up to $120 credit for Global Entry, TSA PreCheck, or NEXUS every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
+    makeBenefit('benefit-csr-dashpass', CARD_IDS.CSR, 'DoorDash DashPass & $5 Monthly Credit', '$96 total annual, Complimentary DashPass and monthly restaurant/retail credits', 'perk', 96, 'monthly'),
     makeBenefit('benefit-csr-rental-car', CARD_IDS.CSR, 'Primary Rental Car Insurance', 'Primary coverage for theft and collision damage', 'insurance', 0, 'annual'),
 
     // Chase Co-Branded & Ink
     makeBenefit('benefit-cip-cell', CARD_IDS.CIP, 'Cell Phone Protection', 'Up to $1,000 per claim against damage or theft when paying phone bill', 'insurance', 0, 'annual'),
-    makeBenefit('benefit-uexp-hotels', CARD_IDS.UNITED_EXPLORER, '$100 United Hotels Credit', 'Up to $50 back on 1st and 2nd prepaid United Hotels stays each anniversary year', 'credit', 100, 'cardmember_year'),
-    makeBenefit('benefit-uexp-instacart', CARD_IDS.UNITED_EXPLORER, '$120 Instacart+ Credit', 'Up to $10/month statement credit plus 3-month complimentary Instacart+ trial', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-uexp-hotels', CARD_IDS.UNITED_EXPLORER, '$100 United Hotels Credit', '$100 total annual, Up to $50 back on 1st and 2nd prepaid United Hotels stays each anniversary year', 'credit', 100, 'cardmember_year'),
+    makeBenefit('benefit-uexp-instacart', CARD_IDS.UNITED_EXPLORER, '$10 Monthly Instacart+ Credit', '$120 total annual, Up to $10/month statement credit plus 3-month complimentary Instacart+ trial', 'credit', 120, 'monthly'),
     makeBenefit('benefit-uexp-jsx', CARD_IDS.UNITED_EXPLORER, '$100 JSX Flight Credit', 'Up to $100 annual statement credit on bookings directly with JSX', 'credit', 100, 'cardmember_year'),
-    makeBenefit('benefit-uexp-rideshare', CARD_IDS.UNITED_EXPLORER, '$60 Rideshare Credit', 'Up to $5/month in statement credits on rideshare purchases (enrollment required)', 'credit', 60, 'monthly'),
+    makeBenefit('benefit-uexp-rideshare', CARD_IDS.UNITED_EXPLORER, '$5 Monthly Rideshare Credit', '$60 total annual, Up to $5/month in statement credits on rideshare purchases (enrollment required)', 'credit', 60, 'monthly'),
     makeBenefit('benefit-uexp-avis', CARD_IDS.UNITED_EXPLORER, '$50 Avis/Budget Rental Credit', 'Up to $50 annual statement credit on car rentals via cars.united.com', 'credit', 50, 'cardmember_year'),
-    makeBenefit('benefit-uexp-ge', CARD_IDS.UNITED_EXPLORER, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years', 'credit', 30, 'cardmember_year'),
+    makeBenefit('benefit-uexp-ge', CARD_IDS.UNITED_EXPLORER, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
     makeBenefit('benefit-uexp-club', CARD_IDS.UNITED_EXPLORER, '2 United Club One-Time Passes', 'Two annual one-time passes to United Club airport lounges', 'access', 118, 'cardmember_year'),
     makeBenefit('benefit-uexp-bag', CARD_IDS.UNITED_EXPLORER, 'Free First Checked Bag', 'First checked bag free for cardholder and 1 companion on United', 'perk', 80, 'annual'),
     makeBenefit('benefit-uexp-boarding', CARD_IDS.UNITED_EXPLORER, 'Group 2 Priority Boarding', 'Priority Group 2 boarding for cardholder and companions on same reservation', 'perk', 0, 'annual'),
@@ -1184,26 +1201,26 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-uquest-award', CARD_IDS.UNITED_QUEST, '10,000-Mile Award Flight Credits', 'Up to two 5,000-mile award flight credits back per year', 'perk', 130, 'cardmember_year'),
     makeBenefit('benefit-uclub-membership', CARD_IDS.UNITED_CLUB, 'United Club Membership', 'Full United Club airport lounge membership (worth $650+)', 'access', 650, 'cardmember_year'),
     makeBenefit('benefit-hyatt-fna', CARD_IDS.HYATT, 'Category 1-4 Free Night Award', 'One annual free night award at any Category 1-4 World of Hyatt property', 'perk', 200, 'cardmember_year'),
-    makeBenefit('benefit-hyattbiz-credit', CARD_IDS.HYATT_BIZ, '$100 Hyatt Credit', '$50 statement credit twice per anniversary year on Hyatt stays', 'credit', 100, 'semi_annual'),
+    makeBenefit('benefit-hyattbiz-credit', CARD_IDS.HYATT_BIZ, '$50 Semi-Annual Hyatt Credit', '$100 total annual, $50 statement credit twice per anniversary year on Hyatt stays', 'credit', 100, 'semi_annual'),
     makeBenefit('benefit-ihg-fna', CARD_IDS.IHG_PREMIER, 'Annual Free Night Award (40K pts)', 'One free night award up to 40,000 points each anniversary year', 'perk', 200, 'cardmember_year'),
-    makeBenefit('benefit-ihg-united', CARD_IDS.IHG_PREMIER, '$50 United TravelBank Cash', '$25 semiannually deposited into United TravelBank', 'credit', 50, 'semi_annual'),
+    makeBenefit('benefit-ihg-united', CARD_IDS.IHG_PREMIER, '$25 Semi-Annual United TravelBank Cash', '$50 total annual, $25 semiannually deposited into United TravelBank', 'credit', 50, 'semi_annual'),
     makeBenefit('benefit-sw-credit', CARD_IDS.SW_PRIORITY, '$75 Southwest Travel Credit', '$75 annual credit toward Southwest Airlines purchases', 'credit', 75, 'cardmember_year'),
     makeBenefit('benefit-sw-anniv', CARD_IDS.SW_PRIORITY, '7,500 Anniversary Points', '7,500 Rapid Rewards bonus points each cardmember anniversary', 'perk', 100, 'cardmember_year'),
     makeBenefit('benefit-mbound-fna', CARD_IDS.MARRIOTT_BOUNDLESS, '35K Free Night Award', 'Annual Free Night Award worth up to 35,000 Marriott Bonvoy points', 'perk', 200, 'cardmember_year'),
 
     // Amex Gold
-    makeBenefit('benefit-amex-gold-dining-credit', CARD_IDS.AMEX_GOLD, '$120 Dining Credit', '$10/month credit at Grubhub, The Cheesecake Factory, Goldbelly, Wine.com, and Five Guys', 'credit', 120, 'monthly'),
-    makeBenefit('benefit-amex-gold-uber', CARD_IDS.AMEX_GOLD, '$120 Uber Cash', '$10/month in Uber Cash for Uber Eats orders or Uber rides in the US', 'credit', 120, 'monthly'),
-    makeBenefit('benefit-amex-gold-resy', CARD_IDS.AMEX_GOLD, '$100 Resy Credit', '$50 semiannual credit at US Resy restaurants', 'credit', 100, 'semi_annual'),
-    makeBenefit('benefit-amex-gold-dunkin', CARD_IDS.AMEX_GOLD, '$84 Dunkin\' Credit', '$7/month statement credit at Dunkin\' locations in the US', 'credit', 84, 'monthly'),
+    makeBenefit('benefit-amex-gold-dining-credit', CARD_IDS.AMEX_GOLD, '$10 Monthly Dining Credit', '$120 total annual, $10/month credit at Grubhub, The Cheesecake Factory, Goldbelly, Wine.com, and Five Guys', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-amex-gold-uber', CARD_IDS.AMEX_GOLD, '$10 Monthly Uber Cash', '$120 total annual, $10/month in Uber Cash for Uber Eats orders or Uber rides in the US', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-amex-gold-resy', CARD_IDS.AMEX_GOLD, '$50 Semi-Annual Resy Credit', '$100 total annual, $50 semiannual credit at US Resy restaurants', 'credit', 100, 'semi_annual'),
+    makeBenefit('benefit-amex-gold-dunkin', CARD_IDS.AMEX_GOLD, '$7 Monthly Dunkin\' Credit', '$84 total annual, $7/month statement credit at Dunkin\' locations in the US', 'credit', 84, 'monthly'),
 
     // Amex Platinum
     makeBenefit('benefit-amex-plat-airline-fee', CARD_IDS.AMEX_PLAT, '$200 Airline Fee Credit', '$200 annual credit for incidental fees on one selected qualifying airline', 'credit', 200, 'calendar_year'),
     makeBenefit('benefit-amex-plat-hotel-credit', CARD_IDS.AMEX_PLAT, '$200 Hotel Credit', '$200 annual credit for prepaid Fine Hotels + Resorts or The Hotel Collection bookings', 'credit', 200, 'calendar_year'),
-    makeBenefit('benefit-amex-plat-uber', CARD_IDS.AMEX_PLAT, '$200 Uber Cash', '$15/month in Uber Cash ($35 in December) for Uber rides or Uber Eats', 'credit', 200, 'monthly'),
-    makeBenefit('benefit-amex-plat-walmart', CARD_IDS.AMEX_PLAT, '$155 Walmart+ Credit', 'Monthly statement credit covering a Walmart+ membership', 'credit', 155, 'monthly'),
-    makeBenefit('benefit-amex-plat-digital', CARD_IDS.AMEX_PLAT, '$240 Digital Entertainment Credit', '$20/month credit for Disney+, Hulu, ESPN+, NYT, WSJ, Peacock', 'credit', 240, 'monthly'),
-    makeBenefit('benefit-amex-plat-saks', CARD_IDS.AMEX_PLAT, '$100 Saks Credit', '$50 semiannual credit for purchases at Saks Fifth Avenue (Jan-Jun / Jul-Dec)', 'credit', 100, 'semi_annual'),
+    makeBenefit('benefit-amex-plat-uber', CARD_IDS.AMEX_PLAT, '$15 Monthly Uber Cash', '$200 total annual, $15/month in Uber Cash ($35 in December) for Uber rides or Uber Eats', 'credit', 200, 'monthly'),
+    makeBenefit('benefit-amex-plat-walmart', CARD_IDS.AMEX_PLAT, '$12.95 Monthly Walmart+ Credit', '$155 total annual, Monthly statement credit covering a Walmart+ membership', 'credit', 155, 'monthly'),
+    makeBenefit('benefit-amex-plat-digital', CARD_IDS.AMEX_PLAT, '$20 Monthly Digital Entertainment Credit', '$240 total annual, $20/month credit for Disney+, Hulu, ESPN+, NYT, WSJ, Peacock', 'credit', 240, 'monthly'),
+    makeBenefit('benefit-amex-plat-saks', CARD_IDS.AMEX_PLAT, '$50 Semi-Annual Saks Credit', '$100 total annual, $50 semiannual credit for purchases at Saks Fifth Avenue (Jan-Jun / Jul-Dec)', 'credit', 100, 'semi_annual'),
     makeBenefit('benefit-amex-plat-clear', CARD_IDS.AMEX_PLAT, '$199 CLEAR Plus Credit', 'Up to $199 annual credit for CLEAR Plus membership', 'credit', 199, 'calendar_year'),
     makeBenefit('benefit-amex-plat-centurion', CARD_IDS.AMEX_PLAT, 'Centurion & Priority Pass Lounges', 'Access to Amex Centurion Lounges, Delta Sky Club, and Priority Pass', 'access', 500, 'annual'),
 
@@ -1211,44 +1228,44 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-amex-green-clear', CARD_IDS.AMEX_GREEN, '$199 CLEAR Plus Credit', 'Up to $199 annual credit toward a CLEAR Plus membership', 'credit', 199, 'calendar_year'),
 
     // Amex Business Gold & Platinum
-    makeBenefit('benefit-amex-bg-credit', CARD_IDS.AMEX_BG, '$240 Flexible Business Credit', '$20/month credit at FedEx, Grubhub, and Office Supply Stores', 'credit', 240, 'monthly'),
-    makeBenefit('benefit-amex-bg-walmart', CARD_IDS.AMEX_BG, '$155 Walmart+ Credit', 'Monthly credit for Walmart+ membership', 'credit', 155, 'monthly'),
-    makeBenefit('benefit-amex-bp-dell', CARD_IDS.AMEX_BP, '$400 Dell Credit', '$200 semiannual statement credit for US Dell purchases', 'credit', 400, 'semi_annual'),
+    makeBenefit('benefit-amex-bg-credit', CARD_IDS.AMEX_BG, '$20 Monthly Flexible Business Credit', '$240 total annual, $20/month credit at FedEx, Grubhub, and Office Supply Stores', 'credit', 240, 'monthly'),
+    makeBenefit('benefit-amex-bg-walmart', CARD_IDS.AMEX_BG, '$12.95 Monthly Walmart+ Credit', '$155 total annual, Monthly credit for Walmart+ membership', 'credit', 155, 'monthly'),
+    makeBenefit('benefit-amex-bp-dell', CARD_IDS.AMEX_BP, '$200 Semi-Annual Dell Credit', '$400 total annual, $200 semiannual statement credit for US Dell purchases', 'credit', 400, 'semi_annual'),
     makeBenefit('benefit-amex-bp-airline', CARD_IDS.AMEX_BP, '$200 Airline Fee Credit', '$200 annual credit for airline incidental fees', 'credit', 200, 'calendar_year'),
-    makeBenefit('benefit-amex-bp-wireless', CARD_IDS.AMEX_BP, '$120 Wireless Credit', '$10/month statement credit for US wireless phone service', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-amex-bp-wireless', CARD_IDS.AMEX_BP, '$10 Monthly Wireless Credit', '$120 total annual, $10/month statement credit for US wireless phone service', 'credit', 120, 'monthly'),
     makeBenefit('benefit-amex-bp-clear', CARD_IDS.AMEX_BP, '$199 CLEAR Plus Credit', 'Up to $199 annual credit for CLEAR Plus', 'credit', 199, 'calendar_year'),
 
     // Amex Blue Cash & Co-Branded
-    makeBenefit('benefit-bcp-disney', CARD_IDS.AMEX_BCP, '$84 Disney Bundle Credit', '$7/month statement credit on eligible Disney Bundle subscriptions', 'credit', 84, 'monthly'),
+    makeBenefit('benefit-bcp-disney', CARD_IDS.AMEX_BCP, '$7 Monthly Disney Bundle Credit', '$84 total annual, $7/month statement credit on eligible Disney Bundle subscriptions', 'credit', 84, 'monthly'),
     makeBenefit('benefit-dgold-flight', CARD_IDS.DELTA_GOLD, '$200 Delta Flight Credit', 'Earned after spending $10,000 in a calendar year', 'credit', 200, 'calendar_year'),
     makeBenefit('benefit-dgold-stays', CARD_IDS.DELTA_GOLD, '$100 Delta Stays Credit', '$100 annual credit for prepaid hotel stays booked through Delta Stays', 'credit', 100, 'calendar_year'),
     makeBenefit('benefit-dplat-stays', CARD_IDS.DELTA_PLAT, '$150 Delta Stays Credit', '$150 annual credit for prepaid hotel/vacation rental stays via Delta Stays', 'credit', 150, 'calendar_year'),
-    makeBenefit('benefit-dplat-rideshare', CARD_IDS.DELTA_PLAT, '$120 Rideshare Credit', 'Up to $10/month in US rideshare statement credits (enrollment required)', 'credit', 120, 'monthly'),
-    makeBenefit('benefit-dplat-resy', CARD_IDS.DELTA_PLAT, '$120 Resy Credit', 'Up to $10/month in US Resy restaurant statement credits (enrollment required)', 'credit', 120, 'monthly'),
-    makeBenefit('benefit-dplat-ge', CARD_IDS.DELTA_PLAT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years', 'credit', 30, 'cardmember_year'),
+    makeBenefit('benefit-dplat-rideshare', CARD_IDS.DELTA_PLAT, '$10 Monthly Rideshare Credit', '$120 total annual, Up to $10/month in US rideshare statement credits (enrollment required)', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-dplat-resy', CARD_IDS.DELTA_PLAT, '$10 Monthly Resy Credit', '$120 total annual, Up to $10/month in US Resy restaurant statement credits (enrollment required)', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-dplat-ge', CARD_IDS.DELTA_PLAT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
     makeBenefit('benefit-dplat-companion', CARD_IDS.DELTA_PLAT, 'Annual Main Cabin Companion Certificate', 'Round-trip Main Cabin domestic/Caribbean/Mexico/Central America companion ticket each renewal', 'perk', 300, 'cardmember_year'),
     makeBenefit('benefit-dplat-takeoff15', CARD_IDS.DELTA_PLAT, 'TakeOff 15 Award Discount', '15% discount on Delta SkyMiles award flights booked on delta.com or Fly Delta app', 'perk', 0, 'annual'),
     makeBenefit('benefit-dplat-bag', CARD_IDS.DELTA_PLAT, 'First Checked Bag Free & Zone 1 Boarding', 'Free first checked bag for up to 8 companions plus Zone 1 priority boarding', 'perk', 70, 'annual'),
     makeBenefit('benefit-dplat-mqd', CARD_IDS.DELTA_PLAT, '$2,500 MQD Headstart & MQD Boost', 'Automatic $2,500 MQDs each Medallion qualification year plus $1 MQD per $20 spent', 'perk', 0, 'calendar_year'),
     makeBenefit('benefit-dres-stays', CARD_IDS.DELTA_RESERVE, '$200 Delta Stays Credit', '$200 annual credit for prepaid Delta Stays bookings', 'credit', 200, 'calendar_year'),
-    makeBenefit('benefit-dres-resy', CARD_IDS.DELTA_RESERVE, '$240 Resy Credit', 'Up to $20/month in US Resy restaurant credits', 'credit', 240, 'monthly'),
-    makeBenefit('benefit-dres-rideshare', CARD_IDS.DELTA_RESERVE, '$120 Rideshare Credit', 'Up to $10/month in US rideshare credits', 'credit', 120, 'monthly'),
-    makeBenefit('benefit-hsurp-credit', CARD_IDS.HILTON_SURPASS, '$200 Hilton Credit', 'Up to $50/quarter in statement credits for eligible Hilton portfolio purchases', 'credit', 200, 'quarterly'),
+    makeBenefit('benefit-dres-resy', CARD_IDS.DELTA_RESERVE, '$20 Monthly Resy Credit', '$240 total annual, Up to $20/month in US Resy restaurant credits', 'credit', 240, 'monthly'),
+    makeBenefit('benefit-dres-rideshare', CARD_IDS.DELTA_RESERVE, '$10 Monthly Rideshare Credit', '$120 total annual, Up to $10/month in US rideshare credits', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-hsurp-credit', CARD_IDS.HILTON_SURPASS, '$50 Quarterly Hilton Credit', '$200 total annual, Up to $50/quarter in statement credits for eligible Hilton portfolio purchases', 'credit', 200, 'quarterly'),
     makeBenefit('benefit-hsurp-gold', CARD_IDS.HILTON_SURPASS, 'Complimentary Hilton Honors Gold Status', 'Automatic Gold elite status: 80% bonus points, room upgrades, and daily F&B credit', 'perk', 0, 'annual'),
     makeBenefit('benefit-hsurp-fna', CARD_IDS.HILTON_SURPASS, 'Free Night Reward ($15K Spend)', 'Earn a Hilton Free Night Reward after spending $15,000 in a calendar year', 'perk', 0, 'calendar_year'),
     makeBenefit('benefit-hsurp-national', CARD_IDS.HILTON_SURPASS, 'National Car Rental Emerald Club Executive', 'Complimentary Emerald Club Executive status (enrollment required)', 'perk', 0, 'annual'),
     makeBenefit('benefit-hsurp-insurance', CARD_IDS.HILTON_SURPASS, 'Rental Car, Baggage & Purchase Protection', 'Secondary car rental loss/damage insurance, baggage insurance, and extended warranty', 'insurance', 0, 'annual'),
-    makeBenefit('benefit-hasp-resort', CARD_IDS.HILTON_ASPIRE, '$400 Hilton Resort Credit', 'Up to $200 semiannually at participating Hilton Resorts', 'credit', 400, 'semi_annual'),
-    makeBenefit('benefit-hasp-airline', CARD_IDS.HILTON_ASPIRE, '$200 Flight Credit', 'Up to $50/quarter for eligible flight purchases', 'credit', 200, 'quarterly'),
+    makeBenefit('benefit-hasp-resort', CARD_IDS.HILTON_ASPIRE, '$200 Semi-Annual Hilton Resort Credit', '$400 total annual, Up to $200 semiannually at participating Hilton Resorts', 'credit', 400, 'semi_annual'),
+    makeBenefit('benefit-hasp-airline', CARD_IDS.HILTON_ASPIRE, '$50 Quarterly Flight Credit', '$200 total annual, Up to $50/quarter for eligible flight purchases', 'credit', 200, 'quarterly'),
     makeBenefit('benefit-hasp-fna', CARD_IDS.HILTON_ASPIRE, 'Uncapped Free Night Reward', 'Annual Hilton Free Night Reward valid at nearly any Hilton property', 'perk', 500, 'cardmember_year'),
-    makeBenefit('benefit-mbril-dining', CARD_IDS.MARRIOTT_BRILLIANT, '$300 Brilliant Dining Credit', 'Up to $25/month in statement credits at restaurants worldwide', 'credit', 300, 'monthly'),
+    makeBenefit('benefit-mbril-dining', CARD_IDS.MARRIOTT_BRILLIANT, '$25 Monthly Brilliant Dining Credit', '$300 total annual, Up to $25/month in statement credits at restaurants worldwide', 'credit', 300, 'monthly'),
     makeBenefit('benefit-mbril-fna', CARD_IDS.MARRIOTT_BRILLIANT, '85K Free Night Award', 'Annual Free Night Award up to 85,000 Bonvoy points', 'perk', 450, 'cardmember_year'),
 
     // Capital One Venture X / Business
     makeBenefit('benefit-cap1-vx-travel-credit', CARD_IDS.CAP1_VX, '$300 Annual Travel Credit', '$300 annual credit for bookings through Capital One Travel', 'credit', 300, 'cardmember_year'),
     makeBenefit('benefit-cap1-vx-anniversary', CARD_IDS.CAP1_VX, '10,000 Anniversary Miles', '10,000 bonus miles on every account anniversary (worth $100–$185+)', 'perk', 185, 'cardmember_year'),
     makeBenefit('benefit-cap1-vx-priority-pass', CARD_IDS.CAP1_VX, 'Capital One & Priority Pass Lounges', 'Unlimited primary cardholder access to Capital One Lounges, Landings & Priority Pass', 'access', 429, 'annual'),
-    makeBenefit('benefit-cap1-vx-global-entry', CARD_IDS.CAP1_VX, 'Global Entry / TSA PreCheck Credit', 'Up to $120 credit for Global Entry or TSA PreCheck every 4 years', 'credit', 30, 'cardmember_year'),
+    makeBenefit('benefit-cap1-vx-global-entry', CARD_IDS.CAP1_VX, 'Global Entry / TSA PreCheck Credit', 'Up to $120 credit for Global Entry or TSA PreCheck every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
     makeBenefit('benefit-cap1-vx-hertz', CARD_IDS.CAP1_VX, 'Hertz President\'s Circle Status', 'Complimentary Hertz Gold Plus Rewards President\'s Circle elite status', 'perk', 0, 'annual'),
     makeBenefit('benefit-cap1-vx-hotel-collection', CARD_IDS.CAP1_VX, 'Premier & Lifestyle Collection Perks', '$100 experience credit, daily breakfast for 2, and upgrades on luxury portal stays', 'perk', 0, 'annual'),
     makeBenefit('benefit-cap1-vx-insurance', CARD_IDS.CAP1_VX, 'Primary Rental Car CDW & Cell Protection', 'Primary auto rental coverage and up to $800 cell phone protection', 'insurance', 0, 'annual'),
@@ -1258,7 +1275,7 @@ export function getDefaultBenefits(): Benefit[] {
     // Citi
     makeBenefit('benefit-citi-premier-hotel', CARD_IDS.CITI_PREMIER, '$100 Annual Hotel Savings Benefit', '$100 annual savings on single hotel stays of $500+ via CitiTravel.com', 'credit', 100, 'calendar_year'),
     makeBenefit('benefit-citi-aaexec-admirals', CARD_IDS.CITI_AA_EXEC, 'Admirals Club Membership', 'Full American Airlines Admirals Club lounge membership', 'access', 650, 'cardmember_year'),
-    makeBenefit('benefit-citi-aaexec-credits', CARD_IDS.CITI_AA_EXEC, '$120 Grubhub & $120 Avis/Budget', 'Up to $10/mo Grubhub credit and $120 annual Avis/Budget car rental credit', 'credit', 240, 'monthly'),
+    makeBenefit('benefit-citi-aaexec-credits', CARD_IDS.CITI_AA_EXEC, '$10 Monthly Grubhub & $120 Avis/Budget', '$240 total annual, Up to $10/mo Grubhub credit and $120 annual Avis/Budget car rental credit', 'credit', 240, 'monthly'),
 
     // Bilt
     makeBenefit('benefit-bilt-rent-day', CARD_IDS.BILT, 'Rent Day Bonus (1st of Month)', 'Earn bonus points on dining, travel, and Rent Day offers on the 1st of each month', 'perk', 0, 'monthly'),
@@ -1273,257 +1290,30 @@ export function getDefaultBenefits(): Benefit[] {
   ];
 }
 
-// ─── Transfer Partners ───────────────────────────────────────────────────────
-export function getDefaultTransferPartners(): TransferPartner[] {
-  return [
-    // Airlines
-    { id: PARTNER_IDS.UNITED, name: 'United Airlines', type: 'airline', program: 'MileagePlus', alliance: 'Star Alliance', logoEmoji: '✈️' },
-    { id: PARTNER_IDS.SOUTHWEST, name: 'Southwest Airlines', type: 'airline', program: 'Rapid Rewards', logoEmoji: '❤️' },
-    { id: PARTNER_IDS.BRITISH_AIRWAYS, name: 'British Airways', type: 'airline', program: 'Avios', alliance: 'Oneworld', logoEmoji: '🇬🇧' },
-    { id: PARTNER_IDS.AIR_FRANCE_KLM, name: 'Air France-KLM', type: 'airline', program: 'Flying Blue', alliance: 'SkyTeam', logoEmoji: '🇫🇷' },
-    { id: PARTNER_IDS.SINGAPORE, name: 'Singapore Airlines', type: 'airline', program: 'KrisFlyer', alliance: 'Star Alliance', logoEmoji: '🇸🇬' },
-    { id: PARTNER_IDS.VIRGIN_ATLANTIC, name: 'Virgin Atlantic', type: 'airline', program: 'Flying Club', alliance: 'SkyTeam', logoEmoji: '🔴' },
-    { id: PARTNER_IDS.IBERIA, name: 'Iberia', type: 'airline', program: 'Iberia Plus', alliance: 'Oneworld', logoEmoji: '🇪🇸' },
-    { id: PARTNER_IDS.AER_LINGUS, name: 'Aer Lingus', type: 'airline', program: 'AerClub', logoEmoji: '🍀' },
-    { id: PARTNER_IDS.JETBLUE, name: 'JetBlue', type: 'airline', program: 'TrueBlue', logoEmoji: '🔵' },
-    { id: PARTNER_IDS.EMIRATES, name: 'Emirates', type: 'airline', program: 'Skywards', logoEmoji: '🇦🇪' },
-    { id: PARTNER_IDS.AIR_CANADA, name: 'Air Canada', type: 'airline', program: 'Aeroplan', alliance: 'Star Alliance', logoEmoji: '🇨🇦' },
-    { id: PARTNER_IDS.DELTA, name: 'Delta Air Lines', type: 'airline', program: 'SkyMiles', alliance: 'SkyTeam', logoEmoji: '🔺' },
-    { id: PARTNER_IDS.ANA, name: 'ANA (All Nippon Airways)', type: 'airline', program: 'Mileage Club', alliance: 'Star Alliance', logoEmoji: '🇯🇵' },
-    { id: PARTNER_IDS.CATHAY, name: 'Cathay Pacific', type: 'airline', program: 'Asia Miles', alliance: 'Oneworld', logoEmoji: '🇭🇰' },
-    { id: PARTNER_IDS.ETIHAD, name: 'Etihad Airways', type: 'airline', program: 'Etihad Guest', logoEmoji: '🟡' },
-    { id: PARTNER_IDS.AVIANCA, name: 'Avianca', type: 'airline', program: 'LifeMiles', alliance: 'Star Alliance', logoEmoji: '🇨🇴' },
-    { id: PARTNER_IDS.QANTAS, name: 'Qantas', type: 'airline', program: 'Frequent Flyer', alliance: 'Oneworld', logoEmoji: '🇦🇺' },
-    { id: PARTNER_IDS.HAWAIIAN, name: 'Hawaiian Airlines', type: 'airline', program: 'HawaiianMiles', logoEmoji: '🌺' },
-    { id: PARTNER_IDS.EL_AL, name: 'El Al', type: 'airline', program: 'Matmid Club', logoEmoji: '🇮🇱' },
-    { id: PARTNER_IDS.TURKISH, name: 'Turkish Airlines', type: 'airline', program: 'Miles&Smiles', alliance: 'Star Alliance', logoEmoji: '🇹🇷' },
-    { id: PARTNER_IDS.THAI, name: 'Thai Airways', type: 'airline', program: 'Royal Orchid Plus', alliance: 'Star Alliance', logoEmoji: '🇹🇭' },
-    { id: PARTNER_IDS.EVA_AIR, name: 'EVA Air', type: 'airline', program: 'Infinity MileageLands', alliance: 'Star Alliance', logoEmoji: '🟢' },
-    { id: PARTNER_IDS.QATAR, name: 'Qatar Airways', type: 'airline', program: 'Privilege Club', alliance: 'Oneworld', logoEmoji: '🇶🇦' },
-    { id: PARTNER_IDS.FINNAIR, name: 'Finnair', type: 'airline', program: 'Finnair Plus', alliance: 'Oneworld', logoEmoji: '🇫🇮' },
-    { id: PARTNER_IDS.TAP, name: 'TAP Air Portugal', type: 'airline', program: 'Miles&Go', alliance: 'Star Alliance', logoEmoji: '🇵🇹' },
-    { id: PARTNER_IDS.ALASKA, name: 'Alaska Airlines', type: 'airline', program: 'Mileage Plan', alliance: 'Oneworld', logoEmoji: '🏔️' },
-    { id: PARTNER_IDS.AMERICAN, name: 'American Airlines', type: 'airline', program: 'AAdvantage', alliance: 'Oneworld', logoEmoji: '🦅' },
-
-    // Hotels
-    { id: PARTNER_IDS.HYATT, name: 'World of Hyatt', type: 'hotel', program: 'World of Hyatt', logoEmoji: '🏨' },
-    { id: PARTNER_IDS.MARRIOTT, name: 'Marriott Bonvoy', type: 'hotel', program: 'Bonvoy', logoEmoji: '🏩' },
-    { id: PARTNER_IDS.IHG, name: 'IHG One Rewards', type: 'hotel', program: 'IHG One Rewards', logoEmoji: '🛏️' },
-    { id: PARTNER_IDS.HILTON, name: 'Hilton Honors', type: 'hotel', program: 'Hilton Honors', logoEmoji: '🌟' },
-    { id: PARTNER_IDS.WYNDHAM, name: 'Wyndham Rewards', type: 'hotel', program: 'Wyndham Rewards', logoEmoji: '🔑' },
-    { id: PARTNER_IDS.CHOICE, name: 'Choice Privileges', type: 'hotel', program: 'Choice Privileges', logoEmoji: '✅' },
-    { id: PARTNER_IDS.ACCOR, name: 'Accor Live Limitless', type: 'hotel', program: 'ALL - Accor Live Limitless', logoEmoji: '🅰️' },
-  ];
-}
-
-// ─── Card Transfers ──────────────────────────────────────────────────────────
+// ─── Card Transfer Overrides (per-card exceptions; inherited links join in browser) ─
 export function getDefaultCardTransfers(): CardTransfer[] {
-  const chaseCardIds = [CARD_IDS.CSP, CARD_IDS.CSR, CARD_IDS.CIP];
-  const chasePartners: { partnerId: string; ratio: number }[] = [
-    { partnerId: PARTNER_IDS.UNITED, ratio: 1 },
-    { partnerId: PARTNER_IDS.SOUTHWEST, ratio: 1 },
-    { partnerId: PARTNER_IDS.BRITISH_AIRWAYS, ratio: 1 },
-    { partnerId: PARTNER_IDS.AIR_FRANCE_KLM, ratio: 1 },
-    { partnerId: PARTNER_IDS.SINGAPORE, ratio: 1 },
-    { partnerId: PARTNER_IDS.VIRGIN_ATLANTIC, ratio: 1 },
-    { partnerId: PARTNER_IDS.IBERIA, ratio: 1 },
-    { partnerId: PARTNER_IDS.AER_LINGUS, ratio: 1 },
-    { partnerId: PARTNER_IDS.JETBLUE, ratio: 1 },
-    { partnerId: PARTNER_IDS.EMIRATES, ratio: 1 },
-    { partnerId: PARTNER_IDS.AIR_CANADA, ratio: 1 },
-    { partnerId: PARTNER_IDS.HYATT, ratio: 1 },
-    { partnerId: PARTNER_IDS.MARRIOTT, ratio: 1 },
-    { partnerId: PARTNER_IDS.IHG, ratio: 1 },
-  ];
-
-  const amexCardIds = [
-    CARD_IDS.AMEX_GOLD,
-    CARD_IDS.AMEX_PLAT,
-    CARD_IDS.AMEX_GREEN,
-    CARD_IDS.AMEX_BBP,
-    CARD_IDS.AMEX_BG,
-    CARD_IDS.AMEX_BP,
-  ];
-  const amexPartners: { partnerId: string; ratio: number; minTransfer?: number }[] = [
-    { partnerId: PARTNER_IDS.DELTA, ratio: 1 },
-    { partnerId: PARTNER_IDS.BRITISH_AIRWAYS, ratio: 1 },
-    { partnerId: PARTNER_IDS.AIR_FRANCE_KLM, ratio: 1 },
-    { partnerId: PARTNER_IDS.SINGAPORE, ratio: 1 },
-    { partnerId: PARTNER_IDS.VIRGIN_ATLANTIC, ratio: 1 },
-    { partnerId: PARTNER_IDS.ANA, ratio: 1 },
-    { partnerId: PARTNER_IDS.JETBLUE, ratio: 1, minTransfer: 250 },
-    { partnerId: PARTNER_IDS.EMIRATES, ratio: 1 },
-    { partnerId: PARTNER_IDS.CATHAY, ratio: 1 },
-    { partnerId: PARTNER_IDS.ETIHAD, ratio: 1 },
-    { partnerId: PARTNER_IDS.AVIANCA, ratio: 1 },
-    { partnerId: PARTNER_IDS.QANTAS, ratio: 1 },
-    { partnerId: PARTNER_IDS.IBERIA, ratio: 1 },
-    { partnerId: PARTNER_IDS.AIR_CANADA, ratio: 1 },
-    { partnerId: PARTNER_IDS.HAWAIIAN, ratio: 1 },
-    { partnerId: PARTNER_IDS.EL_AL, ratio: 1 },
-    { partnerId: PARTNER_IDS.HILTON, ratio: 2 },
-    { partnerId: PARTNER_IDS.MARRIOTT, ratio: 1 },
-    { partnerId: PARTNER_IDS.CHOICE, ratio: 1 },
-  ];
-
-  const citiCardIds = [CARD_IDS.CITI_PREMIER, CARD_IDS.CITI_DC, CARD_IDS.CITI_CC];
-  const citiPartners: { partnerId: string; ratio: number }[] = [
-    { partnerId: PARTNER_IDS.JETBLUE, ratio: 1 },
-    { partnerId: PARTNER_IDS.TURKISH, ratio: 1 },
-    { partnerId: PARTNER_IDS.SINGAPORE, ratio: 1 },
-    { partnerId: PARTNER_IDS.CATHAY, ratio: 1 },
-    { partnerId: PARTNER_IDS.AIR_FRANCE_KLM, ratio: 1 },
-    { partnerId: PARTNER_IDS.AVIANCA, ratio: 1 },
-    { partnerId: PARTNER_IDS.QANTAS, ratio: 1 },
-    { partnerId: PARTNER_IDS.ETIHAD, ratio: 1 },
-    { partnerId: PARTNER_IDS.VIRGIN_ATLANTIC, ratio: 1 },
-    { partnerId: PARTNER_IDS.EMIRATES, ratio: 1 },
-    { partnerId: PARTNER_IDS.THAI, ratio: 1 },
-    { partnerId: PARTNER_IDS.EVA_AIR, ratio: 1 },
-    { partnerId: PARTNER_IDS.QATAR, ratio: 1 },
-    { partnerId: PARTNER_IDS.WYNDHAM, ratio: 1 },
-    { partnerId: PARTNER_IDS.CHOICE, ratio: 1 },
-    { partnerId: PARTNER_IDS.ACCOR, ratio: 1 },
-    { partnerId: PARTNER_IDS.AMERICAN, ratio: 1 },
-  ];
-
-  const cap1CardIds = [CARD_IDS.CAP1_VX, CARD_IDS.CAP1_VX_BIZ, CARD_IDS.CAP1_V, CARD_IDS.CAP1_V_ONE, CARD_IDS.CAP1_SAVOR];
-  const cap1Partners: { partnerId: string; ratio: number }[] = [
-    { partnerId: PARTNER_IDS.AIR_FRANCE_KLM, ratio: 1 },
-    { partnerId: PARTNER_IDS.SINGAPORE, ratio: 1 },
-    { partnerId: PARTNER_IDS.VIRGIN_ATLANTIC, ratio: 1 },
-    { partnerId: PARTNER_IDS.BRITISH_AIRWAYS, ratio: 1 },
-    { partnerId: PARTNER_IDS.EMIRATES, ratio: 1 },
-    { partnerId: PARTNER_IDS.AVIANCA, ratio: 1 },
-    { partnerId: PARTNER_IDS.QANTAS, ratio: 1 },
-    { partnerId: PARTNER_IDS.TURKISH, ratio: 1 },
-    { partnerId: PARTNER_IDS.CATHAY, ratio: 1 },
-    { partnerId: PARTNER_IDS.FINNAIR, ratio: 1 },
-    { partnerId: PARTNER_IDS.TAP, ratio: 1 },
-    { partnerId: PARTNER_IDS.ETIHAD, ratio: 1 },
-    { partnerId: PARTNER_IDS.AIR_CANADA, ratio: 1 },
-    { partnerId: PARTNER_IDS.WYNDHAM, ratio: 1 },
-    { partnerId: PARTNER_IDS.ACCOR, ratio: 1 },
-  ];
-
-  const biltPartners: { partnerId: string; ratio: number }[] = [
-    { partnerId: PARTNER_IDS.AMERICAN, ratio: 1 },
-    { partnerId: PARTNER_IDS.UNITED, ratio: 1 },
-    { partnerId: PARTNER_IDS.AIR_FRANCE_KLM, ratio: 1 },
-    { partnerId: PARTNER_IDS.VIRGIN_ATLANTIC, ratio: 1 },
-    { partnerId: PARTNER_IDS.BRITISH_AIRWAYS, ratio: 1 },
-    { partnerId: PARTNER_IDS.TURKISH, ratio: 1 },
-    { partnerId: PARTNER_IDS.EMIRATES, ratio: 1 },
-    { partnerId: PARTNER_IDS.CATHAY, ratio: 1 },
-    { partnerId: PARTNER_IDS.AIR_CANADA, ratio: 1 },
-    { partnerId: PARTNER_IDS.HAWAIIAN, ratio: 1 },
-    { partnerId: PARTNER_IDS.ALASKA, ratio: 1 },
-    { partnerId: PARTNER_IDS.AVIANCA, ratio: 1 },
-    { partnerId: PARTNER_IDS.HYATT, ratio: 1 },
-    { partnerId: PARTNER_IDS.IHG, ratio: 1 },
-    { partnerId: PARTNER_IDS.MARRIOTT, ratio: 1 },
-  ];
-
-  const wfCardIds = [CARD_IDS.WF_AUTOGRAPH_JOURNEY, CARD_IDS.WF_AUTOGRAPH];
-  const wfPartners: { partnerId: string; ratio: number }[] = [
-    { partnerId: PARTNER_IDS.AIR_FRANCE_KLM, ratio: 1 },
-    { partnerId: PARTNER_IDS.AVIANCA, ratio: 1 },
-    { partnerId: PARTNER_IDS.BRITISH_AIRWAYS, ratio: 1 },
-    { partnerId: PARTNER_IDS.AER_LINGUS, ratio: 1 },
-    { partnerId: PARTNER_IDS.IBERIA, ratio: 1 },
-    { partnerId: PARTNER_IDS.CHOICE, ratio: 2 },
-  ];
-
-  const transfers: CardTransfer[] = [];
-
-  for (const cardId of chaseCardIds) {
-    for (const partner of chasePartners) {
-      transfers.push({
-        id: `transfer-${cardId}-${partner.partnerId}`,
-        cardId,
-        partnerId: partner.partnerId,
-        pointsCurrency: 'ultimate_rewards',
-        ratio: partner.ratio,
-      });
-    }
-  }
-
-  for (const cardId of amexCardIds) {
-    for (const partner of amexPartners) {
-      transfers.push({
-        id: `transfer-${cardId}-${partner.partnerId}`,
-        cardId,
-        partnerId: partner.partnerId,
-        pointsCurrency: 'membership_rewards',
-        ratio: partner.ratio,
-        ...(partner.minTransfer ? { minTransfer: partner.minTransfer } : {}),
-      });
-    }
-  }
-
-  for (const cardId of citiCardIds) {
-    for (const partner of citiPartners) {
-      transfers.push({
-        id: `transfer-${cardId}-${partner.partnerId}`,
-        cardId,
-        partnerId: partner.partnerId,
-        pointsCurrency: 'thankyou_points',
-        ratio: partner.ratio,
-      });
-    }
-  }
-
-  for (const cardId of cap1CardIds) {
-    for (const partner of cap1Partners) {
-      transfers.push({
-        id: `transfer-${cardId}-${partner.partnerId}`,
-        cardId,
-        partnerId: partner.partnerId,
-        pointsCurrency: 'capital_one_miles',
-        ratio: partner.ratio,
-      });
-    }
-  }
-
-  for (const partner of biltPartners) {
-    transfers.push({
-      id: `transfer-${CARD_IDS.BILT}-${partner.partnerId}`,
-      cardId: CARD_IDS.BILT,
-      partnerId: partner.partnerId,
-      pointsCurrency: 'bilt_points',
-      ratio: partner.ratio,
-    });
-  }
-
-  for (const cardId of wfCardIds) {
-    for (const partner of wfPartners) {
-      transfers.push({
-        id: `transfer-${cardId}-${partner.partnerId}`,
-        cardId,
-        partnerId: partner.partnerId,
-        pointsCurrency: 'wells_fargo_rewards',
-        ratio: partner.ratio,
-      });
-    }
-  }
-
-  return transfers;
-}
-
-// ─── Default Point Valuations ────────────────────────────────────────────────
-export function getDefaultPointValuations(): PointValuation[] {
   return [
-    { currency: 'ultimate_rewards', currencyName: 'Chase Ultimate Rewards', centsPerPoint: 2.0 },
-    { currency: 'membership_rewards', currencyName: 'Amex Membership Rewards', centsPerPoint: 2.0 },
-    { currency: 'bilt_points', currencyName: 'Bilt Points', centsPerPoint: 2.1 },
-    { currency: 'capital_one_miles', currencyName: 'Capital One Miles', centsPerPoint: 1.85 },
-    { currency: 'thankyou_points', currencyName: 'Citi ThankYou Points', centsPerPoint: 1.8 },
-    { currency: 'wells_fargo_rewards', currencyName: 'Wells Fargo Rewards', centsPerPoint: 1.6 },
-    { currency: 'us_bank_points', currencyName: 'U.S. Bank Points', centsPerPoint: 1.5 },
-    { currency: 'airline_miles', currencyName: 'Airline Miles', centsPerPoint: 1.4 },
-    { currency: 'hotel_points', currencyName: 'Hotel Points', centsPerPoint: 0.7 },
-    { currency: 'cash_back', currencyName: 'Cash Back', centsPerPoint: 1.0 },
-    { currency: 'custom', currencyName: 'Custom Points', centsPerPoint: 1.5 },
+    {
+      id: `transfer-${CARD_IDS.CSP}-${PARTNER_IDS.HYATT}`,
+      cardId: CARD_IDS.CSP,
+      partnerId: PARTNER_IDS.HYATT,
+      pointsCurrency: 'ultimate_rewards',
+      ratio: 0.75, // 4:3 on Sapphire Preferred
+    },
+    {
+      id: `transfer-${CARD_IDS.CIP}-${PARTNER_IDS.HYATT}`,
+      cardId: CARD_IDS.CIP,
+      partnerId: PARTNER_IDS.HYATT,
+      pointsCurrency: 'ultimate_rewards',
+      ratio: 0.75, // 4:3 on Ink Business Preferred
+    },
+    {
+      id: `transfer-${CARD_IDS.CAP1_VX_BIZ}-${PARTNER_IDS.EMIRATES}`,
+      cardId: CARD_IDS.CAP1_VX_BIZ,
+      partnerId: PARTNER_IDS.EMIRATES,
+      pointsCurrency: 'capital_one_miles',
+      ratio: 0.75, // 4:3 on Venture X Business
+    },
   ];
 }
 
@@ -1573,11 +1363,11 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
     {
       id: 'bonus-cap1-virgin-2026-11',
       cardId: CARD_IDS.CAP1_VX,
-      partnerId: PARTNER_IDS.VIRGIN_ATLANTIC,
+      partnerId: PARTNER_IDS.VIRGIN_RED,
       bonusPercent: 30,
       startDate: '2026-10-21',
       endDate: '2026-11-20',
-      notes: '30% transfer bonus from Capital One Miles to Virgin Red / Virgin Atlantic Flying Club.',
+      notes: '30% transfer bonus from Capital One Miles to Virgin Red (transfers 1:1 to Virgin Atlantic Flying Club).',
       isActive: true,
     },
     {
@@ -1655,7 +1445,7 @@ export function getDefaultUserCards(): UserCard[] {
       addedDate,
       renewalDate: addMonths(9),
       isActive: true,
-      notes: 'Track monthly $10 Resy & $10 Rideshare credits, $150 Delta Stays, and Companion Cert.',
+      notes: 'Track monthly $10 Resy ($120/yr) & $10 Rideshare ($120/yr) credits, $150 Delta Stays, and Companion Cert.',
     },
     {
       id: 'wallet-venture-x',
@@ -1671,7 +1461,7 @@ export function getDefaultUserCards(): UserCard[] {
       addedDate,
       renewalDate: addMonths(10),
       isActive: true,
-      notes: 'Transfer hub for Chase UR; $100 Chase Travel hotel credit + $10/mo DoorDash promo.',
+      notes: 'Transfer hub for Chase UR; $100 Chase Travel hotel credit + $10/mo DoorDash promo ($120/yr).',
     },
     {
       id: 'wallet-united-explorer',
@@ -1679,7 +1469,7 @@ export function getDefaultUserCards(): UserCard[] {
       addedDate,
       renewalDate: addMonths(11),
       isActive: true,
-      notes: 'Refreshed $150 AF: United Hotels, Instacart+, JSX, Rideshare, and Avis/Budget credits.',
+      notes: 'Refreshed $150 AF: United Hotels, $10/mo Instacart+ ($120/yr), $100 JSX, $5/mo Rideshare ($60/yr), and $50 Avis/Budget credits.',
     },
   ];
 }

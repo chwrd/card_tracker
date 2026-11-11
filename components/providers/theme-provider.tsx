@@ -9,8 +9,8 @@ interface ThemeContextValue {
   setTheme: (theme: ThemeMode) => void;
 }
 
-const THEME_STORAGE_KEY = "cardtracker-theme";
-const THEME_CHANGE_EVENT = "cardtracker-theme-change";
+const THEME_STORAGE_KEY = "howcard-theme";
+const THEME_CHANGE_EVENT = "howcard-theme-change";
 
 const ThemeContext = React.createContext<ThemeContextValue>({
   theme: "system",

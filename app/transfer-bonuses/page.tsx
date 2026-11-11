@@ -3,6 +3,8 @@
 import * as React from "react";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
+import { CardArtwork } from "@/components/cards/card-artwork";
+import { PartnerLogo } from "@/components/partners/partner-logo";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -187,12 +189,19 @@ export default function TransferBonusesPage() {
             {mode === "expired" && <Badge variant="outline">Ended</Badge>}
           </div>
 
-          <CardTitle className="mt-2 flex items-center gap-2 text-base">
-            <span>{partner?.logoEmoji ?? "✈️"}</span>
+          <CardTitle className="mt-2 flex items-center gap-2.5 text-base">
+            <PartnerLogo partner={partner} size="md" />
             <span className="truncate">{partner?.name ?? "Transfer Partner"}</span>
           </CardTitle>
-          <CardDescription>
-            {card?.iconEmoji} {card?.name ?? "Card"} ({card?.pointsCurrencyName})
+          <CardDescription className="flex items-center gap-2.5">
+            {card ? (
+              <CardArtwork card={card} size="sm" />
+            ) : (
+              <span>💳</span>
+            )}
+            <span>
+              {card?.name ?? "Card"} ({card?.pointsCurrencyName})
+            </span>
           </CardDescription>
         </CardHeader>
 

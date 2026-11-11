@@ -25,11 +25,16 @@ import {
   formatCurrency,
   formatDate,
   formatRatio,
+  getBenefitAnnualLabel,
+  getCardSurfaceGradient,
   getIssuerLabel,
   getNextResetDate,
   getResetPeriodLabel,
+  isLightHexColor,
   SPEND_CATEGORIES,
 } from "@/lib/utils";
+import { CardArtwork } from "@/components/cards/card-artwork";
+import { PartnerLogo } from "@/components/partners/partner-logo";
 import type { Benefit, BenefitResetPeriod, SpendCategory } from "@/lib/types";
 import {
   ArrowLeft,
@@ -139,6 +144,7 @@ function CardDetailContent() {
   const netMax = totalBenefitValue - card.annualFee;
 
   const cardBonuses = activeBonuses.filter((b) => b.cardId === card.id);
+  const isLightBanner = isLightHexColor(card.color);
 
   const handleAddBenefit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -218,34 +224,54 @@ function CardDetailContent() {
 
       {/* Hero Card Banner */}
       <div
-        className="rounded-2xl p-6 text-white shadow-md"
+        className={cn("rounded-2xl p-6 shadow-md", isLightBanner ? "text-zinc-950" : "text-white")}
         style={{
-          background: `linear-gradient(135deg, ${card.color} 0%, ${card.color}dd 65%, #09090b 125%)`,
+          background: getCardSurfaceGradient(card.color),
         }}
       >
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-3xl">{card.iconEmoji}</span>
-              <span className="rounded bg-white/15 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider">
-                {getIssuerLabel(card.issuer)}
-              </span>
-              <span className="rounded bg-white/15 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider">
-                {card.network}
-              </span>
-              {card.isCustom && (
-                <span className="rounded bg-white/20 px-2 py-0.5 text-xs font-semibold">
-                  Custom Card
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+            {card.imageUrl && (
+              <CardArtwork card={card} size="hero" className="shrink-0" />
+            )}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {!card.imageUrl && <span className="text-3xl">{card.iconEmoji}</span>}
+                <span
+                  className={cn(
+                    "rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wider",
+                    isLightBanner ? "bg-black/10 text-zinc-900" : "bg-white/15 text-white"
+                  )}
+                >
+                  {getIssuerLabel(card.issuer)}
                 </span>
-              )}
+                <span
+                  className={cn(
+                    "rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wider",
+                    isLightBanner ? "bg-black/10 text-zinc-900" : "bg-white/15 text-white"
+                  )}
+                >
+                  {card.network}
+                </span>
+                {card.isCustom && (
+                  <span
+                    className={cn(
+                      "rounded px-2 py-0.5 text-xs font-semibold",
+                      isLightBanner ? "bg-black/15 text-zinc-950" : "bg-white/20 text-white"
+                    )}
+                  >
+                    Custom Card
+                  </span>
+                )}
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{card.name}</h1>
+              <p className={cn("text-sm", isLightBanner ? "text-zinc-800" : "text-white/85")}>
+                Earns <span className="font-semibold">{card.pointsCurrencyName}</span> • Annual Fee:{" "}
+                <span className="font-semibold">
+                  {card.annualFee === 0 ? "$0" : formatCurrency(card.annualFee)}
+                </span>
+              </p>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{card.name}</h1>
-            <p className="text-sm text-white/85">
-              Earns <span className="font-semibold">{card.pointsCurrencyName}</span> • Annual Fee:{" "}
-              <span className="font-semibold">
-                {card.annualFee === 0 ? "$0" : formatCurrency(card.annualFee)}
-              </span>
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -281,20 +307,36 @@ function CardDetailContent() {
         </div>
 
         {/* Break-even Quick Bar */}
-        <div className="mt-6 grid gap-3 border-t border-white/15 pt-4 sm:grid-cols-3">
+        <div
+          className={cn(
+            "mt-6 grid gap-3 border-t pt-4 sm:grid-cols-3",
+            isLightBanner ? "border-black/15" : "border-white/15"
+          )}
+        >
           <div>
-            <div className="text-xs text-white/75">Annual Benefit Value</div>
+            <div className={cn("text-xs", isLightBanner ? "text-zinc-700" : "text-white/75")}>
+              Annual Benefit Value
+            </div>
             <div className="text-xl font-bold">{formatCurrency(totalBenefitValue)}</div>
           </div>
           <div>
-            <div className="text-xs text-white/75">Used So Far</div>
+            <div className={cn("text-xs", isLightBanner ? "text-zinc-700" : "text-white/75")}>
+              Used So Far
+            </div>
             <div className="text-xl font-bold">{formatCurrency(totalUsedValue)}</div>
           </div>
           <div>
-            <div className="text-xs text-white/75">Break-Even (Used - Annual Fee)</div>
+            <div className={cn("text-xs", isLightBanner ? "text-zinc-700" : "text-white/75")}>
+              Break-Even (Used - Annual Fee)
+            </div>
             <div className="text-xl font-bold">
               {netUsed >= 0 ? `+${formatCurrency(netUsed)}` : formatCurrency(netUsed)}
-              <span className="ml-1.5 text-xs font-normal text-white/75">
+              <span
+                className={cn(
+                  "ml-1.5 text-xs font-normal",
+                  isLightBanner ? "text-zinc-700" : "text-white/75"
+                )}
+              >
                 (max {netMax >= 0 ? `+${formatCurrency(netMax)}` : formatCurrency(netMax)})
               </span>
             </div>
@@ -382,6 +424,8 @@ function CardDetailContent() {
                 const isCreditOrValued = b.annualValue > 0;
                 const remaining = Math.max(0, b.annualValue - b.usedValue);
                 const isFull = isCreditOrValued && b.usedValue >= b.annualValue;
+                const detailsText =
+                  b.description || (isCreditOrValued ? getBenefitAnnualLabel(b) : "");
 
                 return (
                   <Card key={b.id}>
@@ -394,8 +438,8 @@ function CardDetailContent() {
                               {b.type}
                             </Badge>
                           </div>
-                          {b.description && (
-                            <CardDescription className="mt-1">{b.description}</CardDescription>
+                          {detailsText && (
+                            <CardDescription className="mt-1">{detailsText}</CardDescription>
                           )}
                         </div>
                         <Button
@@ -415,7 +459,7 @@ function CardDetailContent() {
                         <>
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-muted-foreground">
-                              Used: {formatCurrency(b.usedValue)} / {formatCurrency(b.annualValue)}
+                              Used: {formatCurrency(b.usedValue)} / {formatCurrency(b.annualValue)} annual
                             </span>
                             <span
                               className={cn(
@@ -562,7 +606,7 @@ function CardDetailContent() {
                   <Card key={tr.id}>
                     <CardContent className="flex items-center justify-between gap-2 p-4">
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-2xl">{tr.partner.logoEmoji}</span>
+                        <PartnerLogo partner={tr.partner} size="lg" />
                         <div className="min-w-0">
                           <div className="truncate text-sm font-semibold">{tr.partner.name}</div>
                           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -570,9 +614,14 @@ function CardDetailContent() {
                               {formatRatio(tr.ratio, bonus?.bonusPercent ?? 0)}
                             </span>
                             {bonus && (
-                              <Badge variant="success" className="text-[10px]">
-                                +{bonus.bonusPercent}% bonus
-                              </Badge>
+                              <>
+                                <Badge variant="success" className="text-[10px]">
+                                  +{bonus.bonusPercent}% bonus
+                                </Badge>
+                                <span className="text-[11px] text-muted-foreground">
+                                  (base <span className="font-mono">{formatRatio(tr.ratio)}</span>)
+                                </span>
+                              </>
                             )}
                             {tr.minTransfer && <span>• Min {tr.minTransfer}</span>}
                           </div>
@@ -621,7 +670,7 @@ function CardDetailContent() {
           <DialogHeader>
             <DialogTitle>Update Benefit Usage</DialogTitle>
             <DialogDescription>
-              {usageEditing?.name} (Annual value: {formatCurrency(usageEditing?.annualValue ?? 0)})
+              {usageEditing?.name} ({usageEditing ? getBenefitAnnualLabel(usageEditing) : ""})
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveUsage} className="space-y-4">
@@ -670,7 +719,7 @@ function CardDetailContent() {
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Name *</label>
               <Input
                 required
-                placeholder="e.g., $100 Airline Credit"
+                placeholder="e.g., $10 Monthly Dining Credit"
                 value={bName}
                 onChange={(e) => setBName(e.target.value)}
               />

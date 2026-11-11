@@ -6,8 +6,10 @@ import {
   getDefaultCardTransfers,
   getDefaultCards,
   getDefaultEarnRates,
+  getDefaultEcosystemTransfers,
   getDefaultPointValuations,
   getDefaultTransferBonuses,
+  getDefaultTransferEcosystems,
   getDefaultTransferPartners,
   getDefaultUserCards,
 } from "@/lib/seed-data";
@@ -16,15 +18,18 @@ import type {
   CardTransfer,
   CreditCard,
   EarnRate,
+  EcosystemTransfer,
   LiveCardCandidate,
   PointValuation,
   SpendCategory,
   TransferBonus,
+  TransferEcosystem,
   TransferPartner,
   UserCard,
 } from "@/lib/types";
 
-export const DEFAULT_CACHE_STORAGE_KEY = "cardtracker-default-cache-v1";
+export const DEFAULT_CACHE_STORAGE_KEY = "howcard-default-cache-v2";
+const LEGACY_CACHE_STORAGE_KEY = "howcard-default-cache-v1";
 
 export const DEFAULT_MONTHLY_SPEND: Record<SpendCategory, number> = {
   dining: 600,
@@ -65,6 +70,16 @@ export interface WeeklySnapshotInput {
   bonuses: TransferBonus[];
 }
 
+export interface DefaultDeltaCache {
+  version: number;
+  cachedAt: string;
+  snapshotFetchedAt: string | null;
+  nextWeeklySyncAt: string | null;
+  snapshotCards: LiveCardCandidate[];
+  snapshotBonuses: TransferBonus[];
+  optimizerMonthlySpend: Record<SpendCategory, number>;
+}
+
 export interface DefaultStateCache {
   version: number;
   cachedAt: string;
@@ -74,6 +89,8 @@ export interface DefaultStateCache {
   earnRates: EarnRate[];
   benefits: Benefit[];
   transferPartners: TransferPartner[];
+  transferEcosystems: TransferEcosystem[];
+  ecosystemTransfers: EcosystemTransfer[];
   cardTransfers: CardTransfer[];
   transferBonuses: TransferBonus[];
   userCards: UserCard[];
@@ -81,20 +98,45 @@ export interface DefaultStateCache {
   optimizerMonthlySpend: Record<SpendCategory, number>;
 }
 
+function isDeltaCache(
+  input: WeeklySnapshotInput | DefaultDeltaCache
+): input is DefaultDeltaCache {
+  return "snapshotCards" in input;
+}
+
 /**
  * Builds a clean default baseline snapshot from curated seed data, optionally
- * overlaying clean server weekly snapshot metadata without any user edits.
+ * overlaying clean server weekly snapshot delta without duplicating seed arrays in storage.
  */
-export function buildDefaultStateCache(snapshot?: WeeklySnapshotInput): DefaultStateCache {
+export function buildDefaultStateCache(
+  input?: WeeklySnapshotInput | DefaultDeltaCache
+): DefaultStateCache {
   const cards = getDefaultCards().map((c) => ({ ...c }));
   let transferBonuses = getDefaultTransferBonuses().map((b) => ({ ...b }));
   let snapshotFetchedAt: string | null = null;
   let nextWeeklySyncAt: string | null = null;
+  let snapshotCards: LiveCardCandidate[] = [];
+  let snapshotBonuses: TransferBonus[] = [];
+  let cachedAt = new Date().toISOString();
+  let optimizerMonthlySpend = { ...DEFAULT_MONTHLY_SPEND };
 
-  if (snapshot?.fetchedAt) {
-    snapshotFetchedAt = snapshot.fetchedAt;
-    nextWeeklySyncAt = snapshot.nextSyncAt;
+  if (input) {
+    if (isDeltaCache(input)) {
+      snapshotFetchedAt = input.snapshotFetchedAt;
+      nextWeeklySyncAt = input.nextWeeklySyncAt;
+      snapshotCards = input.snapshotCards ?? [];
+      snapshotBonuses = input.snapshotBonuses ?? [];
+      cachedAt = input.cachedAt || cachedAt;
+      optimizerMonthlySpend = input.optimizerMonthlySpend ?? optimizerMonthlySpend;
+    } else if (input.fetchedAt) {
+      snapshotFetchedAt = input.fetchedAt;
+      nextWeeklySyncAt = input.nextSyncAt;
+      snapshotCards = input.cards ?? [];
+      snapshotBonuses = input.bonuses ?? [];
+    }
+  }
 
+  if (snapshotFetchedAt) {
     const bySlug = new Map(
       cards.filter((c) => c.externalSlug).map((c) => [c.externalSlug!, c])
     );
@@ -103,7 +145,7 @@ export function buildDefaultStateCache(snapshot?: WeeklySnapshotInput): DefaultS
       cards.map((c) => [normalizeCardNameForMatch(c.name), c])
     );
 
-    for (const candidate of snapshot.cards) {
+    for (const candidate of snapshotCards) {
       const matched =
         bySlug.get(candidate.slug) ??
         byId.get(candidate.card.id) ??
@@ -122,9 +164,9 @@ export function buildDefaultStateCache(snapshot?: WeeklySnapshotInput): DefaultS
       }
     }
 
-    if (snapshot.bonuses.length > 0) {
+    if (snapshotBonuses.length > 0) {
       const liveKeys = new Set(
-        snapshot.bonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
+        snapshotBonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
       );
       transferBonuses = transferBonuses.filter(
         (b) =>
@@ -135,40 +177,40 @@ export function buildDefaultStateCache(snapshot?: WeeklySnapshotInput): DefaultS
             liveKeys.has(`${b.cardId}::${b.partnerId}::${b.endDate}`)
           )
       );
-      transferBonuses.push(...snapshot.bonuses.map((b) => ({ ...b })));
+      transferBonuses.push(...snapshotBonuses.map((b) => ({ ...b })));
     }
   }
 
   return {
     version: SEED_VERSION,
-    cachedAt: new Date().toISOString(),
+    cachedAt,
     snapshotFetchedAt,
     nextWeeklySyncAt,
     cards,
     earnRates: getDefaultEarnRates().map((r) => ({ ...r })),
     benefits: getDefaultBenefits().map((b) => ({ ...b })),
     transferPartners: getDefaultTransferPartners().map((p) => ({ ...p })),
+    transferEcosystems: getDefaultTransferEcosystems().map((e) => ({ ...e })),
+    ecosystemTransfers: getDefaultEcosystemTransfers().map((et) => ({ ...et })),
     cardTransfers: getDefaultCardTransfers().map((t) => ({ ...t })),
     transferBonuses,
     userCards: getDefaultUserCards().map((u) => ({ ...u })),
     pointValuations: getDefaultPointValuations().map((v) => ({ ...v })),
-    optimizerMonthlySpend: { ...DEFAULT_MONTHLY_SPEND },
+    optimizerMonthlySpend,
   };
 }
 
-export function readDefaultStateCache(): DefaultStateCache | null {
+export function readDefaultStateCache(): DefaultDeltaCache | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(DEFAULT_CACHE_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as DefaultStateCache;
+    const parsed = JSON.parse(raw) as DefaultDeltaCache;
     if (
       !parsed ||
       parsed.version !== SEED_VERSION ||
-      !Array.isArray(parsed.cards) ||
-      parsed.cards.length === 0 ||
-      !Array.isArray(parsed.userCards) ||
-      parsed.userCards.length === 0
+      !Array.isArray(parsed.snapshotCards) ||
+      !Array.isArray(parsed.snapshotBonuses)
     ) {
       return null;
     }
@@ -178,9 +220,10 @@ export function readDefaultStateCache(): DefaultStateCache | null {
   }
 }
 
-export function writeDefaultStateCache(cache: DefaultStateCache): void {
+export function writeDefaultStateCache(cache: DefaultDeltaCache): void {
   if (typeof window === "undefined") return;
   try {
+    window.localStorage.removeItem(LEGACY_CACHE_STORAGE_KEY);
     window.localStorage.setItem(DEFAULT_CACHE_STORAGE_KEY, JSON.stringify(cache));
   } catch {
     // Ignore storage quota or private-mode errors
@@ -188,19 +231,27 @@ export function writeDefaultStateCache(cache: DefaultStateCache): void {
 }
 
 /**
- * Ensures the clean default state is cached in localStorage and updates it
- * whenever a newer weekly server snapshot is provided.
+ * Ensures only slim server delta metadata is cached in localStorage, composing
+ * full seed defaults dynamically on demand.
  */
 export function ensureDefaultStateCache(snapshot?: WeeklySnapshotInput): DefaultStateCache {
   const existing = readDefaultStateCache();
   if (existing) {
     if (!snapshot?.fetchedAt || existing.snapshotFetchedAt === snapshot.fetchedAt) {
-      return existing;
+      return buildDefaultStateCache(existing);
     }
   }
-  const fresh = buildDefaultStateCache(snapshot);
-  writeDefaultStateCache(fresh);
-  return fresh;
+  const delta: DefaultDeltaCache = {
+    version: SEED_VERSION,
+    cachedAt: new Date().toISOString(),
+    snapshotFetchedAt: snapshot?.fetchedAt ?? null,
+    nextWeeklySyncAt: snapshot?.nextSyncAt ?? null,
+    snapshotCards: snapshot?.fetchedAt ? snapshot.cards : [],
+    snapshotBonuses: snapshot?.fetchedAt ? snapshot.bonuses : [],
+    optimizerMonthlySpend: existing?.optimizerMonthlySpend ?? { ...DEFAULT_MONTHLY_SPEND },
+  };
+  writeDefaultStateCache(delta);
+  return buildDefaultStateCache(delta);
 }
 
 /**
@@ -216,6 +267,8 @@ export async function restoreCachedDefaultStateToDb(): Promise<DefaultStateCache
       db.earnRates,
       db.benefits,
       db.transferPartners,
+      db.transferEcosystems,
+      db.ecosystemTransfers,
       db.cardTransfers,
       db.transferBonuses,
       db.userCards,
@@ -228,6 +281,8 @@ export async function restoreCachedDefaultStateToDb(): Promise<DefaultStateCache
         db.earnRates.clear(),
         db.benefits.clear(),
         db.transferPartners.clear(),
+        db.transferEcosystems.clear(),
+        db.ecosystemTransfers.clear(),
         db.cardTransfers.clear(),
         db.transferBonuses.clear(),
         db.userCards.clear(),
@@ -240,6 +295,8 @@ export async function restoreCachedDefaultStateToDb(): Promise<DefaultStateCache
         db.earnRates.bulkPut(cached.earnRates),
         db.benefits.bulkPut(cached.benefits),
         db.transferPartners.bulkPut(cached.transferPartners),
+        db.transferEcosystems.bulkPut(cached.transferEcosystems ?? getDefaultTransferEcosystems()),
+        db.ecosystemTransfers.bulkPut(cached.ecosystemTransfers ?? getDefaultEcosystemTransfers()),
         db.cardTransfers.bulkPut(cached.cardTransfers),
         db.transferBonuses.bulkPut(cached.transferBonuses),
         db.userCards.bulkPut(cached.userCards),

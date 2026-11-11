@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { CreditCardTile } from "@/components/cards/credit-card-tile";
+import { CardArtwork } from "@/components/cards/card-artwork";
+import { PartnerLogo } from "@/components/partners/partner-logo";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 // Hidden: non-target card add dialog
@@ -29,6 +31,7 @@ import {
   formatCurrency,
   formatDate,
   formatRatio,
+  getBenefitAnnualLabel,
   getResetPeriodLabel,
 } from "@/lib/utils";
 import {
@@ -110,10 +113,13 @@ export default function DashboardPage() {
           cardId: string;
           cardName: string;
           cardEmoji: string;
+          cardColor: string;
+          cardImageUrl?: string;
           remaining: number;
           annualValue: number;
           usedValue: number;
           resetPeriodLabel: string;
+          annualLabel: string;
         }
       | {
           kind: "renewal";
@@ -124,6 +130,8 @@ export default function DashboardPage() {
           cardId: string;
           cardName: string;
           cardEmoji: string;
+          cardColor: string;
+          cardImageUrl?: string;
           annualFee: number;
         };
 
@@ -144,6 +152,8 @@ export default function DashboardPage() {
           cardId: card.id,
           cardName: card.name,
           cardEmoji: card.iconEmoji,
+          cardColor: card.color,
+          cardImageUrl: card.imageUrl,
           annualFee: card.annualFee,
         });
       }
@@ -163,10 +173,13 @@ export default function DashboardPage() {
             cardId: card.id,
             cardName: card.name,
             cardEmoji: card.iconEmoji,
+            cardColor: card.color,
+            cardImageUrl: card.imageUrl,
             remaining,
             annualValue: benefit.annualValue,
             usedValue: benefit.usedValue,
             resetPeriodLabel: getResetPeriodLabel(benefit.resetPeriod),
+            annualLabel: getBenefitAnnualLabel(benefit),
           });
         }
       }
@@ -474,7 +487,17 @@ export default function DashboardPage() {
                         className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
                       >
                         <div className="flex items-start gap-2.5 min-w-0">
-                          <span className="mt-0.5 text-lg leading-none">{item.cardEmoji}</span>
+                          <CardArtwork
+                            card={{
+                              id: item.cardId,
+                              name: item.cardName,
+                              color: item.cardColor,
+                              iconEmoji: item.cardEmoji,
+                              imageUrl: item.cardImageUrl,
+                            }}
+                            size="sm"
+                            className="mt-0.5"
+                          />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <Link
@@ -501,7 +524,8 @@ export default function DashboardPage() {
                             </div>
                             <p className="text-xs text-muted-foreground">
                               {item.cardName} • {formatDate(item.date)}
-                              {item.kind === "benefit" && ` • ${item.resetPeriodLabel}`}
+                              {item.kind === "benefit" &&
+                                ` • ${item.resetPeriodLabel} • ${item.annualLabel}`}
                             </p>
                           </div>
                         </div>
@@ -624,16 +648,19 @@ export default function DashboardPage() {
                           {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
                         </Badge>
                       </div>
-                      <div className="mt-2.5 flex items-center gap-2">
-                        <span className="text-lg">{partner?.logoEmoji ?? "✈️"}</span>
+                      <div className="mt-2.5 flex items-center gap-2.5">
+                        <PartnerLogo partner={partner} size="md" />
                         <div className="min-w-0">
                           <div className="truncate text-sm font-semibold">
                             {partner?.name ?? "Transfer Partner"}
                           </div>
-                          <div className="truncate text-xs text-muted-foreground">
-                            {card?.pointsCurrencyName ?? card?.name ?? "Points"} →{" "}
-                            <span className="font-mono font-semibold text-foreground">
-                              {formatRatio(baseRatio, bonus.bonusPercent)}
+                          <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                            {card && <CardArtwork card={card} size="2xs" />}
+                            <span className="truncate">
+                              {card?.pointsCurrencyName ?? card?.name ?? "Points"} →{" "}
+                              <span className="font-mono font-semibold text-foreground">
+                                {formatRatio(baseRatio, bonus.bonusPercent)}
+                              </span>
                             </span>
                           </div>
                         </div>

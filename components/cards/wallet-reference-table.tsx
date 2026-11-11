@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { CardArtwork } from "@/components/cards/card-artwork";
+import { cn, formatCurrency, formatDate, getBenefitAnnualLabel } from "@/lib/utils";
 import type { WalletCardWithDetails } from "@/lib/types";
 
 interface WalletReferenceTableProps {
@@ -99,7 +100,7 @@ export function WalletReferenceTable({
                   >
                     <td className="px-4 py-3">
                       <div className="flex items-start gap-2.5">
-                        <span className="mt-0.5 text-lg leading-none">{card.iconEmoji}</span>
+                        <CardArtwork card={card} size="sm" className="mt-0.5" />
                         <div className="min-w-0">
                           <Link
                             href={`/cards/${card.id}`}
@@ -127,12 +128,15 @@ export function WalletReferenceTable({
                       <div className="flex flex-wrap gap-1.5">
                         {highlightBenefits.map((b) => {
                           const isFull = b.annualValue > 0 && b.usedValue >= b.annualValue;
+                          const tooltipText =
+                            b.description ||
+                            (b.annualValue > 0 ? getBenefitAnnualLabel(b) : undefined);
                           return (
                             <Badge
                               key={b.id}
                               variant={isFull ? "success" : "secondary"}
                               className="font-normal text-[11px]"
-                              title={b.description}
+                              title={tooltipText}
                             >
                               {b.name}
                             </Badge>

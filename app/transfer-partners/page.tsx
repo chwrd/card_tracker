@@ -17,9 +17,44 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn, formatRatio } from "@/lib/utils";
-import type { CardTransfer, PartnerType, PointsCurrency, TransferPartner } from "@/lib/types";
-import { ArrowRightLeft, Check, Plus, Search, Sparkles, Layers } from "lucide-react";
+import { cn, daysUntil, formatDate, formatRatio } from "@/lib/utils";
+import { CardArtwork } from "@/components/cards/card-artwork";
+import { PartnerLogo } from "@/components/partners/partner-logo";
+import type {
+  CardTransfer,
+  CreditCard,
+  PartnerType,
+  PointsCurrency,
+  TransferBonus,
+  TransferPartner,
+} from "@/lib/types";
+import { Calendar, Check, Plus, Search, Sparkles, Layers } from "lucide-react";
+
+interface CardTogglePillProps {
+  card: CreditCard;
+  selected: boolean;
+  onToggle: (cardId: string) => void;
+}
+
+function CardTogglePill({ card, selected, onToggle }: CardTogglePillProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(card.id)}
+      aria-pressed={selected}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+        selected
+          ? "border-primary/40 bg-primary/10 text-foreground hover:bg-primary/15"
+          : "border-border bg-background text-muted-foreground opacity-65 hover:bg-muted hover:opacity-100"
+      )}
+    >
+      <CardArtwork card={card} size="2xs" />
+      <span>{card.name}</span>
+      {selected && <Check className="h-3 w-3 text-primary" />}
+    </button>
+  );
+}
 
 // Hidden: non-target point currency columns (Citi, Bilt, Wells Fargo, etc.)
 // const CURRENCY_COLUMNS: ... = [ ... ];
@@ -51,6 +86,11 @@ export default function TransferPartnersPage() {
   const [npType, setNpType] = React.useState<PartnerType>("airline");
   const [npAlliance, setNpAlliance] = React.useState("");
   const [npEmoji, setNpEmoji] = React.useState("✈️");
+  const [npCardIds, setNpCardIds] = React.useState<Set<string>>(() => new Set());
+  const [npRatio, setNpRatio] = React.useState("1");
+
+  // Card selection within wallet transferable cards (all selected by default)
+  const [deselectedCardIds, setDeselectedCardIds] = React.useState<Set<string>>(() => new Set());
 
   // Edit cell ratio modal
   const [editCell, setEditCell] = React.useState<{
@@ -69,10 +109,27 @@ export default function TransferPartnersPage() {
     return withTransfers.length > 0 ? withTransfers : activeWalletCards;
   }, [activeWalletCards]);
 
+  const selectedColumns = React.useMemo(
+    () => walletColumns.filter(({ card }) => !deselectedCardIds.has(card.id)),
+    [deselectedCardIds, walletColumns]
+  );
+
+  const showAllPartners = selectedColumns.length === 0;
+
+  const toggleCardSelection = React.useCallback((cardId: string) => {
+    setDeselectedCardIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(cardId)) next.delete(cardId);
+      else next.add(cardId);
+      return next;
+    });
+  }, []);
+
   // Fast lookup: cardId + partnerId -> CardTransfer
   const transferByCardAndPartner = React.useMemo(() => {
     const map = new Map<string, CardTransfer>();
     for (const tr of cardTransfers) {
+      if (tr.disabled) continue;
       map.set(`${tr.cardId}::${tr.partnerId}`, tr);
     }
     return map;
@@ -85,36 +142,119 @@ export default function TransferPartnersPage() {
   // const bonusByCurrencyAndPartner = ...
 
   const bonusByCardAndPartner = React.useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<string, TransferBonus>();
     for (const b of activeBonuses) {
       const key = `${b.cardId}::${b.partnerId}`;
-      const prev = map.get(key) ?? 0;
-      if (b.bonusPercent > prev) map.set(key, b.bonusPercent);
+      const prev = map.get(key);
+      if (
+        !prev ||
+        b.bonusPercent > prev.bonusPercent ||
+        (b.bonusPercent === prev.bonusPercent && b.endDate.localeCompare(prev.endDate) < 0)
+      ) {
+        map.set(key, b);
+      }
     }
     return map;
   }, [activeBonuses]);
 
-  const rows = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-
+  const availablePartnerRows = React.useMemo(() => {
     return transferPartners
       .map((partner) => {
         let matchCount = 0;
-        let walletMatchCount = 0;
+        let maxBonusPercent = 0;
+        let earliestBonusEndDate: string | null = null;
 
-        for (const { card } of walletColumns) {
-          if (transferByCardAndPartner.has(`${card.id}::${partner.id}`)) {
-            matchCount++;
-            walletMatchCount++;
+        if (showAllPartners) {
+          for (const bonus of activeBonuses) {
+            if (bonus.partnerId !== partner.id) continue;
+            if (bonus.bonusPercent > maxBonusPercent) {
+              maxBonusPercent = bonus.bonusPercent;
+            }
+            if (
+              earliestBonusEndDate === null ||
+              bonus.endDate.localeCompare(earliestBonusEndDate) < 0
+            ) {
+              earliestBonusEndDate = bonus.endDate;
+            }
+          }
+        } else {
+          for (const { card } of selectedColumns) {
+            if (transferByCardAndPartner.has(`${card.id}::${partner.id}`)) {
+              matchCount++;
+              const bonus = bonusByCardAndPartner.get(`${card.id}::${partner.id}`);
+              if (bonus) {
+                if (bonus.bonusPercent > maxBonusPercent) {
+                  maxBonusPercent = bonus.bonusPercent;
+                }
+                if (
+                  earliestBonusEndDate === null ||
+                  bonus.endDate.localeCompare(earliestBonusEndDate) < 0
+                ) {
+                  earliestBonusEndDate = bonus.endDate;
+                }
+              }
+            }
           }
         }
 
-        return { partner, matchCount, walletMatchCount };
+        return { partner, matchCount, maxBonusPercent, earliestBonusEndDate };
       })
+      .filter(({ matchCount }) => showAllPartners || matchCount > 0);
+  }, [
+    activeBonuses,
+    bonusByCardAndPartner,
+    selectedColumns,
+    showAllPartners,
+    transferByCardAndPartner,
+    transferPartners,
+  ]);
+
+  const typeOptions = React.useMemo(() => {
+    const types = new Set(availablePartnerRows.map((r) => r.partner.type));
+    const hasRail = types.has("rail") || typeFilter === "rail";
+    const opts: { value: string; label: string }[] = [
+      { value: "all", label: hasRail ? "Airlines, Hotels & Rail" : "Airlines & Hotels" },
+    ];
+    if (types.has("airline") || typeFilter === "airline") {
+      opts.push({ value: "airline", label: "Airlines Only" });
+    }
+    if (types.has("hotel") || typeFilter === "hotel") {
+      opts.push({ value: "hotel", label: "Hotels Only" });
+    }
+    if (hasRail) {
+      opts.push({ value: "rail", label: "Rail Only" });
+    }
+    return opts;
+  }, [availablePartnerRows, typeFilter]);
+
+  const allianceOptions = React.useMemo(() => {
+    const present = new Set(
+      availablePartnerRows
+        .map((r) => r.partner.alliance)
+        .filter((a): a is string => Boolean(a))
+    );
+    if (allianceFilter !== "all") present.add(allianceFilter);
+    const preferredOrder = ["Star Alliance", "Oneworld", "SkyTeam"];
+    const ordered = [
+      ...preferredOrder.filter((a) => present.has(a)),
+      ...Array.from(present)
+        .filter((a) => !preferredOrder.includes(a))
+        .sort((a, b) => a.localeCompare(b)),
+    ];
+    return [
+      { value: "all", label: "All Alliances" },
+      ...ordered.map((a) => ({ value: a, label: a })),
+    ];
+  }, [allianceFilter, availablePartnerRows]);
+
+  const rows = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+
+    return availablePartnerRows
       .filter(({ partner, matchCount }) => {
         if (typeFilter !== "all" && partner.type !== typeFilter) return false;
         if (allianceFilter !== "all" && partner.alliance !== allianceFilter) return false;
-        if (sharedOnly && matchCount < 2) return false;
+        if (sharedOnly && selectedColumns.length >= 2 && matchCount < 2) return false;
         if (!q) return true;
         return (
           partner.name.toLowerCase().includes(q) ||
@@ -123,40 +263,64 @@ export default function TransferPartnersPage() {
         );
       })
       .sort((a, b) => {
+        if (a.earliestBonusEndDate && b.earliestBonusEndDate) {
+          const expCmp = a.earliestBonusEndDate.localeCompare(b.earliestBonusEndDate);
+          if (expCmp !== 0) return expCmp;
+          if (b.maxBonusPercent !== a.maxBonusPercent) {
+            return b.maxBonusPercent - a.maxBonusPercent;
+          }
+        } else if (a.earliestBonusEndDate || b.earliestBonusEndDate) {
+          return a.earliestBonusEndDate ? -1 : 1;
+        }
+        const order: Record<PartnerType, number> = { airline: 0, rail: 1, hotel: 2 };
         if (a.partner.type !== b.partner.type) {
-          return a.partner.type === "airline" ? -1 : 1;
+          return order[a.partner.type] - order[b.partner.type];
         }
         if (b.matchCount !== a.matchCount) return b.matchCount - a.matchCount;
         return a.partner.name.localeCompare(b.partner.name);
       });
-  }, [
-    allianceFilter,
-    search,
-    sharedOnly,
-    transferByCardAndPartner,
-    transferPartners,
-    typeFilter,
-    walletColumns,
-  ]);
+  }, [allianceFilter, availablePartnerRows, search, selectedColumns.length, sharedOnly, typeFilter]);
 
   const sharedPartnersCount = React.useMemo(
     () => rows.filter((r) => r.matchCount >= 2).length,
     [rows]
   );
 
+  const openAddPartnerModal = () => {
+    const defaultCardId = selectedColumns[0]?.card.id ?? walletColumns[0]?.card.id;
+    setNpCardIds(defaultCardId ? new Set([defaultCardId]) : new Set());
+    setNpRatio("1");
+    setAddPartnerOpen(true);
+  };
+
   const handleAddPartner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!npName.trim()) return;
-    await addTransferPartner({
+    const newPartnerId = await addTransferPartner({
       name: npName,
       program: npProgram,
       type: npType,
       alliance: npAlliance || undefined,
       logoEmoji: npEmoji,
     });
+    const ratioNum = Number(npRatio);
+    if (ratioNum > 0 && npCardIds.size > 0) {
+      for (const targetCardId of npCardIds) {
+        const targetCard = activeWalletCards.find((w) => w.card.id === targetCardId)?.card;
+        if (!targetCard) continue;
+        await upsertCardTransfer({
+          cardId: targetCard.id,
+          partnerId: newPartnerId,
+          pointsCurrency: targetCard.pointsCurrency,
+          ratio: ratioNum,
+        });
+      }
+    }
     setNpName("");
     setNpProgram("");
     setNpAlliance("");
+    setNpCardIds(new Set());
+    setNpRatio("1");
     setAddPartnerOpen(false);
   };
 
@@ -205,7 +369,7 @@ export default function TransferPartnersPage() {
               Transfer Bonuses ({activeBonuses.length})
             </Button>
           </Link>
-          <Button size="sm" onClick={() => setAddPartnerOpen(true)}>
+          <Button size="sm" onClick={openAddPartnerModal}>
             <Plus className="h-4 w-4" />
             Add Partner
           </Button>
@@ -217,18 +381,51 @@ export default function TransferPartnersPage() {
         <CardContent className="p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Hidden: All Point Currencies toggle (non-target issuers) */}
-            <div className="text-xs font-medium text-muted-foreground">
-              Showing transferable wallet cards ({walletColumns.length})
-            </div>
+            {walletColumns.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Selected cards ({selectedColumns.length}/{walletColumns.length}):
+                </span>
+                {walletColumns.map(({ card }) => (
+                  <CardTogglePill
+                    key={card.id}
+                    card={card}
+                    selected={!deselectedCardIds.has(card.id)}
+                    onToggle={toggleCardSelection}
+                  />
+                ))}
+                {selectedColumns.length < walletColumns.length && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setDeselectedCardIds(new Set())}
+                  >
+                    Select All
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+                <span>No cards in wallet — showing all transfer partners</span>
+                <Link href="/cards">
+                  <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+                    Add Cards
+                  </Button>
+                </Link>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
                 variant={sharedOnly ? "default" : "outline"}
+                disabled={selectedColumns.length < 2}
                 onClick={() => setSharedOnly((v) => !v)}
               >
                 <Layers className="h-3.5 w-3.5" />
-                Shared Only ({sharedPartnersCount})
+                Shared Only ({selectedColumns.length >= 2 ? sharedPartnersCount : 0})
               </Button>
             </div>
           </div>
@@ -244,21 +441,12 @@ export default function TransferPartnersPage() {
               />
             </div>
             <Select
-              options={[
-                { value: "all", label: "Airlines & Hotels" },
-                { value: "airline", label: "Airlines Only" },
-                { value: "hotel", label: "Hotels Only" },
-              ]}
+              options={typeOptions}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as "all" | PartnerType)}
             />
             <Select
-              options={[
-                { value: "all", label: "All Alliances" },
-                { value: "Star Alliance", label: "Star Alliance" },
-                { value: "Oneworld", label: "Oneworld" },
-                { value: "SkyTeam", label: "SkyTeam" },
-              ]}
+              options={allianceOptions}
               value={allianceFilter}
               onChange={(e) => setAllianceFilter(e.target.value)}
             />
@@ -267,29 +455,22 @@ export default function TransferPartnersPage() {
       </Card>
 
       {/* Matrix Table */}
-      {walletColumns.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <ArrowRightLeft className="mx-auto h-8 w-8 text-muted-foreground" />
-            <h3 className="mt-3 text-base font-semibold">No cards in wallet yet</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Add cards to your wallet to compare their shared transfer partners side-by-side.
-            </p>
-            <Link href="/cards" className="mt-4 inline-block">
-              <Button size="sm">Add Cards</Button>
-            </Link>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card className="overflow-hidden">
+      <Card className="overflow-hidden">
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base">
-                  Showing {rows.length} Transfer Partners
+                  Showing {rows.length} Transfer Partner{rows.length === 1 ? "" : "s"}
                 </CardTitle>
                 <CardDescription>
-                  Shared partners (2+ matches) are highlighted. Click any cell to edit ratio or link/unlink.
+                  {showAllPartners
+                    ? "No cards selected — showing all transfer partners. Select a card above to compare card ratios and filter to its partners."
+                    : `Partners supported by your selected card${selectedColumns.length === 1 ? "" : "s"}.`}{" "}
+                  Active transfer bonuses are listed first by expiry date (hotels at the bottom for the rest)
+                  {selectedColumns.length >= 2
+                    ? ", and shared partners (2+ matches) are highlighted"
+                    : ""}
+                  .{selectedColumns.length > 0 ? " Click any cell to edit ratio or link/unlink." : ""}
                 </CardDescription>
               </div>
               {/* Hidden: All-currency legend */}
@@ -303,20 +484,20 @@ export default function TransferPartnersPage() {
                   <th className="sticky left-0 z-10 min-w-[220px] bg-muted/95 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur">
                     Partner
                   </th>
-                  <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Overlap
+                  <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
+                    Expiry Date
                   </th>
 
-                  {walletColumns.map(({ card }) => (
+                  {selectedColumns.map(({ card }) => (
                         <th
                           key={card.id}
                           className="min-w-[124px] px-3 py-3 text-center text-xs font-semibold"
                         >
                           <Link
                             href={`/cards/${card.id}`}
-                            className="flex flex-col items-center gap-1 hover:underline"
+                            className="flex flex-col items-center gap-1.5 hover:underline"
                           >
-                            <span>{card.iconEmoji}</span>
+                            <CardArtwork card={card} size="md" />
                             <span className="line-clamp-2 max-w-[120px] leading-tight">
                               {card.name}
                             </span>
@@ -327,101 +508,166 @@ export default function TransferPartnersPage() {
               </thead>
 
               <tbody className="divide-y divide-border">
-                {rows.map(({ partner, matchCount }) => {
-                  const isShared = matchCount >= 2;
-                  return (
-                    <tr
-                      key={partner.id}
-                      className={cn(
-                        "transition-colors hover:bg-muted/30",
-                        isShared && "bg-indigo-50/40 dark:bg-indigo-950/15"
-                      )}
+                {rows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={2 + selectedColumns.length}
+                      className="px-4 py-12 text-center text-sm text-muted-foreground"
                     >
-                      <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-lg leading-none">{partner.logoEmoji}</span>
-                          <div className="min-w-0">
-                            <div className="font-medium leading-tight">{partner.name}</div>
-                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                              <span className="capitalize">{partner.type}</span>
-                              <span>•</span>
-                              <span className="truncate">{partner.program}</span>
-                              {partner.alliance && (
-                                <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                                  {partner.alliance}
-                                </Badge>
-                              )}
+                      {availablePartnerRows.length === 0 ? (
+                        <p>
+                          None of the selected cards have transfer partners configured yet. Link
+                          partners from a card&apos;s detail page.
+                        </p>
+                      ) : (
+                        <div className="space-y-3">
+                          <p>No transfer partners match your current filters.</p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSearch("");
+                              setTypeFilter("all");
+                              setAllianceFilter("all");
+                              setSharedOnly(false);
+                            }}
+                          >
+                            Clear Filters
+                          </Button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map(({ partner, matchCount, earliestBonusEndDate }) => {
+                    const isShared = matchCount >= 2;
+                    const bonusDaysLeft = earliestBonusEndDate
+                      ? daysUntil(earliestBonusEndDate)
+                      : null;
+                    return (
+                      <tr
+                        key={partner.id}
+                        className={cn(
+                          "transition-colors hover:bg-muted/30",
+                          isShared && "bg-indigo-50/40 dark:bg-indigo-950/15"
+                        )}
+                      >
+                        <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <PartnerLogo partner={partner} size="md" />
+                            <div className="min-w-0">
+                              <div className="font-medium leading-tight">{partner.name}</div>
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                                <span className="capitalize">{partner.type}</span>
+                                <span>•</span>
+                                <span className="truncate">{partner.program}</span>
+                                {partner.tpgValuationCpp != null && (
+                                  <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-mono">
+                                    {partner.tpgValuationCpp}¢ TPG
+                                  </Badge>
+                                )}
+                                {partner.alliance && (
+                                  <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                                    {partner.alliance}
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      <td className="px-3 py-2.5 text-center">
-                        {isShared ? (
-                          <Badge variant="default" className="font-mono text-[11px]">
-                            {matchCount}x shared
-                          </Badge>
-                        ) : matchCount === 1 ? (
-                          <span className="text-xs text-muted-foreground">1</span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground/50">0</span>
-                        )}
-                      </td>
+                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                          {earliestBonusEndDate ? (
+                            <div className="inline-flex flex-col items-center gap-0.5">
+                              <Badge
+                                variant={
+                                  bonusDaysLeft !== null && bonusDaysLeft <= 7
+                                    ? "destructive"
+                                    : "warning"
+                                }
+                                className="font-medium text-[11px]"
+                              >
+                                <Calendar className="mr-1 h-3 w-3" />
+                                {formatDate(earliestBonusEndDate)}
+                              </Badge>
+                              {bonusDaysLeft !== null && (
+                                <span className="text-[10px] text-muted-foreground">
+                                  {bonusDaysLeft === 0 ? "Ends today" : `${bonusDaysLeft}d left`}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground/50">—</span>
+                          )}
+                        </td>
 
-                      {walletColumns.map(({ card }) => {
-                            const tr = transferByCardAndPartner.get(`${card.id}::${partner.id}`);
-                            const bonusPct =
-                              bonusByCardAndPartner.get(`${card.id}::${partner.id}`) ?? 0;
+                        {selectedColumns.map(({ card }) => {
+                              const tr = transferByCardAndPartner.get(`${card.id}::${partner.id}`);
+                              const bonus = bonusByCardAndPartner.get(`${card.id}::${partner.id}`);
 
-                            return (
-                              <td key={card.id} className="px-2 py-2 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditCell({
-                                      partner,
-                                      cardId: card.id,
-                                      cardName: card.name,
-                                      pointsCurrency: card.pointsCurrency,
-                                      existing: tr,
-                                    });
-                                    setEditRatio(tr ? String(tr.ratio) : "1");
-                                    setEditMinTransfer(tr?.minTransfer ? String(tr.minTransfer) : "");
-                                  }}
-                                  className={cn(
-                                    "inline-flex flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors",
-                                    tr
-                                      ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
-                                      : "text-muted-foreground/40 hover:bg-muted hover:text-muted-foreground"
-                                  )}
-                                >
-                                  {tr ? (
-                                    <>
-                                      <span className="inline-flex items-center gap-1 font-mono font-semibold">
-                                        <Check className="h-3 w-3" />
-                                        {formatRatio(tr.ratio)}
-                                      </span>
-                                      {bonusPct > 0 && (
-                                        <span className="mt-0.5 rounded bg-emerald-600 px-1 text-[10px] font-bold text-white">
-                                          +{bonusPct}%
+                              return (
+                                <td key={card.id} className="px-2 py-2 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditCell({
+                                        partner,
+                                        cardId: card.id,
+                                        cardName: card.name,
+                                        pointsCurrency: card.pointsCurrency,
+                                        existing: tr,
+                                      });
+                                      setEditRatio(tr ? String(tr.ratio) : "1");
+                                      setEditMinTransfer(tr?.minTransfer ? String(tr.minTransfer) : "");
+                                    }}
+                                    className={cn(
+                                      "inline-flex flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors",
+                                      tr
+                                        ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
+                                        : "text-muted-foreground/40 hover:bg-muted hover:text-muted-foreground"
+                                    )}
+                                  >
+                                    {tr ? (
+                                      bonus ? (
+                                        <>
+                                          <span className="inline-flex items-center gap-1 font-mono font-semibold">
+                                            <Check className="h-3 w-3" />
+                                            {formatRatio(tr.ratio, bonus.bonusPercent)}
+                                          </span>
+                                          <span className="mt-0.5 inline-flex items-center gap-1">
+                                            <span
+                                              title={`+${bonus.bonusPercent}% bonus expires ${formatDate(bonus.endDate)}`}
+                                              className="rounded bg-emerald-600 px-1 text-[10px] font-bold text-white"
+                                            >
+                                              +{bonus.bonusPercent}%
+                                            </span>
+                                            <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                                               <span className="font-mono">{formatRatio(tr.ratio)}</span>
+                                            </span>
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <span className="inline-flex items-center gap-1 font-mono font-semibold">
+                                          <Check className="h-3 w-3" />
+                                          {formatRatio(tr.ratio)}
                                         </span>
-                                      )}
-                                    </>
-                                  ) : (
-                                    <span>—</span>
-                                  )}
-                                </button>
-                              </td>
-                            );
-                          })}
-                    </tr>
-                  );
-                })}
+                                      )
+                                    ) : (
+                                      <span>—</span>
+                                    )}
+                                  </button>
+                                </td>
+                              );
+                            })}
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
         </Card>
-      )}
 
       {/* Edit Transfer Cell Modal */}
       <Dialog open={editCell !== null} onOpenChange={(open) => !open && setEditCell(null)}>
@@ -431,8 +677,10 @@ export default function TransferPartnersPage() {
             <DialogTitle>
               {editCell?.existing ? "Edit Transfer Ratio" : "Link Transfer Partner"}
             </DialogTitle>
-            <DialogDescription>
-              {editCell?.cardName} → {editCell?.partner.logoEmoji} {editCell?.partner.name}
+            <DialogDescription className="flex items-center gap-2">
+              <span>{editCell?.cardName} →</span>
+              {editCell?.partner && <PartnerLogo partner={editCell.partner} size="sm" />}
+              <span>{editCell?.partner.name}</span>
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveCellRatio} className="space-y-4">
@@ -523,12 +771,13 @@ export default function TransferPartnersPage() {
                   options={[
                     { value: "airline", label: "Airline" },
                     { value: "hotel", label: "Hotel" },
+                    { value: "rail", label: "Rail" },
                   ]}
                   value={npType}
                   onChange={(e) => {
                     const t = e.target.value as PartnerType;
                     setNpType(t);
-                    setNpEmoji(t === "airline" ? "✈️" : "🏨");
+                    setNpEmoji(t === "airline" ? "✈️" : t === "rail" ? "🚆" : "🏨");
                   }}
                 />
               </div>
@@ -557,6 +806,43 @@ export default function TransferPartnersPage() {
                 />
               </div>
             </div>
+            {activeWalletCards.length > 0 && (
+              <div className="space-y-2 rounded-lg border border-border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Link to Wallet Card(s)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground">Ratio</span>
+                    <Input
+                      type="number"
+                      step="0.05"
+                      min="0.1"
+                      value={npRatio}
+                      onChange={(e) => setNpRatio(e.target.value)}
+                      className="h-7 w-20 text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeWalletCards.map(({ card }) => (
+                    <CardTogglePill
+                      key={card.id}
+                      card={card}
+                      selected={npCardIds.has(card.id)}
+                      onToggle={(id) => {
+                        setNpCardIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(id)) next.delete(id);
+                          else next.add(id);
+                          return next;
+                        });
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setAddPartnerOpen(false)}>
                 Cancel

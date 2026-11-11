@@ -3,6 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardArtwork } from "@/components/cards/card-artwork";
+import { PartnerLogo } from "@/components/partners/partner-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getBonusStatus } from "@/lib/hooks/use-tracker-data";
@@ -94,7 +96,7 @@ export function TransferBonusesTable({
               >
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <span>{card?.iconEmoji ?? "💳"}</span>
+                    {card ? <CardArtwork card={card} size="sm" /> : <span>💳</span>}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {card ? (
@@ -121,8 +123,8 @@ export function TransferBonusesTable({
                 </td>
 
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <span>{partner?.logoEmoji ?? "✈️"}</span>
+                  <div className="flex items-center gap-2.5">
+                    <PartnerLogo partner={partner} size="md" />
                     <div>
                       <div className="font-medium">
                         {partner?.name ?? bonus.partnerId}

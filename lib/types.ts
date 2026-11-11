@@ -21,12 +21,13 @@ export type PointsCurrency =
   | 'bilt_points'
   | 'wells_fargo_rewards'
   | 'us_bank_points'
+  | 'rove_miles'
   | 'airline_miles'
   | 'hotel_points'
   | 'cash_back'
   | 'custom';
 
-export type PartnerType = 'airline' | 'hotel';
+export type PartnerType = 'airline' | 'hotel' | 'rail';
 export type BenefitResetPeriod = 'monthly' | 'quarterly' | 'semi_annual' | 'annual' | 'calendar_year' | 'cardmember_year';
 export type SpendCategory = 'dining' | 'travel' | 'groceries' | 'gas' | 'streaming' | 'transit' | 'airfare' | 'hotels' | 'online_shopping' | 'drugstores' | 'home_improvement' | 'rent' | 'other';
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -42,6 +43,7 @@ export interface CreditCard {
   isCustom: boolean;
   color: string; // hex color for card display
   iconEmoji: string; // emoji for quick visual identification
+  imageUrl?: string; // card artwork image path or URL
   externalSlug?: string;
   signupBonus?: string;
   signupBonusPoints?: number | null;
@@ -49,6 +51,8 @@ export interface CreditCard {
   signupMinSpendMonths?: number | null;
   applicationRules?: string | null;
   cardType?: 'personal' | 'business';
+  ecosystemId?: string; // links card to TransferEcosystem for browser-side transfer joins
+  transferRatioScale?: number; // e.g. 0.7 for no-AF Citi cards
   lastSyncedAt?: string;
 }
 
@@ -81,6 +85,57 @@ export interface TransferPartner {
   program: string; // e.g. "World of Hyatt", "MileagePlus"
   alliance?: string; // e.g. "Star Alliance", "Oneworld", "SkyTeam"
   logoEmoji: string; // emoji for visual
+  logoUrl?: string; // airline/partner logo image path or URL
+  darkLogoUrl?: string; // optional dark-mode logo variant
+  tpgValuationCpp?: number | null; // TPG cents-per-point valuation (null = Not valued)
+  tpgPreviousValuationCpp?: number | null; // prior month TPG valuation
+  tpgValuationUpdatedAt?: string;
+  notes?: string;
+}
+
+export type TransferEcosystemCategory =
+  | 'major_bank'
+  | 'travel_platform'
+  | 'hotel_hub'
+  | 'corporate_niche';
+
+export interface TransferEcosystem {
+  id: string;
+  name: string;
+  issuer: string;
+  pointsCurrency: PointsCurrency;
+  category: TransferEcosystemCategory;
+  tpgValuationCpp: number | null;
+  tpgPreviousValuationCpp?: number | null;
+  tpgValuationUpdatedAt?: string;
+  defaultMinTransfer?: number;
+  eligibleCards: string[];
+  poolingNote?: string;
+  airlinePartnerCount: number;
+  hotelPartnerCount: number;
+  railPartnerCount: number;
+  notes: string;
+  inTpgGuide: boolean;
+}
+
+export interface EcosystemTransfer {
+  id: string;
+  ecosystemId: string;
+  partnerId: string;
+  ratio: number; // partner units received per 1 ecosystem unit
+  ratioDisplay: string; // e.g. "1:1", "5:4", "4:3", "2:1.5", "5:3", "1:2", "3:1"
+  minTransfer?: number;
+  cardTierNote?: string;
+  notes?: string;
+}
+
+export interface ExtraTpgValuation {
+  id: string;
+  category: 'airline' | 'hotel';
+  program: string;
+  centsPerPoint: number;
+  previousCentsPerPoint?: number | null;
+  notes?: string;
 }
 
 export interface CardTransfer {
@@ -90,6 +145,7 @@ export interface CardTransfer {
   pointsCurrency: PointsCurrency;
   ratio: number; // e.g. 1 means 1:1
   minTransfer?: number;
+  disabled?: boolean; // true when a user explicitly unlinks an inherited ecosystem partner
 }
 
 export interface TransferBonus {
@@ -116,6 +172,9 @@ export interface PointValuation {
   currency: PointsCurrency;
   currencyName: string;
   centsPerPoint: number;
+  tpgValuationCpp?: number | null;
+  tpgPreviousValuationCpp?: number | null;
+  tpgValuationUpdatedAt?: string;
 }
 
 export interface AppSetting {
@@ -151,6 +210,8 @@ export interface DatabaseBackup {
     transferBonuses: TransferBonus[];
     userCards: UserCard[];
     pointValuations: PointValuation[];
+    transferEcosystems?: TransferEcosystem[];
+    ecosystemTransfers?: EcosystemTransfer[];
     appSettings?: AppSetting[];
   };
 }

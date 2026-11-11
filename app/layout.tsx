@@ -18,18 +18,21 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CardTracker — Credit Card Benefits & Spend Optimizer",
+  title: "howcard — Credit Card Benefits & Spend Optimizer",
   description:
     "Track credit card benefits, transfer partners, transfer bonuses, and category spend optimization — offline-first in your browser.",
-  applicationName: "CardTracker",
+  applicationName: "howcard",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "CardTracker",
+    title: "howcard",
   },
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 

@@ -4,6 +4,8 @@ import type {
   EarnRate,
   Benefit,
   TransferPartner,
+  TransferEcosystem,
+  EcosystemTransfer,
   CardTransfer,
   TransferBonus,
   UserCard,
@@ -11,11 +13,13 @@ import type {
   AppSetting,
 } from './types';
 
-const db = new Dexie('CardTrackerDB') as Dexie & {
+const db = new Dexie('HowCardDB') as Dexie & {
   cards: EntityTable<CreditCard, 'id'>;
   earnRates: EntityTable<EarnRate, 'id'>;
   benefits: EntityTable<Benefit, 'id'>;
   transferPartners: EntityTable<TransferPartner, 'id'>;
+  transferEcosystems: EntityTable<TransferEcosystem, 'id'>;
+  ecosystemTransfers: EntityTable<EcosystemTransfer, 'id'>;
   cardTransfers: EntityTable<CardTransfer, 'id'>;
   transferBonuses: EntityTable<TransferBonus, 'id'>;
   userCards: EntityTable<UserCard, 'id'>;
@@ -38,6 +42,20 @@ db.version(2).stores({
   earnRates: 'id, cardId, category',
   benefits: 'id, cardId, type',
   transferPartners: 'id, type, alliance',
+  cardTransfers: 'id, cardId, partnerId, pointsCurrency',
+  transferBonuses: 'id, cardId, partnerId, isActive',
+  userCards: 'id, cardId, isActive',
+  pointValuations: 'currency',
+  appSettings: 'key',
+});
+
+db.version(3).stores({
+  cards: 'id, issuer, pointsCurrency',
+  earnRates: 'id, cardId, category',
+  benefits: 'id, cardId, type',
+  transferPartners: 'id, type, alliance',
+  transferEcosystems: 'id, pointsCurrency, category',
+  ecosystemTransfers: 'id, ecosystemId, partnerId',
   cardTransfers: 'id, cardId, partnerId, pointsCurrency',
   transferBonuses: 'id, cardId, partnerId, isActive',
   userCards: 'id, cardId, isActive',

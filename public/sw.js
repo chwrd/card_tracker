@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cardtracker-cache-v1';
+const CACHE_NAME = 'howcard-cache-v1';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
