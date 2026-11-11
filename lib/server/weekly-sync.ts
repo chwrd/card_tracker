@@ -1,11 +1,15 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import {
   cardApiFetch,
   getCardApiKey,
   normalizeCardApiCard,
   type CardApiRawCard,
 } from "@/lib/server/cardapi";
+import {
+  getUpstreamFetchCacheInit,
+  isServerlessRuntime,
+  readServerDataJson,
+  writeServerDataJson,
+} from "@/lib/server/storage";
 import {
   getServerTransferDatabase,
   getTransferDatabaseKey,
@@ -15,10 +19,10 @@ import type { LiveCardCandidate, TransferBonus } from "@/lib/types";
 import { toISODateString } from "@/lib/utils";
 
 export const WEEKLY_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const WEEKLY_INTERVAL_SECONDS = Math.floor(WEEKLY_INTERVAL_MS / 1000);
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // Check daily whether 7 days elapsed
 
-const SNAPSHOT_DIR = path.join(process.cwd(), "data");
-const SNAPSHOT_PATH = path.join(SNAPSHOT_DIR, "weekly-snapshot.json");
+const SNAPSHOT_FILENAME = "weekly-snapshot.json";
 
 export interface WeeklyCatalogSnapshot {
   fetchedAt: string;
@@ -126,15 +130,10 @@ async function readSnapshotFromDisk(): Promise<WeeklyCatalogSnapshot | null> {
   if (globalStore.__howCardSnapshotCache) {
     return globalStore.__howCardSnapshotCache;
   }
-  try {
-    const raw = await fs.readFile(SNAPSHOT_PATH, "utf8");
-    const parsed = JSON.parse(raw) as WeeklyCatalogSnapshot;
-    if (parsed && typeof parsed.fetchedAt === "string" && Array.isArray(parsed.cards)) {
-      globalStore.__howCardSnapshotCache = parsed;
-      return parsed;
-    }
-  } catch {
-    // file does not exist yet or unreadable
+  const parsed = await readServerDataJson<WeeklyCatalogSnapshot>(SNAPSHOT_FILENAME);
+  if (parsed && typeof parsed.fetchedAt === "string" && Array.isArray(parsed.cards)) {
+    globalStore.__howCardSnapshotCache = parsed;
+    return parsed;
   }
   return null;
 }
@@ -146,6 +145,10 @@ function isSnapshotFresh(snapshot: WeeklyCatalogSnapshot | null): boolean {
   return Date.now() - fetchedMs < WEEKLY_INTERVAL_MS;
 }
 
+function getUpstreamFetchRevalidateSeconds(): number | undefined {
+  return isServerlessRuntime() ? WEEKLY_INTERVAL_SECONDS : undefined;
+}
+
 async function fetchCardApiWeeklyCards(): Promise<LiveCardCandidate[]> {
   if (!getCardApiKey()) return [];
 
@@ -153,10 +156,12 @@ async function fetchCardApiWeeklyCards(): Promise<LiveCardCandidate[]> {
   let offset = 0;
   const limit = 100;
   let total = Infinity;
+  const revalidateSeconds = getUpstreamFetchRevalidateSeconds();
 
   while (offset < total && offset < 500) {
     const res = await cardApiFetch<RawListResponse>(
-      `/v1/cards?country=US&limit=${limit}&offset=${offset}`
+      `/v1/cards?country=US&limit=${limit}&offset=${offset}`,
+      { revalidateSeconds }
     );
     if (!res.ok) {
       console.warn(`[weekly-sync] CardAPI fetch stopped: ${res.error}`);
@@ -181,7 +186,7 @@ async function fetchWeeklyTransferBonuses(): Promise<{
   try {
     const res = await fetch("https://windowseatsclub.com/api/v1/bonuses.json", {
       headers: { Accept: "application/json" },
-      cache: "no-store",
+      ...getUpstreamFetchCacheInit(getUpstreamFetchRevalidateSeconds()),
     });
     if (!res.ok) return { bonuses: [] };
 
@@ -239,12 +244,7 @@ async function ensureSnapshotTransferDbRef(
   };
   globalStore.__howCardSnapshotCache = updated;
 
-  try {
-    await fs.mkdir(SNAPSHOT_DIR, { recursive: true });
-    await fs.writeFile(SNAPSHOT_PATH, JSON.stringify(updated), "utf8");
-  } catch (err) {
-    console.warn("[weekly-sync] Unable to persist updated transferDbUpdatedAt to snapshot:", err);
-  }
+  await writeServerDataJson(SNAPSHOT_FILENAME, updated);
 
   return updated;
 }
@@ -275,12 +275,7 @@ async function performWeeklyRefresh(
 
   globalStore.__howCardSnapshotCache = snapshot;
 
-  try {
-    await fs.mkdir(SNAPSHOT_DIR, { recursive: true });
-    await fs.writeFile(SNAPSHOT_PATH, JSON.stringify(snapshot), "utf8");
-  } catch (err) {
-    console.warn("[weekly-sync] Unable to persist snapshot to disk:", err);
-  }
+  await writeServerDataJson(SNAPSHOT_FILENAME, snapshot);
 
   return snapshot;
 }

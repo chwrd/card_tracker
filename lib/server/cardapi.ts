@@ -6,6 +6,7 @@ import type {
   PointsCurrency,
   SpendCategory,
 } from "@/lib/types";
+import { getUpstreamFetchCacheInit } from "@/lib/server/storage";
 import { getIssuerColor } from "@/lib/utils";
 
 const CARDAPI_BASE_URL = "https://api.cardapi.dev";
@@ -58,7 +59,8 @@ export function getCardApiKey(): string | null {
 }
 
 export async function cardApiFetch<T>(
-  path: string
+  path: string,
+  options?: { revalidateSeconds?: number }
 ): Promise<{ ok: true; data: T; rateLimit: CardApiRateLimit } | { ok: false; status: number; error: string }> {
   const key = getCardApiKey();
   if (!key) {
@@ -75,7 +77,7 @@ export async function cardApiFetch<T>(
         Authorization: `Bearer ${key}`,
         Accept: "application/json",
       },
-      cache: "no-store",
+      ...getUpstreamFetchCacheInit(options?.revalidateSeconds),
     });
 
     const rateLimit: CardApiRateLimit = {
