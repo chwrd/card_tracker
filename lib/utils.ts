@@ -206,8 +206,10 @@ export function getBenefitAnnualLabel(benefit: Pick<Benefit, 'type' | 'annualVal
 }
 
 export function formatRatio(ratio: number, bonusPercent = 0): string {
-  const effective = ratio * (1 + bonusPercent / 100);
-  const rounded = Number.isInteger(effective) ? effective.toString() : effective.toFixed(2).replace(/\.?0+$/, '');
+  const effective = Number((ratio * (1 + bonusPercent / 100)).toFixed(3));
+  const rounded = Number.isInteger(effective)
+    ? effective.toString()
+    : effective.toFixed(3).replace(/\.?0+$/, '');
   return `1:${rounded}`;
 }
 

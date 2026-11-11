@@ -5,6 +5,7 @@ import {
   type CardApiRawCard,
 } from "@/lib/server/cardapi";
 import {
+  getServerDataJsonMtimeMs,
   getUpstreamFetchCacheInit,
   isServerlessRuntime,
   readServerDataJson,
@@ -122,17 +123,24 @@ const PARTNER_SLUG_MAP: Record<string, string> = {
 
 const globalStore = globalThis as unknown as {
   __howCardSnapshotCache?: WeeklyCatalogSnapshot | null;
+  __howCardSnapshotMtimeMs?: number | null;
   __howCardRefreshPromise?: Promise<WeeklyCatalogSnapshot | null> | null;
   __howCardSchedulerStarted?: boolean;
 };
 
 async function readSnapshotFromDisk(): Promise<WeeklyCatalogSnapshot | null> {
-  if (globalStore.__howCardSnapshotCache) {
+  const diskMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
+  if (
+    globalStore.__howCardSnapshotCache &&
+    diskMtimeMs !== null &&
+    globalStore.__howCardSnapshotMtimeMs === diskMtimeMs
+  ) {
     return globalStore.__howCardSnapshotCache;
   }
   const parsed = await readServerDataJson<WeeklyCatalogSnapshot>(SNAPSHOT_FILENAME);
   if (parsed && typeof parsed.fetchedAt === "string" && Array.isArray(parsed.cards)) {
     globalStore.__howCardSnapshotCache = parsed;
+    globalStore.__howCardSnapshotMtimeMs = diskMtimeMs;
     return parsed;
   }
   return null;
@@ -245,6 +253,7 @@ async function ensureSnapshotTransferDbRef(
   globalStore.__howCardSnapshotCache = updated;
 
   await writeServerDataJson(SNAPSHOT_FILENAME, updated);
+  globalStore.__howCardSnapshotMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
 
   return updated;
 }
@@ -276,6 +285,7 @@ async function performWeeklyRefresh(
   globalStore.__howCardSnapshotCache = snapshot;
 
   await writeServerDataJson(SNAPSHOT_FILENAME, snapshot);
+  globalStore.__howCardSnapshotMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
 
   return snapshot;
 }

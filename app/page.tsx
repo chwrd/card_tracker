@@ -34,6 +34,7 @@ import {
   getBenefitAnnualLabel,
   getResetPeriodLabel,
 } from "@/lib/utils";
+import type { TransferBonus } from "@/lib/types";
 import {
   // Plus,
   CreditCard,
@@ -211,6 +212,59 @@ export default function DashboardPage() {
 
   // Hidden: non-target starter cards lookup
   // const starterCards = React.useMemo(...);
+
+  const renderBonusPromotionCard = (bonus: TransferBonus) => {
+    const card = cardDetailsMap.get(bonus.cardId);
+    const partner = partnerMap.get(bonus.partnerId);
+    const inWallet = walletByCardId.has(bonus.cardId);
+    const daysLeft = daysUntil(bonus.endDate);
+    const baseTransfer = card?.transfers.find((t) => t.partnerId === bonus.partnerId);
+    const baseRatio = baseTransfer?.ratio ?? 1;
+
+    return (
+      <div
+        key={bonus.id}
+        className="flex flex-col justify-between rounded-lg border border-border p-3.5"
+      >
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="success" className="text-xs font-bold">
+              +{bonus.bonusPercent}% Bonus
+            </Badge>
+            <Badge variant={daysLeft <= 7 ? "destructive" : "outline"}>
+              {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
+            </Badge>
+          </div>
+          <div className="mt-2.5 flex items-center gap-2.5">
+            <PartnerLogo partner={partner} size="md" />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold">
+                {partner?.name ?? "Transfer Partner"}
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                {card && <CardArtwork card={card} size="2xs" />}
+                <span className="truncate">
+                  {card?.pointsCurrencyName ?? card?.name ?? "Points"} →{" "}
+                  <span className="font-mono font-semibold text-foreground">
+                    {formatRatio(baseRatio, bonus.bonusPercent)}
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+          {bonus.notes && (
+            <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
+              {bonus.notes}
+            </p>
+          )}
+        </div>
+        <div className="mt-3 flex items-center justify-between border-t border-border pt-2 text-[11px] text-muted-foreground">
+          <span>Ends {formatDate(bonus.endDate)}</span>
+          {inWallet && <Badge variant="secondary">In Wallet</Badge>}
+        </div>
+      </div>
+    );
+  };
 
   if (loading) {
     return (
@@ -610,74 +664,72 @@ export default function DashboardPage() {
                 No transfer bonuses logged. Visit Transfer Bonuses to add one.
               </p>
             ) : (
-              <TransferBonusesTable
-                bonuses={[...activeBonuses, ...expiredBonuses]}
-                cardDetailsMap={cardDetailsMap}
-                partnerMap={partnerMap}
-                walletByCardId={walletByCardId}
-                embedded
-              />
-            )
-          ) : activeBonuses.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No active transfer bonuses logged. Visit Transfer Bonuses to add one.
-            </p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {activeBonuses.map((bonus) => {
-                const card = cardDetailsMap.get(bonus.cardId);
-                const partner = partnerMap.get(bonus.partnerId);
-                const inWallet = walletByCardId.has(bonus.cardId);
-                const daysLeft = daysUntil(bonus.endDate);
-                const baseTransfer = card?.transfers.find(
-                  (t) => t.partnerId === bonus.partnerId
-                );
-                const baseRatio = baseTransfer?.ratio ?? 1;
-
-                return (
-                  <div
-                    key={bonus.id}
-                    className="flex flex-col justify-between rounded-lg border border-border p-3.5"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge variant="success" className="text-xs font-bold">
-                          +{bonus.bonusPercent}% Bonus
-                        </Badge>
-                        <Badge variant={daysLeft <= 7 ? "destructive" : "outline"}>
-                          {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
-                        </Badge>
-                      </div>
-                      <div className="mt-2.5 flex items-center gap-2.5">
-                        <PartnerLogo partner={partner} size="md" />
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold">
-                            {partner?.name ?? "Transfer Partner"}
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                            {card && <CardArtwork card={card} size="2xs" />}
-                            <span className="truncate">
-                              {card?.pointsCurrencyName ?? card?.name ?? "Points"} →{" "}
-                              <span className="font-mono font-semibold text-foreground">
-                                {formatRatio(baseRatio, bonus.bonusPercent)}
-                              </span>
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      {bonus.notes && (
-                        <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
-                          {bonus.notes}
-                        </p>
-                      )}
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-border pt-2 text-[11px] text-muted-foreground">
-                      <span>Ends {formatDate(bonus.endDate)}</span>
-                      {inWallet && <Badge variant="secondary">In Wallet</Badge>}
-                    </div>
+              <div className="space-y-6">
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                      Current Bonuses
+                    </h3>
+                    <Badge variant="success">{activeBonuses.length}</Badge>
                   </div>
-                );
-              })}
+                  <TransferBonusesTable
+                    bonuses={activeBonuses}
+                    cardDetailsMap={cardDetailsMap}
+                    partnerMap={partnerMap}
+                    walletByCardId={walletByCardId}
+                    embedded
+                    emptyMessage="No current transfer bonuses logged."
+                  />
+                </div>
+
+                {expiredBonuses.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                        Past Bonuses
+                      </h3>
+                      <Badge variant="secondary">{expiredBonuses.length}</Badge>
+                    </div>
+                    <TransferBonusesTable
+                      bonuses={expiredBonuses}
+                      cardDetailsMap={cardDetailsMap}
+                      partnerMap={partnerMap}
+                      walletByCardId={walletByCardId}
+                      embedded
+                    />
+                  </div>
+                )}
+              </div>
+            )
+          ) : (
+            <div className="space-y-6">
+              {activeBonuses.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  No active transfer bonuses logged. Visit Transfer Bonuses to add one.
+                </p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {activeBonuses.map((bonus) => renderBonusPromotionCard(bonus))}
+                </div>
+              )}
+
+              {expiredBonuses.length > 0 && (
+                <div className="space-y-3 border-t border-border pt-5">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                      Past Bonuses
+                    </h3>
+                    <Badge variant="secondary">{expiredBonuses.length}</Badge>
+                  </div>
+                  <TransferBonusesTable
+                    bonuses={expiredBonuses}
+                    cardDetailsMap={cardDetailsMap}
+                    partnerMap={partnerMap}
+                    walletByCardId={walletByCardId}
+                    embedded
+                  />
+                </div>
+              )}
             </div>
           )}
         </CardContent>

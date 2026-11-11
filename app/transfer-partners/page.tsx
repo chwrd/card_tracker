@@ -498,7 +498,7 @@ export default function TransferPartnersPage() {
                     Partner
                   </th>
                   <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
-                    Expiry Date
+                    Bonus Expiry
                   </th>
 
                   {selectedColumns.map(({ card }) => (

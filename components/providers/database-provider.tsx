@@ -10,6 +10,7 @@ import {
 } from "@/lib/db-sync";
 import type { LiveCardCandidate, TransferBonus } from "@/lib/types";
 import {
+  PARTNER_IDS,
   SEED_VERSION,
   TARGET_CARD_ID_SET,
   getDefaultCards,
@@ -86,7 +87,6 @@ export async function seedMissingDefaults(
   const transferIds = new Set(existingTransfers.map((t) => t.id));
   const valuationCurrencies = new Set(existingValuations.map((v) => v.currency));
   const ownedCardIds = new Set(existingUserCards.map((u) => u.cardId));
-  const bonusIds = new Set(existingBonuses.map((b) => b.id));
 
   const defaultCards = getDefaultCards();
   const defaultEarnRates = getDefaultEarnRates();
@@ -279,23 +279,45 @@ export async function seedMissingDefaults(
       }
 
       if (includeBonuses) {
-        const legacySamples = existingBonuses
-          .filter((b) => b.id.startsWith("sample-bonus-"))
+        const staleBonusIds = existingBonuses
+          .filter(
+            (b) =>
+              b.id.startsWith("sample-bonus-") ||
+              (b.id === "live-wsc-capital-one-virgin-red-2026-11" &&
+                b.partnerId !== PARTNER_IDS.VIRGIN_RED)
+          )
           .map((b) => b.id);
-        if (legacySamples.length > 0) {
-          await db.transferBonuses.bulkDelete(legacySamples);
+        if (staleBonusIds.length > 0) {
+          await db.transferBonuses.bulkDelete(staleBonusIds);
         }
 
+        const staleIdSet = new Set(staleBonusIds);
+        const remainingBonuses = existingBonuses.filter((b) => !staleIdSet.has(b.id));
+        const existingBonusById = new Map(remainingBonuses.map((b) => [b.id, b]));
         const existingBonusKeys = new Set(
-          existingBonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
+          remainingBonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
         );
-        const missingBonuses = getDefaultTransferBonuses().filter(
-          (b) =>
-            !bonusIds.has(b.id) &&
-            !existingBonusKeys.has(`${b.cardId}::${b.partnerId}::${b.endDate}`)
-        );
-        if (missingBonuses.length > 0) {
-          await db.transferBonuses.bulkPut(missingBonuses);
+        const bonusesToPut: TransferBonus[] = [];
+        for (const def of getDefaultTransferBonuses()) {
+          const existing = existingBonusById.get(def.id);
+          if (existing) {
+            if (
+              existing.startDate !== def.startDate ||
+              existing.endDate !== def.endDate ||
+              existing.bonusPercent !== def.bonusPercent ||
+              existing.partnerId !== def.partnerId ||
+              existing.notes !== def.notes
+            ) {
+              bonusesToPut.push({ ...def, isActive: existing.isActive });
+            }
+          } else if (
+            !existingBonusKeys.has(`${def.cardId}::${def.partnerId}::${def.endDate}`)
+          ) {
+            bonusesToPut.push(def);
+          }
+        }
+        if (bonusesToPut.length > 0) {
+          await db.transferBonuses.bulkPut(bonusesToPut);
         }
       }
 
@@ -394,14 +416,21 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               includeValuations: true,
             });
           } else {
-            const [valCount, ecoCount, ecoTransferCount, existingCards, existingPartners] =
-              await Promise.all([
-                db.pointValuations.count(),
-                db.transferEcosystems.count(),
-                db.ecosystemTransfers.count(),
-                db.cards.toArray(),
-                db.transferPartners.toArray(),
-              ]);
+            const [
+              valCount,
+              ecoCount,
+              ecoTransferCount,
+              existingCards,
+              existingPartners,
+              existingBonuses,
+            ] = await Promise.all([
+              db.pointValuations.count(),
+              db.transferEcosystems.count(),
+              db.ecosystemTransfers.count(),
+              db.cards.toArray(),
+              db.transferPartners.toArray(),
+              db.transferBonuses.toArray(),
+            ]);
             if (valCount === 0) {
               await db.pointValuations.bulkAdd(getDefaultPointValuations());
             }
@@ -432,10 +461,23 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
                     (dp.darkLogoUrl && !existing.darkLogoUrl))
               );
             });
-            if (needsCardVisualSync || needsEcosystemSync || needsPartnerLogoSync) {
+            const needsBonusRepair =
+              existingBonuses.length === 0 ||
+              existingBonuses.some(
+                (b) =>
+                  b.id.startsWith("sample-bonus-") ||
+                  (b.id === "live-wsc-capital-one-virgin-red-2026-11" &&
+                    b.partnerId !== PARTNER_IDS.VIRGIN_RED)
+              );
+            if (
+              needsCardVisualSync ||
+              needsEcosystemSync ||
+              needsPartnerLogoSync ||
+              needsBonusRepair
+            ) {
               await seedMissingDefaults({
                 includeWallet: false,
-                includeBonuses: false,
+                includeBonuses: needsBonusRepair,
                 includeValuations: false,
               });
             }

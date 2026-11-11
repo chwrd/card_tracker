@@ -32,7 +32,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 14;
+export const SEED_VERSION = 15;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -1361,6 +1361,16 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       isActive: true,
     },
     {
+      id: 'bonus-ur-wyndham-2026-12',
+      cardId: CARD_IDS.CSP,
+      partnerId: PARTNER_IDS.WYNDHAM,
+      bonusPercent: 30,
+      startDate: '2026-11-01',
+      endDate: '2026-12-03',
+      notes: '30% transfer bonus from Chase Ultimate Rewards to Wyndham Rewards (1:1.3).',
+      isActive: true,
+    },
+    {
       id: 'bonus-cap1-virgin-2026-11',
       cardId: CARD_IDS.CAP1_VX,
       partnerId: PARTNER_IDS.VIRGIN_RED,
@@ -1377,7 +1387,17 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 20,
       startDate: '2026-11-01',
       endDate: '2026-11-30',
-      notes: '20% transfer bonus from Capital One Miles to Air France-KLM Flying Blue.',
+      notes: '20% transfer bonus from Capital One Miles to Air France-KLM Flying Blue (1:1.2).',
+      isActive: true,
+    },
+    {
+      id: 'bonus-cap1-copa-2026-12',
+      cardId: CARD_IDS.CAP1_VX,
+      partnerId: PARTNER_IDS.COPA,
+      bonusPercent: 30,
+      startDate: '2026-11-02',
+      endDate: '2026-12-01',
+      notes: '30% launch transfer bonus from Capital One Miles to Copa Airlines ConnectMiles (1,000 miles = 975 ConnectMiles; 2:1.5 base ratio).',
       isActive: true,
     },
     {
@@ -1401,11 +1421,31 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       isActive: true,
     },
     {
+      id: 'bonus-ur-aeroplan-past-2026-09',
+      cardId: CARD_IDS.CSP,
+      partnerId: PARTNER_IDS.AIR_CANADA,
+      bonusPercent: 20,
+      startDate: '2026-08-12',
+      endDate: '2026-09-30',
+      notes: 'Historical 20% transfer bonus from Chase Ultimate Rewards to Air Canada Aeroplan (+10% extra with Aeroplan card on 50k+ transfers).',
+      isActive: false,
+    },
+    {
+      id: 'bonus-cap1-jal-past-2026-09',
+      cardId: CARD_IDS.CAP1_VX,
+      partnerId: PARTNER_IDS.JAL,
+      bonusPercent: 30,
+      startDate: '2026-09-01',
+      endDate: '2026-09-30',
+      notes: 'Historical 30% transfer bonus from Capital One Miles to JAL Mileage Bank (1,000 miles = 975 JAL miles; 2:1.5 base ratio).',
+      isActive: false,
+    },
+    {
       id: 'bonus-ur-marriott-past-2026-10',
       cardId: CARD_IDS.CSP,
       partnerId: PARTNER_IDS.MARRIOTT,
       bonusPercent: 70,
-      startDate: '2026-09-01',
+      startDate: '2026-09-15',
       endDate: '2026-10-15',
       notes: 'Historical 70% transfer bonus from Chase Ultimate Rewards to Marriott Bonvoy.',
       isActive: false,

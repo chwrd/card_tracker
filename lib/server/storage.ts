@@ -48,6 +48,28 @@ function isReadOnlyFsError(err: unknown): boolean {
 }
 
 /**
+ * Returns the modification timestamp (ms) of a JSON file in the runtime or bundled data directory.
+ */
+export async function getServerDataJsonMtimeMs(filename: string): Promise<number | null> {
+  const runtimeDir = getWritableDataDir();
+  const candidateDirs =
+    runtimeDir === BUNDLED_DATA_DIR
+      ? [BUNDLED_DATA_DIR]
+      : [runtimeDir, BUNDLED_DATA_DIR];
+
+  for (const dir of candidateDirs) {
+    try {
+      const stats = await fs.stat(path.join(dir, filename));
+      return stats.mtimeMs;
+    } catch {
+      // Missing or unreadable in this directory; try next candidate
+    }
+  }
+
+  return null;
+}
+
+/**
  * Reads and parses a JSON file from the runtime cache directory, falling back
  * to the bundled data/ directory if present.
  */

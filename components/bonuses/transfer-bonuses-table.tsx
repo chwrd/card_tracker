@@ -22,6 +22,7 @@ interface TransferBonusesTableProps {
   description?: string;
   headerAction?: React.ReactNode;
   embedded?: boolean;
+  emptyMessage?: string;
   onEdit?: (bonus: TransferBonus) => void;
   onToggleActive?: (bonus: TransferBonus, makeActive: boolean) => void;
   onDelete?: (bonusId: string) => void;
@@ -36,6 +37,7 @@ export function TransferBonusesTable({
   description = "Active, upcoming, and historical point transfer promotions with effective ratios and windows.",
   headerAction,
   embedded = false,
+  emptyMessage,
   onEdit,
   onToggleActive,
   onDelete,
@@ -59,7 +61,11 @@ export function TransferBonusesTable({
     });
   }, [bonuses, todayStr]);
 
-  if (sortedBonuses.length === 0) return null;
+  if (sortedBonuses.length === 0 && !emptyMessage) return null;
+
+  const emptyEl = (
+    <p className="px-4 py-6 text-center text-sm text-muted-foreground">{emptyMessage}</p>
+  );
 
   const tableEl = (
     <div className="overflow-x-auto">
@@ -225,8 +231,10 @@ export function TransferBonusesTable({
     </div>
   );
 
+  const contentEl = sortedBonuses.length === 0 ? emptyEl : tableEl;
+
   if (embedded) {
-    return <div className="overflow-hidden rounded-lg border border-border">{tableEl}</div>;
+    return <div className="overflow-hidden rounded-lg border border-border">{contentEl}</div>;
   }
 
   return (
@@ -239,7 +247,7 @@ export function TransferBonusesTable({
         {headerAction}
       </CardHeader>
 
-      <CardContent className="p-0">{tableEl}</CardContent>
+      <CardContent className="p-0">{contentEl}</CardContent>
     </Card>
   );
 }

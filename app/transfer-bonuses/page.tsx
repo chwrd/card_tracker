@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Dialog,
@@ -155,7 +154,22 @@ export default function TransferBonusesPage() {
   const visibleUpcoming = filterList(upcomingBonuses);
   const visibleExpired = filterList(expiredBonuses);
 
-  const renderBonusCard = (bonus: TransferBonus, mode: "active" | "upcoming" | "expired") => {
+  const handleToggleBonusActive = (bonus: TransferBonus, makeActive: boolean) => {
+    const today = toISODateString(new Date());
+    if (!makeActive) {
+      void updateTransferBonus(bonus.id, { isActive: false });
+    } else {
+      const future = new Date();
+      future.setDate(future.getDate() + 30);
+      void updateTransferBonus(bonus.id, {
+        isActive: true,
+        startDate: bonus.endDate < today ? today : bonus.startDate,
+        endDate: bonus.endDate < today ? toISODateString(future) : bonus.endDate,
+      });
+    }
+  };
+
+  const renderBonusCard = (bonus: TransferBonus, mode: "active" | "upcoming") => {
     const card = cardDetailsMap.get(bonus.cardId);
     const partner = partnerMap.get(bonus.partnerId);
     const inWallet = walletByCardId.has(bonus.cardId);
@@ -165,28 +179,23 @@ export default function TransferBonusesPage() {
       card?.transfers.find((t) => t.partnerId === bonus.partnerId)?.ratio ?? 1;
 
     return (
-      <Card key={bonus.id} className={mode === "expired" ? "opacity-80" : undefined}>
+      <Card key={bonus.id}>
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge
-                variant={mode === "expired" ? "secondary" : "success"}
-                className="text-xs font-bold"
-              >
+              <Badge variant="success" className="text-xs font-bold">
                 +{bonus.bonusPercent}% Bonus
               </Badge>
               {inWallet && <Badge variant="outline">In Your Wallet</Badge>}
             </div>
 
-            {mode === "active" && (
+            {mode === "active" ? (
               <Badge variant={daysLeft <= 7 ? "destructive" : "warning"}>
                 {daysLeft === 0 ? "Ends today" : `${daysLeft}d remaining`}
               </Badge>
-            )}
-            {mode === "upcoming" && (
+            ) : (
               <Badge variant="secondary">Starts in {daysToStart}d</Badge>
             )}
-            {mode === "expired" && <Badge variant="outline">Ended</Badge>}
           </div>
 
           <CardTitle className="mt-2 flex items-center gap-2.5 text-base">
@@ -235,36 +244,24 @@ export default function TransferBonusesPage() {
               Edit
             </Button>
 
-            {mode === "active" ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => updateTransferBonus(bonus.id, { isActive: false })}
-                title="End promotion early"
-              >
-                <Power className="h-3.5 w-3.5" />
-                End
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  const today = toISODateString(new Date());
-                  const future = new Date();
-                  future.setDate(future.getDate() + 30);
-                  updateTransferBonus(bonus.id, {
-                    isActive: true,
-                    startDate: bonus.endDate < today ? today : bonus.startDate,
-                    endDate: bonus.endDate < today ? toISODateString(future) : bonus.endDate,
-                  });
-                }}
-                title="Reactivate promotion"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reactivate
-              </Button>
-            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => handleToggleBonusActive(bonus, mode !== "active")}
+              title={mode === "active" ? "End promotion early" : "Activate promotion"}
+            >
+              {mode === "active" ? (
+                <>
+                  <Power className="h-3.5 w-3.5" />
+                  End
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Activate
+                </>
+              )}
+            </Button>
 
             <Button
               size="sm"
@@ -312,90 +309,77 @@ export default function TransferBonusesPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="active">
-        <TabsList>
-          <TabsTrigger value="active">Active ({visibleActive.length})</TabsTrigger>
-          <TabsTrigger value="upcoming">Upcoming ({visibleUpcoming.length})</TabsTrigger>
-          <TabsTrigger value="history">History ({visibleExpired.length})</TabsTrigger>
-        </TabsList>
+      {/* Current Bonuses */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-lg font-semibold tracking-tight">Current Bonuses</h2>
+          <Badge variant="success">{visibleActive.length}</Badge>
+        </div>
 
-        <TabsContent value="active" className="mt-4">
-          {visibleActive.length === 0 ? (
-            <EmptyState
-              icon={Sparkles}
-              title="No active transfer bonuses"
-              description="Log a current airline or hotel transfer promotion to track its countdown and boosted ratio."
-              action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button onClick={() => openNewBonusModal()}>
-                    <Plus className="h-4 w-4" />
-                    Add Transfer Bonus
-                  </Button>
-                  <Button variant="outline" onClick={() => void seedSampleBonusesOnly()}>
-                    <RotateCcw className="h-4 w-4" />
-                    Load Default Bonuses
-                  </Button>
-                </div>
-              }
-            />
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {visibleActive.map((b) => renderBonusCard(b, "active"))}
+        {visibleActive.length === 0 ? (
+          <EmptyState
+            icon={Sparkles}
+            title="No active transfer bonuses"
+            description="Log a current airline or hotel transfer promotion to track its countdown and boosted ratio."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => openNewBonusModal()}>
+                  <Plus className="h-4 w-4" />
+                  Add Transfer Bonus
+                </Button>
+                <Button variant="outline" onClick={() => void seedSampleBonusesOnly()}>
+                  <RotateCcw className="h-4 w-4" />
+                  Load Default Bonuses
+                </Button>
+              </div>
+            }
+          />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {visibleActive.map((b) => renderBonusCard(b, "active"))}
+          </div>
+        )}
+
+        {visibleUpcoming.length > 0 && (
+          <div className="space-y-3 pt-2">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-muted-foreground">
+                Upcoming Bonuses
+              </h3>
+              <Badge variant="secondary">{visibleUpcoming.length}</Badge>
             </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="upcoming" className="mt-4">
-          {visibleUpcoming.length === 0 ? (
-            <EmptyState
-              icon={Calendar}
-              title="No upcoming bonuses scheduled"
-              description="Add a transfer bonus with a future start date to see it here."
-            />
-          ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {visibleUpcoming.map((b) => renderBonusCard(b, "upcoming"))}
             </div>
-          )}
-        </TabsContent>
+          </div>
+        )}
+      </section>
 
-        <TabsContent value="history" className="mt-4">
-          {visibleExpired.length === 0 ? (
-            <EmptyState
-              icon={Sparkles}
-              title="No historical bonuses yet"
-              description="Ended or expired transfer bonuses automatically move here for future reference."
-            />
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {visibleExpired.map((b) => renderBonusCard(b, "expired"))}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
-
+      {/* Current Bonuses Table */}
       <TransferBonusesTable
-        bonuses={[...visibleActive, ...visibleUpcoming, ...visibleExpired]}
+        bonuses={[...visibleActive, ...visibleUpcoming]}
         cardDetailsMap={cardDetailsMap}
         partnerMap={partnerMap}
         walletByCardId={walletByCardId}
-        title="Transfer Bonuses Reference Table"
-        description="Complete table of active, upcoming, and historical transfer promotions."
+        title="Current Bonuses Table"
+        description="Active and upcoming transfer promotions with effective ratios and windows."
+        emptyMessage="No current transfer bonuses."
         onEdit={(bonus) => openNewBonusModal(bonus)}
-        onToggleActive={(bonus, makeActive) => {
-          const today = toISODateString(new Date());
-          if (!makeActive) {
-            void updateTransferBonus(bonus.id, { isActive: false });
-          } else {
-            const future = new Date();
-            future.setDate(future.getDate() + 30);
-            void updateTransferBonus(bonus.id, {
-              isActive: true,
-              startDate: bonus.endDate < today ? today : bonus.startDate,
-              endDate: bonus.endDate < today ? toISODateString(future) : bonus.endDate,
-            });
-          }
-        }}
+        onToggleActive={handleToggleBonusActive}
+        onDelete={(id) => void deleteTransferBonus(id)}
+      />
+
+      {/* Past Bonuses Table */}
+      <TransferBonusesTable
+        bonuses={visibleExpired}
+        cardDetailsMap={cardDetailsMap}
+        partnerMap={partnerMap}
+        walletByCardId={walletByCardId}
+        title="Past Bonuses"
+        description="Ended and historical transfer promotions for reference."
+        emptyMessage="No past bonuses yet — ended or expired transfer bonuses appear here."
+        onEdit={(bonus) => openNewBonusModal(bonus)}
+        onToggleActive={handleToggleBonusActive}
         onDelete={(id) => void deleteTransferBonus(id)}
       />
 

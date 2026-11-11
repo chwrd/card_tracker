@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -12,13 +13,13 @@ import {
   Sparkles,
   Calendar,
   Zap,
+  BookOpen,
   Settings,
   ChevronLeft,
   ChevronRight,
   Sun,
   Moon,
   Monitor,
-  ShieldCheck,
 } from "lucide-react";
 
 interface NavItem {
@@ -81,25 +82,33 @@ export function Sidebar() {
         )}
       >
         {/* Logo / brand */}
-        <div
+        <Link
+          href="/about"
           className={cn(
-            "flex h-16 items-center border-b border-border px-4",
-            collapsed ? "justify-center" : "gap-3"
+            "flex h-16 items-center border-b border-border px-4 transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            collapsed ? "justify-center" : "gap-3",
+            isActiveRoute(pathname, "/about") && "bg-accent/70"
           )}
+          title="About howcard & How to Use"
+          aria-label="About howcard and how to use"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <CreditCard className="h-5 w-5" />
-          </div>
+          <Image
+            src="/icon-192.png"
+            alt="howcard"
+            width={36}
+            height={36}
+            className="h-9 w-9 shrink-0 rounded-lg object-cover"
+            priority
+          />
           <div className={cn("min-w-0", collapsed && "sr-only")}>
             <div className="text-base font-semibold tracking-tight text-foreground leading-tight">
               howcard
             </div>
-            <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-              <ShieldCheck className="h-3 w-3 text-emerald-500" />
-              <span>Local IndexedDB</span>
+            <div className="text-[11px] text-muted-foreground leading-tight">
+              card tracker
             </div>
           </div>
-        </div>
+        </Link>
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
@@ -139,20 +148,6 @@ export function Sidebar() {
         <div className="border-t border-border p-3 space-y-1">
           <button
             type="button"
-            onClick={cycleTheme}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-              "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
-              collapsed && "justify-center px-2"
-            )}
-            title={themeLabel}
-          >
-            <ThemeIcon className="h-4 w-4 shrink-0" />
-            <span className={cn("truncate", collapsed && "sr-only")}>{themeLabel}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setCollapsed((prev) => !prev)}
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
@@ -170,6 +165,36 @@ export function Sidebar() {
               </>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={cycleTheme}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+              "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+              collapsed && "justify-center px-2"
+            )}
+            title={themeLabel}
+          >
+            <ThemeIcon className="h-4 w-4 shrink-0" />
+            <span className={cn("truncate", collapsed && "sr-only")}>{themeLabel}</span>
+          </button>
+
+          <Link
+            href="/about"
+            className={cn(
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              isActiveRoute(pathname, "/about")
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+              collapsed && "justify-center px-2"
+            )}
+            title={collapsed ? "How to Use" : undefined}
+            aria-label="How to Use"
+          >
+            <BookOpen className="h-4 w-4 shrink-0" />
+            <span className={cn("truncate", collapsed && "sr-only")}>How to Use</span>
+          </Link>
 
           <Link
             href="/settings"
@@ -191,11 +216,26 @@ export function Sidebar() {
 
       {/* Mobile top bar */}
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur-md lg:hidden">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <CreditCard className="h-4 w-4" />
+        <Link
+          href="/about"
+          className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-accent/60"
+          title="About howcard & How to Use"
+          aria-label="About howcard and how to use"
+        >
+          <Image
+            src="/icon-192.png"
+            alt="howcard"
+            width={32}
+            height={32}
+            className="h-8 w-8 shrink-0 rounded-lg object-cover"
+            priority
+          />
+          <div className="min-w-0 leading-tight">
+            <div className="text-sm font-semibold tracking-tight text-foreground">
+              howcard
+            </div>
+            <div className="text-[10px] text-muted-foreground">card tracker</div>
           </div>
-          <span className="font-semibold tracking-tight text-foreground">howcard</span>
         </Link>
 
         <div className="flex items-center gap-1.5">
@@ -220,6 +260,19 @@ export function Sidebar() {
           >
             <ThemeIcon className="h-4 w-4" />
           </button>
+          <Link
+            href="/about"
+            className={cn(
+              "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+              isActiveRoute(pathname, "/about")
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+            )}
+            title="How to Use"
+            aria-label="How to Use"
+          >
+            <BookOpen className="h-4 w-4" />
+          </Link>
           <Link
             href="/settings"
             className={cn(
