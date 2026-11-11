@@ -83,6 +83,7 @@ export default function CalendarPage() {
     activeWalletCards,
     updateBenefitUsage,
     advanceBenefitPeriod,
+    restoreDefaultWalletCards,
   } = useTrackerData();
 
   const today = React.useMemo(
@@ -322,11 +323,16 @@ export default function CalendarPage() {
         <EmptyState
           icon={CalendarIcon}
           title="No cards in wallet yet"
-          description="Add cards to your wallet to visualize expiring credits and annual fee renewal dates."
+          description="Restore your default 5 cards or visit My Cards to visualize expiring credits and annual fee renewal dates."
           action={
-            <Link href="/cards">
-              <Button>Add Cards to Wallet</Button>
-            </Link>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button type="button" onClick={() => void restoreDefaultWalletCards()}>
+                Restore Default 5 Cards
+              </Button>
+              <Link href="/cards">
+                <Button variant="outline">Go to My Cards</Button>
+              </Link>
+            </div>
           }
         />
       </div>

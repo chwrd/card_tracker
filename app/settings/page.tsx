@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn, formatDate, toISODateString } from "@/lib/utils";
+import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import type { DatabaseBackup, ThemeMode } from "@/lib/types";
 import {
   Download,
@@ -28,6 +29,7 @@ import {
   Monitor,
   Trash2,
   RefreshCw,
+  RotateCcw,
   // Database,
   Smartphone,
   CheckCircle2,
@@ -35,11 +37,45 @@ import {
   Clock,
 } from "lucide-react";
 
+type StatusAlert = {
+  type: "success" | "error";
+  text: string;
+};
+
+function StatusBanner({
+  message,
+  onDismiss,
+  compact = false,
+}: {
+  message: StatusAlert;
+  onDismiss: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        "flex items-center justify-between gap-2 rounded-lg border",
+        compact ? "px-3 py-2 text-xs" : "px-4 py-3 text-sm",
+        message.type === "success"
+          ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
+          : "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
+      )}
+    >
+      <span>{message.text}</span>
+      <button type="button" onClick={onDismiss} className="text-xs underline">
+        Dismiss
+      </button>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const {
     loading,
     cardsWithDetails,
     walletCards,
+    walletByCardId,
     transferPartners,
     activeBonuses,
     expiredBonuses,
@@ -51,6 +87,7 @@ export default function SettingsPage() {
     importDatabaseBackup,
     // syncDefaultCatalog,
     resetAllData,
+    restoreDefaultWalletCards,
     // seedSampleBonusesOnly,
     lastWeeklySyncAt,
     nextWeeklySyncAt,
@@ -60,13 +97,19 @@ export default function SettingsPage() {
   const { canInstall, isInstalled, promptInstall } = usePwa();
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const [statusMessage, setStatusMessage] = React.useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [statusMessage, setStatusMessage] = React.useState<StatusAlert | null>(null);
 
   const [pendingImport, setPendingImport] = React.useState<DatabaseBackup | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = React.useState(false);
+  const [isResetting, setIsResetting] = React.useState(false);
+  const [isRestoringDefaults, setIsRestoringDefaults] = React.useState(false);
+  const [resetError, setResetError] = React.useState<string | null>(null);
+  const [dangerMessage, setDangerMessage] = React.useState<StatusAlert | null>(null);
+
+  const hasAllDefaultFive = React.useMemo(
+    () => TARGET_CARD_IDS.every((id) => walletByCardId.has(id)),
+    [walletByCardId]
+  );
 
   const visibleBenefitsCount = React.useMemo(
     () => cardsWithDetails.reduce((sum, c) => sum + c.benefits.length, 0),
@@ -151,23 +194,7 @@ export default function SettingsPage() {
       </div>
 
       {statusMessage && (
-        <div
-          className={cn(
-            "flex items-center justify-between gap-2 rounded-lg border px-4 py-3 text-sm",
-            statusMessage.type === "success"
-              ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
-              : "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
-          )}
-        >
-          <span>{statusMessage.text}</span>
-          <button
-            type="button"
-            onClick={() => setStatusMessage(null)}
-            className="text-xs underline"
-          >
-            Dismiss
-          </button>
-        </div>
+        <StatusBanner message={statusMessage} onDismiss={() => setStatusMessage(null)} />
       )}
 
       {/* Appearance & PWA */}
@@ -307,7 +334,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <Button onClick={handleExport}>
+            <Button type="button" onClick={handleExport}>
               <Download className="h-4 w-4" />
               Export Backup JSON
             </Button>
@@ -319,7 +346,7 @@ export default function SettingsPage() {
               onChange={handleFileChange}
               className="hidden"
             />
-            <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+            <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
               <Upload className="h-4 w-4" />
               Import Backup JSON
             </Button>
@@ -337,11 +364,16 @@ export default function SettingsPage() {
             </CardDescription>
           </div>
           <Button
+            type="button"
             size="sm"
             variant="outline"
             onClick={async () => {
-              await resetPointValuations();
-              setStatusMessage({ type: "success", text: "Point valuations reset to TPG defaults." });
+              try {
+                await resetPointValuations();
+                setStatusMessage({ type: "success", text: "Point valuations reset to TPG defaults." });
+              } catch {
+                setStatusMessage({ type: "error", text: "Failed to reset point valuations." });
+              }
             }}
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -351,7 +383,9 @@ export default function SettingsPage() {
         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visibleCardValuations.length === 0 ? (
             <p className="col-span-full text-xs text-muted-foreground">
-              Point valuations are currently cleared locally. Click Reset Defaults to restore.
+              {cardsWithDetails.length === 0
+                ? "No cards in local database yet. Restore the default 5 cards below to view and customize point valuations."
+                : "Point valuations are currently cleared locally. Click Reset Defaults to restore."}
             </p>
           ) : (
             visibleCardValuations.map((v) => (
@@ -399,14 +433,64 @@ export default function SettingsPage() {
             Danger Zone
           </CardTitle>
           <CardDescription>
-            Clear your local IndexedDB database and restore factory default data.
+            Remove all local cards, wallet cards, benefit usage logs, and custom settings from
+            IndexedDB. You can restore the default 5 cards anytime afterward.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Button variant="destructive" onClick={() => setResetConfirmOpen(true)}>
-            <Trash2 className="h-4 w-4" />
-            Reset All Local Data
-          </Button>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isResetting || isRestoringDefaults}
+              onClick={() => {
+                setResetError(null);
+                setResetConfirmOpen(true);
+              }}
+            >
+              <Trash2 className="h-4 w-4" />
+              Reset All Local Data
+            </Button>
+            {(walletCards.length === 0 || !hasAllDefaultFive) && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isRestoringDefaults || isResetting}
+                onClick={async () => {
+                  setIsRestoringDefaults(true);
+                  try {
+                    await restoreDefaultWalletCards();
+                    const msg: StatusAlert = {
+                      type: "success",
+                      text: "Default 5 cards and catalog data have been restored.",
+                    };
+                    setStatusMessage(msg);
+                    setDangerMessage(msg);
+                  } catch (err) {
+                    console.error("Failed to restore default cards:", err);
+                    const errorMsg =
+                      err instanceof Error && err.message
+                        ? `Failed to restore default cards: ${err.message}`
+                        : "Failed to restore default cards.";
+                    setStatusMessage({ type: "error", text: errorMsg });
+                    setDangerMessage({ type: "error", text: errorMsg });
+                  } finally {
+                    setIsRestoringDefaults(false);
+                  }
+                }}
+              >
+                <RotateCcw className="h-4 w-4" />
+                {isRestoringDefaults ? "Restoring..." : "Restore Default 5 Cards"}
+              </Button>
+            )}
+          </div>
+          {dangerMessage && (
+            <StatusBanner
+              message={dangerMessage}
+              onDismiss={() => setDangerMessage(null)}
+              compact
+            />
+          )}
         </CardContent>
       </Card>
 
@@ -438,13 +522,13 @@ export default function SettingsPage() {
             or <strong>Replace All</strong> to wipe current data and restore strictly from the backup.
           </p>
           <DialogFooter className="flex-wrap">
-            <Button variant="outline" onClick={() => setPendingImport(null)}>
+            <Button type="button" variant="outline" onClick={() => setPendingImport(null)}>
               Cancel
             </Button>
-            <Button variant="outline" onClick={() => confirmImport("merge")}>
+            <Button type="button" variant="outline" onClick={() => confirmImport("merge")}>
               Merge
             </Button>
-            <Button variant="destructive" onClick={() => confirmImport("replace")}>
+            <Button type="button" variant="destructive" onClick={() => confirmImport("replace")}>
               Replace All
             </Button>
           </DialogFooter>
@@ -452,32 +536,80 @@ export default function SettingsPage() {
       </Dialog>
 
       {/* Reset Confirmation Modal */}
-      <Dialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
+      <Dialog
+        open={resetConfirmOpen}
+        onOpenChange={(open) => {
+          if (!isResetting) {
+            setResetConfirmOpen(open);
+            if (!open) setResetError(null);
+          }
+        }}
+      >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setResetConfirmOpen(false)} />
+          <DialogClose
+            disabled={isResetting}
+            onClose={() => {
+              if (!isResetting) {
+                setResetConfirmOpen(false);
+                setResetError(null);
+              }
+            }}
+          />
           <DialogHeader>
             <DialogTitle>Reset All Data?</DialogTitle>
             <DialogDescription>
-              This removes all wallet cards, custom cards, benefit usage logs, and transfer bonuses
-              from your browser&apos;s IndexedDB and restores default catalog data.
+              This removes all cards, wallet cards, benefit usage logs, custom valuations, and
+              transfer bonuses from your browser&apos;s IndexedDB. You can restore the default 5
+              cards anytime afterward.
             </DialogDescription>
           </DialogHeader>
+          {resetError && (
+            <div className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+              {resetError}
+            </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setResetConfirmOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isResetting}
+              onClick={() => {
+                setResetConfirmOpen(false);
+                setResetError(null);
+              }}
+            >
               Cancel
             </Button>
             <Button
+              type="button"
               variant="destructive"
+              disabled={isResetting}
               onClick={async () => {
-                await resetAllData();
-                setResetConfirmOpen(false);
-                setStatusMessage({
-                  type: "success",
-                  text: "All local data has been reset to defaults.",
-                });
+                setIsResetting(true);
+                setResetError(null);
+                try {
+                  await resetAllData();
+                  setResetConfirmOpen(false);
+                  const msg = {
+                    type: "success" as const,
+                    text: "All local data and cards have been removed. Click Restore Default 5 Cards anytime to add them back.",
+                  };
+                  setStatusMessage(msg);
+                  setDangerMessage(msg);
+                } catch (err) {
+                  console.error("Failed to reset local data:", err);
+                  const errorMsg =
+                    err instanceof Error && err.message
+                      ? `Failed to reset local data: ${err.message}`
+                      : "Failed to reset local data. Please close any other open tabs and try again.";
+                  setResetError(errorMsg);
+                  setDangerMessage({ type: "error", text: errorMsg });
+                } finally {
+                  setIsResetting(false);
+                }
               }}
             >
-              Yes, Reset Everything
+              {isResetting ? "Resetting..." : "Yes, Reset Everything"}
             </Button>
           </DialogFooter>
         </DialogContent>

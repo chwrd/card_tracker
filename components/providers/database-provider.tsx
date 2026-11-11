@@ -370,13 +370,15 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         ]);
         const isCleared = clearedSetting?.value === "true";
 
-        if (cardCount === 0) {
+        if (isCleared) {
+          // Keep cleared state empty across reloads until user explicitly restores defaults
+        } else if (cardCount === 0) {
           await seedMissingDefaults({
             includeWallet: true,
             includeBonuses: true,
             includeValuations: true,
           });
-        } else if (!isCleared) {
+        } else {
           const seedSetting = await db.appSettings.get("seedVersion");
           const currentVersion = seedSetting ? Number(seedSetting.value) : 1;
           if (currentVersion < 4) {

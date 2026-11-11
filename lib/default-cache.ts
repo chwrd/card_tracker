@@ -29,7 +29,10 @@ import type {
 } from "@/lib/types";
 
 export const DEFAULT_CACHE_STORAGE_KEY = "howcard-default-cache-v2";
-const LEGACY_CACHE_STORAGE_KEY = "howcard-default-cache-v1";
+const LEGACY_CACHE_STORAGE_KEYS = [
+  "howcard-default-cache-v1",
+  "cardtracker-default-cache-v1",
+] as const;
 
 export const DEFAULT_MONTHLY_SPEND: Record<SpendCategory, number> = {
   dining: 600,
@@ -146,8 +149,9 @@ export function buildDefaultStateCache(
     );
 
     for (const candidate of snapshotCards) {
+      if (!candidate?.card?.id || !candidate.card.name) continue;
       const matched =
-        bySlug.get(candidate.slug) ??
+        (candidate.slug ? bySlug.get(candidate.slug) : undefined) ??
         byId.get(candidate.card.id) ??
         byNormName.get(normalizeCardNameForMatch(candidate.card.name));
 
@@ -164,9 +168,13 @@ export function buildDefaultStateCache(
       }
     }
 
-    if (snapshotBonuses.length > 0) {
+    const validBonuses = snapshotBonuses.filter(
+      (b): b is TransferBonus =>
+        Boolean(b && b.id && b.cardId && b.partnerId && b.endDate)
+    );
+    if (validBonuses.length > 0) {
       const liveKeys = new Set(
-        snapshotBonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
+        validBonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
       );
       transferBonuses = transferBonuses.filter(
         (b) =>
@@ -177,7 +185,7 @@ export function buildDefaultStateCache(
             liveKeys.has(`${b.cardId}::${b.partnerId}::${b.endDate}`)
           )
       );
-      transferBonuses.push(...snapshotBonuses.map((b) => ({ ...b })));
+      transferBonuses.push(...validBonuses.map((b) => ({ ...b })));
     }
   }
 
@@ -220,10 +228,24 @@ export function readDefaultStateCache(): DefaultDeltaCache | null {
   }
 }
 
+export function clearDefaultStateCache(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(DEFAULT_CACHE_STORAGE_KEY);
+    for (const key of LEGACY_CACHE_STORAGE_KEYS) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
 export function writeDefaultStateCache(cache: DefaultDeltaCache): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(LEGACY_CACHE_STORAGE_KEY);
+    for (const key of LEGACY_CACHE_STORAGE_KEYS) {
+      window.localStorage.removeItem(key);
+    }
     window.localStorage.setItem(DEFAULT_CACHE_STORAGE_KEY, JSON.stringify(cache));
   } catch {
     // Ignore storage quota or private-mode errors
@@ -254,69 +276,83 @@ export function ensureDefaultStateCache(snapshot?: WeeklySnapshotInput): Default
   return buildDefaultStateCache(delta);
 }
 
+function getAllDbTables() {
+  return [
+    db.cards,
+    db.earnRates,
+    db.benefits,
+    db.transferPartners,
+    db.transferEcosystems,
+    db.ecosystemTransfers,
+    db.cardTransfers,
+    db.transferBonuses,
+    db.userCards,
+    db.pointValuations,
+    db.appSettings,
+  ] as const;
+}
+
+async function clearAllDbTables(): Promise<void> {
+  await Promise.all(getAllDbTables().map((table) => table.clear()));
+}
+
 /**
- * Restores the complete cached default state into IndexedDB (clearing any local edits).
+ * Clears all local IndexedDB data and cached localStorage defaults, marking the
+ * database as cleared so page reloads keep cards empty until the user restores them.
+ */
+export async function clearLocalDatabase(): Promise<void> {
+  clearDefaultStateCache();
+
+  if (!db.isOpen()) {
+    await db.open();
+  }
+
+  await db.transaction("rw", [...getAllDbTables()], async () => {
+    await clearAllDbTables();
+    await db.appSettings.put({ key: "localDataCleared", value: "true" });
+  });
+}
+
+/**
+ * Restores the cached default state into IndexedDB (clearing any local edits
+ * and any prior localDataCleared flag).
  */
 export async function restoreCachedDefaultStateToDb(): Promise<DefaultStateCache> {
   const cached = ensureDefaultStateCache();
 
-  await db.transaction(
-    "rw",
-    [
-      db.cards,
-      db.earnRates,
-      db.benefits,
-      db.transferPartners,
-      db.transferEcosystems,
-      db.ecosystemTransfers,
-      db.cardTransfers,
-      db.transferBonuses,
-      db.userCards,
-      db.pointValuations,
-      db.appSettings,
-    ],
-    async () => {
-      await Promise.all([
-        db.cards.clear(),
-        db.earnRates.clear(),
-        db.benefits.clear(),
-        db.transferPartners.clear(),
-        db.transferEcosystems.clear(),
-        db.ecosystemTransfers.clear(),
-        db.cardTransfers.clear(),
-        db.transferBonuses.clear(),
-        db.userCards.clear(),
-        db.pointValuations.clear(),
-        db.appSettings.clear(),
-      ]);
+  if (!db.isOpen()) {
+    await db.open();
+  }
 
-      await Promise.all([
-        db.cards.bulkPut(cached.cards),
-        db.earnRates.bulkPut(cached.earnRates),
-        db.benefits.bulkPut(cached.benefits),
-        db.transferPartners.bulkPut(cached.transferPartners),
-        db.transferEcosystems.bulkPut(cached.transferEcosystems ?? getDefaultTransferEcosystems()),
-        db.ecosystemTransfers.bulkPut(cached.ecosystemTransfers ?? getDefaultEcosystemTransfers()),
-        db.cardTransfers.bulkPut(cached.cardTransfers),
-        db.transferBonuses.bulkPut(cached.transferBonuses),
-        db.userCards.bulkPut(cached.userCards),
-        db.pointValuations.bulkPut(cached.pointValuations),
-        db.appSettings.bulkPut([
-          { key: "seedVersion", value: String(SEED_VERSION) },
-          {
-            key: "optimizerMonthlySpend",
-            value: JSON.stringify(cached.optimizerMonthlySpend ?? DEFAULT_MONTHLY_SPEND),
-          },
-          ...(cached.snapshotFetchedAt
-            ? [{ key: "lastWeeklySyncAt", value: cached.snapshotFetchedAt }]
-            : []),
-          ...(cached.nextWeeklySyncAt
-            ? [{ key: "nextWeeklySyncAt", value: cached.nextWeeklySyncAt }]
-            : []),
-        ]),
-      ]);
-    }
-  );
+  await db.transaction("rw", [...getAllDbTables()], async () => {
+    await clearAllDbTables();
+
+    await Promise.all([
+      db.cards.bulkPut(cached.cards),
+      db.earnRates.bulkPut(cached.earnRates),
+      db.benefits.bulkPut(cached.benefits),
+      db.transferPartners.bulkPut(cached.transferPartners),
+      db.transferEcosystems.bulkPut(cached.transferEcosystems ?? getDefaultTransferEcosystems()),
+      db.ecosystemTransfers.bulkPut(cached.ecosystemTransfers ?? getDefaultEcosystemTransfers()),
+      db.cardTransfers.bulkPut(cached.cardTransfers),
+      db.transferBonuses.bulkPut(cached.transferBonuses),
+      db.userCards.bulkPut(cached.userCards),
+      db.pointValuations.bulkPut(cached.pointValuations),
+      db.appSettings.bulkPut([
+        { key: "seedVersion", value: String(SEED_VERSION) },
+        {
+          key: "optimizerMonthlySpend",
+          value: JSON.stringify(cached.optimizerMonthlySpend ?? DEFAULT_MONTHLY_SPEND),
+        },
+        ...(cached.snapshotFetchedAt
+          ? [{ key: "lastWeeklySyncAt", value: cached.snapshotFetchedAt }]
+          : []),
+        ...(cached.nextWeeklySyncAt
+          ? [{ key: "nextWeeklySyncAt", value: cached.nextWeeklySyncAt }]
+          : []),
+      ]),
+    ]);
+  });
 
   return cached;
 }

@@ -70,6 +70,7 @@ export default function TransferPartnersPage() {
     addTransferPartner,
     upsertCardTransfer,
     deleteCardTransfer,
+    restoreDefaultWalletCards,
   } = useTrackerData();
 
   // Locked to wallet view so only target/default wallet cards are shown
@@ -408,10 +409,22 @@ export default function TransferPartnersPage() {
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-                <span>No cards in wallet — showing all transfer partners</span>
+                <span>
+                  {transferPartners.length === 0
+                    ? "Local data cleared — no cards or transfer partners loaded"
+                    : "No cards in wallet — showing all transfer partners"}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => void restoreDefaultWalletCards()}
+                >
+                  Restore Default 5 Cards
+                </Button>
                 <Link href="/cards">
                   <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs">
-                    Add Cards
+                    My Cards
                   </Button>
                 </Link>
               </div>
@@ -515,10 +528,26 @@ export default function TransferPartnersPage() {
                       className="px-4 py-12 text-center text-sm text-muted-foreground"
                     >
                       {availablePartnerRows.length === 0 ? (
-                        <p>
-                          None of the selected cards have transfer partners configured yet. Link
-                          partners from a card&apos;s detail page.
-                        </p>
+                        transferPartners.length === 0 && walletColumns.length === 0 ? (
+                          <div className="space-y-3">
+                            <p>
+                              Local data has been cleared. Restore the default 5 cards to load
+                              transfer partners and ratios.
+                            </p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => void restoreDefaultWalletCards()}
+                            >
+                              Restore Default 5 Cards
+                            </Button>
+                          </div>
+                        ) : (
+                          <p>
+                            None of the selected cards have transfer partners configured yet. Link
+                            partners from a card&apos;s detail page.
+                          </p>
+                        )
                       ) : (
                         <div className="space-y-3">
                           <p>No transfer partners match your current filters.</p>

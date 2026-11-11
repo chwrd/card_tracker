@@ -58,9 +58,9 @@ export function CardArtwork({ card, size = "sm", className }: CardArtworkProps) 
   if (showImage && src) {
     const isLarge = size === "lg" || size === "hero";
     return (
-      <div
+      <span
         className={cn(
-          "relative aspect-[1.586/1] shrink-0 select-none",
+          "relative inline-block aspect-[1.586/1] shrink-0 select-none",
           SIZE_CLASSES[size],
           className
         )}
@@ -79,15 +79,15 @@ export function CardArtwork({ card, size = "sm", className }: CardArtworkProps) 
               : "drop-shadow-[0_2px_4px_rgba(0,0,0,0.22)]"
           )}
         />
-      </div>
+      </span>
     );
   }
 
   return (
-    <div
+    <span
       aria-hidden
       className={cn(
-        "flex aspect-[1.586/1] shrink-0 items-center justify-center shadow-sm select-none",
+        "inline-flex aspect-[1.586/1] shrink-0 items-center justify-center shadow-sm select-none",
         SIZE_CLASSES[size],
         FALLBACK_CLASSES[size],
         isLight ? "text-zinc-950 ring-1 ring-black/10" : "text-white ring-1 ring-white/15",
@@ -96,6 +96,6 @@ export function CardArtwork({ card, size = "sm", className }: CardArtworkProps) 
       style={{ background: getCardSurfaceGradient(card.color) }}
     >
       <span>{card.iconEmoji}</span>
-    </div>
+    </span>
   );
 }

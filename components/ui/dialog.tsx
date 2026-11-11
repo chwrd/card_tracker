@@ -16,7 +16,7 @@ function Dialog({ open, onOpenChange, children, className }: DialogProps) {
 
   React.useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog || !dialog.isConnected) return;
 
     if (open) {
       if (!dialog.open) dialog.showModal();
@@ -66,12 +66,23 @@ function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   return <div className={cn("flex justify-end gap-2 mt-6", className)} {...props} />;
 }
 
-function DialogClose({ onClose, className }: { onClose: () => void; className?: string }) {
+function DialogClose({
+  onClose,
+  className,
+  disabled,
+}: {
+  onClose: () => void;
+  className?: string;
+  disabled?: boolean;
+}) {
   return (
     <button
+      type="button"
+      aria-label="Close dialog"
+      disabled={disabled}
       onClick={onClose}
       className={cn(
-        "absolute right-4 top-4 rounded-sm opacity-70 ring-offset-white transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-zinc-950 focus:ring-offset-2 dark:ring-offset-zinc-950 dark:focus:ring-zinc-300",
+        "absolute right-4 top-4 rounded-sm opacity-70 ring-offset-white transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-zinc-950 focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 dark:ring-offset-zinc-950 dark:focus:ring-zinc-300",
         className
       )}
     >

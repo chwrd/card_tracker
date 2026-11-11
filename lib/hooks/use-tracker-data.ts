@@ -6,6 +6,7 @@ import { useDatabaseContext, seedMissingDefaults } from "@/components/providers/
 import {
   DEFAULT_MONTHLY_SPEND,
   EMPTY_MONTHLY_SPEND,
+  clearLocalDatabase,
   ensureDefaultStateCache,
   restoreCachedDefaultStateToDb,
 } from "@/lib/default-cache";
@@ -1015,6 +1016,9 @@ export function useTrackerData() {
           if (d.userCards?.length) await db.userCards.bulkPut(d.userCards);
           if (d.pointValuations?.length) await db.pointValuations.bulkPut(d.pointValuations);
           if (d.appSettings?.length) await db.appSettings.bulkPut(d.appSettings);
+          if (d.cards?.length || d.userCards?.length) {
+            await db.appSettings.delete("localDataCleared");
+          }
         }
       );
       refresh();
@@ -1032,7 +1036,7 @@ export function useTrackerData() {
   }, [refresh]);
 
   const resetAllData = React.useCallback(async () => {
-    await restoreCachedDefaultStateToDb();
+    await clearLocalDatabase();
     refresh();
   }, [refresh]);
 
@@ -1043,12 +1047,13 @@ export function useTrackerData() {
   }, [refresh]);
 
   const restoreDefaultWalletCards = React.useCallback(async () => {
-    const [existing, clearedSetting] = await Promise.all([
+    const [existing, cardCount, clearedSetting] = await Promise.all([
       db.userCards.toArray(),
+      db.cards.count(),
       db.appSettings.get("localDataCleared"),
     ]);
 
-    if (clearedSetting?.value === "true" || existing.length === 0) {
+    if (clearedSetting?.value === "true" || cardCount === 0) {
       await restoreCachedDefaultStateToDb();
       refresh();
       return;
