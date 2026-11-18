@@ -21,18 +21,22 @@ import {
 } from "@/components/ui/dialog";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { MonthlyBenefitDialog } from "@/components/cards/monthly-benefit-dialog";
+import { QuarterlyBenefitDialog } from "@/components/cards/quarterly-benefit-dialog";
 import {
   cleanBenefitDescription,
   cn,
   countBenefitCompletedMonths,
+  countBenefitCompletedQuarters,
   formatCurrency,
   formatDate,
   getBenefitAnnualLabel,
   getBenefitFrequencyBadgeLabel,
   getBenefitTermResetInfo,
   isBenefitMonthCompleted,
+  isBenefitQuarterCompleted,
   isOtherCredit,
   parseLocalDate,
+  QUARTER_DEFINITIONS,
 } from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
 import {
@@ -41,7 +45,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Info,
+  Lightbulb,
   Pencil,
   RotateCcw,
   X,
@@ -63,7 +67,6 @@ const MONTH_NAMES = [
 ];
 
 const TIP_DISMISS_KEY = "howcard_dismiss_posting_tip";
-const TIP_MINIMIZE_KEY = "howcard_minimize_posting_tip";
 
 function subscribeTip(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -73,14 +76,6 @@ function subscribeTip(callback: () => void) {
 function getTipDismissedSnapshot(): boolean {
   try {
     return localStorage.getItem(TIP_DISMISS_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function getTipMinimizedSnapshot(): boolean {
-  try {
-    return localStorage.getItem(TIP_MINIMIZE_KEY) === "true";
   } catch {
     return false;
   }
@@ -98,6 +93,8 @@ export default function CalendarPage() {
     updateBenefitUsage,
     setBenefitMonthCompletion,
     setAllBenefitMonthsCompletion,
+    setBenefitQuarterCompletion,
+    setAllBenefitQuartersCompletion,
     resetBenefitsUsage,
     resetCardToDefault,
     restoreDefaultWalletCards,
@@ -125,14 +122,6 @@ export default function CalendarPage() {
   const [tipDismissedLocal, setTipDismissedLocal] = React.useState<boolean | null>(null);
   const tipDismissed = tipDismissedLocal !== null ? tipDismissedLocal : tipDismissedFromStorage;
 
-  const tipMinimizedFromStorage = React.useSyncExternalStore(
-    subscribeTip,
-    getTipMinimizedSnapshot,
-    getTipServerSnapshot
-  );
-  const [tipMinimizedLocal, setTipMinimizedLocal] = React.useState<boolean | null>(null);
-  const tipMinimized = tipMinimizedLocal !== null ? tipMinimizedLocal : tipMinimizedFromStorage;
-
   const handleDismissTip = React.useCallback(() => {
     setTipDismissedLocal(true);
     try {
@@ -146,31 +135,17 @@ export default function CalendarPage() {
   }, []);
 
   const handleToggleTip = React.useCallback(() => {
-    if (tipDismissed) {
-      setTipDismissedLocal(false);
-      setTipMinimizedLocal(false);
-      try {
-        if (typeof window !== "undefined") {
-          localStorage.setItem(TIP_DISMISS_KEY, "false");
-          localStorage.setItem(TIP_MINIMIZE_KEY, "false");
-          window.dispatchEvent(new Event("storage"));
-        }
-      } catch {
-        // ignore
+    const nextDismissed = !tipDismissed;
+    setTipDismissedLocal(nextDismissed);
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem(TIP_DISMISS_KEY, String(nextDismissed));
+        window.dispatchEvent(new Event("storage"));
       }
-    } else {
-      const nextMinimized = !tipMinimized;
-      setTipMinimizedLocal(nextMinimized);
-      try {
-        if (typeof window !== "undefined") {
-          localStorage.setItem(TIP_MINIMIZE_KEY, String(nextMinimized));
-          window.dispatchEvent(new Event("storage"));
-        }
-      } catch {
-        // ignore
-      }
+    } catch {
+      // ignore
     }
-  }, [tipDismissed, tipMinimized]);
+  }, [tipDismissed]);
 
   const selectedCard = React.useMemo(() => {
     if (cardFilter === "all") return null;
@@ -189,7 +164,19 @@ export default function CalendarPage() {
     };
   } | null>(null);
 
-  // Dialog for editing non-monthly credit usage
+  // Dialog for modifying quarterly completion and viewing details
+  const [selectedQuarterlyBenefitForDetails, setSelectedQuarterlyBenefitForDetails] = React.useState<{
+    benefit: Benefit;
+    card: {
+      id: string;
+      name: string;
+      color: string;
+      iconEmoji: string;
+      imageUrl?: string;
+    };
+  } | null>(null);
+
+  // Dialog for editing non-monthly / non-quarterly credit usage
   const [editingBenefit, setEditingBenefit] = React.useState<{
     benefit: Benefit;
     card: {
@@ -217,6 +204,8 @@ export default function CalendarPage() {
       };
       if (benefit.resetPeriod === "monthly") {
         setSelectedBenefitForDetails({ benefit, card: cardData });
+      } else if (benefit.resetPeriod === "quarterly") {
+        setSelectedQuarterlyBenefitForDetails({ benefit, card: cardData });
       } else {
         setEditingBenefit({ benefit, card: cardData });
         setUsageValue(String(benefit.usedValue));
@@ -236,6 +225,15 @@ export default function CalendarPage() {
     return selectedBenefitForDetails.benefit;
   }, [activeWalletCards, selectedBenefitForDetails]);
 
+  const liveQuarterlyBenefitForDetails = React.useMemo(() => {
+    if (!selectedQuarterlyBenefitForDetails) return null;
+    for (const { card } of activeWalletCards) {
+      const match = card.benefits.find((b) => b.id === selectedQuarterlyBenefitForDetails.benefit.id);
+      if (match) return match;
+    }
+    return selectedQuarterlyBenefitForDetails.benefit;
+  }, [activeWalletCards, selectedQuarterlyBenefitForDetails]);
+
   // All credits utilization overview
   const allCredits = React.useMemo(() => {
     const items: { card: (typeof activeWalletCards)[number]["card"]; benefit: Benefit }[] = [];
@@ -248,9 +246,11 @@ export default function CalendarPage() {
         const isFull =
           b.resetPeriod === "monthly"
             ? countBenefitCompletedMonths(b, selectedYear) === 12
-            : b.annualValue > 0
-            ? b.usedValue >= b.annualValue
-            : false;
+            : b.resetPeriod === "quarterly"
+              ? countBenefitCompletedQuarters(b, selectedYear) === 4
+              : b.annualValue > 0
+                ? b.usedValue >= b.annualValue
+                : false;
         if (statusFilter === "remaining" && isFull) continue;
         if (statusFilter === "completed" && !isFull) continue;
         items.push({ card, benefit: b });
@@ -263,9 +263,14 @@ export default function CalendarPage() {
   // and sort items complete-for-the-term to the bottom of each section
   const creditSections = React.useMemo(() => {
     const isCompleteForTerm = (b: Benefit) => {
-      return b.resetPeriod === "monthly"
-        ? isBenefitMonthCompleted(b, selectedYear, selectedMonth)
-        : b.usedValue >= b.annualValue;
+      if (b.resetPeriod === "monthly") {
+        return isBenefitMonthCompleted(b, selectedYear, selectedMonth);
+      }
+      if (b.resetPeriod === "quarterly") {
+        const qIdx = Math.floor(selectedMonth / 3);
+        return isBenefitQuarterCompleted(b, selectedYear, qIdx);
+      }
+      return b.usedValue >= b.annualValue;
     };
 
     const sortByCompletion = (
@@ -402,21 +407,28 @@ export default function CalendarPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant={tipDismissed ? "outline" : "secondary"}
             size="sm"
             onClick={handleToggleTip}
-            className="text-xs"
-            title={
-              tipDismissed
-                ? "Show statement credit tip"
-                : tipMinimized
-                ? "Expand statement credit tip text"
-                : "Minimize statement credit tip text"
-            }
+            className={cn(
+              "h-8 gap-1.5 px-2.5 text-xs font-medium rounded-lg transition-all",
+              !tipDismissed
+                ? "border-amber-300/80 bg-amber-50 text-amber-900 hover:bg-amber-100 hover:text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/70"
+                : "border-zinc-200 text-muted-foreground hover:border-zinc-300 hover:bg-zinc-100 hover:text-foreground dark:border-zinc-700 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+            )}
+            title={tipDismissed ? "Show statement credit tip" : "Hide statement credit tip"}
+            aria-label={tipDismissed ? "Show statement credit tip" : "Hide statement credit tip"}
+            aria-pressed={!tipDismissed}
           >
-            <Info className="mr-1.5 h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
-            <span className="hidden sm:inline"> </span>
-            Tip
+            <Lightbulb
+              className={cn(
+                "h-3.5 w-3.5 shrink-0 transition-colors",
+                !tipDismissed
+                  ? "text-amber-500 fill-amber-400 dark:text-amber-400 dark:fill-amber-400"
+                  : "text-muted-foreground"
+              )}
+            />
+            <span>Tip</span>
           </Button>
 
           <Button
@@ -424,10 +436,10 @@ export default function CalendarPage() {
             variant="outline"
             size="sm"
             onClick={() => setResetConfirmOpen(true)}
-            className="text-xs"
+            className="h-8 gap-1.5 px-2.5 text-xs"
             title="Reset benefits to default of 0 used"
           >
-            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5" />
             Reset Benefits to Default
           </Button>
         </div>
@@ -436,32 +448,16 @@ export default function CalendarPage() {
       {/* Pro Tip Banner */}
       {!tipDismissed && (
         <div
-          className={cn(
-            "relative flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 pr-8 text-xs text-sky-950 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-200 transition-all",
-            tipMinimized && "py-2.5"
-          )}
+          className="relative flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 pr-8 text-xs text-sky-950 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-200 transition-all"
         >
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 fill-amber-400/40 dark:text-amber-400 dark:fill-amber-400/30" />
           <div className="space-y-0.5 flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="font-semibold text-sky-900 dark:text-sky-100">
-                Pro Tip: Statement Credit Posting Cutoffs
-              </p>
-              {tipMinimized && (
-                <button
-                  type="button"
-                  onClick={handleToggleTip}
-                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-sky-700 hover:text-sky-900 hover:underline dark:text-sky-300 dark:hover:text-sky-100"
-                >
-                  (Click to expand)
-                </button>
-              )}
-            </div>
-            {!tipMinimized && (
-              <p className="leading-relaxed text-sky-800/90 dark:text-sky-300/90">
-                Monthly, quarterly, and semi-annual credits expire on the final calendar day of their term (e.g. Nov 30 or Dec 31). However, purchases must <strong>post</strong> (settle) to your account before the cutoff—pending authorizations on the last day may post 1–2 days late and count toward the following cycle. Aim to use your credits a few days before the countdown hits 0.
-              </p>
-            )}
+            <p className="font-semibold text-sky-900 dark:text-sky-100">
+              Pro Tip: Statement Credit Posting Cutoffs
+            </p>
+            <p className="leading-relaxed text-sky-800/90 dark:text-sky-300/90">
+              Monthly, quarterly, and semi-annual credits expire on the final calendar day of their term (e.g. Nov 30 or Dec 31). However, purchases must <strong>post</strong> (settle) to your account before the cutoff—pending authorizations on the last day may post 1–2 days late and count toward the following cycle. Aim to use your credits a few days before the countdown hits 0.
+            </p>
           </div>
           <button
             type="button"
@@ -591,6 +587,7 @@ export default function CalendarPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                     {section.items.map(({ card, benefit }) => {
+                      const currentQuarter = Math.floor(selectedMonth / 3);
                       const { dateStr: termResetDate, daysLeft: dLeft } = getBenefitTermResetInfo(
                         benefit,
                         selectedYear,
@@ -604,7 +601,9 @@ export default function CalendarPage() {
                       const isBenefitComplete =
                         benefit.resetPeriod === "monthly"
                           ? isBenefitMonthCompleted(benefit, selectedYear, selectedMonth)
-                          : benefit.usedValue >= benefit.annualValue;
+                          : benefit.resetPeriod === "quarterly"
+                            ? isBenefitQuarterCompleted(benefit, selectedYear, currentQuarter)
+                            : benefit.usedValue >= benefit.annualValue;
 
                       return (
                         <div
@@ -638,7 +637,9 @@ export default function CalendarPage() {
                                 {isBenefitComplete
                                   ? benefit.resetPeriod === "monthly"
                                     ? `${MONTH_NAMES[selectedMonth]} Used`
-                                    : "Used"
+                                    : benefit.resetPeriod === "quarterly"
+                                      ? `Q${currentQuarter + 1} Used`
+                                      : "Used"
                                   : dLeft < 0
                                     ? `Expired ${Math.abs(dLeft)}d ago`
                                     : dLeft === 0
@@ -652,7 +653,9 @@ export default function CalendarPage() {
                             <div className="text-xs text-muted-foreground">
                               {benefit.resetPeriod === "monthly"
                                 ? `${countBenefitCompletedMonths(benefit, selectedYear)} of 12 months used in ${selectedYear} • ${cleanBenefitDescription(benefit.description) || getBenefitAnnualLabel(benefit)}`
-                                : cleanBenefitDescription(benefit.description) || getBenefitAnnualLabel(benefit)}
+                                : benefit.resetPeriod === "quarterly"
+                                  ? `${countBenefitCompletedQuarters(benefit, selectedYear)} of 4 quarters used in ${selectedYear} • ${cleanBenefitDescription(benefit.description) || getBenefitAnnualLabel(benefit)}`
+                                  : cleanBenefitDescription(benefit.description) || getBenefitAnnualLabel(benefit)}
                             </div>
                             <div className="flex items-center gap-3">
                               <Progress value={benefit.usedValue} max={benefit.annualValue} className="flex-1" />
@@ -678,6 +681,8 @@ export default function CalendarPage() {
                                 onClick={() => {
                                   if (benefit.resetPeriod === "monthly") {
                                     void setBenefitMonthCompletion(benefit.id, selectedYear, selectedMonth, true);
+                                  } else if (benefit.resetPeriod === "quarterly") {
+                                    void setBenefitQuarterCompletion(benefit.id, selectedYear, currentQuarter, true);
                                   } else {
                                     void updateBenefitUsage(benefit.id, benefit.annualValue);
                                   }
@@ -685,7 +690,9 @@ export default function CalendarPage() {
                                 title={
                                   benefit.resetPeriod === "monthly"
                                     ? `Mark ${MONTH_NAMES[selectedMonth]} complete`
-                                    : "Mark benefit complete"
+                                    : benefit.resetPeriod === "quarterly"
+                                      ? `Mark Q${currentQuarter + 1} (${QUARTER_DEFINITIONS[currentQuarter].months}) complete`
+                                      : "Mark benefit complete"
                                 }
                               >
                                 <Check className="h-3.5 w-3.5" />
@@ -696,7 +703,15 @@ export default function CalendarPage() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => updateBenefitUsage(benefit.id, 0)}
+                                onClick={() => {
+                                  if (benefit.resetPeriod === "monthly") {
+                                    void setAllBenefitMonthsCompletion(benefit.id, selectedYear, false);
+                                  } else if (benefit.resetPeriod === "quarterly") {
+                                    void setAllBenefitQuartersCompletion(benefit.id, selectedYear, false);
+                                  } else {
+                                    void updateBenefitUsage(benefit.id, 0);
+                                  }
+                                }}
                               >
                                 Clear $0
                               </Button>
@@ -724,6 +739,19 @@ export default function CalendarPage() {
         }}
         onToggleMonth={setBenefitMonthCompletion}
         onSetAllMonths={setAllBenefitMonthsCompletion}
+      />
+
+      {/* Quarterly Benefit Completion & Details Modal */}
+      <QuarterlyBenefitDialog
+        benefit={liveQuarterlyBenefitForDetails}
+        card={selectedQuarterlyBenefitForDetails?.card}
+        year={selectedYear}
+        open={selectedQuarterlyBenefitForDetails !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSelectedQuarterlyBenefitForDetails(null);
+        }}
+        onToggleQuarter={setBenefitQuarterCompletion}
+        onSetAllQuarters={setAllBenefitQuartersCompletion}
       />
 
       {/* Edit Non-Monthly Credit Usage Modal */}
@@ -844,8 +872,8 @@ export default function CalendarPage() {
             <p className="font-semibold">Warning: This will clear your logged benefit usage.</p>
             <p className="text-muted-foreground">
               {selectedCard
-                ? `You can reset credits for ${selectedCard.name} only, or reset all wallet cards. Used amounts will be set to $0 and monthly completion checkboxes will be unchecked. Expiration and renewal dates will remain unchanged.`
-                : "All used credit amounts will be set to $0 and monthly completion checkboxes will be unchecked. Expiration and renewal dates will remain unchanged."}
+                ? `You can reset credits for ${selectedCard.name} only, or reset all wallet cards. Used amounts will be set to $0 and monthly/quarterly completion checkboxes will be unchecked. Expiration and renewal dates will remain unchanged.`
+                : "All used credit amounts will be set to $0 and monthly/quarterly completion checkboxes will be unchecked. Expiration and renewal dates will remain unchanged."}
             </p>
           </div>
 

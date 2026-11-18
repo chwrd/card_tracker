@@ -479,16 +479,130 @@ export function countBenefitCompletedMonths(benefit: Benefit, year: number = 202
   return count;
 }
 
+export interface QuarterDefinition {
+  index: number;
+  quarter: number;
+  name: string;
+  months: string;
+  longMonths: string;
+  label: string;
+  startMonth: number;
+  endMonth: number;
+}
+
+export const QUARTER_DEFINITIONS: QuarterDefinition[] = [
+  {
+    index: 0,
+    quarter: 1,
+    name: "Q1",
+    months: "Jan – Mar",
+    longMonths: "January – March",
+    label: "Q1: Jan – Mar",
+    startMonth: 0,
+    endMonth: 2,
+  },
+  {
+    index: 1,
+    quarter: 2,
+    name: "Q2",
+    months: "Apr – Jun",
+    longMonths: "April – June",
+    label: "Q2: Apr – Jun",
+    startMonth: 3,
+    endMonth: 5,
+  },
+  {
+    index: 2,
+    quarter: 3,
+    name: "Q3",
+    months: "Jul – Sep",
+    longMonths: "July – September",
+    label: "Q3: Jul – Sep",
+    startMonth: 6,
+    endMonth: 8,
+  },
+  {
+    index: 3,
+    quarter: 4,
+    name: "Q4",
+    months: "Oct – Dec",
+    longMonths: "October – December",
+    label: "Q4: Oct – Dec",
+    startMonth: 9,
+    endMonth: 11,
+  },
+];
+
+/**
+ * Returns the 0-indexed quarter (0 to 3) for a 0-indexed month (0 to 11).
+ */
+export function getQuarterIndexFromMonth(monthZeroIndexed: number): number {
+  return Math.floor(monthZeroIndexed / 3);
+}
+
+/**
+ * Generates an identifier key (e.g. "2026-Q1") for a 0-indexed quarter.
+ */
+export function getBenefitQuarterKey(year: number, quarterZeroIndexed: number): string {
+  return `${year}-Q${quarterZeroIndexed + 1}`;
+}
+
+/**
+ * Checks if a benefit is completed for a specific quarter.
+ * For quarterly benefits, defaults to false (0 progress by default) unless explicitly set to true.
+ */
+export function isBenefitQuarterCompleted(
+  benefit: Benefit,
+  year: number,
+  quarterZeroIndexed: number
+): boolean {
+  if (benefit.resetPeriod !== 'quarterly') {
+    return benefit.annualValue > 0 && benefit.usedValue >= benefit.annualValue;
+  }
+  const key = getBenefitQuarterKey(year, quarterZeroIndexed);
+  if (benefit.quarterlyCompletion && key in benefit.quarterlyCompletion) {
+    return Boolean(benefit.quarterlyCompletion[key]);
+  }
+  // Quarterly credits default to 0 progress (incomplete)
+  return false;
+}
+
+/**
+ * Returns the single-quarter credit amount for a quarterly benefit.
+ */
+export function getBenefitQuarterlyValue(benefit: Benefit): number {
+  return Math.round(benefit.annualValue / 4);
+}
+
+/**
+ * Counts how many quarters of the given year are marked complete for a benefit.
+ */
+export function countBenefitCompletedQuarters(benefit: Benefit, year: number = 2026): number {
+  let count = 0;
+  for (let q = 0; q < 4; q++) {
+    if (isBenefitQuarterCompleted(benefit, year, q)) {
+      count++;
+    }
+  }
+  return count;
+}
+
 /**
  * Calculates the total used value for a benefit based on its completion state.
  * For monthly benefits, computes completed months * monthly credit value.
+ * For quarterly benefits, computes completed quarters * quarterly credit value.
  */
 export function calculateBenefitUsedValue(benefit: Benefit, year: number = 2026): number {
-  if (benefit.resetPeriod !== 'monthly') {
-    return benefit.usedValue;
+  if (benefit.resetPeriod === 'monthly') {
+    const monthlyVal = getBenefitMonthlyValue(benefit);
+    const completedCount = countBenefitCompletedMonths(benefit, year);
+    return Math.min(benefit.annualValue, completedCount * monthlyVal);
   }
-  const monthlyVal = getBenefitMonthlyValue(benefit);
-  const completedCount = countBenefitCompletedMonths(benefit, year);
-  return Math.min(benefit.annualValue, completedCount * monthlyVal);
+  if (benefit.resetPeriod === 'quarterly') {
+    const quarterlyVal = getBenefitQuarterlyValue(benefit);
+    const completedCount = countBenefitCompletedQuarters(benefit, year);
+    return Math.min(benefit.annualValue, completedCount * quarterlyVal);
+  }
+  return benefit.usedValue;
 }
 

@@ -43,8 +43,7 @@ next-env.d.ts
 # local weekly server cache
 /data/
 
-# file
-project-plan.md
-features.md
-knowledge.md
-sources.md
+# markdown documentation folder
+markdown/
+knowledgeai.md
+AGENTS.md

@@ -32,7 +32,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 18;
+export const SEED_VERSION = 19;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -1158,6 +1158,7 @@ function makeBenefit(
   customResetDate?: string
 ): Benefit {
   const isMonthly = resetPeriod === 'monthly';
+  const isQuarterly = resetPeriod === 'quarterly';
   return {
     id,
     cardId,
@@ -1169,6 +1170,7 @@ function makeBenefit(
     resetPeriod,
     resetDate: customResetDate || getNextResetDate(resetPeriod),
     ...(isMonthly ? { monthlyCompletion: {} } : {}),
+    ...(isQuarterly ? { quarterlyCompletion: {} } : {}),
   };
 }
 

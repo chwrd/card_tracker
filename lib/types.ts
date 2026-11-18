@@ -86,6 +86,7 @@ export interface Benefit {
   resetPeriod: BenefitResetPeriod;
   resetDate: string; // ISO date string
   monthlyCompletion?: Record<string, boolean>; // e.g. { "2026-01": true, "2026-02": true, ... }
+  quarterlyCompletion?: Record<string, boolean>; // e.g. { "2026-Q1": true, "2026-Q2": true, ... }
 }
 
 export interface TransferPartner {

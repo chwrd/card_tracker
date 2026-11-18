@@ -136,28 +136,10 @@ export async function seedMissingDefaults(
           usedValue: existing.usedValue,
           resetDate: shouldUpdateResetDate ? b.resetDate : existing.resetDate,
           monthlyCompletion: existing.monthlyCompletion ?? b.monthlyCompletion,
+          quarterlyCompletion: existing.quarterlyCompletion ?? b.quarterlyCompletion,
         };
       }
       return b;
-    });
-
-  const benefitsNeedingDescriptionCleanup = existingBenefits
-    .filter(
-      (b) =>
-        /\(?\s*\$?\d*\/?(?:yr|year)?\s+annualized(?:\s+credit)?\s*\)?/i.test(b.description) ||
-        /annualized\s+credit/i.test(b.description)
-    )
-    .map((b) => {
-      const def = defaultBenefits.find((db) => db.id === b.id);
-      return {
-        ...b,
-        description: def
-          ? def.description
-          : b.description
-              .replace(/\s*\(\s*\$?\d*\/?(?:yr|year)?\s+annualized(?:\s+credit)?\s*\)/gi, "")
-              .replace(/\s*annualized\s+credit/gi, "")
-              .trim(),
-      };
     });
 
   const defaultPartners = getDefaultTransferPartners();
@@ -275,9 +257,6 @@ export async function seedMissingDefaults(
       if (missingEarnRates.length > 0) await db.earnRates.bulkPut(missingEarnRates);
       if (missingOrUpdatedBenefits.length > 0) {
         await db.benefits.bulkPut(missingOrUpdatedBenefits);
-      }
-      if (benefitsNeedingDescriptionCleanup.length > 0) {
-        await db.benefits.bulkPut(benefitsNeedingDescriptionCleanup);
       }
       if (missingPartners.length > 0) await db.transferPartners.bulkAdd(missingPartners);
       if (refreshedPartners.length > 0) await db.transferPartners.bulkPut(refreshedPartners);
@@ -495,18 +474,11 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
                   (b.id === "live-wsc-capital-one-virgin-red-2026-11" &&
                     b.partnerId !== PARTNER_IDS.VIRGIN_RED)
               );
-            const needsBenefitDescriptionSync = (await db.benefits.toArray()).some(
-              (b) =>
-                /\(?\s*\$?\d*\/?(?:yr|year)?\s+annualized(?:\s+credit)?\s*\)?/i.test(
-                  b.description
-                ) || /annualized\s+credit/i.test(b.description)
-            );
             if (
               needsCardVisualSync ||
               needsEcosystemSync ||
               needsPartnerLogoSync ||
-              needsBonusRepair ||
-              needsBenefitDescriptionSync
+              needsBonusRepair
             ) {
               await seedMissingDefaults({
                 includeWallet: false,

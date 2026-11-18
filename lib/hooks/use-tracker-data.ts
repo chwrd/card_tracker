@@ -19,6 +19,7 @@ import {
   calculateBenefitUsedValue,
   generateId,
   getBenefitMonthKey,
+  getBenefitQuarterKey,
   getNextResetDate,
   toISODateString,
 } from "@/lib/utils";
@@ -178,9 +179,11 @@ export function useTrackerData() {
         }
       }
 
-      // Ensure monthly credits have default progress of 0 and monthlyCompletion initialized
+      // Ensure monthly and quarterly credits have default progress of 0 and completions initialized
       const monthlyZeroSetting = await db.appSettings.get("monthlyDefaultZeroReset_v1");
       const needsZeroMigration = !monthlyZeroSetting;
+      const quarterlyZeroSetting = await db.appSettings.get("quarterlyDefaultZeroReset_v1");
+      const needsQuarterlyZeroMigration = !quarterlyZeroSetting;
 
       const benefitsToPersist: Benefit[] = [];
       const currentYear = new Date().getFullYear();
@@ -198,10 +201,26 @@ export function useTrackerData() {
               benefitsToPersist.push(b);
             }
           }
+        } else if (b.resetPeriod === "quarterly") {
+          if (needsQuarterlyZeroMigration || !b.quarterlyCompletion) {
+            b.quarterlyCompletion = {};
+            b.usedValue = 0;
+            benefitsToPersist.push(b);
+          } else {
+            // Keep usedValue aligned with completed quarters
+            const computedUsed = calculateBenefitUsedValue(b, currentYear);
+            if (computedUsed !== b.usedValue) {
+              b.usedValue = computedUsed;
+              benefitsToPersist.push(b);
+            }
+          }
         }
       }
       if (needsZeroMigration) {
         void db.appSettings.put({ key: "monthlyDefaultZeroReset_v1", value: "true" });
+      }
+      if (needsQuarterlyZeroMigration) {
+        void db.appSettings.put({ key: "quarterlyDefaultZeroReset_v1", value: "true" });
       }
       if (benefitsToPersist.length > 0) {
         void db.benefits.bulkPut(benefitsToPersist);
@@ -523,6 +542,8 @@ export function useTrackerData() {
                 usedValue: 0,
                 resetPeriod: b.resetPeriod,
                 resetDate: b.resetDate,
+                ...(b.resetPeriod === "monthly" ? { monthlyCompletion: {} } : {}),
+                ...(b.resetPeriod === "quarterly" ? { quarterlyCompletion: {} } : {}),
               }))
             );
           }
@@ -589,6 +610,14 @@ export function useTrackerData() {
           monthlyCompletion[getBenefitMonthKey(currentYear, m)] = isComplete;
         }
         updates.monthlyCompletion = monthlyCompletion;
+      } else if (benefit && benefit.resetPeriod === "quarterly") {
+        const isComplete = usedValue >= benefit.annualValue;
+        const currentYear = new Date().getFullYear();
+        const quarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
+        for (let q = 0; q < 4; q++) {
+          quarterlyCompletion[getBenefitQuarterKey(currentYear, q)] = isComplete;
+        }
+        updates.quarterlyCompletion = quarterlyCompletion;
       }
       await db.benefits.update(benefitId, updates);
       refresh();
@@ -641,6 +670,51 @@ export function useTrackerData() {
     [refresh]
   );
 
+  const setBenefitQuarterCompletion = React.useCallback(
+    async (
+      benefitId: string,
+      year: number,
+      quarterZeroIndexed: number,
+      completed: boolean
+    ) => {
+      const benefit = await db.benefits.get(benefitId);
+      if (!benefit) return;
+      const key = getBenefitQuarterKey(year, quarterZeroIndexed);
+      const quarterlyCompletion = {
+        ...(benefit.quarterlyCompletion || {}),
+        [key]: completed,
+      };
+      const updatedBenefit: Benefit = { ...benefit, quarterlyCompletion };
+      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, year);
+
+      await db.benefits.update(benefitId, {
+        quarterlyCompletion,
+        usedValue: newUsedValue,
+      });
+      refresh();
+    },
+    [refresh]
+  );
+
+  const setAllBenefitQuartersCompletion = React.useCallback(
+    async (benefitId: string, year: number, completed: boolean) => {
+      const benefit = await db.benefits.get(benefitId);
+      if (!benefit) return;
+      const quarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
+      for (let q = 0; q < 4; q++) {
+        quarterlyCompletion[getBenefitQuarterKey(year, q)] = completed;
+      }
+      const newUsedValue = completed ? benefit.annualValue : 0;
+
+      await db.benefits.update(benefitId, {
+        quarterlyCompletion,
+        usedValue: newUsedValue,
+      });
+      refresh();
+    },
+    [refresh]
+  );
+
   const advanceBenefitPeriod = React.useCallback(
     async (benefit: Benefit) => {
       const nextDate = advanceResetDate(benefit.resetDate, benefit.resetPeriod);
@@ -664,6 +738,7 @@ export function useTrackerData() {
         ...b,
         usedValue: 0,
         monthlyCompletion: {},
+        quarterlyCompletion: {},
       }));
 
       await db.benefits.bulkPut(updated);
@@ -685,6 +760,7 @@ export function useTrackerData() {
             usedValue: 0,
             resetDate: getNextResetDate(b.resetPeriod),
             monthlyCompletion: {},
+            quarterlyCompletion: {},
           }));
         const defaultEarnRates = cached.earnRates.filter((r) => r.cardId === cardId);
         const defaultTransfers = cached.cardTransfers.filter((t) => t.cardId === cardId);
@@ -729,6 +805,7 @@ export function useTrackerData() {
           ...b,
           usedValue: 0,
           monthlyCompletion: {},
+          quarterlyCompletion: {},
         }));
         if (resetBenefits.length > 0) {
           await db.benefits.bulkPut(resetBenefits);
@@ -741,7 +818,16 @@ export function useTrackerData() {
 
   const addBenefit = React.useCallback(
     async (benefit: Omit<Benefit, "id">) => {
-      await db.benefits.add({ ...benefit, id: generateId() });
+      await db.benefits.add({
+        ...benefit,
+        id: generateId(),
+        ...(benefit.resetPeriod === "monthly" && !benefit.monthlyCompletion
+          ? { monthlyCompletion: {} }
+          : {}),
+        ...(benefit.resetPeriod === "quarterly" && !benefit.quarterlyCompletion
+          ? { quarterlyCompletion: {} }
+          : {}),
+      });
       refresh();
     },
     [refresh]
@@ -1255,6 +1341,8 @@ export function useTrackerData() {
     updateBenefitUsage,
     setBenefitMonthCompletion,
     setAllBenefitMonthsCompletion,
+    setBenefitQuarterCompletion,
+    setAllBenefitQuartersCompletion,
     advanceBenefitPeriod,
     resetBenefitsUsage,
     resetCardToDefault,

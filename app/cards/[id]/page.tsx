@@ -24,6 +24,7 @@ import {
   cleanBenefitDescription,
   cn,
   countBenefitCompletedMonths,
+  countBenefitCompletedQuarters,
   formatCurrency,
   formatDate,
   formatRatio,
@@ -35,15 +36,18 @@ import {
   getNextResetDate,
   getResetPeriodLabel,
   isBenefitMonthCompleted,
+  isBenefitQuarterCompleted,
   isLightHexColor,
   isOtherCredit,
   MONTH_NAMES,
   parseLocalDate,
+  QUARTER_DEFINITIONS,
   SPEND_CATEGORIES,
 } from "@/lib/utils";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { MonthlyBenefitDialog } from "@/components/cards/monthly-benefit-dialog";
+import { QuarterlyBenefitDialog } from "@/components/cards/quarterly-benefit-dialog";
 import type { Benefit, BenefitResetPeriod, SpendCategory } from "@/lib/types";
 import {
   AlertTriangle,
@@ -76,6 +80,8 @@ function CardDetailContent() {
     updateBenefitUsage,
     setBenefitMonthCompletion,
     setAllBenefitMonthsCompletion,
+    setBenefitQuarterCompletion,
+    setAllBenefitQuartersCompletion,
     resetCardToDefault,
     addBenefit,
     deleteBenefit,
@@ -91,6 +97,7 @@ function CardDetailContent() {
   );
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth();
+  const currentQuarter = Math.floor(currentMonth / 3);
 
   const card = cardId ? cardDetailsMap.get(cardId) : undefined;
   const userCard = cardId ? walletByCardId.get(cardId) : undefined;
@@ -152,6 +159,14 @@ function CardDetailContent() {
     if (!monthlyModalBenefit || !card) return null;
     return card.benefits.find((b) => b.id === monthlyModalBenefit.id) ?? monthlyModalBenefit;
   }, [card, monthlyModalBenefit]);
+
+  // Quarterly benefit breakdown dialog
+  const [quarterlyModalBenefit, setQuarterlyModalBenefit] = React.useState<Benefit | null>(null);
+
+  const liveQuarterlyBenefit = React.useMemo(() => {
+    if (!quarterlyModalBenefit || !card) return null;
+    return card.benefits.find((b) => b.id === quarterlyModalBenefit.id) ?? quarterlyModalBenefit;
+  }, [card, quarterlyModalBenefit]);
 
   const credits = React.useMemo(
     () => (card ? card.benefits.filter((b) => b.type === "credit") : []),
@@ -686,7 +701,9 @@ function CardDetailContent() {
                 const isBenefitComplete =
                   b.resetPeriod === "monthly"
                     ? isBenefitMonthCompleted(b, currentYear, currentMonth)
-                    : b.usedValue >= b.annualValue;
+                    : b.resetPeriod === "quarterly"
+                      ? isBenefitQuarterCompleted(b, currentYear, currentQuarter)
+                      : b.usedValue >= b.annualValue;
                 const detailsText = cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b);
 
                 return (
@@ -717,7 +734,9 @@ function CardDetailContent() {
                             {isBenefitComplete
                               ? b.resetPeriod === "monthly"
                                 ? `${MONTH_NAMES[currentMonth]} Used`
-                                : "Used"
+                                : b.resetPeriod === "quarterly"
+                                  ? `Q${currentQuarter + 1} Used`
+                                  : "Used"
                               : dLeft < 0
                                 ? `Expired ${Math.abs(dLeft)}d ago`
                                 : dLeft === 0
@@ -743,7 +762,9 @@ function CardDetailContent() {
                       <div className="text-xs text-muted-foreground">
                         {b.resetPeriod === "monthly"
                           ? `${countBenefitCompletedMonths(b, currentYear)} of 12 months used in ${currentYear} • ${detailsText}`
-                          : detailsText}
+                          : b.resetPeriod === "quarterly"
+                            ? `${countBenefitCompletedQuarters(b, currentYear)} of 4 quarters used in ${currentYear} • ${detailsText}`
+                            : detailsText}
                       </div>
 
                       <div className="flex items-center gap-3">
@@ -761,6 +782,8 @@ function CardDetailContent() {
                         onClick={() => {
                           if (b.resetPeriod === "monthly") {
                             setMonthlyModalBenefit(b);
+                          } else if (b.resetPeriod === "quarterly") {
+                            setQuarterlyModalBenefit(b);
                           } else {
                             setUsageEditing(b);
                             setUsageValue(String(b.usedValue));
@@ -778,6 +801,8 @@ function CardDetailContent() {
                           onClick={() => {
                             if (b.resetPeriod === "monthly") {
                               void setBenefitMonthCompletion(b.id, currentYear, currentMonth, true);
+                            } else if (b.resetPeriod === "quarterly") {
+                              void setBenefitQuarterCompletion(b.id, currentYear, currentQuarter, true);
                             } else {
                               void updateBenefitUsage(b.id, b.annualValue);
                             }
@@ -785,7 +810,9 @@ function CardDetailContent() {
                           title={
                             b.resetPeriod === "monthly"
                               ? `Mark ${MONTH_NAMES[currentMonth]} complete`
-                              : "Mark credit complete"
+                              : b.resetPeriod === "quarterly"
+                                ? `Mark Q${currentQuarter + 1} (${QUARTER_DEFINITIONS[currentQuarter].months}) complete`
+                                : "Mark credit complete"
                           }
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -797,7 +824,15 @@ function CardDetailContent() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => updateBenefitUsage(b.id, 0)}
+                          onClick={() => {
+                            if (b.resetPeriod === "monthly") {
+                              void setAllBenefitMonthsCompletion(b.id, currentYear, false);
+                            } else if (b.resetPeriod === "quarterly") {
+                              void setAllBenefitQuartersCompletion(b.id, currentYear, false);
+                            } else {
+                              void updateBenefitUsage(b.id, 0);
+                            }
+                          }}
                         >
                           Clear $0
                         </Button>
@@ -933,9 +968,11 @@ function CardDetailContent() {
                 const isBenefitComplete =
                   b.resetPeriod === "monthly"
                     ? isBenefitMonthCompleted(b, currentYear, currentMonth)
-                    : b.annualValue > 0
-                    ? b.usedValue >= b.annualValue
-                    : b.usedValue > 0;
+                    : b.resetPeriod === "quarterly"
+                      ? isBenefitQuarterCompleted(b, currentYear, currentQuarter)
+                      : b.annualValue > 0
+                        ? b.usedValue >= b.annualValue
+                        : b.usedValue > 0;
                 const detailsText = cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b);
 
                 const getBadge = () => {
@@ -998,7 +1035,9 @@ function CardDetailContent() {
                             {isBenefitComplete
                               ? b.resetPeriod === "monthly"
                                 ? `${MONTH_NAMES[currentMonth]} Used`
-                                : "Used"
+                                : b.resetPeriod === "quarterly"
+                                  ? `Q${currentQuarter + 1} Used`
+                                  : "Used"
                               : dLeft < 0
                                 ? `Expired ${Math.abs(dLeft)}d ago`
                                 : dLeft === 0
@@ -1029,7 +1068,9 @@ function CardDetailContent() {
                       <div className="text-xs text-muted-foreground">
                         {b.resetPeriod === "monthly"
                           ? `${countBenefitCompletedMonths(b, currentYear)} of 12 months used in ${currentYear} • ${detailsText}`
-                          : detailsText}
+                          : b.resetPeriod === "quarterly"
+                            ? `${countBenefitCompletedQuarters(b, currentYear)} of 4 quarters used in ${currentYear} • ${detailsText}`
+                            : detailsText}
                       </div>
 
                       {b.annualValue > 0 && (
@@ -1049,6 +1090,8 @@ function CardDetailContent() {
                         onClick={() => {
                           if (b.resetPeriod === "monthly") {
                             setMonthlyModalBenefit(b);
+                          } else if (b.resetPeriod === "quarterly") {
+                            setQuarterlyModalBenefit(b);
                           } else {
                             setUsageEditing(b);
                             setUsageValue(String(b.usedValue));
@@ -1066,6 +1109,8 @@ function CardDetailContent() {
                           onClick={() => {
                             if (b.resetPeriod === "monthly") {
                               void setBenefitMonthCompletion(b.id, currentYear, currentMonth, true);
+                            } else if (b.resetPeriod === "quarterly") {
+                              void setBenefitQuarterCompletion(b.id, currentYear, currentQuarter, true);
                             } else {
                               void updateBenefitUsage(b.id, b.annualValue > 0 ? b.annualValue : 1);
                             }
@@ -1073,7 +1118,9 @@ function CardDetailContent() {
                           title={
                             b.resetPeriod === "monthly"
                               ? `Mark ${MONTH_NAMES[currentMonth]} complete`
-                              : "Mark perk complete"
+                              : b.resetPeriod === "quarterly"
+                                ? `Mark Q${currentQuarter + 1} (${QUARTER_DEFINITIONS[currentQuarter].months}) complete`
+                                : "Mark perk complete"
                           }
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -1085,7 +1132,15 @@ function CardDetailContent() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => updateBenefitUsage(b.id, 0)}
+                          onClick={() => {
+                            if (b.resetPeriod === "monthly") {
+                              void setAllBenefitMonthsCompletion(b.id, currentYear, false);
+                            } else if (b.resetPeriod === "quarterly") {
+                              void setAllBenefitQuartersCompletion(b.id, currentYear, false);
+                            } else {
+                              void updateBenefitUsage(b.id, 0);
+                            }
+                          }}
                         >
                           Clear $0
                         </Button>
@@ -1604,6 +1659,18 @@ function CardDetailContent() {
         }}
         onToggleMonth={setBenefitMonthCompletion}
         onSetAllMonths={setAllBenefitMonthsCompletion}
+      />
+
+      {/* Quarterly Benefit Dialog */}
+      <QuarterlyBenefitDialog
+        benefit={liveQuarterlyBenefit}
+        card={card}
+        open={quarterlyModalBenefit !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setQuarterlyModalBenefit(null);
+        }}
+        onToggleQuarter={setBenefitQuarterCompletion}
+        onSetAllQuarters={setAllBenefitQuartersCompletion}
       />
 
       {/* Delete Benefit / Credit Warning Dialog */}
