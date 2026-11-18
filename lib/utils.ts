@@ -22,6 +22,7 @@ export const MONTH_NAMES = [
 ] as const;
 
 export function formatCurrency(amount: number): string {
+  if (!Number.isFinite(amount)) return "$0";
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -35,6 +36,7 @@ export function formatCurrency(amount: number): string {
  * Prevents UTC midnight strings from shifting backward by one day in negative UTC offsets.
  */
 export function parseLocalDate(dateStr: string): Date {
+  if (!dateStr || typeof dateStr !== "string") return new Date(NaN);
   const datePart = dateStr.split('T')[0];
   const parts = datePart.split('-').map(Number);
   if (parts.length === 3 && !parts.some(Number.isNaN)) {
@@ -58,6 +60,19 @@ export function formatDate(dateStr: string): string {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+  });
+}
+
+export function formatDateTime(isoStr: string): string {
+  if (!isoStr || typeof isoStr !== "string") return '—';
+  const date = new Date(isoStr);
+  if (Number.isNaN(date.getTime())) return isoStr;
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
   });
 }
 
@@ -93,17 +108,20 @@ export function getNextResetDate(period: BenefitResetPeriod, fromDate: Date = ne
       return `${year}-12-31`;
     }
     case 'four_years': {
-      const nextFourYears = new Date(year + 4, month, fromDate.getDate());
+      const daysInTargetMonth = new Date(year + 4, month + 1, 0).getDate();
+      const nextFourYears = new Date(year + 4, month, Math.min(fromDate.getDate(), daysInTargetMonth));
       return toISODateString(nextFourYears);
     }
     case 'one_time': {
-      const nextYear = new Date(year + 1, month, fromDate.getDate());
+      const daysInTargetMonth = new Date(year + 1, month + 1, 0).getDate();
+      const nextYear = new Date(year + 1, month, Math.min(fromDate.getDate(), daysInTargetMonth));
       return toISODateString(nextYear);
     }
     case 'cardmember_year':
     case 'annual':
     default: {
-      const nextYear = new Date(year + 1, month, fromDate.getDate());
+      const daysInTargetMonth = new Date(year + 1, month + 1, 0).getDate();
+      const nextYear = new Date(year + 1, month, Math.min(fromDate.getDate(), daysInTargetMonth));
       return toISODateString(nextYear);
     }
   }
@@ -126,7 +144,7 @@ export function getBenefitTermResetInfo(
     const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
     const parsed = parseLocalDate(benefit.resetDate);
     const day =
-      !Number.isNaN(parsed.getTime()) && parsed.getDate() < lastDay && parsed.getDate() > 1
+      !Number.isNaN(parsed.getTime()) && parsed.getDate() <= lastDay && parsed.getDate() >= 1
         ? parsed.getDate()
         : lastDay;
     const target = new Date(viewYear, viewMonth, day);
@@ -160,7 +178,11 @@ export function getBenefitTermResetInfo(
     benefit.resetPeriod === "one_time" ||
     (benefit.resetPeriod as string) === "other"
   ) {
-    return { dateStr: benefit.resetDate, daysLeft: daysUntil(benefit.resetDate) };
+    const target = parseLocalDate(benefit.resetDate);
+    const daysLeft = Number.isNaN(target.getTime())
+      ? 0
+      : Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+    return { dateStr: benefit.resetDate, daysLeft };
   }
 
   if (benefit.resetPeriod === "calendar_year") {
@@ -173,7 +195,7 @@ export function getBenefitTermResetInfo(
   // annual / cardmember_year:
   const parsed = parseLocalDate(benefit.resetDate);
   if (Number.isNaN(parsed.getTime())) {
-    return { dateStr: benefit.resetDate, daysLeft: daysUntil(benefit.resetDate) };
+    return { dateStr: benefit.resetDate, daysLeft: 0 };
   }
 
   const target = new Date(
@@ -181,9 +203,6 @@ export function getBenefitTermResetInfo(
     parsed.getMonth(),
     Math.min(parsed.getDate(), new Date(viewYear, parsed.getMonth() + 1, 0).getDate())
   );
-  if (target.getTime() < ref.getTime() && viewYear <= ref.getFullYear()) {
-    target.setFullYear(ref.getFullYear() + 1);
-  }
   const dateStr = toISODateString(target);
   const daysLeft = Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
   return { dateStr, daysLeft };
@@ -196,12 +215,13 @@ export function advanceResetDate(currentDateStr: string, period: BenefitResetPer
 
   switch (period) {
     case 'monthly': {
-      const nextMonthEnd = new Date(year, month + 2, 0);
-      return toISODateString(nextMonthEnd);
+      const daysInNextMonth = new Date(year, month + 2, 0).getDate();
+      const targetDay = Math.min(current.getDate(), daysInNextMonth);
+      return toISODateString(new Date(year, month + 1, targetDay));
     }
     case 'quarterly': {
-      const nextQuarterEnd = new Date(year, month + 4, 0);
-      return toISODateString(nextQuarterEnd);
+      const nextQuarterEndMonth = Math.floor(month / 3) * 3 + 6;
+      return toISODateString(new Date(year, nextQuarterEndMonth, 0));
     }
     case 'semi_annual': {
       const nextSemi = month < 6 ? new Date(year, 11, 31) : new Date(year + 1, 5, 30);
@@ -211,12 +231,14 @@ export function advanceResetDate(currentDateStr: string, period: BenefitResetPer
       return `${year + 1}-12-31`;
     }
     case 'four_years': {
-      return toISODateString(new Date(year + 4, month, current.getDate()));
+      const daysInTargetMonth = new Date(year + 4, month + 1, 0).getDate();
+      return toISODateString(new Date(year + 4, month, Math.min(current.getDate(), daysInTargetMonth)));
     }
     case 'cardmember_year':
     case 'annual':
     default: {
-      return toISODateString(new Date(year + 1, month, current.getDate()));
+      const daysInTargetMonth = new Date(year + 1, month + 1, 0).getDate();
+      return toISODateString(new Date(year + 1, month, Math.min(current.getDate(), daysInTargetMonth)));
     }
   }
 }

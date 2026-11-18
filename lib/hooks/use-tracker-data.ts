@@ -54,6 +54,12 @@ import type {
   WalletCardWithDetails,
 } from "@/lib/types";
 
+declare module "@/lib/types" {
+  interface CardTransfer {
+    ratioDisplay?: string;
+  }
+}
+
 export { DEFAULT_MONTHLY_SPEND, EMPTY_MONTHLY_SPEND };
 
 export interface TrackerState {
@@ -114,121 +120,8 @@ export function useTrackerData() {
     let cancelled = false;
 
     async function loadAll() {
-      const [
-        cards,
-        earnRates,
-        benefits,
-        transferPartners,
-        transferEcosystems,
-        ecosystemTransfers,
-        cardTransfers,
-        transferBonuses,
-        userCards,
-        pointValuations,
-        programValuationsSetting,
-        spendSetting,
-        localClearedSetting,
-        lastSyncSetting,
-        nextSyncSetting,
-      ] = await Promise.all([
-        db.cards.toArray(),
-        db.earnRates.toArray(),
-        db.benefits.toArray(),
-        db.transferPartners.toArray(),
-        db.transferEcosystems.toArray(),
-        db.ecosystemTransfers.toArray(),
-        db.cardTransfers.toArray(),
-        db.transferBonuses.toArray(),
-        db.userCards.toArray(),
-        db.pointValuations.toArray(),
-        db.appSettings.get(PROGRAM_VALUATIONS_SETTING_KEY),
-        db.appSettings.get("optimizerMonthlySpend"),
-        db.appSettings.get("localDataCleared"),
-        db.appSettings.get("lastWeeklySyncAt"),
-        db.appSettings.get("nextWeeklySyncAt"),
-      ]);
-
-      const programValuations: Record<string, number> = {};
-      if (programValuationsSetting?.value) {
-        try {
-          const parsed = JSON.parse(programValuationsSetting.value) as Record<string, unknown>;
-          for (const [key, val] of Object.entries(parsed)) {
-            if (typeof val === "number" && Number.isFinite(val) && val > 0) {
-              programValuations[key] = val;
-            }
-          }
-        } catch {
-          // ignore malformed saved program valuations
-        }
-      }
-
-      let optimizerMonthlySpend =
-        localClearedSetting?.value === "true"
-          ? { ...EMPTY_MONTHLY_SPEND }
-          : { ...DEFAULT_MONTHLY_SPEND };
-
-      if (spendSetting?.value) {
-        try {
-          const parsed = JSON.parse(spendSetting.value) as Partial<Record<SpendCategory, number>>;
-          optimizerMonthlySpend = {
-            ...EMPTY_MONTHLY_SPEND,
-            ...parsed,
-          };
-        } catch {
-          // ignore malformed saved spend settings
-        }
-      }
-
-      // Ensure monthly and quarterly credits have default progress of 0 and completions initialized
-      const monthlyZeroSetting = await db.appSettings.get("monthlyDefaultZeroReset_v1");
-      const needsZeroMigration = !monthlyZeroSetting;
-      const quarterlyZeroSetting = await db.appSettings.get("quarterlyDefaultZeroReset_v1");
-      const needsQuarterlyZeroMigration = !quarterlyZeroSetting;
-
-      const benefitsToPersist: Benefit[] = [];
-      const currentYear = new Date().getFullYear();
-      for (const b of benefits) {
-        if (b.resetPeriod === "monthly") {
-          if (needsZeroMigration || !b.monthlyCompletion) {
-            b.monthlyCompletion = {};
-            b.usedValue = 0;
-            benefitsToPersist.push(b);
-          } else {
-            // Keep usedValue aligned with completed months
-            const computedUsed = calculateBenefitUsedValue(b, currentYear);
-            if (computedUsed !== b.usedValue) {
-              b.usedValue = computedUsed;
-              benefitsToPersist.push(b);
-            }
-          }
-        } else if (b.resetPeriod === "quarterly") {
-          if (needsQuarterlyZeroMigration || !b.quarterlyCompletion) {
-            b.quarterlyCompletion = {};
-            b.usedValue = 0;
-            benefitsToPersist.push(b);
-          } else {
-            // Keep usedValue aligned with completed quarters
-            const computedUsed = calculateBenefitUsedValue(b, currentYear);
-            if (computedUsed !== b.usedValue) {
-              b.usedValue = computedUsed;
-              benefitsToPersist.push(b);
-            }
-          }
-        }
-      }
-      if (needsZeroMigration) {
-        void db.appSettings.put({ key: "monthlyDefaultZeroReset_v1", value: "true" });
-      }
-      if (needsQuarterlyZeroMigration) {
-        void db.appSettings.put({ key: "quarterlyDefaultZeroReset_v1", value: "true" });
-      }
-      if (benefitsToPersist.length > 0) {
-        void db.benefits.bulkPut(benefitsToPersist);
-      }
-
-      if (!cancelled) {
-        setState({
-          loading: false,
+      try {
+        const [
           cards,
           earnRates,
           benefits,
@@ -239,12 +132,154 @@ export function useTrackerData() {
           transferBonuses,
           userCards,
           pointValuations,
-          programValuations,
-          optimizerMonthlySpend,
-          todayStr: toISODateString(new Date()),
-          lastWeeklySyncAt: lastSyncSetting?.value ?? null,
-          nextWeeklySyncAt: nextSyncSetting?.value ?? null,
-        });
+          programValuationsSetting,
+          spendSetting,
+          localClearedSetting,
+          lastSyncSetting,
+          nextSyncSetting,
+        ] = await Promise.all([
+          db.cards.toArray(),
+          db.earnRates.toArray(),
+          db.benefits.toArray(),
+          db.transferPartners.toArray(),
+          db.transferEcosystems.toArray(),
+          db.ecosystemTransfers.toArray(),
+          db.cardTransfers.toArray(),
+          db.transferBonuses.toArray(),
+          db.userCards.toArray(),
+          db.pointValuations.toArray(),
+          db.appSettings.get(PROGRAM_VALUATIONS_SETTING_KEY),
+          db.appSettings.get("optimizerMonthlySpend"),
+          db.appSettings.get("localDataCleared"),
+          db.appSettings.get("lastWeeklySyncAt"),
+          db.appSettings.get("nextWeeklySyncAt"),
+        ]);
+
+        const programValuations: Record<string, number> = {};
+        if (programValuationsSetting?.value) {
+          try {
+            const parsed = JSON.parse(programValuationsSetting.value) as Record<string, unknown>;
+            for (const [key, val] of Object.entries(parsed)) {
+              if (typeof val === "number" && Number.isFinite(val) && val > 0) {
+                programValuations[key] = val;
+              }
+            }
+          } catch {
+            // ignore malformed saved program valuations
+          }
+        }
+
+        let optimizerMonthlySpend =
+          localClearedSetting?.value === "true"
+            ? { ...EMPTY_MONTHLY_SPEND }
+            : { ...DEFAULT_MONTHLY_SPEND };
+
+        if (spendSetting?.value) {
+          try {
+            const parsed = JSON.parse(spendSetting.value) as Partial<Record<SpendCategory, number>>;
+            optimizerMonthlySpend = {
+              ...EMPTY_MONTHLY_SPEND,
+              ...parsed,
+            };
+          } catch {
+            // ignore malformed saved spend settings
+          }
+        }
+
+        // Ensure monthly and quarterly credits have default progress of 0 and completions initialized
+        const monthlyZeroSetting = await db.appSettings.get("monthlyDefaultZeroReset_v1");
+        const needsZeroMigration = !monthlyZeroSetting;
+        const quarterlyZeroSetting = await db.appSettings.get("quarterlyDefaultZeroReset_v1");
+        const needsQuarterlyZeroMigration = !quarterlyZeroSetting;
+
+        const benefitsToPersist: Benefit[] = [];
+        const currentYear = new Date().getFullYear();
+        for (const b of benefits) {
+          if (b.resetPeriod === "monthly") {
+            if (needsZeroMigration || !b.monthlyCompletion) {
+              b.monthlyCompletion = {};
+              b.usedValue = 0;
+              benefitsToPersist.push(b);
+            } else {
+              // Keep usedValue aligned with completed months
+              const computedUsed = calculateBenefitUsedValue(b, currentYear);
+              if (computedUsed !== b.usedValue) {
+                b.usedValue = computedUsed;
+                benefitsToPersist.push(b);
+              }
+            }
+          } else if (b.resetPeriod === "quarterly") {
+            if (needsQuarterlyZeroMigration || !b.quarterlyCompletion) {
+              b.quarterlyCompletion = {};
+              b.usedValue = 0;
+              benefitsToPersist.push(b);
+            } else {
+              // Keep usedValue aligned with completed quarters
+              const computedUsed = calculateBenefitUsedValue(b, currentYear);
+              if (computedUsed !== b.usedValue) {
+                b.usedValue = computedUsed;
+                benefitsToPersist.push(b);
+              }
+            }
+          }
+        }
+        if (needsZeroMigration) {
+          void db.appSettings.put({ key: "monthlyDefaultZeroReset_v1", value: "true" });
+        }
+        if (needsQuarterlyZeroMigration) {
+          void db.appSettings.put({ key: "quarterlyDefaultZeroReset_v1", value: "true" });
+        }
+        if (benefitsToPersist.length > 0) {
+          void db.benefits.bulkPut(benefitsToPersist);
+        }
+
+        if (!cancelled) {
+          setState({
+            loading: false,
+            cards,
+            earnRates,
+            benefits,
+            transferPartners,
+            transferEcosystems,
+            ecosystemTransfers,
+            cardTransfers,
+            transferBonuses,
+            userCards,
+            pointValuations,
+            programValuations,
+            optimizerMonthlySpend,
+            todayStr: toISODateString(new Date()),
+            lastWeeklySyncAt: lastSyncSetting?.value ?? null,
+            nextWeeklySyncAt: nextSyncSetting?.value ?? null,
+          });
+        }
+      } catch (error) {
+        console.error("Failed to load tracker data from storage:", error);
+        if (!cancelled) {
+          const fallback = ensureDefaultStateCache();
+          setState({
+            loading: false,
+            cards: fallback.cards,
+            earnRates: fallback.earnRates,
+            benefits: fallback.benefits,
+            transferPartners: fallback.transferPartners,
+            transferEcosystems: fallback.transferEcosystems,
+            ecosystemTransfers: fallback.ecosystemTransfers,
+            cardTransfers: fallback.cardTransfers,
+            transferBonuses: fallback.transferBonuses,
+            userCards: fallback.userCards,
+            pointValuations: fallback.pointValuations,
+            programValuations: {},
+            optimizerMonthlySpend: fallback.optimizerMonthlySpend,
+            todayStr: toISODateString(new Date()),
+            lastWeeklySyncAt: fallback.snapshotFetchedAt,
+            nextWeeklySyncAt: fallback.nextWeeklySyncAt,
+          });
+        }
+      } finally {
+        if (!cancelled) {
+          setState((prev) => (prev.loading ? { ...prev, loading: false } : prev));
+        }
       }
     }
 
@@ -314,6 +349,7 @@ export function useTrackerData() {
           if (override) {
             cardJoined.push({
               ...override,
+              ratioDisplay: override.ratioDisplay ?? et.ratioDisplay,
               minTransfer: override.minTransfer ?? et.minTransfer ?? eco?.defaultMinTransfer,
             });
           } else {
@@ -323,6 +359,7 @@ export function useTrackerData() {
               partnerId: et.partnerId,
               pointsCurrency: (eco?.pointsCurrency ?? card.pointsCurrency) as PointsCurrency,
               ratio: Number((et.ratio * scale).toFixed(4)),
+              ratioDisplay: et.ratioDisplay,
               minTransfer: et.minTransfer ?? eco?.defaultMinTransfer,
             });
           }
@@ -389,7 +426,7 @@ export function useTrackerData() {
     };
     const resolveCardVal = createValuationResolver(valuationCtx);
     const cardValuationsMap = new Map<string, CardValuationEntry>();
-    for (const card of cardsWithDetails) {
+    for (const card of allCardsWithDetails) {
       cardValuationsMap.set(card.id, resolveCardVal(card));
     }
     const visibleCardValuations = getVisibleCardValuations(cardsWithDetails, valuationCtx);
@@ -640,7 +677,8 @@ export function useTrackerData() {
         [key]: completed,
       };
       const updatedBenefit: Benefit = { ...benefit, monthlyCompletion };
-      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, year);
+      const currentYear = new Date().getFullYear();
+      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
 
       await db.benefits.update(benefitId, {
         monthlyCompletion,
@@ -659,7 +697,9 @@ export function useTrackerData() {
       for (let m = 0; m < 12; m++) {
         monthlyCompletion[getBenefitMonthKey(year, m)] = completed;
       }
-      const newUsedValue = completed ? benefit.annualValue : 0;
+      const updatedBenefit: Benefit = { ...benefit, monthlyCompletion };
+      const currentYear = new Date().getFullYear();
+      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
 
       await db.benefits.update(benefitId, {
         monthlyCompletion,
@@ -685,7 +725,8 @@ export function useTrackerData() {
         [key]: completed,
       };
       const updatedBenefit: Benefit = { ...benefit, quarterlyCompletion };
-      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, year);
+      const currentYear = new Date().getFullYear();
+      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
 
       await db.benefits.update(benefitId, {
         quarterlyCompletion,
@@ -704,7 +745,9 @@ export function useTrackerData() {
       for (let q = 0; q < 4; q++) {
         quarterlyCompletion[getBenefitQuarterKey(year, q)] = completed;
       }
-      const newUsedValue = completed ? benefit.annualValue : 0;
+      const updatedBenefit: Benefit = { ...benefit, quarterlyCompletion };
+      const currentYear = new Date().getFullYear();
+      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
 
       await db.benefits.update(benefitId, {
         quarterlyCompletion,

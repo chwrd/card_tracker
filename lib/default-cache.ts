@@ -302,6 +302,10 @@ async function clearAllDbTables(): Promise<void> {
  */
 export async function clearLocalDatabase(): Promise<void> {
   clearDefaultStateCache();
+  try {
+    localStorage.removeItem("howcard_dismiss_posting_tip");
+    localStorage.removeItem("howcard_minimize_posting_tip");
+  } catch {}
 
   if (!db.isOpen()) {
     await db.open();

@@ -2191,6 +2191,15 @@ export interface CardChangeFilterOptions {
   cardId?: string;
 }
 
+function normalizeSearchText(str: string): string {
+  return str
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\./g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function filterCardChanges(
   changes: CreditCardChange[],
   options: CardChangeFilterOptions
@@ -2219,13 +2228,29 @@ export function filterCardChanges(
     }
 
     if (options.query && options.query.trim()) {
-      const q = options.query.toLowerCase().trim();
-      const matchName = change.cardName.toLowerCase().includes(q);
-      const matchTitle = change.title.toLowerCase().includes(q);
-      const matchSummary = change.summary.toLowerCase().includes(q);
-      const matchIssuer = change.issuer.toLowerCase().includes(q);
-      const matchDetails = change.details?.some((d) => d.toLowerCase().includes(q)) ?? false;
-      if (!matchName && !matchTitle && !matchSummary && !matchIssuer && !matchDetails) {
+      const qRaw = options.query.toLowerCase().trim();
+      const qNorm = normalizeSearchText(options.query);
+      const fields: (string | undefined)[] = [
+        change.cardName,
+        change.title,
+        change.summary,
+        change.issuer,
+        change.previousValue,
+        change.newValue,
+        change.source,
+        ...(change.details ?? []),
+      ];
+
+      const matches = fields.some((field) => {
+        if (!field) return false;
+        const fLower = field.toLowerCase();
+        return (
+          fLower.includes(qRaw) ||
+          (qNorm.length > 0 && normalizeSearchText(field).includes(qNorm))
+        );
+      });
+
+      if (!matches) {
         return false;
       }
     }

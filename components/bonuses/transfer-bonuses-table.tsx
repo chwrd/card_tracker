@@ -57,6 +57,7 @@ export function TransferBonusesTable({
       const sb = getBonusStatus(b, todayStr);
       if (sa !== sb) return rank[sa] - rank[sb];
       if (sa === "active") return a.endDate.localeCompare(b.endDate);
+      if (sa === "upcoming") return a.startDate.localeCompare(b.startDate);
       return b.endDate.localeCompare(a.endDate);
     });
   }, [bonuses, todayStr]);
@@ -86,7 +87,7 @@ export function TransferBonusesTable({
             const card = cardDetailsMap.get(bonus.cardId);
             const partner = partnerMap.get(bonus.partnerId);
             const inWallet = walletByCardId.has(bonus.cardId);
-            const status = todayStr ? getBonusStatus(bonus, todayStr) : "active";
+            const status = todayStr ? getBonusStatus(bonus, todayStr) : null;
             const daysLeft = todayStr ? daysUntil(bonus.endDate) : 0;
             const baseRatio =
               card?.transfers.find((t) => t.partnerId === bonus.partnerId)?.ratio ?? 1;
@@ -169,6 +170,11 @@ export function TransferBonusesTable({
                 </td>
 
                 <td className="px-3 py-3 text-center whitespace-nowrap">
+                  {!status && (
+                    <Badge variant="outline" className="opacity-50">
+                      —
+                    </Badge>
+                  )}
                   {status === "active" && (
                     <Badge variant={daysLeft <= 7 ? "destructive" : "warning"}>
                       {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}

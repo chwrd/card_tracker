@@ -41,6 +41,7 @@ const ISSUER_OPTIONS = [
   { value: "wells_fargo", label: "Wells Fargo" },
   { value: "bank_of_america", label: "Bank of America" },
   { value: "barclays", label: "Barclays" },
+  { value: "custom", label: "Industry & Program Shifts" },
 ];
 
 const CATEGORY_OPTIONS = [
@@ -71,7 +72,7 @@ const SORT_OPTIONS = [
 ];
 
 export default function CardChangesPage() {
-  const { walletByCardId } = useTrackerData();
+  const { walletByCardId, loading } = useTrackerData();
 
   const [search, setSearch] = React.useState("");
   const [issuerFilter, setIssuerFilter] = React.useState("all");
@@ -90,8 +91,10 @@ export default function CardChangesPage() {
     let positiveCount = 0;
     let negativeCount = 0;
     let upcomingCount = 0;
+    const issuers = new Set<string>();
 
     for (const c of CREDIT_CARD_CHANGES) {
+      if (c.issuer) issuers.add(c.issuer);
       if (c.cardId && walletCardIds.has(c.cardId)) walletCount++;
       if (c.impact === "positive") positiveCount++;
       if (c.impact === "negative") negativeCount++;
@@ -104,6 +107,7 @@ export default function CardChangesPage() {
       positiveCount,
       negativeCount,
       upcomingCount,
+      uniqueIssuers: issuers.size,
     };
   }, [walletCardIds]);
 
@@ -119,22 +123,21 @@ export default function CardChangesPage() {
     });
 
     return [...list].sort((a, b) => {
+      let cmp = 0;
       if (sortBy === "date_desc") {
         if (Boolean(a.isUpcoming) !== Boolean(b.isUpcoming)) {
           return a.isUpcoming ? -1 : 1;
         }
-        return b.effectiveDate.localeCompare(a.effectiveDate);
+        cmp = b.effectiveDate.localeCompare(a.effectiveDate);
+      } else if (sortBy === "date_asc") {
+        cmp = a.effectiveDate.localeCompare(b.effectiveDate);
+      } else if (sortBy === "card_asc") {
+        cmp = a.cardName.localeCompare(b.cardName);
+      } else if (sortBy === "issuer_asc") {
+        cmp = getIssuerLabel(a.issuer as CardIssuer).localeCompare(getIssuerLabel(b.issuer as CardIssuer));
       }
-      if (sortBy === "date_asc") {
-        return a.effectiveDate.localeCompare(b.effectiveDate);
-      }
-      if (sortBy === "card_asc") {
-        return a.cardName.localeCompare(b.cardName);
-      }
-      if (sortBy === "issuer_asc") {
-        return a.issuer.localeCompare(b.issuer);
-      }
-      return 0;
+      if (cmp !== 0) return cmp;
+      return a.cardName.localeCompare(b.cardName) || a.title.localeCompare(b.title);
     });
   }, [categoryFilter, impactFilter, issuerFilter, search, sortBy, walletCardIds, walletOnly]);
 
@@ -143,7 +146,6 @@ export default function CardChangesPage() {
     issuerFilter !== "all" ||
     categoryFilter !== "all" ||
     impactFilter !== "all" ||
-    walletOnly ||
     sortBy !== "date_desc";
 
   const resetFilters = () => {
@@ -154,6 +156,29 @@ export default function CardChangesPage() {
     setWalletOnly(false);
     setSortBy("date_desc");
   };
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <div className="h-4 w-28 animate-pulse rounded bg-muted" />
+          <div className="h-8 w-64 animate-pulse rounded-lg bg-muted" />
+          <div className="h-4 w-96 animate-pulse rounded bg-muted" />
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />
+          ))}
+        </div>
+        <div className="h-28 animate-pulse rounded-xl bg-muted" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="h-48 animate-pulse rounded-xl bg-muted" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -191,7 +216,7 @@ export default function CardChangesPage() {
             {stats.total}
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
-            Across {new Set(CREDIT_CARD_CHANGES.map(c => c.issuer)).size} major issuers
+            Across {stats.uniqueIssuers} major issuers
           </div>
         </div>
 
@@ -238,7 +263,7 @@ export default function CardChangesPage() {
             {stats.upcomingCount}
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
-            Effective in 2027
+            Upcoming in 2026–2027
           </div>
         </div>
       </div>

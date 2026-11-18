@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn, formatDate, toISODateString } from "@/lib/utils";
+import { cn, formatDateTime, toISODateString } from "@/lib/utils";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import type { DatabaseBackup, ThemeMode } from "@/lib/types";
 import {
@@ -135,9 +135,9 @@ export default function SettingsPage() {
       const a = document.createElement("a");
       a.href = url;
       a.download = `howcard-backup-${toISODateString(new Date())}.json`;
-      document.createElement("body")?.appendChild(a);
+      document.body.appendChild(a);
       a.click();
-      a.remove();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
       setStatusMessage({ type: "success", text: "Exported full backup JSON." });
     } catch {
@@ -287,13 +287,13 @@ export default function SettingsPage() {
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Last Server Sync</div>
               <div className="mt-0.5 font-semibold">
-                {lastWeeklySyncAt ? formatDate(lastWeeklySyncAt) : "Pending initial server sync"}
+                {lastWeeklySyncAt ? formatDateTime(lastWeeklySyncAt) : "Pending initial server sync"}
               </div>
             </div>
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Next Scheduled Update</div>
               <div className="mt-0.5 font-semibold">
-                {nextWeeklySyncAt ? formatDate(nextWeeklySyncAt) : "Every 24 hours"}
+                {nextWeeklySyncAt ? formatDateTime(nextWeeklySyncAt) : "Every 24 hours"}
               </div>
             </div>
           </div>

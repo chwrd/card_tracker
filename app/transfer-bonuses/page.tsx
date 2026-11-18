@@ -70,8 +70,10 @@ export default function TransferBonusesPage() {
   const [endDate, setEndDate] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [isActive, setIsActive] = React.useState(true);
+  const [dateError, setDateError] = React.useState<string | null>(null);
 
   const openNewBonusModal = (prefill?: TransferBonus) => {
+    setDateError(null);
     const defaultCard = transferableCards[0]?.id ?? cardsWithDetails[0]?.id ?? "";
     const chosenCardId = prefill?.cardId ?? defaultCard;
     const chosenCard = cardDetailsMap.get(chosenCardId);
@@ -102,20 +104,34 @@ export default function TransferBonusesPage() {
 
   const selectedCard = cardDetailsMap.get(cardId);
   const partnerOptions = React.useMemo(() => {
+    let opts: { value: string; label: string }[];
     if (selectedCard && selectedCard.transfers.length > 0) {
-      return selectedCard.transfers.map((t) => ({
+      opts = selectedCard.transfers.map((t) => ({
         value: t.partnerId,
         label: `${t.partner.logoEmoji} ${t.partner.name} (base ${formatRatio(t.ratio)})`,
       }));
+    } else {
+      opts = transferPartners
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((p) => ({
+          value: p.id,
+          label: `${p.logoEmoji} ${p.name}`,
+        }));
     }
-    return transferPartners
-      .slice()
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((p) => ({
-        value: p.id,
-        label: `${p.logoEmoji} ${p.name}`,
-      }));
-  }, [selectedCard, transferPartners]);
+
+    if (partnerId && !opts.some((o) => o.value === partnerId)) {
+      const partner = transferPartners.find((p) => p.id === partnerId) ?? partnerMap.get(partnerId);
+      if (partner) {
+        opts.push({
+          value: partner.id,
+          label: `${partner.logoEmoji} ${partner.name}`,
+        });
+      }
+    }
+
+    return opts;
+  }, [partnerId, partnerMap, selectedCard, transferPartners]);
 
   const baseRatioForSelection = React.useMemo(() => {
     const tr = selectedCard?.transfers.find((t) => t.partnerId === partnerId);
@@ -125,6 +141,12 @@ export default function TransferBonusesPage() {
   const handleSaveBonus = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cardId || !partnerId) return;
+
+    if (endDate < startDate) {
+      setDateError("End date cannot be earlier than start date.");
+      return;
+    }
+    setDateError(null);
 
     const payload = {
       cardId,
@@ -210,7 +232,7 @@ export default function TransferBonusesPage() {
               <span>💳</span>
             )}
             <span>
-              {card?.name ?? "Card"} ({card?.pointsCurrencyName})
+              {card ? `${card.name} (${card.pointsCurrencyName})` : "Card"}
             </span>
           </div>
         </CardHeader>
@@ -305,7 +327,7 @@ export default function TransferBonusesPage() {
                 : "bg-white text-zinc-900 hover:bg-zinc-50 border border-zinc-200 shadow-xs dark:bg-zinc-50 dark:text-zinc-900 dark:border-zinc-200 dark:hover:bg-zinc-200"
             }`}
           >
-            {walletOnly ? "Filter: All bonuses" : "Filter: My wallet only"}
+            {walletOnly ? "View: My Wallet Only" : "View: All Bonuses"}
           </Button>
           <Button size="sm" onClick={() => openNewBonusModal()}>
             <Plus className="h-4 w-4" />
@@ -461,7 +483,10 @@ export default function TransferBonusesPage() {
                   type="date"
                   required
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    if (dateError) setDateError(null);
+                  }}
                 />
               </div>
               <div>
@@ -472,10 +497,17 @@ export default function TransferBonusesPage() {
                   type="date"
                   required
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={(e) => {
+                    setEndDate(e.target.value);
+                    if (dateError) setDateError(null);
+                  }}
                 />
               </div>
             </div>
+
+            {dateError && (
+              <p className="text-xs font-medium text-destructive">{dateError}</p>
+            )}
 
             <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs flex items-center justify-between">
               <span className="text-muted-foreground">Preview (1,000 points transferred):</span>

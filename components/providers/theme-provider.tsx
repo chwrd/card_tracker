@@ -32,9 +32,13 @@ function subscribeThemeStore(callback: () => void) {
 }
 
 function getThemeSnapshot(): ThemeMode {
-  const saved = localStorage.getItem(THEME_STORAGE_KEY);
-  if (saved === "light" || saved === "dark" || saved === "system") {
-    return saved;
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark" || saved === "system") {
+      return saved;
+    }
+  } catch {
+    // ignore
   }
   return "system";
 }
@@ -78,7 +82,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [resolvedTheme]);
 
   const setTheme = React.useCallback((next: ThemeMode) => {
-    localStorage.setItem(THEME_STORAGE_KEY, next);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
   }, []);
 

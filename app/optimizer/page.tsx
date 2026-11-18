@@ -465,53 +465,76 @@ export default function OptimizerPage() {
 
         {/* Tab 2: Monthly Wallet Cheat Sheet */}
         <TabsContent value="portfolio" className="mt-4 space-y-6">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Total Annual Spend Modeled</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {formatCurrency(portfolioTotals.monthlySpendSum * 12)}
+          {candidateCards.length === 0 ? (
+            <EmptyState
+              icon={Wallet}
+              title="No spend optimizer card data"
+              description="Your saved wallet cards and optimizer data have been cleared locally. Restore your default 5 cards or visit My Cards to run category recommendations."
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button onClick={() => void restoreDefaultWalletCards()}>
+                    Restore Default 5 Cards
+                  </Button>
+                  <Link href="/cards">
+                    <Button variant="outline">Go to My Cards</Button>
+                  </Link>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {formatCurrency(portfolioTotals.monthlySpendSum)} / month
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Optimal Annual Rewards Value</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                  {formatCurrency(Math.round(portfolioTotals.annualValueSum))}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Using your best card per category
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Gain vs. Flat 2% Card</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-1.5 text-2xl font-bold">
-                  <TrendingUp className="h-5 w-5 text-emerald-500" />
-                  <span>
-                    {portfolioTotals.extraVsFlat >= 0 ? "+" : ""}
-                    {formatCurrency(Math.round(portfolioTotals.extraVsFlat))}/yr
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Flat 2% baseline: {formatCurrency(Math.round(portfolioTotals.flat2PctBaseline))}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
+              }
+            />
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardDescription>Total Annual Spend Modeled</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">
+                      {formatCurrency(portfolioTotals.monthlySpendSum * 12)}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {formatCurrency(portfolioTotals.monthlySpendSum)} / month
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardDescription>Optimal Annual Rewards Value</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(Math.round(portfolioTotals.annualValueSum))}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Using your best card per category
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardDescription>Gain vs. Flat 2% Card</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {(() => {
+                      const roundedExtra = Math.round(portfolioTotals.extraVsFlat);
+                      return (
+                        <div className="flex items-center gap-1.5 text-2xl font-bold">
+                          <TrendingUp className="h-5 w-5 text-emerald-500" />
+                          <span>
+                            {roundedExtra > 0 ? "+" : ""}
+                            {formatCurrency(roundedExtra)}/yr
+                          </span>
+                        </div>
+                      );
+                    })()}
+                    <p className="text-xs text-muted-foreground">
+                      Flat 2% baseline: {formatCurrency(Math.round(portfolioTotals.flat2PctBaseline))}
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
 
-          <Card>
+              <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base">Category Cheat Sheet &amp; Monthly Budget</CardTitle>
@@ -599,6 +622,8 @@ export default function OptimizerPage() {
               </table>
             </CardContent>
           </Card>
+          </>
+        )}
         </TabsContent>
 
         {/* Tab 3: Point Valuations */}
@@ -639,7 +664,23 @@ export default function OptimizerPage() {
             </CardHeader>
 
             <CardContent>
-              {visibleCardValuations.length === 0 ? (
+              {candidateCards.length === 0 ? (
+                <EmptyState
+                  icon={Wallet}
+                  title="No active cards in your wallet"
+                  description="Add cards to customize your program valuations."
+                  action={
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <Button onClick={() => void restoreDefaultWalletCards()}>
+                        Restore Default 5 Cards
+                      </Button>
+                      <Link href="/cards">
+                        <Button variant="outline">Go to My Cards</Button>
+                      </Link>
+                    </div>
+                  }
+                />
+              ) : visibleCardValuations.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-10 text-center">
                   <p className="text-sm font-medium text-foreground">
                     Point valuations have been cleared locally.

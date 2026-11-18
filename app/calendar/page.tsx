@@ -23,6 +23,7 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { MonthlyBenefitDialog } from "@/components/cards/monthly-benefit-dialog";
 import { QuarterlyBenefitDialog } from "@/components/cards/quarterly-benefit-dialog";
 import {
+  calculateBenefitUsedValue,
   cleanBenefitDescription,
   cn,
   countBenefitCompletedMonths,
@@ -67,6 +68,7 @@ const MONTH_NAMES = [
 ];
 
 const TIP_DISMISS_KEY = "howcard_dismiss_posting_tip";
+const TIP_MINIMIZE_KEY = "howcard_minimize_posting_tip";
 
 function subscribeTip(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -85,6 +87,14 @@ function getTipServerSnapshot(): boolean {
   return false;
 }
 
+function getTipMinimizedSnapshot(): boolean {
+  try {
+    return localStorage.getItem(TIP_MINIMIZE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 export default function CalendarPage() {
   const {
     loading,
@@ -96,7 +106,6 @@ export default function CalendarPage() {
     setBenefitQuarterCompletion,
     setAllBenefitQuartersCompletion,
     resetBenefitsUsage,
-    resetCardToDefault,
     restoreDefaultWalletCards,
   } = useTrackerData();
 
@@ -122,6 +131,14 @@ export default function CalendarPage() {
   const [tipDismissedLocal, setTipDismissedLocal] = React.useState<boolean | null>(null);
   const tipDismissed = tipDismissedLocal !== null ? tipDismissedLocal : tipDismissedFromStorage;
 
+  const tipMinimizedFromStorage = React.useSyncExternalStore(
+    subscribeTip,
+    getTipMinimizedSnapshot,
+    getTipServerSnapshot
+  );
+  const [tipMinimizedLocal, setTipMinimizedLocal] = React.useState<boolean | null>(null);
+  const tipMinimized = tipMinimizedLocal !== null ? tipMinimizedLocal : tipMinimizedFromStorage;
+
   const handleDismissTip = React.useCallback(() => {
     setTipDismissedLocal(true);
     try {
@@ -134,9 +151,32 @@ export default function CalendarPage() {
     }
   }, []);
 
+  const handleToggleMinimizeTip = React.useCallback(() => {
+    const nextMinimized = !tipMinimized;
+    setTipMinimizedLocal(nextMinimized);
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem(TIP_MINIMIZE_KEY, String(nextMinimized));
+        window.dispatchEvent(new Event("storage"));
+      }
+    } catch {
+      // ignore
+    }
+  }, [tipMinimized]);
+
   const handleToggleTip = React.useCallback(() => {
     const nextDismissed = !tipDismissed;
     setTipDismissedLocal(nextDismissed);
+    if (!nextDismissed) {
+      setTipMinimizedLocal(false);
+      try {
+        if (typeof window !== "undefined") {
+          localStorage.setItem(TIP_MINIMIZE_KEY, "false");
+        }
+      } catch {
+        // ignore
+      }
+    }
     try {
       if (typeof window !== "undefined") {
         localStorage.setItem(TIP_DISMISS_KEY, String(nextDismissed));
@@ -447,28 +487,71 @@ export default function CalendarPage() {
 
       {/* Pro Tip Banner */}
       {!tipDismissed && (
-        <div
-          className="relative flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 pr-8 text-xs text-sky-950 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-200 transition-all"
-        >
-          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 fill-amber-400/40 dark:text-amber-400 dark:fill-amber-400/30" />
-          <div className="space-y-0.5 flex-1 min-w-0">
-            <p className="font-semibold text-sky-900 dark:text-sky-100">
-              Pro Tip: Statement Credit Posting Cutoffs
-            </p>
-            <p className="leading-relaxed text-sky-800/90 dark:text-sky-300/90">
-              Monthly, quarterly, and semi-annual credits expire on the final calendar day of their term (e.g. Nov 30 or Dec 31). However, purchases must <strong>post</strong> (settle) to your account before the cutoff—pending authorizations on the last day may post 1–2 days late and count toward the following cycle. Aim to use your credits a few days before the countdown hits 0.
-            </p>
+        tipMinimized ? (
+          <div className="relative flex items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-xs text-sky-950 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-200 transition-all">
+            <div className="flex items-center gap-2 min-w-0">
+              <Lightbulb className="h-4 w-4 shrink-0 text-amber-500 fill-amber-400/40 dark:text-amber-400 dark:fill-amber-400/30" />
+              <span className="font-semibold text-sky-900 dark:text-sky-100 truncate">
+                Pro Tip: Statement Credit Posting Cutoffs
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleToggleMinimizeTip}
+                className="h-6 px-2 text-xs font-medium text-sky-800 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-300 dark:hover:bg-sky-900/50 dark:hover:text-sky-100"
+              >
+                Expand
+              </Button>
+              <button
+                type="button"
+                onClick={handleDismissTip}
+                aria-label="Dismiss tip"
+                title="Dismiss tip"
+                className="rounded-md p-1 text-sky-700/60 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-400/60 dark:hover:bg-sky-900/50 dark:hover:text-sky-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={handleDismissTip}
-            aria-label="Dismiss tip"
-            title="Dismiss tip"
-            className="absolute right-2.5 top-2.5 rounded-md p-1 text-sky-700/60 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-400/60 dark:hover:bg-sky-900/50 dark:hover:text-sky-200"
+        ) : (
+          <div
+            className="relative flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 pr-20 text-xs text-sky-950 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-200 transition-all"
           >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 fill-amber-400/40 dark:text-amber-400 dark:fill-amber-400/30" />
+            <div className="space-y-0.5 flex-1 min-w-0">
+              <p className="font-semibold text-sky-900 dark:text-sky-100">
+                Pro Tip: Statement Credit Posting Cutoffs
+              </p>
+              <p className="leading-relaxed text-sky-800/90 dark:text-sky-300/90">
+                Monthly, quarterly, and semi-annual credits expire on the final calendar day of their term (e.g. Nov 30 or Dec 31). However, purchases must <strong>post</strong> (settle) to your account before the cutoff—pending authorizations on the last day may post 1–2 days late and count toward the following cycle. Aim to use your credits a few days before the countdown hits 0.
+              </p>
+            </div>
+            <div className="absolute right-2.5 top-2.5 flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleToggleMinimizeTip}
+                className="h-6 px-1.5 text-xs text-sky-700/70 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-400/70 dark:hover:bg-sky-900/50 dark:hover:text-sky-200"
+                title="Minimize tip"
+              >
+                Minimize
+              </Button>
+              <button
+                type="button"
+                onClick={handleDismissTip}
+                aria-label="Dismiss tip"
+                title="Dismiss tip"
+                className="rounded-md p-1 text-sky-700/60 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-400/60 dark:hover:bg-sky-900/50 dark:hover:text-sky-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )
       )}
 
       {/* Filters */}
@@ -594,16 +677,17 @@ export default function CalendarPage() {
                         selectedMonth,
                         today || new Date()
                       );
+                      const displayedUsedValue = calculateBenefitUsedValue(benefit, selectedYear);
                       const pct = Math.min(
                         100,
-                        Math.round((benefit.usedValue / Math.max(1, benefit.annualValue)) * 100)
+                        Math.round((displayedUsedValue / Math.max(1, benefit.annualValue)) * 100)
                       );
                       const isBenefitComplete =
                         benefit.resetPeriod === "monthly"
                           ? isBenefitMonthCompleted(benefit, selectedYear, selectedMonth)
                           : benefit.resetPeriod === "quarterly"
                             ? isBenefitQuarterCompleted(benefit, selectedYear, currentQuarter)
-                            : benefit.usedValue >= benefit.annualValue;
+                            : displayedUsedValue >= benefit.annualValue;
 
                       return (
                         <div
@@ -658,9 +742,9 @@ export default function CalendarPage() {
                                   : cleanBenefitDescription(benefit.description) || getBenefitAnnualLabel(benefit)}
                             </div>
                             <div className="flex items-center gap-3">
-                              <Progress value={benefit.usedValue} max={benefit.annualValue} className="flex-1" />
+                              <Progress value={displayedUsedValue} max={Math.max(1, benefit.annualValue)} className="flex-1" />
                               <span className="shrink-0 text-xs font-medium">
-                                {formatCurrency(benefit.usedValue)} / {formatCurrency(benefit.annualValue)} (
+                                {formatCurrency(displayedUsedValue)} / {formatCurrency(benefit.annualValue)} (
                                 {pct}%)
                               </span>
                             </div>
@@ -699,7 +783,7 @@ export default function CalendarPage() {
                                 Complete
                               </Button>
                             )}
-                            {benefit.usedValue > 0 && (
+                            {displayedUsedValue > 0 && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -894,7 +978,7 @@ export default function CalendarPage() {
                 onClick={async () => {
                   setIsResetting(true);
                   try {
-                    await resetCardToDefault(selectedCard.id);
+                    await resetBenefitsUsage(selectedCard.id);
                     setResetConfirmOpen(false);
                   } finally {
                     setIsResetting(false);

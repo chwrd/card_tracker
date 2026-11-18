@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatCurrency, getIssuerLabel } from "@/lib/utils";
+import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import type { UserCard } from "@/lib/types";
 import {
   CreditCard,
@@ -59,7 +60,7 @@ const FEE_FILTER_OPTIONS = [
 export default function CardsPage() {
   const {
     loading,
-    cardsWithDetails,
+    allCardsWithDetails,
     walletByCardId,
     walletCards,
     // addCardToWallet,
@@ -70,14 +71,7 @@ export default function CardsPage() {
   } = useTrackerData();
 
   const hasAllDefaultFive = React.useMemo(() => {
-    const defaults = [
-      "card-amex-hilton-surpass",
-      "card-amex-delta-platinum",
-      "card-capital-one-venture-x",
-      "card-chase-sapphire-preferred",
-      "card-chase-united-explorer",
-    ];
-    return defaults.every((id) => walletByCardId.has(id));
+    return TARGET_CARD_IDS.every((id) => walletByCardId.has(id));
   }, [walletByCardId]);
 
   const walletCardIds = React.useMemo(() => {
@@ -86,11 +80,11 @@ export default function CardsPage() {
 
   const cardNamesById = React.useMemo(() => {
     const map = new Map<string, string>();
-    for (const card of cardsWithDetails) {
+    for (const card of allCardsWithDetails) {
       map.set(card.id, card.name);
     }
     return map;
-  }, [cardsWithDetails]);
+  }, [allCardsWithDetails]);
 
   // const [tab, setTab] = React.useState<"wallet" | "database">("wallet");
   // const [quickAddOpen, setQuickAddOpen] = React.useState(false);
@@ -126,7 +120,7 @@ export default function CardsPage() {
   };
 
   const matchesFilters = React.useCallback(
-    (card: (typeof cardsWithDetails)[number]) => {
+    (card: (typeof allCardsWithDetails)[number]) => {
       if (issuerFilter !== "all" && card.issuer !== issuerFilter) return false;
       if (feeFilter === "free" && card.annualFee !== 0) return false;
       if (feeFilter === "mid" && (card.annualFee === 0 || card.annualFee >= 200)) return false;
@@ -183,7 +177,7 @@ export default function CardsPage() {
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">My Cards</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {walletCards.length} in wallet ({formatCurrency(totalAnnualFees)}/yr total fees) •{" "}
-            {cardsWithDetails.length} cards in local database
+            {allCardsWithDetails.length} cards in local database
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -273,7 +267,11 @@ export default function CardsPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => removeCardFromWallet(userCard.id)}
+                        onClick={() => {
+                          if (window.confirm(`Remove ${card.name} from your wallet?`)) {
+                            removeCardFromWallet(userCard.id);
+                          }
+                        }}
                         title="Remove from wallet"
                         className="text-red-600 hover:text-red-700 dark:text-red-400"
                       >

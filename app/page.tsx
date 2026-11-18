@@ -23,8 +23,6 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
-// Hidden: non-target card add dialog
-// import { QuickAddCardDialog } from "@/components/cards/quick-add-card-dialog";
 import {
   cn,
   daysUntil,
@@ -32,11 +30,16 @@ import {
   formatDate,
   formatRatio,
   getBenefitAnnualLabel,
+  getBenefitMonthlyValue,
+  getBenefitQuarterlyValue,
+  getBenefitTermResetInfo,
   getResetPeriodLabel,
+  isBenefitMonthCompleted,
+  isBenefitQuarterCompleted,
+  parseLocalDate,
 } from "@/lib/utils";
-import type { TransferBonus } from "@/lib/types";
+import type { BenefitResetPeriod, TransferBonus } from "@/lib/types";
 import {
-  // Plus,
   CreditCard,
   Sparkles,
   CalendarClock,
@@ -47,40 +50,56 @@ import {
   Wallet,
 } from "lucide-react";
 
-// Hidden: other popular starter cards
-// const POPULAR_STARTER_IDS = [ ... ];
-
 export default function DashboardPage() {
   const {
     loading,
-    // cardsWithDetails,
+    todayStr,
     cardDetailsMap,
     partnerMap,
-    walletByCardId,
     walletCards,
     activeWalletCards,
     activeBonuses,
     expiredBonuses,
-    // addCardToWallet,
-    // createCustomCard,
     restoreDefaultWalletCards,
     updateBenefitUsage,
+    setBenefitMonthCompletion,
+    setBenefitQuarterCompletion,
   } = useTrackerData();
 
-  // const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const [cardsView, setCardsView] = React.useState<"grid" | "table">("grid");
   const [bonusesView, setBonusesView] = React.useState<"grid" | "table">("grid");
   const mounted = useHydrated();
 
+  const activeWalletCardIds = React.useMemo(
+    () => new Set(activeWalletCards.map((c) => c.card.id)),
+    [activeWalletCards]
+  );
+
+  const activeWalletByCardId = React.useMemo(() => {
+    const map = new Map<string, (typeof activeWalletCards)[number]["userCard"]>();
+    for (const { userCard, card } of activeWalletCards) {
+      map.set(card.id, userCard);
+    }
+    return map;
+  }, [activeWalletCards]);
+
   const walletActiveBonuses = React.useMemo(
-    () => activeBonuses.filter((b) => walletByCardId.has(b.cardId)),
-    [activeBonuses, walletByCardId]
+    () => activeBonuses.filter((b) => activeWalletCardIds.has(b.cardId)),
+    [activeBonuses, activeWalletCardIds]
   );
 
   const walletExpiredBonuses = React.useMemo(
-    () => expiredBonuses.filter((b) => walletByCardId.has(b.cardId)),
-    [expiredBonuses, walletByCardId]
+    () => expiredBonuses.filter((b) => activeWalletCardIds.has(b.cardId)),
+    [expiredBonuses, activeWalletCardIds]
   );
+
+  const today = React.useMemo(
+    () => (todayStr ? parseLocalDate(todayStr) : null),
+    [todayStr]
+  );
+  const currentYear = today ? today.getFullYear() : 2026;
+  const currentMonth = today ? today.getMonth() : 0;
+  const currentQuarter = Math.floor(currentMonth / 3);
 
   const stats = React.useMemo(() => {
     let totalAnnualFees = 0;
@@ -114,6 +133,8 @@ export default function DashboardPage() {
 
   // Upcoming expiring credits + upcoming renewals
   const upcomingItems = React.useMemo(() => {
+    if (!today) return [];
+
     type UpcomingItem =
       | {
           kind: "benefit";
@@ -127,6 +148,9 @@ export default function DashboardPage() {
           cardColor: string;
           cardImageUrl?: string;
           remaining: number;
+          termValue: number;
+          isRecurring: boolean;
+          resetPeriod: BenefitResetPeriod;
           annualValue: number;
           usedValue: number;
           resetPeriodLabel: string;
@@ -171,14 +195,49 @@ export default function DashboardPage() {
 
       for (const benefit of card.benefits) {
         if (benefit.type !== "credit" || benefit.annualValue <= 0) continue;
-        const remaining = Math.max(0, benefit.annualValue - benefit.usedValue);
+
+        const isRecurring =
+          benefit.resetPeriod === "monthly" ||
+          benefit.resetPeriod === "quarterly" ||
+          benefit.resetPeriod === "semi_annual";
+
+        let termDate = benefit.resetDate;
+        let d = daysUntil(benefit.resetDate);
+        let termValue = benefit.annualValue;
+        let remaining = Math.max(0, benefit.annualValue - benefit.usedValue);
+
+        if (benefit.resetPeriod === "monthly") {
+          const resetInfo = getBenefitTermResetInfo(benefit, currentYear, currentMonth, today);
+          termDate = resetInfo.dateStr;
+          d = resetInfo.daysLeft;
+          termValue = getBenefitMonthlyValue(benefit);
+          const isCompleted = isBenefitMonthCompleted(benefit, currentYear, currentMonth);
+          remaining = isCompleted ? 0 : termValue;
+        } else if (benefit.resetPeriod === "quarterly") {
+          const resetInfo = getBenefitTermResetInfo(benefit, currentYear, currentMonth, today);
+          termDate = resetInfo.dateStr;
+          d = resetInfo.daysLeft;
+          termValue = getBenefitQuarterlyValue(benefit);
+          const isCompleted = isBenefitQuarterCompleted(benefit, currentYear, currentQuarter);
+          remaining = isCompleted ? 0 : termValue;
+        } else if (benefit.resetPeriod === "semi_annual") {
+          const resetInfo = getBenefitTermResetInfo(benefit, currentYear, currentMonth, today);
+          termDate = resetInfo.dateStr;
+          d = resetInfo.daysLeft;
+          termValue = Math.round(benefit.annualValue / 2);
+          const usedInCurrentHalf =
+            currentMonth < 6
+              ? Math.min(termValue, benefit.usedValue)
+              : Math.max(0, benefit.usedValue - termValue);
+          remaining = Math.max(0, termValue - usedInCurrentHalf);
+        }
+
         if (remaining <= 0) continue;
-        const d = daysUntil(benefit.resetDate);
         if (d >= -7 && d <= 60) {
           items.push({
             kind: "benefit",
             id: benefit.id,
-            date: benefit.resetDate,
+            date: termDate,
             days: d,
             title: benefit.name,
             cardId: card.id,
@@ -187,6 +246,9 @@ export default function DashboardPage() {
             cardColor: card.color,
             cardImageUrl: card.imageUrl,
             remaining,
+            termValue,
+            isRecurring,
+            resetPeriod: benefit.resetPeriod,
             annualValue: benefit.annualValue,
             usedValue: benefit.usedValue,
             resetPeriodLabel: getResetPeriodLabel(benefit.resetPeriod),
@@ -197,7 +259,7 @@ export default function DashboardPage() {
     }
 
     return items.sort((a, b) => a.days - b.days).slice(0, 8);
-  }, [activeWalletCards]);
+  }, [activeWalletCards, currentMonth, currentQuarter, currentYear, today]);
 
   // Recharts break-even data for cards with annualFee > 0 or credits > 0
   const breakEvenChartData = React.useMemo(() => {
@@ -221,13 +283,9 @@ export default function DashboardPage() {
       });
   }, [activeWalletCards]);
 
-  // Hidden: non-target starter cards lookup
-  // const starterCards = React.useMemo(...);
-
   const renderBonusPromotionCard = (bonus: TransferBonus) => {
     const card = cardDetailsMap.get(bonus.cardId);
     const partner = partnerMap.get(bonus.partnerId);
-    const inWallet = walletByCardId.has(bonus.cardId);
     const daysLeft = daysUntil(bonus.endDate);
     const baseTransfer = card?.transfers.find((t) => t.partnerId === bonus.partnerId);
     const baseRatio = baseTransfer?.ratio ?? 1;
@@ -271,7 +329,6 @@ export default function DashboardPage() {
         </div>
         <div className="mt-3 flex items-center justify-between border-t border-border pt-2 text-[11px] text-muted-foreground">
           <span>Ends {formatDate(bonus.endDate)}</span>
-          {inWallet && <Badge variant="secondary">In Wallet</Badge>}
         </div>
       </div>
     );
@@ -307,12 +364,6 @@ export default function DashboardPage() {
               Spend Optimizer
             </Button>
           </Link>
-          {/* Hidden: Quick Add Card (browse other cards)
-          <Button onClick={() => setQuickAddOpen(true)} size="sm">
-            <Plus className="h-4 w-4" />
-            Quick Add Card
-          </Button>
-          */}
         </div>
       </div>
 
@@ -336,7 +387,6 @@ export default function DashboardPage() {
                 <Button variant="outline">Go to My Cards</Button>
               </Link>
             </div>
-            {/* Hidden: Browse All / One-Click Quick Add Popular Cards */}
           </CardContent>
         </Card>
       ) : (
@@ -361,7 +411,7 @@ export default function DashboardPage() {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription>Credits &amp; Perks Used</CardDescription>
+                <CardDescription>Credits Used</CardDescription>
                 <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -432,6 +482,7 @@ export default function DashboardPage() {
                 <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs">
                   <button
                     type="button"
+                    aria-pressed={cardsView === "grid"}
                     onClick={() => setCardsView("grid")}
                     className={cn(
                       "rounded-md px-2.5 py-1 font-medium transition-colors",
@@ -444,6 +495,7 @@ export default function DashboardPage() {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={cardsView === "table"}
                     onClick={() => setCardsView("table")}
                     className={cn(
                       "rounded-md px-2.5 py-1 font-medium transition-colors",
@@ -464,7 +516,21 @@ export default function DashboardPage() {
                 </Link>
               </div>
             </div>
-            {cardsView === "grid" ? (
+            {walletCards.length > 0 && activeWalletCards.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="flex flex-col items-center justify-center py-8 text-center">
+                  <CreditCard className="h-8 w-8 text-muted-foreground" />
+                  <p className="mt-3 text-sm font-medium text-foreground">
+                    All cards in your wallet are currently set to inactive. Manage your cards in My Cards
+                  </p>
+                  <Link href="/cards" className="mt-4">
+                    <Button variant="outline" size="sm">
+                      Go to My Cards
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : cardsView === "grid" ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {activeWalletCards.map(({ userCard, card }) => (
                   <CreditCardTile key={userCard.id} card={card} userCard={userCard} compact />
@@ -587,21 +653,36 @@ export default function DashboardPage() {
                             <p className="text-xs text-muted-foreground">
                               {item.cardName} • {formatDate(item.date)}
                               {item.kind === "benefit" &&
-                                ` • ${item.resetPeriodLabel} • ${item.annualLabel}`}
+                                ` • ${item.resetPeriodLabel} • ${item.isRecurring ? `${formatCurrency(item.termValue)} credit` : item.annualLabel}`}
                             </p>
                           </div>
                         </div>
 
                         {item.kind === "benefit" ? (
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                              {formatCurrency(item.remaining)} left
-                            </span>
+                            <div className="text-right">
+                              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                {formatCurrency(item.remaining)} left
+                              </span>
+                              {item.isRecurring && (
+                                <div className="text-[10px] text-muted-foreground">
+                                  {formatCurrency(item.termValue)} term credit
+                                </div>
+                              )}
+                            </div>
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => updateBenefitUsage(item.id, item.annualValue)}
-                              title="Mark benefit as fully used"
+                              onClick={() => {
+                                if (item.resetPeriod === "monthly") {
+                                  setBenefitMonthCompletion(item.id, currentYear, currentMonth, true);
+                                } else if (item.resetPeriod === "quarterly") {
+                                  setBenefitQuarterCompletion(item.id, currentYear, currentQuarter, true);
+                                } else {
+                                  updateBenefitUsage(item.id, item.annualValue);
+                                }
+                              }}
+                              title="Mark benefit as used"
                             >
                               Mark Used
                             </Button>
@@ -634,6 +715,7 @@ export default function DashboardPage() {
             <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs">
               <button
                 type="button"
+                aria-pressed={bonusesView === "grid"}
                 onClick={() => setBonusesView("grid")}
                 className={cn(
                   "rounded-md px-2.5 py-1 font-medium transition-colors",
@@ -646,6 +728,7 @@ export default function DashboardPage() {
               </button>
               <button
                 type="button"
+                aria-pressed={bonusesView === "table"}
                 onClick={() => setBonusesView("table")}
                 className={cn(
                   "rounded-md px-2.5 py-1 font-medium transition-colors",
@@ -684,7 +767,7 @@ export default function DashboardPage() {
                     bonuses={walletActiveBonuses}
                     cardDetailsMap={cardDetailsMap}
                     partnerMap={partnerMap}
-                    walletByCardId={walletByCardId}
+                    walletByCardId={activeWalletByCardId}
                     embedded
                     emptyMessage="No current transfer bonuses logged for your wallet cards."
                   />
@@ -702,7 +785,7 @@ export default function DashboardPage() {
                       bonuses={walletExpiredBonuses}
                       cardDetailsMap={cardDetailsMap}
                       partnerMap={partnerMap}
-                      walletByCardId={walletByCardId}
+                      walletByCardId={activeWalletByCardId}
                       embedded
                     />
                   </div>
@@ -733,7 +816,7 @@ export default function DashboardPage() {
                     bonuses={walletExpiredBonuses}
                     cardDetailsMap={cardDetailsMap}
                     partnerMap={partnerMap}
-                    walletByCardId={walletByCardId}
+                    walletByCardId={activeWalletByCardId}
                     embedded
                   />
                 </div>
@@ -742,8 +825,6 @@ export default function DashboardPage() {
           )}
         </CardContent>
       </Card>
-
-      {/* Hidden: QuickAddCardDialog (non-target cards) */}
     </div>
   );
 }

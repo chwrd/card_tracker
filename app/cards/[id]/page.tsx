@@ -277,6 +277,7 @@ function CardDetailContent() {
       resetPeriod: bPeriod,
       resetDate: bResetDate,
       ...(isMonthly ? { monthlyCompletion: {} } : {}),
+      ...(bPeriod === "quarterly" ? { quarterlyCompletion: {} } : {}),
     });
     setBName("");
     setBDesc("");
@@ -318,8 +319,10 @@ function CardDetailContent() {
   };
 
   const handleDeleteCustom = async () => {
-    await deleteCustomCard(card.id);
-    router.push("/cards");
+    if (window.confirm(`Delete custom card "${card.name}"? This action cannot be undone.`)) {
+      await deleteCustomCard(card.id);
+      router.push("/cards");
+    }
   };
 
   return (
@@ -364,12 +367,9 @@ function CardDetailContent() {
       >
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-            {card.imageUrl && (
-              <CardArtwork card={card} size="hero" className="shrink-0" />
-            )}
+            <CardArtwork card={card} size="hero" className="shrink-0" />
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                {!card.imageUrl && <span className="text-3xl">{card.iconEmoji}</span>}
                 <span
                   className={cn(
                     "rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wider",
@@ -425,7 +425,11 @@ function CardDetailContent() {
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={() => removeCardFromWallet(userCard.id)}
+                  onClick={() => {
+                    if (window.confirm(`Remove ${card.name} from your wallet?`)) {
+                      removeCardFromWallet(userCard.id);
+                    }
+                  }}
                 >
                   Remove from Wallet
                 </Button>
@@ -1163,37 +1167,65 @@ function CardDetailContent() {
             </Button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {card.earnRates.map((rate) => (
-              <Card key={rate.id}>
-                <CardContent className="flex items-center justify-between gap-3 p-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-base font-bold">
-                      {rate.multiplier}x
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold">{rate.categoryLabel}</div>
-                      <div className="text-xs text-muted-foreground capitalize">
-                        {rate.category.replace("_", " ")}
-                        {rate.capAmount
-                          ? ` • Cap ${formatCurrency(rate.capAmount)}/${rate.capPeriod}`
-                          : ""}
+          {card.earnRates.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-10 text-center text-sm text-muted-foreground gap-3">
+                <p>No earn rates configured for this card yet. Add category multipliers or restore defaults.</p>
+                <div className="flex items-center gap-2">
+                  {!card.isCustom && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setResetCardConfirmOpen(true)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Restore Default Rates
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={() => setEarnDialogOpen(true)}>
+                    <Plus className="h-4 w-4" />
+                    Add Earn Rate
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {card.earnRates.map((rate) => (
+                <Card key={rate.id}>
+                  <CardContent className="flex items-center justify-between gap-3 p-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-base font-bold">
+                        {rate.multiplier}x
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold">{rate.categoryLabel}</div>
+                        <div className="text-xs text-muted-foreground capitalize">
+                          {rate.category.replace("_", " ")}
+                          {rate.capAmount
+                            ? ` • Cap ${formatCurrency(rate.capAmount)}/${rate.capPeriod}`
+                            : ""}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => deleteEarnRate(rate.id)}
-                    className="text-muted-foreground hover:text-red-600"
-                    title="Delete earn rate"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        if (window.confirm(`Delete earn rate for ${rate.categoryLabel}?`)) {
+                          deleteEarnRate(rate.id);
+                        }
+                      }}
+                      className="text-muted-foreground hover:text-red-600"
+                      title="Delete earn rate"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </TabsContent>
 
         {/* Transfer Partners Tab */}
@@ -1272,7 +1304,11 @@ function CardDetailContent() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => deleteCardTransfer(tr.id)}
+                          onClick={() => {
+                            if (window.confirm(`Remove transfer partner ${tr.partner.name}?`)) {
+                              deleteCardTransfer(tr.id);
+                            }
+                          }}
                           className="text-muted-foreground hover:text-red-600"
                           title="Remove partner"
                         >
@@ -1653,6 +1689,7 @@ function CardDetailContent() {
       <MonthlyBenefitDialog
         benefit={liveMonthlyBenefit}
         card={card}
+        year={currentYear}
         open={monthlyModalBenefit !== null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setMonthlyModalBenefit(null);
@@ -1665,6 +1702,7 @@ function CardDetailContent() {
       <QuarterlyBenefitDialog
         benefit={liveQuarterlyBenefit}
         card={card}
+        year={currentYear}
         open={quarterlyModalBenefit !== null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setQuarterlyModalBenefit(null);

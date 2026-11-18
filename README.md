@@ -27,7 +27,7 @@ On first load, howcard seeds local IndexedDB (`HowCardDB` v3, `SEED_VERSION = 19
 - **United Explorer Card** ($150 AF)
 
 The local database also seeds curated catalog data from `lib/seed-data.ts`, `lib/transfer-catalog.ts`, and `lib/card-changes-data.ts`:
-- **56 US credit cards** (**206** earn rates and **102** benefits/credits, with the UI scoped to the 5 target wallet cards via `TARGET_CARD_ID_SET` while `allCardsWithDetails` resolves all 56+ cards for transfer bonuses and card changes).
+- **56 US credit cards** (**206** earn rates and **112** benefits/credits, with the UI scoped to the 5 target wallet cards via `TARGET_CARD_ID_SET` while `allCardsWithDetails` resolves all 56+ cards for transfer bonuses and card changes).
 - **59 airline/hotel/rail transfer partners** (49 airlines, 9 hotels, 1 rail).
 - **12 transfer ecosystems** (**205** ecosystem transfer links + **3** card-level ratio exception overrides joined dynamically in the browser).
 - **12 default point currency valuations** aligned with **36 November 17, 2026 TPG valuation benchmarks** across currencies, airlines, and hotels (**34** TPG-valued transfer partners, **9** TPG-valued ecosystems, and **1** non-ecosystem hotel entry for Best Western Rewards in `otherTpgValuations`).

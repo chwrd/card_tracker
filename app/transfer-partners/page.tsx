@@ -17,7 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn, daysUntil, formatDate, formatRatio } from "@/lib/utils";
+import { db } from "@/lib/db";
+import { cn, daysUntil, formatDate, formatRatio, generateId } from "@/lib/utils";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import type {
@@ -67,6 +68,7 @@ export default function TransferPartnersPage() {
     transferPartners,
     cardTransfers,
     activeBonuses,
+    refresh,
     addTransferPartner,
     upsertCardTransfer,
     deleteCardTransfer,
@@ -234,7 +236,7 @@ export default function TransferPartnersPage() {
         .map((r) => r.partner.alliance)
         .filter((a): a is string => Boolean(a))
     );
-    if (allianceFilter !== "all") present.add(allianceFilter);
+    if (allianceFilter !== "all" && allianceFilter !== "none") present.add(allianceFilter);
     const preferredOrder = ["Star Alliance", "Oneworld", "SkyTeam"];
     const ordered = [
       ...preferredOrder.filter((a) => present.has(a)),
@@ -245,6 +247,7 @@ export default function TransferPartnersPage() {
     return [
       { value: "all", label: "All Alliances" },
       ...ordered.map((a) => ({ value: a, label: a })),
+      { value: "none", label: "Independent / No Alliance" },
     ];
   }, [allianceFilter, availablePartnerRows]);
 
@@ -254,7 +257,11 @@ export default function TransferPartnersPage() {
     return availablePartnerRows
       .filter(({ partner, matchCount }) => {
         if (typeFilter !== "all" && partner.type !== typeFilter) return false;
-        if (allianceFilter !== "all" && partner.alliance !== allianceFilter) return false;
+        if (allianceFilter === "none") {
+          if (partner.alliance) return false;
+        } else if (allianceFilter !== "all" && partner.alliance !== allianceFilter) {
+          return false;
+        }
         if (sharedOnly && selectedColumns.length >= 2 && matchCount < 2) return false;
         if (!q) return true;
         return (
@@ -306,15 +313,22 @@ export default function TransferPartnersPage() {
     });
     const ratioNum = Number(npRatio);
     if (ratioNum > 0 && npCardIds.size > 0) {
+      const newTransfers: CardTransfer[] = [];
       for (const targetCardId of npCardIds) {
         const targetCard = activeWalletCards.find((w) => w.card.id === targetCardId)?.card;
         if (!targetCard) continue;
-        await upsertCardTransfer({
+        newTransfers.push({
+          id: generateId(),
           cardId: targetCard.id,
           partnerId: newPartnerId,
           pointsCurrency: targetCard.pointsCurrency,
           ratio: ratioNum,
+          disabled: false,
         });
+      }
+      if (newTransfers.length > 0) {
+        await db.cardTransfers.bulkPut(newTransfers);
+        refresh();
       }
     }
     setNpName("");
@@ -544,8 +558,7 @@ export default function TransferPartnersPage() {
                           </div>
                         ) : (
                           <p>
-                            None of the selected cards have transfer partners configured yet. Link
-                            partners from a card&apos;s detail page.
+                            Click &apos;Add Partner&apos; above to configure custom transfer partners.
                           </p>
                         )
                       ) : (
@@ -720,8 +733,8 @@ export default function TransferPartnersPage() {
                 </label>
                 <Input
                   type="number"
-                  step="0.05"
-                  min="0.1"
+                  step="any"
+                  min="0.0001"
                   value={editRatio}
                   onChange={(e) => setEditRatio(e.target.value)}
                   required
@@ -845,8 +858,8 @@ export default function TransferPartnersPage() {
                     <span className="text-xs text-muted-foreground">Ratio</span>
                     <Input
                       type="number"
-                      step="0.05"
-                      min="0.1"
+                      step="any"
+                      min="0.0001"
                       value={npRatio}
                       onChange={(e) => setNpRatio(e.target.value)}
                       className="h-7 w-20 text-xs"

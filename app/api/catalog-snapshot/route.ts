@@ -17,28 +17,52 @@ function buildSnapshotCacheControl(nextSyncAt?: string | null): string {
 }
 
 export async function GET() {
-  const snapshot = await getWeeklyCatalogSnapshot();
-  if (!snapshot) {
-    await getServerTransferDatabase();
+  try {
+    const snapshot = await getWeeklyCatalogSnapshot();
+    if (!snapshot) {
+      await getServerTransferDatabase();
+      return NextResponse.json(
+        {
+          fetchedAt: null,
+          nextSyncAt: null,
+          cards: [],
+          bonuses: [],
+          transferDbUpdatedAt: getTransferDatabaseKey(),
+        },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const hasData = snapshot.cards.length > 0 || snapshot.bonuses.length > 0;
+    return NextResponse.json(snapshot, {
+      headers: {
+        "Cache-Control": hasData
+          ? buildSnapshotCacheControl(snapshot.nextSyncAt)
+          : "no-store",
+      },
+    });
+  } catch (error) {
+    console.error("Failed to load catalog snapshot:", error);
+    let transferDbKey: string | null = null;
+    try {
+      transferDbKey = getTransferDatabaseKey();
+    } catch {
+      // ignore
+    }
     return NextResponse.json(
       {
+        error: "Failed to load catalog snapshot",
         fetchedAt: null,
         nextSyncAt: null,
         cards: [],
         bonuses: [],
-        transferDbUpdatedAt: getTransferDatabaseKey(),
+        transferDbUpdatedAt: transferDbKey,
       },
-      { headers: { "Cache-Control": "no-store" } }
+      {
+        status: 500,
+        headers: { "Cache-Control": "no-store" },
+      }
     );
   }
-
-  const hasData = snapshot.cards.length > 0 || snapshot.bonuses.length > 0;
-  return NextResponse.json(snapshot, {
-    headers: {
-      "Cache-Control": hasData
-        ? buildSnapshotCacheControl(snapshot.nextSyncAt)
-        : "no-store",
-    },
-  });
 }
 

@@ -155,6 +155,7 @@ export interface CardTransfer {
   partnerId: string;
   pointsCurrency: PointsCurrency;
   ratio: number; // e.g. 1 means 1:1
+  ratioDisplay?: string;
   minTransfer?: number;
   disabled?: boolean; // true when a user explicitly unlinks an inherited ecosystem partner
 }

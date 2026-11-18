@@ -15,6 +15,17 @@ interface WalletReferenceTableProps {
   headerAction?: React.ReactNode;
 }
 
+export function calculateCardStats(card: WalletCardWithDetails["card"]) {
+  const credits = card.benefits.filter((b) => b.type === "credit" && b.annualValue > 0);
+  const totalValue = credits.reduce((s, b) => s + b.annualValue, 0);
+  const usedValue = credits.reduce(
+    (s, b) => s + Math.min(b.usedValue, b.annualValue),
+    0
+  );
+  const netUsed = usedValue - card.annualFee;
+  return { totalValue, usedValue, netUsed };
+}
+
 export function WalletReferenceTable({
   walletCards,
   title = "Wallet Reference Table",
@@ -31,12 +42,9 @@ export function WalletReferenceTable({
 
     for (const { card } of walletCards) {
       annualFees += card.annualFee;
-      for (const b of card.benefits) {
-        if (b.annualValue > 0) {
-          totalBenefitValue += b.annualValue;
-          totalUsedValue += Math.min(b.usedValue, b.annualValue);
-        }
-      }
+      const stats = calculateCardStats(card);
+      totalBenefitValue += stats.totalValue;
+      totalUsedValue += stats.usedValue;
     }
 
     return {
@@ -58,9 +66,17 @@ export function WalletReferenceTable({
           <CardDescription>{description}</CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5 text-xs">
+          <div
+            role="tablist"
+            aria-label="Filter benefits table"
+            className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5 text-xs"
+          >
+            {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
             <button
               type="button"
+              role="tab"
+              aria-selected={benefitSelection === "all"}
+              aria-pressed={benefitSelection === "all"}
               onClick={() => setBenefitSelection("all")}
               className={cn(
                 "rounded-md px-2.5 py-1 font-medium transition-colors",
@@ -71,8 +87,12 @@ export function WalletReferenceTable({
             >
               All
             </button>
+            {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
             <button
               type="button"
+              role="tab"
+              aria-selected={benefitSelection === "credits"}
+              aria-pressed={benefitSelection === "credits"}
               onClick={() => setBenefitSelection("credits")}
               className={cn(
                 "rounded-md px-2.5 py-1 font-medium transition-colors",
@@ -83,8 +103,12 @@ export function WalletReferenceTable({
             >
               Credits Only
             </button>
+            {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
             <button
               type="button"
+              role="tab"
+              aria-selected={benefitSelection === "benefits"}
+              aria-pressed={benefitSelection === "benefits"}
               onClick={() => setBenefitSelection("benefits")}
               className={cn(
                 "rounded-md px-2.5 py-1 font-medium transition-colors",
@@ -121,13 +145,7 @@ export function WalletReferenceTable({
 
             <tbody className="divide-y divide-border">
               {walletCards.map(({ userCard, card }) => {
-                const valuedBenefits = card.benefits.filter((b) => b.annualValue > 0);
-                const totalValue = valuedBenefits.reduce((s, b) => s + b.annualValue, 0);
-                const usedValue = valuedBenefits.reduce(
-                  (s, b) => s + Math.min(b.usedValue, b.annualValue),
-                  0
-                );
-                const netUsed = usedValue - card.annualFee;
+                const { totalValue, usedValue, netUsed } = calculateCardStats(card);
 
                 const cardCredits = card.benefits.filter((b) => b.type === "credit");
                 const cardPerks = card.benefits.filter((b) => b.type !== "credit");
@@ -328,7 +346,7 @@ export function WalletReferenceTable({
                   {formatCurrency(totals.annualFees)}/yr
                 </td>
                 <td className="px-4 py-3 text-xs text-muted-foreground font-normal">
-                  Potential net if all valued perks used:{" "}
+                  Potential net if all statement credits used:{" "}
                   <span className="font-semibold text-foreground">
                     {totals.netPotential >= 0
                       ? `+${formatCurrency(totals.netPotential)}`
