@@ -10,8 +10,8 @@ export const TPG_TRANSFER_GUIDE_URL =
   'https://thepointsguy.com/credit-cards/credit-card-transfer-partners';
 export const TPG_VALUATIONS_URL =
   'https://thepointsguy.com/loyalty-programs/monthly-valuations/';
-export const TPG_TRANSFER_GUIDE_UPDATED_AT = '2026-10-21';
-export const TPG_VALUATIONS_UPDATED_AT = '2026-11-02';
+export const TPG_TRANSFER_GUIDE_UPDATED_AT = '2026-11-17';
+export const TPG_VALUATIONS_UPDATED_AT = '2026-11-17';
 
 export const PARTNER_IDS = {
   // Core TPG & Legacy Airlines
@@ -136,7 +136,7 @@ export function getDefaultTransferEcosystems(): TransferEcosystem[] {
       airlinePartnerCount: 10,
       hotelPartnerCount: 4,
       railPartnerCount: 0,
-      notes: 'All 10 airlines transfer 1:1 in 1,000-pt increments. World of Hyatt transfers 1:1 on Sapphire Reserve / Reserve for Business, and 4:3 on Sapphire Preferred / Ink Preferred / Ink Plus. Wyndham added 1:1; Emirates dropped Oct. 2025.',
+      notes: 'All 10 airlines transfer 1:1 in 1,000-pt increments. World of Hyatt transfers 1:1 on Sapphire Reserve / Reserve for Business, and 4:3 on Sapphire Preferred / Ink Preferred / Ink Plus (effective Oct. 1, 2026). Wyndham added 1:1; Emirates dropped Oct. 2025.',
       inTpgGuide: true,
     },
     {
@@ -237,7 +237,8 @@ export function getDefaultTransferEcosystems(): TransferEcosystem[] {
       tpgValuationCpp: 1.8,
       tpgPreviousValuationCpp: 1.75,
       eligibleCards: ['Wells Fargo Autograph Journey Card', 'Wells Fargo Autograph Card'],
-      poolingNote: 'Active Cash / Attune cash rewards can combine into an Autograph or Autograph Journey account.',
+      poolingNote:
+        'Rewards balances are card-isolated following Wells Fargo\'s 2026 policy update; points cannot be combined automatically between multiple accounts.',
       airlinePartnerCount: 9,
       hotelPartnerCount: 2,
       railPartnerCount: 0,

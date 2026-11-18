@@ -5,6 +5,7 @@ import * as React from "react";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { CreditCardTile } from "@/components/cards/credit-card-tile";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
+import { SelectedCardChanges } from "@/components/cards/selected-card-changes";
 // Hidden: non-target card database browser / custom card dialog
 // import { QuickAddCardDialog } from "@/components/cards/quick-add-card-dialog";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,18 @@ export default function CardsPage() {
     ];
     return defaults.every((id) => walletByCardId.has(id));
   }, [walletByCardId]);
+
+  const walletCardIds = React.useMemo(() => {
+    return new Set(walletByCardId.keys());
+  }, [walletByCardId]);
+
+  const cardNamesById = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const card of cardsWithDetails) {
+      map.set(card.id, card.name);
+    }
+    return map;
+  }, [cardsWithDetails]);
 
   // const [tab, setTab] = React.useState<"wallet" | "database">("wallet");
   // const [quickAddOpen, setQuickAddOpen] = React.useState(false);
@@ -276,6 +289,12 @@ export default function CardsPage() {
           <WalletReferenceTable walletCards={filteredWallet} />
         </div>
       )}
+
+      {/* Selected Card Changes */}
+      <SelectedCardChanges
+        walletCardIds={walletCardIds}
+        cardNamesById={cardNamesById}
+      />
 
       {/* Hidden: Card Database tab & QuickAddCardDialog for non-target cards */}
 

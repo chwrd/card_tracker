@@ -275,17 +275,17 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Clock className="h-4 w-4 text-emerald-500" />
-            Automatic Weekly Server Sync
+            Automatic Daily Server Sync
           </CardTitle>
           <CardDescription>
-            The server automatically pulls catalog &amp; transfer bonus updates once every 7 days and
+            The server automatically pulls catalog &amp; transfer bonus updates once every 24 hours and
             caches them locally. No direct API requests are triggered from the website.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 text-sm">
             <div className="rounded-lg border border-border p-3">
-              <div className="text-xs text-muted-foreground">Last Weekly Sync</div>
+              <div className="text-xs text-muted-foreground">Last Server Sync</div>
               <div className="mt-0.5 font-semibold">
                 {lastWeeklySyncAt ? formatDate(lastWeeklySyncAt) : "Pending initial server sync"}
               </div>
@@ -293,7 +293,7 @@ export default function SettingsPage() {
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Next Scheduled Update</div>
               <div className="mt-0.5 font-semibold">
-                {nextWeeklySyncAt ? formatDate(nextWeeklySyncAt) : "Every 7 days"}
+                {nextWeeklySyncAt ? formatDate(nextWeeklySyncAt) : "Every 24 hours"}
               </div>
             </div>
           </div>

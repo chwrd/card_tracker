@@ -20,6 +20,7 @@ import {
   Sun,
   Moon,
   Monitor,
+  History,
 } from "lucide-react";
 
 interface NavItem {
@@ -46,6 +47,7 @@ const navItems: NavItem[] = [
   },
   { label: "Benefit Calendar", shortLabel: "Calendar", href: "/calendar", icon: Calendar },
   { label: "Spend Optimizer", shortLabel: "Optimize", href: "/optimizer", icon: Zap },
+  { label: "Card Changes", shortLabel: "Changes", href: "/cards/changes", icon: History },
 ];
 
 const mobileNavItems = navItems.filter((item) =>
@@ -54,6 +56,8 @@ const mobileNavItems = navItems.filter((item) =>
 
 function isActiveRoute(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
+  if (pathname === href) return true;
+  if (href === "/cards" && pathname.startsWith("/cards/changes")) return false;
   return pathname === href || pathname.startsWith(href + "/");
 }
 

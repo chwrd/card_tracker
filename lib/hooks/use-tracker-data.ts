@@ -16,7 +16,10 @@ import {
 } from "@/lib/seed-data";
 import {
   advanceResetDate,
+  calculateBenefitUsedValue,
   generateId,
+  getBenefitMonthKey,
+  getNextResetDate,
   toISODateString,
 } from "@/lib/utils";
 import {
@@ -175,6 +178,35 @@ export function useTrackerData() {
         }
       }
 
+      // Ensure monthly credits have default progress of 0 and monthlyCompletion initialized
+      const monthlyZeroSetting = await db.appSettings.get("monthlyDefaultZeroReset_v1");
+      const needsZeroMigration = !monthlyZeroSetting;
+
+      const benefitsToPersist: Benefit[] = [];
+      const currentYear = new Date().getFullYear();
+      for (const b of benefits) {
+        if (b.resetPeriod === "monthly") {
+          if (needsZeroMigration || !b.monthlyCompletion) {
+            b.monthlyCompletion = {};
+            b.usedValue = 0;
+            benefitsToPersist.push(b);
+          } else {
+            // Keep usedValue aligned with completed months
+            const computedUsed = calculateBenefitUsedValue(b, currentYear);
+            if (computedUsed !== b.usedValue) {
+              b.usedValue = computedUsed;
+              benefitsToPersist.push(b);
+            }
+          }
+        }
+      }
+      if (needsZeroMigration) {
+        void db.appSettings.put({ key: "monthlyDefaultZeroReset_v1", value: "true" });
+      }
+      if (benefitsToPersist.length > 0) {
+        void db.benefits.bulkPut(benefitsToPersist);
+      }
+
       if (!cancelled) {
         setState({
           loading: false,
@@ -296,21 +328,22 @@ export function useTrackerData() {
       }
     }
 
-    // Hidden non-target cards: keep full records in IndexedDB, expose only target/default cards in UI
-    // const cardsWithDetails: CardWithDetails[] = state.cards.map((card) => ({
-    const cardsWithDetails: CardWithDetails[] = state.cards
-      .filter((card) => TARGET_CARD_ID_SET.has(card.id))
-      .map((card) => ({
-        ...card,
-        earnRates: (earnRatesByCard.get(card.id) ?? []).sort((a, b) => b.multiplier - a.multiplier),
-        benefits: benefitsByCard.get(card.id) ?? [],
-        transfers: (transfersByCard.get(card.id) ?? []).sort((a, b) =>
-          a.partner.name.localeCompare(b.partner.name)
-        ),
-      }));
+    // Map all cards so bonuses and details from all issuers can resolve card info & transfer ratios
+    const allCardsWithDetails: CardWithDetails[] = state.cards.map((card) => ({
+      ...card,
+      earnRates: (earnRatesByCard.get(card.id) ?? []).sort((a, b) => b.multiplier - a.multiplier),
+      benefits: benefitsByCard.get(card.id) ?? [],
+      transfers: (transfersByCard.get(card.id) ?? []).sort((a, b) =>
+        a.partner.name.localeCompare(b.partner.name)
+      ),
+    }));
 
     const cardDetailsMap = new Map<string, CardWithDetails>();
-    for (const c of cardsWithDetails) cardDetailsMap.set(c.id, c);
+    for (const c of allCardsWithDetails) cardDetailsMap.set(c.id, c);
+
+    const cardsWithDetails: CardWithDetails[] = allCardsWithDetails.filter((card) =>
+      TARGET_CARD_ID_SET.has(card.id)
+    );
 
     const walletByCardId = new Map<string, UserCard>();
     const walletCards: WalletCardWithDetails[] = [];
@@ -349,8 +382,6 @@ export function useTrackerData() {
 
     if (todayStr) {
       for (const b of state.transferBonuses) {
-        // Hide bonuses belonging to non-target cards while preserving records in IndexedDB
-        if (!TARGET_CARD_ID_SET.has(b.cardId)) continue;
         const status = getBonusStatus(b, todayStr);
         if (status === "active") activeBonuses.push(b);
         else if (status === "upcoming") upcomingBonuses.push(b);
@@ -367,6 +398,7 @@ export function useTrackerData() {
       partnerMap,
       cardTransfers: joinedCardTransfers,
       cardsWithDetails,
+      allCardsWithDetails,
       cardDetailsMap,
       walletByCardId,
       walletCards,
@@ -544,9 +576,65 @@ export function useTrackerData() {
 
   const updateBenefitUsage = React.useCallback(
     async (benefitId: string, usedValue: number, resetDate?: string) => {
-      await db.benefits.update(benefitId, {
+      const benefit = await db.benefits.get(benefitId);
+      const updates: Partial<Benefit> = {
         usedValue: Math.max(0, usedValue),
         ...(resetDate ? { resetDate } : {}),
+      };
+      if (benefit && benefit.resetPeriod === "monthly") {
+        const isComplete = usedValue >= benefit.annualValue;
+        const currentYear = new Date().getFullYear();
+        const monthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
+        for (let m = 0; m < 12; m++) {
+          monthlyCompletion[getBenefitMonthKey(currentYear, m)] = isComplete;
+        }
+        updates.monthlyCompletion = monthlyCompletion;
+      }
+      await db.benefits.update(benefitId, updates);
+      refresh();
+    },
+    [refresh]
+  );
+
+  const setBenefitMonthCompletion = React.useCallback(
+    async (
+      benefitId: string,
+      year: number,
+      monthZeroIndexed: number,
+      completed: boolean
+    ) => {
+      const benefit = await db.benefits.get(benefitId);
+      if (!benefit) return;
+      const key = getBenefitMonthKey(year, monthZeroIndexed);
+      const monthlyCompletion = {
+        ...(benefit.monthlyCompletion || {}),
+        [key]: completed,
+      };
+      const updatedBenefit: Benefit = { ...benefit, monthlyCompletion };
+      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, year);
+
+      await db.benefits.update(benefitId, {
+        monthlyCompletion,
+        usedValue: newUsedValue,
+      });
+      refresh();
+    },
+    [refresh]
+  );
+
+  const setAllBenefitMonthsCompletion = React.useCallback(
+    async (benefitId: string, year: number, completed: boolean) => {
+      const benefit = await db.benefits.get(benefitId);
+      if (!benefit) return;
+      const monthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
+      for (let m = 0; m < 12; m++) {
+        monthlyCompletion[getBenefitMonthKey(year, m)] = completed;
+      }
+      const newUsedValue = completed ? benefit.annualValue : 0;
+
+      await db.benefits.update(benefitId, {
+        monthlyCompletion,
+        usedValue: newUsedValue,
       });
       refresh();
     },
@@ -560,6 +648,92 @@ export function useTrackerData() {
         usedValue: 0,
         resetDate: nextDate,
       });
+      refresh();
+    },
+    [refresh]
+  );
+
+  const resetBenefitsUsage = React.useCallback(
+    async (cardId?: string) => {
+      const allBenefits = await db.benefits.toArray();
+      const targetBenefits = cardId
+        ? allBenefits.filter((b) => b.cardId === cardId)
+        : allBenefits;
+
+      const updated = targetBenefits.map((b) => ({
+        ...b,
+        usedValue: 0,
+        monthlyCompletion: {},
+      }));
+
+      await db.benefits.bulkPut(updated);
+      refresh();
+    },
+    [refresh]
+  );
+
+  const resetCardToDefault = React.useCallback(
+    async (cardId: string) => {
+      const cached = ensureDefaultStateCache();
+      const defaultCard = cached.cards.find((c) => c.id === cardId);
+
+      if (defaultCard) {
+        const defaultBenefits = cached.benefits
+          .filter((b) => b.cardId === cardId)
+          .map((b) => ({
+            ...b,
+            usedValue: 0,
+            resetDate: getNextResetDate(b.resetPeriod),
+            monthlyCompletion: {},
+          }));
+        const defaultEarnRates = cached.earnRates.filter((r) => r.cardId === cardId);
+        const defaultTransfers = cached.cardTransfers.filter((t) => t.cardId === cardId);
+
+        await db.transaction(
+          "rw",
+          [db.cards, db.benefits, db.earnRates, db.cardTransfers],
+          async () => {
+            await db.cards.put(defaultCard);
+
+            const [curBenefits, curEarnRates, curTransfers] = await Promise.all([
+              db.benefits.where("cardId").equals(cardId).toArray(),
+              db.earnRates.where("cardId").equals(cardId).toArray(),
+              db.cardTransfers.where("cardId").equals(cardId).toArray(),
+            ]);
+
+            if (curBenefits.length > 0) {
+              await db.benefits.bulkDelete(curBenefits.map((b) => b.id));
+            }
+            if (defaultBenefits.length > 0) {
+              await db.benefits.bulkPut(defaultBenefits);
+            }
+
+            if (curEarnRates.length > 0) {
+              await db.earnRates.bulkDelete(curEarnRates.map((r) => r.id));
+            }
+            if (defaultEarnRates.length > 0) {
+              await db.earnRates.bulkPut(defaultEarnRates);
+            }
+
+            if (curTransfers.length > 0) {
+              await db.cardTransfers.bulkDelete(curTransfers.map((t) => t.id));
+            }
+            if (defaultTransfers.length > 0) {
+              await db.cardTransfers.bulkPut(defaultTransfers);
+            }
+          }
+        );
+      } else {
+        const curBenefits = await db.benefits.where("cardId").equals(cardId).toArray();
+        const resetBenefits = curBenefits.map((b) => ({
+          ...b,
+          usedValue: 0,
+          monthlyCompletion: {},
+        }));
+        if (resetBenefits.length > 0) {
+          await db.benefits.bulkPut(resetBenefits);
+        }
+      }
       refresh();
     },
     [refresh]
@@ -1079,7 +1253,11 @@ export function useTrackerData() {
     updateCard,
     deleteCustomCard,
     updateBenefitUsage,
+    setBenefitMonthCompletion,
+    setAllBenefitMonthsCompletion,
     advanceBenefitPeriod,
+    resetBenefitsUsage,
+    resetCardToDefault,
     addBenefit,
     updateBenefit,
     deleteBenefit,

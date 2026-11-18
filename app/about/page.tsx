@@ -13,6 +13,7 @@ import {
   Download,
   Home,
   Info,
+  History,
   Settings,
   ShieldCheck,
   Smartphone,
@@ -177,6 +178,19 @@ const FEATURE_PAGES: FeatureGuideItem[] = [
       "Find the best card for dining, travel, groceries, gas, and more",
       "Monthly cheat sheet estimates total annual value vs. a 2% card",
       "Switch between valuation presets or customize rates per program",
+    ],
+  },
+  {
+    title: "Card Changes",
+    href: "/cards/changes",
+    icon: History,
+    badge: "Updates",
+    description:
+      "Comprehensive tracking of annual fee adjustments, newly added statement credits, benefit devaluations, and transfer partner ratio changes across major cards.",
+    highlights: [
+      "Review selected card changes at the bottom of My Cards",
+      "Filter by wallet cards, fee increases, new credits, or partner shifts",
+      "Stay ahead of upcoming policy updates such as 2027 transfer ratio adjustments",
     ],
   },
   {

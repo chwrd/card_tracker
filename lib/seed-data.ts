@@ -32,7 +32,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 15;
+export const SEED_VERSION = 18;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -326,10 +326,14 @@ export function getDefaultCards(): CreditCard[] {
       network: 'visa',
       pointsCurrency: 'airline_miles',
       pointsCurrencyName: 'Rapid Rewards',
-      annualFee: 149,
+      annualFee: 229,
       isCustom: false,
       color: '#304CB2',
       iconEmoji: '❤️',
+      signupBonus: '90,000 Rapid Rewards points after $3,000 spend in 3 months',
+      signupBonusPoints: 90000,
+      signupMinSpend: 3000,
+      signupMinSpendMonths: 3,
     },
     {
       id: CARD_IDS.AEROPLAN,
@@ -338,7 +342,7 @@ export function getDefaultCards(): CreditCard[] {
       network: 'mastercard',
       pointsCurrency: 'airline_miles',
       pointsCurrencyName: 'Aeroplan Points',
-      annualFee: 95,
+      annualFee: 195,
       isCustom: false,
       color: '#D22630',
       iconEmoji: '🍁',
@@ -598,7 +602,7 @@ export function getDefaultCards(): CreditCard[] {
       network: 'mastercard',
       pointsCurrency: 'airline_miles',
       pointsCurrencyName: 'AAdvantage Miles',
-      annualFee: 595,
+      annualFee: 695,
       isCustom: false,
       color: '#1E293B',
       iconEmoji: '🛫',
@@ -934,7 +938,7 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-ihg-gas', cardId: CARD_IDS.IHG_PREMIER, category: 'gas', categoryLabel: 'Gas Stations', multiplier: 5 },
     { id: 'earn-ihg-other', cardId: CARD_IDS.IHG_PREMIER, category: 'other', categoryLabel: 'Everything Else', multiplier: 3 },
 
-    { id: 'earn-sw-airfare', cardId: CARD_IDS.SW_PRIORITY, category: 'airfare', categoryLabel: 'Southwest Purchases', multiplier: 3 },
+    { id: 'earn-sw-airfare', cardId: CARD_IDS.SW_PRIORITY, category: 'airfare', categoryLabel: 'Southwest Purchases', multiplier: 4 },
     { id: 'earn-sw-transit', cardId: CARD_IDS.SW_PRIORITY, category: 'transit', categoryLabel: 'Local Transit & Rideshare', multiplier: 2 },
     { id: 'earn-sw-streaming', cardId: CARD_IDS.SW_PRIORITY, category: 'streaming', categoryLabel: 'Internet, Cable & Streaming', multiplier: 2 },
     { id: 'earn-sw-other', cardId: CARD_IDS.SW_PRIORITY, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
@@ -1150,8 +1154,10 @@ function makeBenefit(
   description: string,
   type: Benefit['type'],
   annualValue: number,
-  resetPeriod: BenefitResetPeriod
+  resetPeriod: BenefitResetPeriod,
+  customResetDate?: string
 ): Benefit {
+  const isMonthly = resetPeriod === 'monthly';
   return {
     id,
     cardId,
@@ -1161,7 +1167,8 @@ function makeBenefit(
     annualValue,
     usedValue: 0,
     resetPeriod,
-    resetDate: getNextResetDate(resetPeriod),
+    resetDate: customResetDate || getNextResetDate(resetPeriod),
+    ...(isMonthly ? { monthlyCompletion: {} } : {}),
   };
 }
 
@@ -1171,8 +1178,8 @@ export function getDefaultBenefits(): Benefit[] {
     // Chase Sapphire Preferred
     makeBenefit('benefit-csp-hotel-credit', CARD_IDS.CSP, '$100 Chase Travel Hotel Credit', '$100 annual statement credit on hotel stays booked through Chase Travel', 'credit', 100, 'cardmember_year'),
     makeBenefit('benefit-csp-doordash-credit', CARD_IDS.CSP, '$10 Monthly DoorDash Grocery/Retail Credit', '$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders', 'credit', 120, 'monthly'),
-    makeBenefit('benefit-csp-global-entry', CARD_IDS.CSP, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
-    makeBenefit('benefit-csp-apple-tv', CARD_IDS.CSP, 'Complimentary Apple TV (1 Year)', 'Complimentary 1-year Apple TV subscription (activate by Dec 31, 2026)', 'perk', 180, 'annual'),
+    makeBenefit('benefit-csp-global-entry', CARD_IDS.CSP, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
+    makeBenefit('benefit-csp-apple-tv', CARD_IDS.CSP, 'Complimentary Apple TV+ (1 Year)', 'Complimentary 1-year Apple TV+ subscription (activate by Dec 31, 2026)', 'perk', 120, 'one_time', '2026-12-31'),
     makeBenefit('benefit-csp-dashpass', CARD_IDS.CSP, 'DoorDash DashPass', 'Complimentary DoorDash DashPass membership', 'perk', 120, 'annual'),
     makeBenefit('benefit-csp-trip-cancel', CARD_IDS.CSP, 'Trip Cancellation & Emergency Evacuation', 'Up to $10,000/person trip cancellation & $100,000 emergency evacuation coverage', 'insurance', 0, 'annual'),
     makeBenefit('benefit-csp-rental-car', CARD_IDS.CSP, 'Primary Rental Car Insurance', 'Primary coverage for theft and collision damage when renting a car', 'insurance', 0, 'annual'),
@@ -1180,7 +1187,7 @@ export function getDefaultBenefits(): Benefit[] {
     // Chase Sapphire Reserve
     makeBenefit('benefit-csr-travel-credit', CARD_IDS.CSR, '$300 Annual Travel Credit', '$300 annual statement credit for travel purchases', 'credit', 300, 'cardmember_year'),
     makeBenefit('benefit-csr-priority-pass', CARD_IDS.CSR, 'Priority Pass Lounge Access', 'Unlimited Priority Pass Select & Chase Sapphire Lounge visits', 'access', 429, 'annual'),
-    makeBenefit('benefit-csr-global-entry', CARD_IDS.CSR, 'Global Entry/TSA PreCheck Credit', 'Up to $120 credit for Global Entry, TSA PreCheck, or NEXUS every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
+    makeBenefit('benefit-csr-global-entry', CARD_IDS.CSR, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-csr-dashpass', CARD_IDS.CSR, 'DoorDash DashPass & $5 Monthly Credit', '$96 total annual, Complimentary DashPass and monthly restaurant/retail credits', 'perk', 96, 'monthly'),
     makeBenefit('benefit-csr-rental-car', CARD_IDS.CSR, 'Primary Rental Car Insurance', 'Primary coverage for theft and collision damage', 'insurance', 0, 'annual'),
 
@@ -1191,7 +1198,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-uexp-jsx', CARD_IDS.UNITED_EXPLORER, '$100 JSX Flight Credit', 'Up to $100 annual statement credit on bookings directly with JSX', 'credit', 100, 'cardmember_year'),
     makeBenefit('benefit-uexp-rideshare', CARD_IDS.UNITED_EXPLORER, '$5 Monthly Rideshare Credit', '$60 total annual, Up to $5/month in statement credits on rideshare purchases (enrollment required)', 'credit', 60, 'monthly'),
     makeBenefit('benefit-uexp-avis', CARD_IDS.UNITED_EXPLORER, '$50 Avis/Budget Rental Credit', 'Up to $50 annual statement credit on car rentals via cars.united.com', 'credit', 50, 'cardmember_year'),
-    makeBenefit('benefit-uexp-ge', CARD_IDS.UNITED_EXPLORER, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
+    makeBenefit('benefit-uexp-ge', CARD_IDS.UNITED_EXPLORER, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-uexp-club', CARD_IDS.UNITED_EXPLORER, '2 United Club One-Time Passes', 'Two annual one-time passes to United Club airport lounges', 'access', 118, 'cardmember_year'),
     makeBenefit('benefit-uexp-bag', CARD_IDS.UNITED_EXPLORER, 'Free First Checked Bag', 'First checked bag free for cardholder and 1 companion on United', 'perk', 80, 'annual'),
     makeBenefit('benefit-uexp-boarding', CARD_IDS.UNITED_EXPLORER, 'Group 2 Priority Boarding', 'Priority Group 2 boarding for cardholder and companions on same reservation', 'perk', 0, 'annual'),
@@ -1199,14 +1206,22 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-uexp-pqp', CARD_IDS.UNITED_EXPLORER, 'Premier Qualifying Points (PQP)', 'Earn 1 PQP per $20 spent, up to 1,000 PQPs per calendar year', 'perk', 0, 'calendar_year'),
     makeBenefit('benefit-uquest-credit', CARD_IDS.UNITED_QUEST, '$125 United Purchase Credit', 'Up to $125 in statement credits for United purchases each cardmember year', 'credit', 125, 'cardmember_year'),
     makeBenefit('benefit-uquest-award', CARD_IDS.UNITED_QUEST, '10,000-Mile Award Flight Credits', 'Up to two 5,000-mile award flight credits back per year', 'perk', 130, 'cardmember_year'),
+    makeBenefit('benefit-uquest-ge', CARD_IDS.UNITED_QUEST, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-uclub-membership', CARD_IDS.UNITED_CLUB, 'United Club Membership', 'Full United Club airport lounge membership (worth $650+)', 'access', 650, 'cardmember_year'),
+    makeBenefit('benefit-uclub-ge', CARD_IDS.UNITED_CLUB, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-hyatt-fna', CARD_IDS.HYATT, 'Category 1-4 Free Night Award', 'One annual free night award at any Category 1-4 World of Hyatt property', 'perk', 200, 'cardmember_year'),
     makeBenefit('benefit-hyattbiz-credit', CARD_IDS.HYATT_BIZ, '$50 Semi-Annual Hyatt Credit', '$100 total annual, $50 statement credit twice per anniversary year on Hyatt stays', 'credit', 100, 'semi_annual'),
     makeBenefit('benefit-ihg-fna', CARD_IDS.IHG_PREMIER, 'Annual Free Night Award (40K pts)', 'One free night award up to 40,000 points each anniversary year', 'perk', 200, 'cardmember_year'),
     makeBenefit('benefit-ihg-united', CARD_IDS.IHG_PREMIER, '$25 Semi-Annual United TravelBank Cash', '$50 total annual, $25 semiannually deposited into United TravelBank', 'credit', 50, 'semi_annual'),
+    makeBenefit('benefit-ihg-ge', CARD_IDS.IHG_PREMIER, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-sw-credit', CARD_IDS.SW_PRIORITY, '$75 Southwest Travel Credit', '$75 annual credit toward Southwest Airlines purchases', 'credit', 75, 'cardmember_year'),
     makeBenefit('benefit-sw-anniv', CARD_IDS.SW_PRIORITY, '7,500 Anniversary Points', '7,500 Rapid Rewards bonus points each cardmember anniversary', 'perk', 100, 'cardmember_year'),
     makeBenefit('benefit-mbound-fna', CARD_IDS.MARRIOTT_BOUNDLESS, '35K Free Night Award', 'Annual Free Night Award worth up to 35,000 Marriott Bonvoy points', 'perk', 200, 'cardmember_year'),
+
+    // Chase Aeroplan
+    makeBenefit('benefit-aeroplan-status', CARD_IDS.AEROPLAN, 'Aeroplan 25K Elite Status', 'Automatic Aeroplan 25K elite status for as long as card remains open', 'perk', 500, 'cardmember_year'),
+    makeBenefit('benefit-aeroplan-credit', CARD_IDS.AEROPLAN, '$100 Air Canada Statement Credit', '$100 total annual, Up to $50 semiannual credit for direct Air Canada purchases', 'credit', 100, 'semi_annual'),
+    makeBenefit('benefit-aeroplan-award-discount', CARD_IDS.AEROPLAN, '15% Air Canada Award Flight Discount', '15% points discount on eligible Air Canada flight rewards', 'perk', 0, 'annual'),
 
     // Amex Gold
     makeBenefit('benefit-amex-gold-dining-credit', CARD_IDS.AMEX_GOLD, '$10 Monthly Dining Credit', '$120 total annual, $10/month credit at Grubhub, The Cheesecake Factory, Goldbelly, Wine.com, and Five Guys', 'credit', 120, 'monthly'),
@@ -1222,6 +1237,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-amex-plat-digital', CARD_IDS.AMEX_PLAT, '$20 Monthly Digital Entertainment Credit', '$240 total annual, $20/month credit for Disney+, Hulu, ESPN+, NYT, WSJ, Peacock', 'credit', 240, 'monthly'),
     makeBenefit('benefit-amex-plat-saks', CARD_IDS.AMEX_PLAT, '$50 Semi-Annual Saks Credit', '$100 total annual, $50 semiannual credit for purchases at Saks Fifth Avenue (Jan-Jun / Jul-Dec)', 'credit', 100, 'semi_annual'),
     makeBenefit('benefit-amex-plat-clear', CARD_IDS.AMEX_PLAT, '$199 CLEAR Plus Credit', 'Up to $199 annual credit for CLEAR Plus membership', 'credit', 199, 'calendar_year'),
+    makeBenefit('benefit-amex-plat-ge', CARD_IDS.AMEX_PLAT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
     makeBenefit('benefit-amex-plat-centurion', CARD_IDS.AMEX_PLAT, 'Centurion & Priority Pass Lounges', 'Access to Amex Centurion Lounges, Delta Sky Club, and Priority Pass', 'access', 500, 'annual'),
 
     // Amex Green
@@ -1234,6 +1250,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-amex-bp-airline', CARD_IDS.AMEX_BP, '$200 Airline Fee Credit', '$200 annual credit for airline incidental fees', 'credit', 200, 'calendar_year'),
     makeBenefit('benefit-amex-bp-wireless', CARD_IDS.AMEX_BP, '$10 Monthly Wireless Credit', '$120 total annual, $10/month statement credit for US wireless phone service', 'credit', 120, 'monthly'),
     makeBenefit('benefit-amex-bp-clear', CARD_IDS.AMEX_BP, '$199 CLEAR Plus Credit', 'Up to $199 annual credit for CLEAR Plus', 'credit', 199, 'calendar_year'),
+    makeBenefit('benefit-amex-bp-ge', CARD_IDS.AMEX_BP, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
 
     // Amex Blue Cash & Co-Branded
     makeBenefit('benefit-bcp-disney', CARD_IDS.AMEX_BCP, '$7 Monthly Disney Bundle Credit', '$84 total annual, $7/month statement credit on eligible Disney Bundle subscriptions', 'credit', 84, 'monthly'),
@@ -1242,7 +1259,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-dplat-stays', CARD_IDS.DELTA_PLAT, '$150 Delta Stays Credit', '$150 annual credit for prepaid hotel/vacation rental stays via Delta Stays', 'credit', 150, 'calendar_year'),
     makeBenefit('benefit-dplat-rideshare', CARD_IDS.DELTA_PLAT, '$10 Monthly Rideshare Credit', '$120 total annual, Up to $10/month in US rideshare statement credits (enrollment required)', 'credit', 120, 'monthly'),
     makeBenefit('benefit-dplat-resy', CARD_IDS.DELTA_PLAT, '$10 Monthly Resy Credit', '$120 total annual, Up to $10/month in US Resy restaurant statement credits (enrollment required)', 'credit', 120, 'monthly'),
-    makeBenefit('benefit-dplat-ge', CARD_IDS.DELTA_PLAT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
+    makeBenefit('benefit-dplat-ge', CARD_IDS.DELTA_PLAT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
     makeBenefit('benefit-dplat-companion', CARD_IDS.DELTA_PLAT, 'Annual Main Cabin Companion Certificate', 'Round-trip Main Cabin domestic/Caribbean/Mexico/Central America companion ticket each renewal', 'perk', 300, 'cardmember_year'),
     makeBenefit('benefit-dplat-takeoff15', CARD_IDS.DELTA_PLAT, 'TakeOff 15 Award Discount', '15% discount on Delta SkyMiles award flights booked on delta.com or Fly Delta app', 'perk', 0, 'annual'),
     makeBenefit('benefit-dplat-bag', CARD_IDS.DELTA_PLAT, 'First Checked Bag Free & Zone 1 Boarding', 'Free first checked bag for up to 8 companions plus Zone 1 priority boarding', 'perk', 70, 'annual'),
@@ -1250,6 +1267,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-dres-stays', CARD_IDS.DELTA_RESERVE, '$200 Delta Stays Credit', '$200 annual credit for prepaid Delta Stays bookings', 'credit', 200, 'calendar_year'),
     makeBenefit('benefit-dres-resy', CARD_IDS.DELTA_RESERVE, '$20 Monthly Resy Credit', '$240 total annual, Up to $20/month in US Resy restaurant credits', 'credit', 240, 'monthly'),
     makeBenefit('benefit-dres-rideshare', CARD_IDS.DELTA_RESERVE, '$10 Monthly Rideshare Credit', '$120 total annual, Up to $10/month in US rideshare credits', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-dres-ge', CARD_IDS.DELTA_RESERVE, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
     makeBenefit('benefit-hsurp-credit', CARD_IDS.HILTON_SURPASS, '$50 Quarterly Hilton Credit', '$200 total annual, Up to $50/quarter in statement credits for eligible Hilton portfolio purchases', 'credit', 200, 'quarterly'),
     makeBenefit('benefit-hsurp-gold', CARD_IDS.HILTON_SURPASS, 'Complimentary Hilton Honors Gold Status', 'Automatic Gold elite status: 80% bonus points, room upgrades, and daily F&B credit', 'perk', 0, 'annual'),
     makeBenefit('benefit-hsurp-fna', CARD_IDS.HILTON_SURPASS, 'Free Night Reward ($15K Spend)', 'Earn a Hilton Free Night Reward after spending $15,000 in a calendar year', 'perk', 0, 'calendar_year'),
@@ -1260,22 +1278,27 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-hasp-fna', CARD_IDS.HILTON_ASPIRE, 'Uncapped Free Night Reward', 'Annual Hilton Free Night Reward valid at nearly any Hilton property', 'perk', 500, 'cardmember_year'),
     makeBenefit('benefit-mbril-dining', CARD_IDS.MARRIOTT_BRILLIANT, '$25 Monthly Brilliant Dining Credit', '$300 total annual, Up to $25/month in statement credits at restaurants worldwide', 'credit', 300, 'monthly'),
     makeBenefit('benefit-mbril-fna', CARD_IDS.MARRIOTT_BRILLIANT, '85K Free Night Award', 'Annual Free Night Award up to 85,000 Bonvoy points', 'perk', 450, 'cardmember_year'),
+    makeBenefit('benefit-mbril-ge', CARD_IDS.MARRIOTT_BRILLIANT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
 
     // Capital One Venture X / Business
     makeBenefit('benefit-cap1-vx-travel-credit', CARD_IDS.CAP1_VX, '$300 Annual Travel Credit', '$300 annual credit for bookings through Capital One Travel', 'credit', 300, 'cardmember_year'),
     makeBenefit('benefit-cap1-vx-anniversary', CARD_IDS.CAP1_VX, '10,000 Anniversary Miles', '10,000 bonus miles on every account anniversary (worth $100–$185+)', 'perk', 185, 'cardmember_year'),
     makeBenefit('benefit-cap1-vx-priority-pass', CARD_IDS.CAP1_VX, 'Capital One & Priority Pass Lounges', 'Unlimited primary cardholder access to Capital One Lounges, Landings & Priority Pass', 'access', 429, 'annual'),
-    makeBenefit('benefit-cap1-vx-global-entry', CARD_IDS.CAP1_VX, 'Global Entry / TSA PreCheck Credit', 'Up to $120 credit for Global Entry or TSA PreCheck every 4 years ($30/yr annualized credit)', 'credit', 30, 'cardmember_year'),
+    makeBenefit('benefit-cap1-vx-global-entry', CARD_IDS.CAP1_VX, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
     makeBenefit('benefit-cap1-vx-hertz', CARD_IDS.CAP1_VX, 'Hertz President\'s Circle Status', 'Complimentary Hertz Gold Plus Rewards President\'s Circle elite status', 'perk', 0, 'annual'),
     makeBenefit('benefit-cap1-vx-hotel-collection', CARD_IDS.CAP1_VX, 'Premier & Lifestyle Collection Perks', '$100 experience credit, daily breakfast for 2, and upgrades on luxury portal stays', 'perk', 0, 'annual'),
     makeBenefit('benefit-cap1-vx-insurance', CARD_IDS.CAP1_VX, 'Primary Rental Car CDW & Cell Protection', 'Primary auto rental coverage and up to $800 cell phone protection', 'insurance', 0, 'annual'),
     makeBenefit('benefit-cap1-vxb-travel', CARD_IDS.CAP1_VX_BIZ, '$300 Annual Travel Credit', '$300 annual credit through Capital One Travel', 'credit', 300, 'cardmember_year'),
     makeBenefit('benefit-cap1-vxb-anniv', CARD_IDS.CAP1_VX_BIZ, '10,000 Anniversary Miles', '10,000 bonus miles every account anniversary', 'perk', 185, 'cardmember_year'),
+    makeBenefit('benefit-cap1-vxb-ge', CARD_IDS.CAP1_VX_BIZ, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
 
     // Citi
     makeBenefit('benefit-citi-premier-hotel', CARD_IDS.CITI_PREMIER, '$100 Annual Hotel Savings Benefit', '$100 annual savings on single hotel stays of $500+ via CitiTravel.com', 'credit', 100, 'calendar_year'),
     makeBenefit('benefit-citi-aaexec-admirals', CARD_IDS.CITI_AA_EXEC, 'Admirals Club Membership', 'Full American Airlines Admirals Club lounge membership', 'access', 650, 'cardmember_year'),
-    makeBenefit('benefit-citi-aaexec-credits', CARD_IDS.CITI_AA_EXEC, '$10 Monthly Grubhub & $120 Avis/Budget', '$240 total annual, Up to $10/mo Grubhub credit and $120 annual Avis/Budget car rental credit', 'credit', 240, 'monthly'),
+    makeBenefit('benefit-citi-aaexec-vacations', CARD_IDS.CITI_AA_EXEC, '$500 AA Vacations Credit', '$500 total annual, Up to $250 semiannual statement credit for American Airlines Vacations packages', 'credit', 500, 'semi_annual'),
+    makeBenefit('benefit-citi-aaexec-inkind', CARD_IDS.CITI_AA_EXEC, '$200 inKind Dining Credit', '$200 total annual, Up to $100 semiannual statement credit for dining via inKind app', 'credit', 200, 'semi_annual'),
+    makeBenefit('benefit-citi-aaexec-avis', CARD_IDS.CITI_AA_EXEC, '$120 Avis/Budget Car Rental Credit', '$120 annual statement credit for Avis or Budget car rentals', 'credit', 120, 'cardmember_year'),
+    makeBenefit('benefit-citi-aaexec-ge', CARD_IDS.CITI_AA_EXEC, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
 
     // Bilt
     makeBenefit('benefit-bilt-rent-day', CARD_IDS.BILT, 'Rent Day Bonus (1st of Month)', 'Earn bonus points on dining, travel, and Rent Day offers on the 1st of each month', 'perk', 0, 'monthly'),
@@ -1284,8 +1307,10 @@ export function getDefaultBenefits(): Benefit[] {
     // U.S. Bank, Wells Fargo, BofA
     makeBenefit('benefit-usbar-credit', CARD_IDS.USB_ALTITUDE_RESERVE, '$325 Travel & Dining Credit', '$325 annual statement credit automatically applied to travel and dining', 'credit', 325, 'cardmember_year'),
     makeBenefit('benefit-usbar-lounges', CARD_IDS.USB_ALTITUDE_RESERVE, 'Priority Pass (8 Visits)', '8 complimentary Priority Pass Select visits per membership year', 'access', 250, 'cardmember_year'),
+    makeBenefit('benefit-usbar-ge', CARD_IDS.USB_ALTITUDE_RESERVE, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
     makeBenefit('benefit-wfaj-air', CARD_IDS.WF_AUTOGRAPH_JOURNEY, '$50 Annual Airline Credit', '$50 annual statement credit on eligible $50+ airline purchases', 'credit', 50, 'cardmember_year'),
     makeBenefit('benefit-boapr-incidental', CARD_IDS.BOA_PREMIUM, '$100 Airline Incidental Credit', 'Up to $100 annual statement credit for qualifying airline incidental fees', 'credit', 100, 'calendar_year'),
+    makeBenefit('benefit-boapr-ge', CARD_IDS.BOA_PREMIUM, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
     makeBenefit('benefit-boaal-companion', CARD_IDS.BOA_ALASKA, 'Alaska Famous Companion Fare', '$99 + taxes/fees companion fare each anniversary after $6,000 spend', 'perk', 200, 'cardmember_year'),
   ];
 }
@@ -1298,14 +1323,14 @@ export function getDefaultCardTransfers(): CardTransfer[] {
       cardId: CARD_IDS.CSP,
       partnerId: PARTNER_IDS.HYATT,
       pointsCurrency: 'ultimate_rewards',
-      ratio: 0.75, // 4:3 on Sapphire Preferred
+      ratio: 0.75, // 4:3 on Sapphire Preferred (effective Oct. 1, 2026)
     },
     {
       id: `transfer-${CARD_IDS.CIP}-${PARTNER_IDS.HYATT}`,
       cardId: CARD_IDS.CIP,
       partnerId: PARTNER_IDS.HYATT,
       pointsCurrency: 'ultimate_rewards',
-      ratio: 0.75, // 4:3 on Ink Business Preferred
+      ratio: 0.75, // 4:3 on Ink Business Preferred (effective Oct. 1, 2026)
     },
     {
       id: `transfer-${CARD_IDS.CAP1_VX_BIZ}-${PARTNER_IDS.EMIRATES}`,
@@ -1371,6 +1396,16 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       isActive: true,
     },
     {
+      id: 'bonus-ur-virgin-2026-11',
+      cardId: CARD_IDS.CSP,
+      partnerId: PARTNER_IDS.VIRGIN_ATLANTIC,
+      bonusPercent: 40,
+      startDate: '2026-11-16',
+      endDate: '2026-12-30',
+      notes: '40% transfer bonus from Chase Ultimate Rewards to Virgin Atlantic Flying Club (1:1.4).',
+      isActive: true,
+    },
+    {
       id: 'bonus-cap1-virgin-2026-11',
       cardId: CARD_IDS.CAP1_VX,
       partnerId: PARTNER_IDS.VIRGIN_RED,
@@ -1401,6 +1436,16 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       isActive: true,
     },
     {
+      id: 'bonus-cap1-qatar-2026-11',
+      cardId: CARD_IDS.CAP1_VX,
+      partnerId: PARTNER_IDS.QATAR,
+      bonusPercent: 15,
+      startDate: '2026-11-15',
+      endDate: '2026-12-14',
+      notes: '15% transfer bonus from Capital One Miles to Qatar Airways Privilege Club Avios (1:1.15).',
+      isActive: true,
+    },
+    {
       id: 'bonus-amex-marriott-2026-12',
       cardId: CARD_IDS.AMEX_GOLD,
       partnerId: PARTNER_IDS.MARRIOTT,
@@ -1411,14 +1456,44 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       isActive: true,
     },
     {
+      id: 'bonus-amex-virgin-2026-11',
+      cardId: CARD_IDS.AMEX_GOLD,
+      partnerId: PARTNER_IDS.VIRGIN_ATLANTIC,
+      bonusPercent: 30,
+      startDate: '2026-11-02',
+      endDate: '2026-11-30',
+      notes: '30% transfer bonus from Amex Membership Rewards to Virgin Atlantic Flying Club (1:1.3).',
+      isActive: true,
+    },
+    {
+      id: 'bonus-amex-lifemiles-2026-11',
+      cardId: CARD_IDS.AMEX_GOLD,
+      partnerId: PARTNER_IDS.AVIANCA,
+      bonusPercent: 10,
+      startDate: '2026-11-16',
+      endDate: '2026-12-16',
+      notes: '10% transfer bonus from Amex Membership Rewards to Avianca LifeMiles (1:1.1).',
+      isActive: true,
+    },
+    {
+      id: 'bonus-citi-turkish-2026-11',
+      cardId: CARD_IDS.CITI_PREMIER,
+      partnerId: PARTNER_IDS.TURKISH,
+      bonusPercent: 40,
+      startDate: '2026-11-01',
+      endDate: '2026-11-30',
+      notes: '40% transfer bonus from Citi ThankYou Points to Turkish Airlines Miles & Smiles (1:1.4; max 50k bonus miles).',
+      isActive: true,
+    },
+    {
       id: 'bonus-citi-cathay-2026-11',
       cardId: CARD_IDS.CITI_PREMIER,
       partnerId: PARTNER_IDS.CATHAY,
       bonusPercent: 10,
       startDate: '2026-10-25',
       endDate: '2026-11-14',
-      notes: '10% transfer bonus from Citi ThankYou Points to Cathay Pacific Asia Miles.',
-      isActive: true,
+      notes: 'Historical 10% transfer bonus from Citi ThankYou Points to Cathay Pacific Asia Miles.',
+      isActive: false,
     },
     {
       id: 'bonus-ur-aeroplan-past-2026-09',
@@ -1485,7 +1560,7 @@ export function getDefaultUserCards(): UserCard[] {
       addedDate,
       renewalDate: addMonths(9),
       isActive: true,
-      notes: 'Track monthly $10 Resy ($120/yr) & $10 Rideshare ($120/yr) credits, $150 Delta Stays, and Companion Cert.',
+      notes: 'Track monthly $10 Resy ($120/yr) & $10 Rideshare ($120/yr) credits, $150 Delta Stays, Global Entry ($120 / 4 yrs), and Companion Cert.',
     },
     {
       id: 'wallet-venture-x',
@@ -1493,7 +1568,7 @@ export function getDefaultUserCards(): UserCard[] {
       addedDate,
       renewalDate: addMonths(5),
       isActive: true,
-      notes: '2x catch-all card; use $300 Capital One Travel credit before anniversary.',
+      notes: '2x catch-all card; $300 Capital One Travel credit + $120 Global Entry credit (every 4 years).',
     },
     {
       id: 'wallet-chase-sapphire-preferred',
@@ -1501,7 +1576,7 @@ export function getDefaultUserCards(): UserCard[] {
       addedDate,
       renewalDate: addMonths(10),
       isActive: true,
-      notes: 'Transfer hub for Chase UR; $100 Chase Travel hotel credit + $10/mo DoorDash promo ($120/yr).',
+      notes: 'Transfer hub for Chase UR; $100 Chase Travel hotel credit + $10/mo DoorDash promo ($120/yr) + Apple TV+ 1-yr.',
     },
     {
       id: 'wallet-united-explorer',
@@ -1509,7 +1584,7 @@ export function getDefaultUserCards(): UserCard[] {
       addedDate,
       renewalDate: addMonths(11),
       isActive: true,
-      notes: 'Refreshed $150 AF: United Hotels, $10/mo Instacart+ ($120/yr), $100 JSX, $5/mo Rideshare ($60/yr), and $50 Avis/Budget credits.',
+      notes: 'Refreshed $150 AF: United Hotels, $10/mo Instacart+ ($120/yr), $100 JSX, $5/mo Rideshare ($60/yr), $50 Avis/Budget, and $120 Global Entry (every 4 yrs).',
     },
   ];
 }

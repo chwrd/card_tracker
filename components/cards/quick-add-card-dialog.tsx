@@ -502,6 +502,9 @@ export function QuickAddCardDialog({
                       { value: "semi_annual", label: "Semi-Annual" },
                       { value: "calendar_year", label: "Calendar Year" },
                       { value: "cardmember_year", label: "Cardmember Year" },
+                      { value: "four_years", label: "Every 4 Years (Global Entry)" },
+                      { value: "one_time", label: "One-Time" },
+                      { value: "other", label: "Other" },
                     ]}
                     value={creditPeriod}
                     onChange={(e) => setCreditPeriod(e.target.value as BenefitResetPeriod)}

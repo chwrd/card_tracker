@@ -6,6 +6,21 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -77,6 +92,14 @@ export function getNextResetDate(period: BenefitResetPeriod, fromDate: Date = ne
     case 'calendar_year': {
       return `${year}-12-31`;
     }
+    case 'four_years': {
+      const nextFourYears = new Date(year + 4, month, fromDate.getDate());
+      return toISODateString(nextFourYears);
+    }
+    case 'one_time': {
+      const nextYear = new Date(year + 1, month, fromDate.getDate());
+      return toISODateString(nextYear);
+    }
     case 'cardmember_year':
     case 'annual':
     default: {
@@ -84,6 +107,86 @@ export function getNextResetDate(period: BenefitResetPeriod, fromDate: Date = ne
       return toISODateString(nextYear);
     }
   }
+}
+
+export function getBenefitTermResetInfo(
+  benefit: Benefit,
+  viewYear: number,
+  viewMonth: number,
+  referenceDate: Date = new Date()
+): { dateStr: string; daysLeft: number } {
+  const ref = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  );
+
+  if (benefit.resetPeriod === "monthly") {
+    // For monthly credits, the countdown is for the month
+    const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const parsed = parseLocalDate(benefit.resetDate);
+    const day =
+      !Number.isNaN(parsed.getTime()) && parsed.getDate() < lastDay && parsed.getDate() > 1
+        ? parsed.getDate()
+        : lastDay;
+    const target = new Date(viewYear, viewMonth, day);
+    const dateStr = toISODateString(target);
+    const daysLeft = Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+    return { dateStr, daysLeft };
+  }
+
+  if (benefit.resetPeriod === "quarterly") {
+    // For quarterly credits, the countdown is for the quarter
+    const quarterEndMonthIndex = Math.floor(viewMonth / 3) * 3 + 2;
+    const lastDayOfQuarter = new Date(viewYear, quarterEndMonthIndex + 1, 0).getDate();
+    const target = new Date(viewYear, quarterEndMonthIndex, lastDayOfQuarter);
+    const dateStr = toISODateString(target);
+    const daysLeft = Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+    return { dateStr, daysLeft };
+  }
+
+  if (benefit.resetPeriod === "semi_annual") {
+    // For semi-annual credits: H1 ends June 30, H2 ends Dec 31
+    const semiEndMonthIndex = viewMonth < 6 ? 5 : 11;
+    const lastDay = new Date(viewYear, semiEndMonthIndex + 1, 0).getDate();
+    const target = new Date(viewYear, semiEndMonthIndex, lastDay);
+    const dateStr = toISODateString(target);
+    const daysLeft = Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+    return { dateStr, daysLeft };
+  }
+
+  if (
+    benefit.resetPeriod === "four_years" ||
+    benefit.resetPeriod === "one_time" ||
+    (benefit.resetPeriod as string) === "other"
+  ) {
+    return { dateStr: benefit.resetDate, daysLeft: daysUntil(benefit.resetDate) };
+  }
+
+  if (benefit.resetPeriod === "calendar_year") {
+    const target = new Date(viewYear, 11, 31);
+    const dateStr = toISODateString(target);
+    const daysLeft = Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+    return { dateStr, daysLeft };
+  }
+
+  // annual / cardmember_year:
+  const parsed = parseLocalDate(benefit.resetDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return { dateStr: benefit.resetDate, daysLeft: daysUntil(benefit.resetDate) };
+  }
+
+  const target = new Date(
+    viewYear,
+    parsed.getMonth(),
+    Math.min(parsed.getDate(), new Date(viewYear, parsed.getMonth() + 1, 0).getDate())
+  );
+  if (target.getTime() < ref.getTime() && viewYear <= ref.getFullYear()) {
+    target.setFullYear(ref.getFullYear() + 1);
+  }
+  const dateStr = toISODateString(target);
+  const daysLeft = Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+  return { dateStr, daysLeft };
 }
 
 export function advanceResetDate(currentDateStr: string, period: BenefitResetPeriod): string {
@@ -106,6 +209,9 @@ export function advanceResetDate(currentDateStr: string, period: BenefitResetPer
     }
     case 'calendar_year': {
       return `${year + 1}-12-31`;
+    }
+    case 'four_years': {
+      return toISODateString(new Date(year + 4, month, current.getDate()));
     }
     case 'cardmember_year':
     case 'annual':
@@ -197,11 +303,82 @@ export function getResetPeriodLabel(period: BenefitResetPeriod): string {
     annual: 'Annual',
     calendar_year: 'Calendar Year',
     cardmember_year: 'Cardmember Year',
+    four_years: 'Every 4 Years',
+    one_time: 'One-Time',
+    other: 'Other',
   };
   return labels[period] || period;
 }
 
-export function getBenefitAnnualLabel(benefit: Pick<Benefit, 'type' | 'annualValue'>): string {
+/**
+ * Returns true if the credit/benefit is considered an "Other Credit"
+ * (e.g. one-time credits, Global Entry, TSA PreCheck, NEXUS, or multi-year credits).
+ */
+export function isOtherCredit(benefit: Pick<Benefit, 'name' | 'description' | 'resetPeriod'>): boolean {
+  if (
+    benefit.resetPeriod === 'four_years' ||
+    benefit.resetPeriod === 'one_time' ||
+    (benefit.resetPeriod as string) === 'other'
+  ) {
+    return true;
+  }
+  const text = `${benefit.name} ${benefit.description || ''}`.toLowerCase();
+  // Check for Global Entry, TSA PreCheck, NEXUS, SENTRI
+  if (/global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/.test(text)) {
+    return true;
+  }
+  // Check for one-time credits, single-use, multi-year (e.g. every 4 years), passes
+  if (/one[\s-]time|single[\s-]use|every\s+(?:2|3|4|5)\s+years?|multi[\s-]year|once\s+every/.test(text)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Formats a clean, readable badge label for a benefit's frequency,
+ * showing "Every 4 Years" for Global Entry/TSA PreCheck or "One-Time" for one-time credits.
+ */
+export function getBenefitFrequencyBadgeLabel(benefit: Pick<Benefit, 'name' | 'description' | 'resetPeriod'>): string {
+  if (benefit.resetPeriod === 'four_years') return 'Every 4 Years';
+  if (benefit.resetPeriod === 'one_time') return 'One-Time';
+  if (benefit.resetPeriod === 'other') return 'Other';
+  const text = `${benefit.name} ${benefit.description || ''}`.toLowerCase();
+  if (/global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/.test(text)) {
+    return 'Every 4 Years';
+  }
+  if (/one[\s-]time|single[\s-]use/.test(text)) {
+    return 'One-Time';
+  }
+  return getResetPeriodLabel(benefit.resetPeriod);
+}
+
+/**
+ * Strips legacy annualized phrasing like "($30/yr annualized credit)" from benefit descriptions.
+ */
+export function cleanBenefitDescription(description?: string): string {
+  if (!description) return '';
+  return description
+    .replace(/\s*\(\s*\$?\d*\/?(?:yr|year)?\s+annualized(?:\s+credit)?\s*\)/gi, '')
+    .replace(/\s*annualized(?:\s+credit)?/gi, '')
+    .trim();
+}
+
+export function getBenefitAnnualLabel(
+  benefit: Pick<Benefit, 'type' | 'annualValue'> & Partial<Pick<Benefit, 'name' | 'description' | 'resetPeriod'>>
+): string {
+  if (benefit.resetPeriod === 'four_years') {
+    return `${formatCurrency(benefit.annualValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (every 4 years)`;
+  }
+  if (benefit.resetPeriod === 'one_time') {
+    return `${formatCurrency(benefit.annualValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (one-time)`;
+  }
+  const text = `${benefit.name || ''} ${benefit.description || ''}`.toLowerCase();
+  if (/global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/.test(text)) {
+    return `${formatCurrency(benefit.annualValue)} credit (every 4 years)`;
+  }
+  if (/one[\s-]time|single[\s-]use/.test(text)) {
+    return `${formatCurrency(benefit.annualValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (one-time)`;
+  }
   return `${formatCurrency(benefit.annualValue)} total annual ${benefit.type === 'credit' ? 'credit' : 'value'}`;
 }
 
@@ -254,3 +431,64 @@ export function getCardSurfaceGradient(color: string): string {
   }
   return `linear-gradient(135deg, ${color} 0%, color-mix(in srgb, ${color} 85%, #09090b) 62%, #09090b 125%)`;
 }
+
+/**
+ * Generates an ISO-formatted month key (e.g. "2026-03") for a 0-indexed month.
+ */
+export function getBenefitMonthKey(year: number, monthZeroIndexed: number): string {
+  return `${year}-${String(monthZeroIndexed + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Checks if a benefit is completed for a specific month.
+ * For monthly benefits, defaults to false (0 progress by default) unless explicitly set to true.
+ */
+export function isBenefitMonthCompleted(
+  benefit: Benefit,
+  year: number,
+  monthZeroIndexed: number
+): boolean {
+  if (benefit.resetPeriod !== 'monthly') {
+    return benefit.annualValue > 0 && benefit.usedValue >= benefit.annualValue;
+  }
+  const key = getBenefitMonthKey(year, monthZeroIndexed);
+  if (benefit.monthlyCompletion && key in benefit.monthlyCompletion) {
+    return Boolean(benefit.monthlyCompletion[key]);
+  }
+  // Monthly credits default to 0 progress (incomplete)
+  return false;
+}
+
+/**
+ * Returns the single-month credit amount for a monthly benefit.
+ */
+export function getBenefitMonthlyValue(benefit: Benefit): number {
+  return Math.round(benefit.annualValue / 12);
+}
+
+/**
+ * Counts how many months of the given year are marked complete for a benefit.
+ */
+export function countBenefitCompletedMonths(benefit: Benefit, year: number = 2026): number {
+  let count = 0;
+  for (let m = 0; m < 12; m++) {
+    if (isBenefitMonthCompleted(benefit, year, m)) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * Calculates the total used value for a benefit based on its completion state.
+ * For monthly benefits, computes completed months * monthly credit value.
+ */
+export function calculateBenefitUsedValue(benefit: Benefit, year: number = 2026): number {
+  if (benefit.resetPeriod !== 'monthly') {
+    return benefit.usedValue;
+  }
+  const monthlyVal = getBenefitMonthlyValue(benefit);
+  const completedCount = countBenefitCompletedMonths(benefit, year);
+  return Math.min(benefit.annualValue, completedCount * monthlyVal);
+}
+

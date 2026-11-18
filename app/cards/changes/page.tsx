@@ -1,0 +1,490 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { EmptyState } from "@/components/ui/empty-state";
+import {
+  CREDIT_CARD_CHANGES,
+  filterCardChanges,
+  getCategoryLabel,
+  getImpactBadgeInfo,
+} from "@/lib/card-changes-data";
+import { formatDate, getIssuerLabel } from "@/lib/utils";
+import type { CardIssuer } from "@/lib/types";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Calendar,
+  Clock,
+  CreditCard,
+  ExternalLink,
+  History,
+  Search,
+  TrendingUp,
+  XCircle,
+} from "lucide-react";
+
+const ISSUER_OPTIONS = [
+  { value: "all", label: "All Issuers" },
+  { value: "chase", label: "Chase" },
+  { value: "amex", label: "American Express" },
+  { value: "capital_one", label: "Capital One" },
+  { value: "citi", label: "Citi" },
+  { value: "bilt", label: "Bilt" },
+  { value: "us_bank", label: "U.S. Bank" },
+  { value: "wells_fargo", label: "Wells Fargo" },
+  { value: "bank_of_america", label: "Bank of America" },
+  { value: "barclays", label: "Barclays" },
+];
+
+const CATEGORY_OPTIONS = [
+  { value: "all", label: "All Categories" },
+  { value: "refresh", label: "Card Overhaul / Refresh" },
+  { value: "annual_fee", label: "Annual Fee" },
+  { value: "new_benefit", label: "New Benefits & Credits" },
+  { value: "removed_benefit", label: "Removed Benefits & Cuts" },
+  { value: "transfer_partner", label: "Transfer Partners" },
+  { value: "transfer_ratio", label: "Transfer Ratio Shifts" },
+  { value: "earn_rate", label: "Earn Multiplier" },
+  { value: "policy", label: "Policy Updates" },
+];
+
+const IMPACT_OPTIONS = [
+  { value: "all", label: "All Impacts" },
+  { value: "positive", label: "Added Perks / Positive" },
+  { value: "negative", label: "Devaluations / Negative" },
+  { value: "mixed", label: "Overhauls / Mixed" },
+  { value: "neutral", label: "Policy / Neutral" },
+];
+
+const SORT_OPTIONS = [
+  { value: "date_desc", label: "Effective Date (Newest First)" },
+  { value: "date_asc", label: "Effective Date (Oldest First)" },
+  { value: "card_asc", label: "Card Name (A – Z)" },
+  { value: "issuer_asc", label: "Issuer (A – Z)" },
+];
+
+export default function CardChangesPage() {
+  const { walletByCardId } = useTrackerData();
+
+  const [search, setSearch] = React.useState("");
+  const [issuerFilter, setIssuerFilter] = React.useState("all");
+  const [categoryFilter, setCategoryFilter] = React.useState("all");
+  const [impactFilter, setImpactFilter] = React.useState("all");
+  const [walletOnly, setWalletOnly] = React.useState(true);
+  const [sortBy, setSortBy] = React.useState("date_desc");
+
+  const walletCardIds = React.useMemo(() => {
+    return new Set(walletByCardId.keys());
+  }, [walletByCardId]);
+
+  // Overall KPI stats
+  const stats = React.useMemo(() => {
+    let walletCount = 0;
+    let positiveCount = 0;
+    let negativeCount = 0;
+    let upcomingCount = 0;
+
+    for (const c of CREDIT_CARD_CHANGES) {
+      if (c.cardId && walletCardIds.has(c.cardId)) walletCount++;
+      if (c.impact === "positive") positiveCount++;
+      if (c.impact === "negative") negativeCount++;
+      if (c.isUpcoming) upcomingCount++;
+    }
+
+    return {
+      total: CREDIT_CARD_CHANGES.length,
+      walletCount,
+      positiveCount,
+      negativeCount,
+      upcomingCount,
+    };
+  }, [walletCardIds]);
+
+  // Filtered and sorted changes
+  const filteredChanges = React.useMemo(() => {
+    const list = filterCardChanges(CREDIT_CARD_CHANGES, {
+      query: search,
+      issuer: issuerFilter,
+      category: categoryFilter,
+      impact: impactFilter,
+      walletOnly,
+      walletCardIds,
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "date_desc") {
+        if (Boolean(a.isUpcoming) !== Boolean(b.isUpcoming)) {
+          return a.isUpcoming ? -1 : 1;
+        }
+        return b.effectiveDate.localeCompare(a.effectiveDate);
+      }
+      if (sortBy === "date_asc") {
+        return a.effectiveDate.localeCompare(b.effectiveDate);
+      }
+      if (sortBy === "card_asc") {
+        return a.cardName.localeCompare(b.cardName);
+      }
+      if (sortBy === "issuer_asc") {
+        return a.issuer.localeCompare(b.issuer);
+      }
+      return 0;
+    });
+  }, [categoryFilter, impactFilter, issuerFilter, search, sortBy, walletCardIds, walletOnly]);
+
+  const hasActiveFilters =
+    search.trim() !== "" ||
+    issuerFilter !== "all" ||
+    categoryFilter !== "all" ||
+    impactFilter !== "all" ||
+    walletOnly ||
+    sortBy !== "date_desc";
+
+  const resetFilters = () => {
+    setSearch("");
+    setIssuerFilter("all");
+    setCategoryFilter("all");
+    setImpactFilter("all");
+    setWalletOnly(false);
+    setSortBy("date_desc");
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Breadcrumb & Header */}
+      <div className="space-y-2">
+        <Link
+          href="/cards"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Back to My Cards</span>
+        </Link>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl flex items-center gap-2.5">
+              <History className="h-7 w-7 text-primary" />
+              <span>Credit Card Changes</span>
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Comprehensive log of annual fee adjustments, newly added statement credits, benefit devaluations, and transfer partner ratio updates.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI Metric Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Total Tracked</span>
+            <History className="h-4 w-4 text-primary" />
+          </div>
+          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+            {stats.total}
+          </div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground">
+            Across {new Set(CREDIT_CARD_CHANGES.map(c => c.issuer)).size} major issuers
+          </div>
+        </div>
+
+        <div
+          onClick={() => setWalletOnly((prev) => !prev)}
+          className={`cursor-pointer rounded-xl border p-3.5 shadow-sm transition-colors ${
+            walletOnly
+              ? "border-primary bg-primary/5"
+              : "border-border bg-card hover:border-primary/40"
+          }`}
+          title="Click to toggle wallet cards filter"
+        >
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>In Your Wallet</span>
+            <CreditCard className="h-4 w-4 text-primary" />
+          </div>
+          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+            {stats.walletCount}
+          </div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground">
+            {walletOnly ? "Filter active (click to clear)" : "Click to view wallet only"}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Added Perks</span>
+            <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          </div>
+          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+            {stats.positiveCount}
+          </div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground">
+            Credits, status &amp; partners
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Upcoming Shifts</span>
+            <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          </div>
+          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+            {stats.upcomingCount}
+          </div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground">
+            Effective in 2027
+          </div>
+        </div>
+      </div>
+
+      {/* Filter and Search Bar */}
+      <Card className="border-border">
+        <CardContent className="p-4 space-y-3">
+          <div className="grid gap-3 sm:grid-cols-12">
+            {/* Search Input */}
+            <div className="relative sm:col-span-5">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search by card name, credit, partner, or keyword..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+
+            {/* Scope Button */}
+            <div className="sm:col-span-2">
+              <Button
+                type="button"
+                variant={walletOnly ? "default" : "outline"}
+                onClick={() => setWalletOnly((prev) => !prev)}
+                className="w-full gap-1.5 text-xs font-medium"
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                <span>{walletOnly ? "Wallet Only" : "All Cards"}</span>
+                {walletOnly && (
+                  <span className="rounded bg-primary-foreground/20 px-1 py-0.2 text-[10px]">
+                    {stats.walletCount}
+                  </span>
+                )}
+              </Button>
+            </div>
+
+            {/* Issuer Filter */}
+            <div className="sm:col-span-2">
+              <Select
+                options={ISSUER_OPTIONS}
+                value={issuerFilter}
+                onChange={(e) => setIssuerFilter(e.target.value)}
+              />
+            </div>
+
+            {/* Category Filter */}
+            <div className="sm:col-span-3">
+              <Select
+                options={CATEGORY_OPTIONS}
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground">Impact:</span>
+              <div className="w-48">
+                <Select
+                  options={IMPACT_OPTIONS}
+                  value={impactFilter}
+                  onChange={(e) => setImpactFilter(e.target.value)}
+                />
+              </div>
+
+              <span className="text-muted-foreground ml-2">Sort:</span>
+              <div className="w-56">
+                <Select
+                  options={SORT_OPTIONS}
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="h-8 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <XCircle className="h-3.5 w-3.5 mr-1" />
+                Reset Filters
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Results Header */}
+      <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+        <span>
+          Showing <span className="font-semibold text-foreground">{filteredChanges.length}</span> of {stats.total} credit card changes
+        </span>
+        {walletOnly && (
+          <span className="text-primary font-medium">Filtered to cards in your wallet</span>
+        )}
+      </div>
+
+      {/* Change Cards Grid */}
+      {filteredChanges.length === 0 ? (
+        <EmptyState
+          icon={History}
+          title="No credit card changes match your filters"
+          description="Try adjusting your search query, clearing issuer or category filters, or turning off the wallet-only filter."
+          action={
+            <Button variant="outline" onClick={resetFilters}>
+              Clear All Filters
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredChanges.map((change) => {
+            const impact = getImpactBadgeInfo(change.impact);
+            const inWallet = change.cardId ? walletCardIds.has(change.cardId) : false;
+
+            return (
+              <div
+                key={change.id}
+                className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-sm transition-all hover:border-primary/50 hover:shadow-md"
+              >
+                <div className="space-y-3">
+                  {/* Top Badges */}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={impact.variant}>{impact.label}</Badge>
+                      <Badge variant="outline">{getCategoryLabel(change.category)}</Badge>
+                      {change.isUpcoming && (
+                        <Badge variant="warning" className="gap-1 font-semibold">
+                          <Clock className="h-3 w-3" />
+                          Upcoming
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <Calendar className="h-3 w-3" />
+                      <span>{formatDate(change.effectiveDate)}</span>
+                    </div>
+                  </div>
+
+                  {/* Issuer & Card Title */}
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                      <span>{getIssuerLabel(change.issuer as CardIssuer)}</span>
+                      <span>•</span>
+                      <span className="text-foreground">{change.cardName}</span>
+                      {inWallet && (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-primary/10 px-1 py-0.2 text-[10px] font-medium text-primary">
+                          In Wallet
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 text-base font-semibold tracking-tight text-foreground leading-snug">
+                      {change.title}
+                    </h3>
+                  </div>
+
+                  {/* Summary */}
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {change.summary}
+                  </p>
+
+                  {/* Before & After Value Comparison */}
+                  {(change.previousValue || change.newValue) && (
+                    <div className="rounded-lg border border-border/80 bg-muted/40 p-2 text-xs">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                        Adjustment Detail
+                      </div>
+                      <div className="flex flex-col gap-0.5 text-xs">
+                        {change.previousValue && (
+                          <div className="text-muted-foreground">
+                            <span className="font-medium text-muted-foreground/80">Previous: </span>
+                            <span className="line-through">{change.previousValue}</span>
+                          </div>
+                        )}
+                        {change.newValue && (
+                          <div className="text-foreground font-semibold">
+                            <span className="font-medium text-muted-foreground">New: </span>
+                            <span className="text-primary">{change.newValue}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bulleted specifics */}
+                  {change.details && change.details.length > 0 && (
+                    <div className="space-y-1 rounded-lg bg-muted/20 p-2.5">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                        Key Breakdown
+                      </div>
+                      <ul className="space-y-1 text-xs text-muted-foreground">
+                        {change.details.map((detail, idx) => (
+                          <li key={idx} className="flex items-start gap-1.5">
+                            <span className="text-primary mt-1 text-[8px]">•</span>
+                            <span className="leading-snug">{detail}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer Links & Source */}
+                <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs">
+                  {change.cardId ? (
+                    <Link
+                      href={`/cards/${change.cardId}`}
+                      className="inline-flex items-center gap-1 text-primary hover:underline font-medium text-xs"
+                    >
+                      <span>View Card</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground">
+                      {getIssuerLabel(change.issuer as CardIssuer)}
+                    </span>
+                  )}
+
+                  {change.sourceUrl ? (
+                    <a
+                      href={change.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground text-[11px] transition-colors"
+                      title={change.source}
+                    >
+                      <span className="truncate max-w-[150px]">{change.source || "Official Source"}</span>
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                    </a>
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground truncate max-w-[150px]">
+                      {change.source}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

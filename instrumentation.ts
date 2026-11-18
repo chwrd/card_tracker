@@ -6,10 +6,10 @@ export async function register() {
     const { isServerlessRuntime } = await import("@/lib/server/storage");
     if (isServerlessRuntime()) return;
 
-    const { startWeeklyServerSyncScheduler } = await import(
+    const { startDailyServerSyncScheduler } = await import(
       "@/lib/server/weekly-sync"
     );
-    startWeeklyServerSyncScheduler();
+    startDailyServerSyncScheduler();
   }
 }
 

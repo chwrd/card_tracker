@@ -36,6 +36,7 @@ export default function TransferBonusesPage() {
   const {
     loading,
     cardsWithDetails,
+    allCardsWithDetails,
     cardDetailsMap,
     partnerMap,
     transferPartners,
@@ -56,10 +57,10 @@ export default function TransferBonusesPage() {
   // Form state
   const transferableCards = React.useMemo(
     () =>
-      cardsWithDetails
+      (allCardsWithDetails ?? cardsWithDetails)
         .filter((c) => c.transfers.length > 0)
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [cardsWithDetails]
+    [allCardsWithDetails, cardsWithDetails]
   );
 
   const [cardId, setCardId] = React.useState("");
@@ -297,10 +298,14 @@ export default function TransferBonusesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            variant={walletOnly ? "default" : "outline"}
             onClick={() => setWalletOnly((v) => !v)}
+            className={`w-52 justify-center whitespace-nowrap ${
+              walletOnly
+                ? "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 border border-zinc-800 dark:border-zinc-700"
+                : "bg-white text-zinc-900 hover:bg-zinc-50 border border-zinc-200 shadow-xs dark:bg-zinc-50 dark:text-zinc-900 dark:border-zinc-200 dark:hover:bg-zinc-200"
+            }`}
           >
-            {walletOnly ? "Showing Wallet Cards" : "Filter: My Wallet Only"}
+            {walletOnly ? "Filter: All bonuses" : "Filter: My wallet only"}
           </Button>
           <Button size="sm" onClick={() => openNewBonusModal()}>
             <Plus className="h-4 w-4" />
@@ -402,7 +407,7 @@ export default function TransferBonusesPage() {
                 Card / Points Program
               </label>
               <Select
-                options={(transferableCards.length > 0 ? transferableCards : cardsWithDetails).map(
+                options={(transferableCards.length > 0 ? transferableCards : allCardsWithDetails ?? cardsWithDetails).map(
                   (c) => ({
                     value: c.id,
                     label: `${c.iconEmoji} ${c.name} (${c.pointsCurrencyName})`,

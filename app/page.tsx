@@ -72,6 +72,16 @@ export default function DashboardPage() {
   const [bonusesView, setBonusesView] = React.useState<"grid" | "table">("grid");
   const mounted = useHydrated();
 
+  const walletActiveBonuses = React.useMemo(
+    () => activeBonuses.filter((b) => walletByCardId.has(b.cardId)),
+    [activeBonuses, walletByCardId]
+  );
+
+  const walletExpiredBonuses = React.useMemo(
+    () => expiredBonuses.filter((b) => walletByCardId.has(b.cardId)),
+    [expiredBonuses, walletByCardId]
+  );
+
   const stats = React.useMemo(() => {
     let totalAnnualFees = 0;
     let totalCreditValue = 0;
@@ -80,7 +90,7 @@ export default function DashboardPage() {
     for (const { card } of activeWalletCards) {
       totalAnnualFees += card.annualFee;
       for (const benefit of card.benefits) {
-        if (benefit.annualValue > 0) {
+        if (benefit.type === "credit" && benefit.annualValue > 0) {
           totalCreditValue += benefit.annualValue;
           totalUsedValue += Math.min(benefit.usedValue, benefit.annualValue);
         }
@@ -160,7 +170,7 @@ export default function DashboardPage() {
       }
 
       for (const benefit of card.benefits) {
-        if (benefit.annualValue <= 0) continue;
+        if (benefit.type !== "credit" || benefit.annualValue <= 0) continue;
         const remaining = Math.max(0, benefit.annualValue - benefit.usedValue);
         if (remaining <= 0) continue;
         const d = daysUntil(benefit.resetDate);
@@ -189,13 +199,14 @@ export default function DashboardPage() {
     return items.sort((a, b) => a.days - b.days).slice(0, 8);
   }, [activeWalletCards]);
 
-  // Recharts break-even data for cards with annualFee > 0 or benefits > 0
+  // Recharts break-even data for cards with annualFee > 0 or credits > 0
   const breakEvenChartData = React.useMemo(() => {
     return activeWalletCards
-      .filter(({ card }) => card.annualFee > 0 || card.benefits.some((b) => b.annualValue > 0))
+      .filter(({ card }) => card.annualFee > 0 || card.benefits.some((b) => b.type === "credit"))
       .map(({ card }) => {
-        const creditsAvailable = card.benefits.reduce((sum, b) => sum + b.annualValue, 0);
-        const creditsUsed = card.benefits.reduce(
+        const cardCredits = card.benefits.filter((b) => b.type === "credit");
+        const creditsAvailable = cardCredits.reduce((sum, b) => sum + b.annualValue, 0);
+        const creditsUsed = cardCredits.reduce(
           (sum, b) => sum + Math.min(b.usedValue, b.annualValue),
           0
         );
@@ -405,12 +416,9 @@ export default function DashboardPage() {
                 <Sparkles className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{activeBonuses.length}</div>
+                <div className="text-2xl font-bold">{walletActiveBonuses.length}</div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {
-                    activeBonuses.filter((b) => walletByCardId.has(b.cardId)).length
-                  }{" "}
-                  matching your wallet cards
+                  For cards in your wallet ({activeBonuses.length} total across all issuers)
                 </p>
               </CardContent>
             </Card>
@@ -619,7 +627,7 @@ export default function DashboardPage() {
           <div>
             <CardTitle>Current Transfer Bonus Promotions</CardTitle>
             <CardDescription>
-              Limited-time transfer bonuses across issuers (plus historical reference view).
+              Active and past transfer bonuses for cards in your wallet.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -659,9 +667,9 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent>
           {bonusesView === "table" ? (
-            activeBonuses.length === 0 && expiredBonuses.length === 0 ? (
+            walletActiveBonuses.length === 0 && walletExpiredBonuses.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
-                No transfer bonuses logged. Visit Transfer Bonuses to add one.
+                No transfer bonuses logged for your wallet cards. Visit Transfer Bonuses to see all promotions.
               </p>
             ) : (
               <div className="space-y-6">
@@ -670,28 +678,28 @@ export default function DashboardPage() {
                     <h3 className="text-sm font-semibold tracking-tight text-foreground">
                       Current Bonuses
                     </h3>
-                    <Badge variant="success">{activeBonuses.length}</Badge>
+                    <Badge variant="success">{walletActiveBonuses.length}</Badge>
                   </div>
                   <TransferBonusesTable
-                    bonuses={activeBonuses}
+                    bonuses={walletActiveBonuses}
                     cardDetailsMap={cardDetailsMap}
                     partnerMap={partnerMap}
                     walletByCardId={walletByCardId}
                     embedded
-                    emptyMessage="No current transfer bonuses logged."
+                    emptyMessage="No current transfer bonuses logged for your wallet cards."
                   />
                 </div>
 
-                {expiredBonuses.length > 0 && (
+                {walletExpiredBonuses.length > 0 && (
                   <div className="space-y-2.5">
                     <div className="flex items-center gap-2">
                       <h3 className="text-sm font-semibold tracking-tight text-foreground">
                         Past Bonuses
                       </h3>
-                      <Badge variant="secondary">{expiredBonuses.length}</Badge>
+                      <Badge variant="secondary">{walletExpiredBonuses.length}</Badge>
                     </div>
                     <TransferBonusesTable
-                      bonuses={expiredBonuses}
+                      bonuses={walletExpiredBonuses}
                       cardDetailsMap={cardDetailsMap}
                       partnerMap={partnerMap}
                       walletByCardId={walletByCardId}
@@ -703,26 +711,26 @@ export default function DashboardPage() {
             )
           ) : (
             <div className="space-y-6">
-              {activeBonuses.length === 0 ? (
+              {walletActiveBonuses.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
-                  No active transfer bonuses logged. Visit Transfer Bonuses to add one.
+                  No active transfer bonuses logged for your wallet cards. Visit Transfer Bonuses to see all promotions.
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {activeBonuses.map((bonus) => renderBonusPromotionCard(bonus))}
+                  {walletActiveBonuses.map((bonus) => renderBonusPromotionCard(bonus))}
                 </div>
               )}
 
-              {expiredBonuses.length > 0 && (
+              {walletExpiredBonuses.length > 0 && (
                 <div className="space-y-3 border-t border-border pt-5">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-semibold tracking-tight text-foreground">
                       Past Bonuses
                     </h3>
-                    <Badge variant="secondary">{expiredBonuses.length}</Badge>
+                    <Badge variant="secondary">{walletExpiredBonuses.length}</Badge>
                   </div>
                   <TransferBonusesTable
-                    bonuses={expiredBonuses}
+                    bonuses={walletExpiredBonuses}
                     cardDetailsMap={cardDetailsMap}
                     partnerMap={partnerMap}
                     walletByCardId={walletByCardId}

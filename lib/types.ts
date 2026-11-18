@@ -28,7 +28,16 @@ export type PointsCurrency =
   | 'custom';
 
 export type PartnerType = 'airline' | 'hotel' | 'rail';
-export type BenefitResetPeriod = 'monthly' | 'quarterly' | 'semi_annual' | 'annual' | 'calendar_year' | 'cardmember_year';
+export type BenefitResetPeriod =
+  | 'monthly'
+  | 'quarterly'
+  | 'semi_annual'
+  | 'annual'
+  | 'calendar_year'
+  | 'cardmember_year'
+  | 'four_years'
+  | 'one_time'
+  | 'other';
 export type SpendCategory = 'dining' | 'travel' | 'groceries' | 'gas' | 'streaming' | 'transit' | 'airfare' | 'hotels' | 'online_shopping' | 'drugstores' | 'home_improvement' | 'rent' | 'other';
 export type ThemeMode = 'system' | 'light' | 'dark';
 
@@ -76,6 +85,7 @@ export interface Benefit {
   usedValue: number;
   resetPeriod: BenefitResetPeriod;
   resetDate: string; // ISO date string
+  monthlyCompletion?: Record<string, boolean>; // e.g. { "2026-01": true, "2026-02": true, ... }
 }
 
 export interface TransferPartner {
@@ -237,3 +247,36 @@ export interface LiveCardCandidate {
   matchedCategoryNote?: string | null;
   matchedMultiplier?: number | null;
 }
+
+export type CardChangeCategory =
+  | 'annual_fee'
+  | 'new_benefit'
+  | 'removed_benefit'
+  | 'transfer_partner'
+  | 'transfer_ratio'
+  | 'earn_rate'
+  | 'policy'
+  | 'refresh';
+
+export type CardChangeImpact = 'positive' | 'negative' | 'neutral' | 'mixed';
+
+export interface CreditCardChange {
+  id: string;
+  cardId?: string; // Links to CreditCard.id if in catalog
+  cardName: string;
+  issuer: CardIssuer;
+  network?: 'visa' | 'mastercard' | 'amex' | 'discover';
+  title: string;
+  summary: string;
+  category: CardChangeCategory;
+  impact: CardChangeImpact;
+  effectiveDate: string; // ISO date 'YYYY-MM-DD'
+  isUpcoming?: boolean;
+  highlight?: boolean; // Highlighted for selected summary lists
+  source?: string;
+  sourceUrl?: string;
+  details?: string[];
+  previousValue?: string;
+  newValue?: string;
+}
+

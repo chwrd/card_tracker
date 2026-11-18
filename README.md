@@ -1,31 +1,39 @@
 # howcard
 
-Offline-first credit card benefits, transfer partner, transfer bonus, and category spend optimization app built with **Next.js 16**, **React 19**, **TypeScript**, and **Dexie.js (IndexedDB)**, supplemented by a once-weekly server-side catalog and transfer bonus snapshot sync.
+Offline-first credit card benefits, transfer partner, transfer bonus, policy changes, and category spend optimization app built with **Next.js 16**, **React 19**, **TypeScript**, and **Dexie.js (IndexedDB)**, supplemented by an automatic daily server-side catalog and transfer bonus snapshot sync.
 
 **Website:** [https://howcard.vercel.app/](https://howcard.vercel.app/)
 
 ## Features
 
-- **Dashboard (`/`)**: At-a-glance KPI summary, wallet card grid with a `Wallet Reference Table` toggle, empty-wallet onboarding (`Restore Default 5 Cards`), annual fee break-even chart, upcoming credit expirations (with one-click `Mark Used`) and card renewals, and current/past transfer bonuses (`Cards` / `Reference Table` toggle plus `Past Bonuses` table).
-- **My Cards (`/cards` & `/cards/[id]`)**: Manage wallet cards, filter by issuer or annual fee, edit renewal dates, active status, and personal notes, view the `Wallet Reference Table`, restore the default 5 wallet cards, and inspect or customize benefits, earn rates, and transfer partners per card (including live offer and application rules banners on card detail pages).
+- **Dashboard (`/`)**: At-a-glance KPI summary strictly isolating statement credits (`benefit.type === "credit"`) for financial metrics, wallet card grid with a `Wallet Reference Table` toggle, empty-wallet onboarding (`Restore Default 5 Cards`), annual fee break-even chart, upcoming credit expirations (with one-click `Mark Used`) and card renewals, and wallet-scoped current/past transfer bonus counters and promotions (`Cards` / `Reference Table` toggle plus `Past Bonuses` table).
+- **My Cards (`/cards` & `/cards/[id]`)**: Manage wallet cards, filter by issuer or annual fee, edit renewal dates, active status, and personal notes, view the `Wallet Reference Table` (with `All` / `Credits Only` / `Benefits Only` toggle), preview `Selected Card Changes`, restore default cards, and inspect card details. Card detail pages feature distinct **Statement Credits** and **Card Benefits & Perks** sections with frequency and type sub-filters, interactive monthly credit breakdown dialog (`MonthlyBenefitDialog`) with month-by-month checkboxes, delete confirmation dialogs with restore warnings, live offer and application rule banners, and a one-click `Reset Card to Default` action.
+- **Card Changes (`/cards/changes` & `/card-changes`)**: Dedicated directory tracking 95+ curated credit card updates and policy changes across major issuers (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays). Filter by wallet cards, search, issuer, category (annual fee, new benefit, removed benefit, transfer partner, transfer ratio, earn rate, policy, refresh), impact (positive, negative, mixed, neutral), and sorting.
 - **Transfer Partners (`/transfer-partners`)**: Compare airline, hotel, and rail transfer ratios across your active wallet cards with card-selection toggle pills (deselecting all shows all 59 partners), a **Bonus Expiry** column sorting active transfer bonuses first, boosted + base ratio badges, TPG cents-per-point (`¢`) badges, light/dark partner logos, filters by partner type, alliance, or `Shared Only` overlaps, inline ratio/minimum-transfer editing, and custom partner creation with multi-card linking.
-- **Transfer Bonuses (`/transfer-bonuses`)**: Track Active, Upcoming, and Historical transfer promotions with a `Filter: My Wallet Only` toggle, countdown badges, effective ratio previews, add/edit/end/reactivate/delete actions, and **Current Bonuses**, **Current Bonuses Table**, and **Past Bonuses** views.
-- **Benefit Calendar (`/calendar`)**: Monthly calendar and 12-month yearly overview of statement credit reset dates and card renewals, plus credit utilization tracking, period advancement, and card/status filters.
+- **Transfer Bonuses (`/transfer-bonuses`)**: Track Active, Upcoming, and Historical transfer promotions with a high-contrast filter button toggling `Filter: My wallet only` and `Filter: All bonuses`, countdown badges, effective ratio previews, add/edit/end/reactivate/delete actions, all-card catalog resolution (`allCardsWithDetails`) across all issuers, and **Current Bonuses**, **Current Bonuses Table**, and **Past Bonuses** views.
+- **Benefit Calendar (`/calendar`)**: Month-by-month calendar and 12-month yearly overview of statement credit reset dates and card renewals with term countdowns (`getBenefitTermResetInfo`), frequency badges ("Every 4 Years", "One-Time", "Monthly", "Quarterly", etc.), granular month-by-month credit completion via `MonthlyBenefitDialog`, Kind filters ("Credits", "Benefits", "All"), Status filters ("All", "Remaining", "Completed"), statement closing/posting date reminders (with dismiss/minimize persistence), and reset confirmation dialogs (`Reset Benefits to 0 Used` or `Reset Card to Default`).
 - **Spend Optimizer (`/optimizer`)**: Category spend advisor ranking wallet cards by effective return percentage (`Earn Multiplier × Point Valuation`), monthly spend budget cheat sheet vs. a flat 2% baseline, and editable per-program/per-currency point valuations with `Conservative` / `TPG Defaults` / `High Transfer Value` presets and TPG reference rates.
-- **About & How to Use (`/about`)**: Built-in user guide linked from the brand header and **How to Use** navigation button, featuring a 4-step quick-start walkthrough, starter wallet summary, page-by-page feature directory, and privacy/backup/transfer tips.
-- **Settings (`/settings`)**: Light/Dark/System theme switching, PWA install status, automatic weekly sync timestamps, full JSON backup export (`howcard-backup-YYYY-MM-DD.json`) and import (`Merge` or `Replace All`), editable per-program/per-currency point valuations, `Restore Default 5 Cards`, and local data reset.
+- **About & How to Use (`/about`)**: Built-in user guide linked from the brand header and **How to Use** navigation button, featuring a 4-step quick-start walkthrough, starter wallet summary, page-by-page feature directory (including the new Card Changes directory), and privacy/backup/transfer tips.
+- **Settings (`/settings`)**: Light/Dark/System theme switching, PWA install status, automatic daily server sync timestamps (every 24 hours), full JSON backup export (`howcard-backup-YYYY-MM-DD.json`) and import (`Merge` or `Replace All`), editable per-program/per-currency point valuations, `Restore Default 5 Cards`, and local data reset.
 
 ## Default Pre-Seeded Wallet & Data
 
-On first load, howcard seeds local IndexedDB (`HowCardDB` v3, `SEED_VERSION = 15` in `lib/seed-data.ts`) with 5 default wallet cards:
+On first load, howcard seeds local IndexedDB (`HowCardDB` v3, `SEED_VERSION = 18` in `lib/seed-data.ts`) with 5 default wallet cards:
 
-- **Hilton Honors Amex Surpass**
-- **Delta SkyMiles Platinum Amex**
-- **Capital One Venture X**
-- **Chase Sapphire Preferred**
-- **United Explorer Card**
+- **Hilton Honors Amex Surpass** ($150 AF)
+- **Delta SkyMiles Platinum Amex** ($350 AF)
+- **Capital One Venture X** ($395 AF)
+- **Chase Sapphire Preferred** ($95 AF)
+- **United Explorer Card** ($150 AF)
 
-The local database also seeds curated catalog data from `lib/seed-data.ts` and `lib/transfer-catalog.ts`: **56 US credit cards** (**206** earn rates and **96** benefits, with the UI scoped to the 5 target wallet cards via `TARGET_CARD_ID_SET`), **59 airline/hotel/rail transfer partners** (49 airlines, 9 hotels, 1 rail), **12 transfer ecosystems** (**205** ecosystem transfer links + **3** card-level ratio exception overrides joined dynamically in the browser), **12 default point currency valuations** aligned with **36 November 2026 TPG valuation benchmarks** across currencies, airlines, and hotels (**34** TPG-valued transfer partners, **9** TPG-valued ecosystems, and **1** non-ecosystem hotel entry for Best Western Rewards in `otherTpgValuations`), and **14 pre-loaded transfer bonuses** (10 active, 4 historical).
+The local database also seeds curated catalog data from `lib/seed-data.ts`, `lib/transfer-catalog.ts`, and `lib/card-changes-data.ts`:
+- **56 US credit cards** (**206** earn rates and **102** benefits/credits, with the UI scoped to the 5 target wallet cards via `TARGET_CARD_ID_SET` while `allCardsWithDetails` resolves all 56+ cards for transfer bonuses and card changes).
+- **59 airline/hotel/rail transfer partners** (49 airlines, 9 hotels, 1 rail).
+- **12 transfer ecosystems** (**205** ecosystem transfer links + **3** card-level ratio exception overrides joined dynamically in the browser).
+- **12 default point currency valuations** aligned with **36 November 17, 2026 TPG valuation benchmarks** across currencies, airlines, and hotels (**34** TPG-valued transfer partners, **9** TPG-valued ecosystems, and **1** non-ecosystem hotel entry for Best Western Rewards in `otherTpgValuations`).
+- **19 pre-loaded transfer bonuses** (14 active, 5 historical) including November 2026 promotions across Chase, Capital One, Amex, and Citi.
+- **95 curated credit card changes & policy updates** spanning 2024 through 2027 (including Bilt World of Hyatt 4:3 devaluation Jan 2027, Southwest assigned seating transition, Chase Lyft 5x sunset March 2027, Chase DoorDash sunset Dec 2027, and major issuer refreshes).
+- **Clean statement credit tracking**: Statement credits default to $0 progress (incomplete) on initial load, Global Entry / TSA PreCheck credits are tracked accurately over a 4-year cycle (`four_years`, $120 every 4 years), one-time perks (like 1-year Apple TV+) are tracked under `one_time`, and monthly credits feature individual month checkmark logging via `MonthlyBenefitDialog`.
 
 ## Tech Stack
 
@@ -49,7 +57,7 @@ pnpm install
 
 ### Environment Variables (Optional)
 
-Create a `.env` file if you want the server's weekly sync to fetch card metadata from CardAPI:
+Create a `.env` file if you want the server's daily sync to fetch card metadata from CardAPI:
 
 ```env
 CARD_API=your_cardapi_key
@@ -73,25 +81,27 @@ pnpm build
 pnpm start
 ```
 
-## Weekly Server Sync & Transfer Database Architecture
+## Daily Server Sync & Transfer Database Architecture
 
-- At server startup (`instrumentation.ts`), `startWeeklyServerSyncScheduler()` (`lib/server/weekly-sync.ts`) checks once every 24 hours whether 7 days (`WEEKLY_INTERVAL_MS`) have passed since the last snapshot (skipped during builds and on ephemeral serverless runtimes detected via `isServerlessRuntime()` in `lib/server/storage.ts`).
-- Upstream fetches from CardAPI (`https://api.cardapi.dev`) and Window Seats Club (`https://windowseatsclub.com/api/v1/bonuses.json`) are cached on disk at `data/weekly-snapshot.json` (gitignored via `/data/`). On serverless or read-only filesystems (e.g., Vercel), `lib/server/storage.ts` falls back to `os.tmpdir()/howcard-data` with Next.js 7-day fetch revalidation (`WEEKLY_INTERVAL_MS`) and falls back to bundled `data/` files on read.
+- At server startup (`instrumentation.ts`), `startDailyServerSyncScheduler()` (`lib/server/weekly-sync.ts`) checks once every hour (`CHECK_INTERVAL_MS = 60 * 60 * 1000`) whether 24 hours (`DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000`) have passed since the last snapshot (skipped during builds and on ephemeral serverless runtimes detected via `isServerlessRuntime()` in `lib/server/storage.ts`).
+- Upstream fetches from CardAPI (`https://api.cardapi.dev`) and Window Seats Club (`https://windowseatsclub.com/api/v1/bonuses.json`) are cached on disk at `data/weekly-snapshot.json` (gitignored via `/data/`). On serverless or read-only filesystems (e.g., Vercel), `lib/server/storage.ts` falls back to `os.tmpdir()/howcard-data` with Next.js 24-hour fetch revalidation (`DAILY_INTERVAL_SECONDS = 86400`) and falls back to bundled `data/` files on read.
 - The curated transfer ecosystems, partner links, and TPG monthly valuations (`lib/transfer-catalog.ts`) are persisted by `getServerTransferDatabase()` (`lib/server/transfer-database.ts`) at `data/transfer-database.json` (`schemaVersion: 4`, skipping disk writes in serverless) and exposed via read-only `GET /api/transfer-database` (`app/api/transfer-database/route.ts` with `"use cache"` / `cacheLife("max")`).
-- The read-only endpoint `GET /api/catalog-snapshot` (`app/api/catalog-snapshot/route.ts`) serves the cached weekly snapshot along with a `transferDbUpdatedAt` version key. Clients merge card and bonus updates non-destructively into IndexedDB via `mergeWeeklySnapshotIntoDb()` (`lib/db-sync.ts`) and fetch `/api/transfer-database` via `mergeTransferDatabaseIntoDb()` whenever `transferDbUpdatedAt` changes.
+- The read-only endpoint `GET /api/catalog-snapshot` (`app/api/catalog-snapshot/route.ts`) serves the cached snapshot along with a `transferDbUpdatedAt` version key (`${TRANSFER_DB_SCHEMA_VERSION}:${TPG_VALUATIONS_UPDATED_AT}`, currently `"4:2026-11-17"`). Clients merge card and bonus updates non-destructively into IndexedDB via `mergeWeeklySnapshotIntoDb()` (`lib/db-sync.ts`) and fetch `/api/transfer-database` via `mergeTransferDatabaseIntoDb()` whenever `transferDbUpdatedAt` changes.
 
 ## Project Structure
 
 ```text
 app/
   about/                  # About & How to Use guide page
-  api/catalog-snapshot/   # Read-only cached weekly snapshot endpoint
+  api/catalog-snapshot/   # Read-only cached daily snapshot endpoint
   api/transfer-database/  # Read-only transfer ecosystems & TPG valuations endpoint
-  calendar/               # Benefit Calendar page
-  cards/                  # Wallet list and /cards/[id] detail pages
+  calendar/               # Benefit Calendar page with monthly completion tracking
+  card-changes/           # Redirect route to /cards/changes
+  cards/                  # Wallet list, Selected Card Changes, and /cards/[id] detail pages
+    changes/              # Credit Card Changes & Policy Updates directory
   optimizer/              # Category Spend Optimizer page
   settings/               # Theme, backup/restore, valuations, reset
-  transfer-bonuses/       # Transfer Bonuses tracker
+  transfer-bonuses/       # Transfer Bonuses tracker (wallet & all-cards)
   transfer-partners/      # Transfer Partners comparison matrix
   globals.css             # Tailwind v4 theme variables & styles
   layout.tsx              # Root layout and providers
@@ -99,7 +109,7 @@ app/
   page.tsx                # Dashboard
 components/
   bonuses/                # Transfer bonuses table
-  cards/                  # Card artwork, card tiles, wallet table, add dialog
+  cards/                  # Card artwork, tiles, reference table, monthly dialog, card changes
   layout/                 # Responsive sidebar & mobile navigation
   partners/               # Theme-aware partner logos
   providers/              # Database, Theme, and PWA providers
@@ -107,14 +117,15 @@ components/
   valuations/             # Decimal-friendly ¢/pt numeric input component
 lib/
   hooks/                  # useHydrated, useTrackerData
-  server/                 # Server-only CardAPI client, storage helpers, transfer DB, weekly sync
+  server/                 # Server-only CardAPI client, storage helpers, transfer DB, daily sync
+  card-changes-data.ts    # 95 curated credit card policy, fee, benefit, and ratio changes
   db.ts                   # Dexie IndexedDB v3 schema
   db-sync.ts              # Non-destructive snapshot & transfer DB merge logic
   default-cache.ts        # Default state caching & monthly spend defaults
-  seed-data.ts            # Curated cards, benefits, bonuses, wallet defaults
+  seed-data.ts            # Curated cards, benefits, bonuses, wallet defaults (SEED_VERSION = 18)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 205 links, Nov 2026 TPG valuations
-  types.ts                # Shared TypeScript interfaces
-  utils.ts                # Date, formatting, contrast, and category helpers
+  types.ts                # Shared TypeScript interfaces (BenefitResetPeriod, CreditCardChange, etc.)
+  utils.ts                # Date, formatting, term reset info, monthly completion, contrast helpers
   valuations.ts           # Per-program/per-currency valuation resolver & presets
 public/
   airlines/               # Airline partner logos (48 light & 48 dark PNGs)
@@ -125,5 +136,5 @@ public/
   icon-192.png            # PWA / app icon (192x192)
   icon-512.png            # PWA / app icon (512x512)
   sw.js                   # Offline-capable service worker
-instrumentation.ts          # Registers the weekly server sync scheduler on Node servers
+instrumentation.ts          # Registers the daily server sync scheduler on Node servers
 ```

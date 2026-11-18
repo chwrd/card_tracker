@@ -19,9 +19,10 @@ import { PARTNER_IDS } from "@/lib/transfer-catalog";
 import type { LiveCardCandidate, TransferBonus } from "@/lib/types";
 import { toISODateString } from "@/lib/utils";
 
-export const WEEKLY_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-const WEEKLY_INTERVAL_SECONDS = Math.floor(WEEKLY_INTERVAL_MS / 1000);
-const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // Check daily whether 7 days elapsed
+export const DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000; // 1 day (daily checks)
+export const WEEKLY_INTERVAL_MS = DAILY_INTERVAL_MS; // Backwards-compatibility alias
+const DAILY_INTERVAL_SECONDS = Math.floor(DAILY_INTERVAL_MS / 1000); // 86400 seconds
+const CHECK_INTERVAL_MS = 60 * 60 * 1000; // Check hourly whether 24 hours elapsed
 
 const SNAPSHOT_FILENAME = "weekly-snapshot.json";
 
@@ -150,11 +151,11 @@ function isSnapshotFresh(snapshot: WeeklyCatalogSnapshot | null): boolean {
   if (!snapshot) return false;
   const fetchedMs = Date.parse(snapshot.fetchedAt);
   if (Number.isNaN(fetchedMs)) return false;
-  return Date.now() - fetchedMs < WEEKLY_INTERVAL_MS;
+  return Date.now() - fetchedMs < DAILY_INTERVAL_MS;
 }
 
 function getUpstreamFetchRevalidateSeconds(): number | undefined {
-  return isServerlessRuntime() ? WEEKLY_INTERVAL_SECONDS : undefined;
+  return isServerlessRuntime() ? DAILY_INTERVAL_SECONDS : undefined;
 }
 
 async function fetchCardApiWeeklyCards(): Promise<LiveCardCandidate[]> {
@@ -272,7 +273,7 @@ async function performWeeklyRefresh(
   }
 
   const now = new Date();
-  const next = new Date(now.getTime() + WEEKLY_INTERVAL_MS);
+  const next = new Date(now.getTime() + DAILY_INTERVAL_MS);
   const snapshot: WeeklyCatalogSnapshot = {
     fetchedAt: now.toISOString(),
     nextSyncAt: next.toISOString(),
@@ -291,8 +292,8 @@ async function performWeeklyRefresh(
 }
 
 /**
- * Returns the server-cached weekly snapshot. Only initiates an upstream fetch
- * when no snapshot exists yet or at least 7 days have passed since the last sync.
+ * Returns the server-cached daily snapshot. Only initiates an upstream fetch
+ * when no snapshot exists yet or at least 24 hours have passed since the last sync.
  */
 export async function getWeeklyCatalogSnapshot(): Promise<WeeklyCatalogSnapshot | null> {
   const existing = await readSnapshotFromDisk();
@@ -310,9 +311,9 @@ export async function getWeeklyCatalogSnapshot(): Promise<WeeklyCatalogSnapshot 
 }
 
 /**
- * Starts the server-side weekly scheduler once per Node.js process.
+ * Starts the server-side daily scheduler once per Node.js process.
  */
-export function startWeeklyServerSyncScheduler(): void {
+export function startDailyServerSyncScheduler(): void {
   if (globalStore.__howCardSchedulerStarted) return;
   globalStore.__howCardSchedulerStarted = true;
 
@@ -322,10 +323,12 @@ export function startWeeklyServerSyncScheduler(): void {
   }, 1500);
   bootTimer.unref?.();
 
-  // Periodic check every 24h; actual upstream fetch is gated by WEEKLY_INTERVAL_MS (7 days)
+  // Periodic check hourly; actual upstream fetch is gated by DAILY_INTERVAL_MS (24 hours)
   const interval = setInterval(() => {
     void getWeeklyCatalogSnapshot();
   }, CHECK_INTERVAL_MS);
   interval.unref?.();
 }
+
+export const startWeeklyServerSyncScheduler = startDailyServerSyncScheduler;
 

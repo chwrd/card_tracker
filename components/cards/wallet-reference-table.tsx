@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CardArtwork } from "@/components/cards/card-artwork";
-import { cn, formatCurrency, formatDate, getBenefitAnnualLabel } from "@/lib/utils";
+import { cleanBenefitDescription, cn, formatCurrency, formatDate, getBenefitAnnualLabel } from "@/lib/utils";
 import type { WalletCardWithDetails } from "@/lib/types";
 
 interface WalletReferenceTableProps {
@@ -21,6 +21,9 @@ export function WalletReferenceTable({
   description = "At-a-glance comparison of annual fees, credits & perks, earn multipliers, and break-even status.",
   headerAction,
 }: WalletReferenceTableProps) {
+  const [benefitSelection, setBenefitSelection] = React.useState<"all" | "credits" | "benefits">(
+    "all"
+  );
   const totals = React.useMemo(() => {
     let annualFees = 0;
     let totalBenefitValue = 0;
@@ -54,7 +57,47 @@ export function WalletReferenceTable({
           <CardTitle className="text-base">{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </div>
-        {headerAction}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setBenefitSelection("all")}
+              className={cn(
+                "rounded-md px-2.5 py-1 font-medium transition-colors",
+                benefitSelection === "all"
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={() => setBenefitSelection("credits")}
+              className={cn(
+                "rounded-md px-2.5 py-1 font-medium transition-colors",
+                benefitSelection === "credits"
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Credits Only
+            </button>
+            <button
+              type="button"
+              onClick={() => setBenefitSelection("benefits")}
+              className={cn(
+                "rounded-md px-2.5 py-1 font-medium transition-colors",
+                benefitSelection === "benefits"
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Benefits Only
+            </button>
+          </div>
+          {headerAction}
+        </div>
       </CardHeader>
 
       <CardContent className="p-0">
@@ -64,7 +107,13 @@ export function WalletReferenceTable({
               <tr className="border-y border-border bg-muted/50 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-3 min-w-[210px]">Card</th>
                 <th className="px-3 py-3 text-right whitespace-nowrap">Annual Fee</th>
-                <th className="px-4 py-3 min-w-[280px]">Key Credits &amp; Perks</th>
+                <th className="px-4 py-3 min-w-[300px]">
+                  {benefitSelection === "credits"
+                    ? "Key Statement Credits"
+                    : benefitSelection === "benefits"
+                    ? "Key Card Benefits & Perks"
+                    : "Credits & Benefits"}
+                </th>
                 <th className="px-4 py-3 min-w-[230px]">Key Earn Multipliers</th>
                 <th className="px-4 py-3 text-right whitespace-nowrap">Used / Value &amp; Renewal</th>
               </tr>
@@ -80,15 +129,8 @@ export function WalletReferenceTable({
                 );
                 const netUsed = usedValue - card.annualFee;
 
-                const highlightBenefits = [
-                  ...card.benefits.filter((b) => b.type === "credit"),
-                  ...card.benefits.filter((b) => b.type !== "credit"),
-                ].slice(0, 6);
-
-                const extraBenefitsCount = Math.max(
-                  0,
-                  card.benefits.length - highlightBenefits.length
-                );
+                const cardCredits = card.benefits.filter((b) => b.type === "credit");
+                const cardPerks = card.benefits.filter((b) => b.type !== "credit");
 
                 return (
                   <tr
@@ -125,31 +167,119 @@ export function WalletReferenceTable({
                     </td>
 
                     <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        {highlightBenefits.map((b) => {
-                          const isFull = b.annualValue > 0 && b.usedValue >= b.annualValue;
-                          const tooltipText =
-                            b.description ||
-                            (b.annualValue > 0 ? getBenefitAnnualLabel(b) : undefined);
-                          return (
+                      {benefitSelection === "credits" ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {cardCredits.slice(0, 6).map((b) => {
+                            const isFull = b.annualValue > 0 && b.usedValue >= b.annualValue;
+                            return (
+                              <Badge
+                                key={b.id}
+                                variant={isFull ? "success" : "secondary"}
+                                className="font-normal text-[11px]"
+                                title={cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b)}
+                              >
+                                {b.name}
+                              </Badge>
+                            );
+                          })}
+                          {cardCredits.length > 6 && (
+                            <Link href={`/cards/${card.id}`}>
+                              <Badge variant="outline" className="text-[11px]">
+                                +{cardCredits.length - 6} more
+                              </Badge>
+                            </Link>
+                          )}
+                          {cardCredits.length === 0 && (
+                            <span className="text-xs text-muted-foreground italic">
+                              No statement credits
+                            </span>
+                          )}
+                        </div>
+                      ) : benefitSelection === "benefits" ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {cardPerks.slice(0, 6).map((b) => (
                             <Badge
                               key={b.id}
-                              variant={isFull ? "success" : "secondary"}
-                              className="font-normal text-[11px]"
-                              title={tooltipText}
+                              variant="outline"
+                              className="font-normal text-[11px] bg-muted/40"
+                              title={cleanBenefitDescription(b.description)}
                             >
                               {b.name}
                             </Badge>
-                          );
-                        })}
-                        {extraBenefitsCount > 0 && (
-                          <Link href={`/cards/${card.id}`}>
-                            <Badge variant="outline" className="text-[11px]">
-                              +{extraBenefitsCount} more
-                            </Badge>
-                          </Link>
-                        )}
-                      </div>
+                          ))}
+                          {cardPerks.length > 6 && (
+                            <Link href={`/cards/${card.id}`}>
+                              <Badge variant="outline" className="text-[11px]">
+                                +{cardPerks.length - 6} more
+                              </Badge>
+                            </Link>
+                          )}
+                          {cardPerks.length === 0 && (
+                            <span className="text-xs text-muted-foreground italic">
+                              No additional perks
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {cardCredits.length > 0 && (
+                            <div>
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                Credits ({cardCredits.length})
+                              </div>
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {cardCredits.slice(0, 4).map((b) => {
+                                  const isFull = b.annualValue > 0 && b.usedValue >= b.annualValue;
+                                  return (
+                                    <Badge
+                                      key={b.id}
+                                      variant={isFull ? "success" : "secondary"}
+                                      className="font-normal text-[11px]"
+                                      title={cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b)}
+                                    >
+                                      {b.name}
+                                    </Badge>
+                                  );
+                                })}
+                                {cardCredits.length > 4 && (
+                                  <Link href={`/cards/${card.id}`}>
+                                    <Badge variant="outline" className="text-[10px]">
+                                      +{cardCredits.length - 4} more
+                                    </Badge>
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {cardPerks.length > 0 && (
+                            <div>
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                Benefits ({cardPerks.length})
+                              </div>
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {cardPerks.slice(0, 4).map((b) => (
+                                  <Badge
+                                    key={b.id}
+                                    variant="outline"
+                                    className="font-normal text-[11px] bg-muted/40"
+                                    title={cleanBenefitDescription(b.description)}
+                                  >
+                                    {b.name}
+                                  </Badge>
+                                ))}
+                                {cardPerks.length > 4 && (
+                                  <Link href={`/cards/${card.id}`}>
+                                    <Badge variant="outline" className="text-[10px]">
+                                      +{cardPerks.length - 4} more
+                                    </Badge>
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </td>
 
                     <td className="px-4 py-3">

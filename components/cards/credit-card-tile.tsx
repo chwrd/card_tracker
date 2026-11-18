@@ -30,13 +30,14 @@ export function CreditCardTile({
   compact = false,
   actions,
 }: CreditCardTileProps) {
-  const creditBenefits = card.benefits.filter((b) => b.annualValue > 0);
-  const totalBenefitValue = creditBenefits.reduce((sum, b) => sum + b.annualValue, 0);
-  const totalUsedValue = creditBenefits.reduce((sum, b) => sum + Math.min(b.usedValue, b.annualValue), 0);
-  const utilization = totalBenefitValue > 0 ? Math.round((totalUsedValue / totalBenefitValue) * 100) : 0;
+  const credits = card.benefits.filter((b) => b.type === "credit");
+  const perks = card.benefits.filter((b) => b.type !== "credit");
+  const totalCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
+  const totalUsedValue = credits.reduce((sum, b) => sum + Math.min(b.usedValue, b.annualValue), 0);
+  const utilization = totalCreditValue > 0 ? Math.round((totalUsedValue / totalCreditValue) * 100) : 0;
 
   const netValue = totalUsedValue - card.annualFee;
-  const potentialNet = totalBenefitValue - card.annualFee;
+  const potentialNet = totalCreditValue - card.annualFee;
   const renewalDays = userCard ? daysUntil(userCard.renewalDate) : null;
 
   const topEarnRates = card.earnRates
@@ -147,20 +148,20 @@ export function CreditCardTile({
           </div>
         )}
 
-        {/* Benefit utilization & break-even */}
-        {totalBenefitValue > 0 ? (
+        {/* Credit utilization & break-even */}
+        {totalCreditValue > 0 ? (
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Credits / Perks Used</span>
+              <span className="text-muted-foreground">Credits Used</span>
               <span className="font-medium">
-                {formatCurrency(totalUsedValue)} / {formatCurrency(totalBenefitValue)}{" "}
+                {formatCurrency(totalUsedValue)} / {formatCurrency(totalCreditValue)}{" "}
                 <span className="text-muted-foreground">({utilization}%)</span>
               </span>
             </div>
-            <Progress value={totalUsedValue} max={totalBenefitValue} />
+            <Progress value={totalUsedValue} max={totalCreditValue} />
             {card.annualFee > 0 && (
               <div className="flex items-center justify-between pt-0.5 text-[11px]">
-                <span className="text-muted-foreground">Break-even (used vs AF)</span>
+                <span className="text-muted-foreground">Break-even (credits vs AF)</span>
                 <span
                   className={cn(
                     "font-semibold",
@@ -175,6 +176,11 @@ export function CreditCardTile({
                 </span>
               </div>
             )}
+            {perks.length > 0 && (
+              <div className="text-[11px] text-muted-foreground pt-0.5">
+                + {perks.length} card benefit{perks.length === 1 ? "" : "s"} &amp; perk{perks.length === 1 ? "" : "s"}
+              </div>
+            )}
           </div>
         ) : (
           <div className="text-xs text-muted-foreground">
@@ -184,7 +190,7 @@ export function CreditCardTile({
                 $0 annual fee — pure earn card
               </span>
             ) : (
-              <span>{card.benefits.length} perks tracked</span>
+              <span>{perks.length} benefits &amp; perks tracked</span>
             )}
           </div>
         )}
