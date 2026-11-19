@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { normalizeCardNameForMatch } from "@/lib/db-sync";
+import { getNextAnnualRefreshDate, isAnnualCredit } from "@/lib/utils";
 import {
   SEED_VERSION,
   getDefaultBenefits,
@@ -189,6 +190,9 @@ export function buildDefaultStateCache(
     }
   }
 
+  const defaultUserCards = getDefaultUserCards();
+  const userCardRenewalMap = new Map(defaultUserCards.map((u) => [u.cardId, u.renewalDate]));
+
   return {
     version: SEED_VERSION,
     cachedAt,
@@ -196,13 +200,19 @@ export function buildDefaultStateCache(
     nextWeeklySyncAt,
     cards,
     earnRates: getDefaultEarnRates().map((r) => ({ ...r })),
-    benefits: getDefaultBenefits().map((b) => ({ ...b })),
+    benefits: getDefaultBenefits().map((b) => {
+      const renewalDate = userCardRenewalMap.get(b.cardId);
+      if (renewalDate && isAnnualCredit(b)) {
+        return { ...b, resetDate: getNextAnnualRefreshDate(renewalDate) };
+      }
+      return { ...b };
+    }),
     transferPartners: getDefaultTransferPartners().map((p) => ({ ...p })),
     transferEcosystems: getDefaultTransferEcosystems().map((e) => ({ ...e })),
     ecosystemTransfers: getDefaultEcosystemTransfers().map((et) => ({ ...et })),
     cardTransfers: getDefaultCardTransfers().map((t) => ({ ...t })),
     transferBonuses,
-    userCards: getDefaultUserCards().map((u) => ({ ...u })),
+    userCards: defaultUserCards.map((u) => ({ ...u })),
     pointValuations: getDefaultPointValuations().map((v) => ({ ...v })),
     optimizerMonthlySpend,
   };

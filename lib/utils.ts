@@ -76,9 +76,12 @@ export function formatDateTime(isoStr: string): string {
   });
 }
 
-export function daysUntil(dateStr: string): number {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+export function daysUntil(dateStr: string, referenceDate: Date = new Date()): number {
+  const today = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  );
   const target = parseLocalDate(dateStr);
   const diffTime = target.getTime() - today.getTime();
   return Math.round(diffTime / (1000 * 60 * 60 * 24));
@@ -127,11 +130,301 @@ export function getNextResetDate(period: BenefitResetPeriod, fromDate: Date = ne
   }
 }
 
+export interface AnnualCreditRenewalTrack {
+  benefitId: string;
+  cardId: string;
+  name: string;
+  description: string;
+  annualValue: number;
+  usedValue: number;
+  remainingValue: number;
+  resetPeriod: BenefitResetPeriod;
+  /**
+   * The effective renewal date tracked for this annual credit.
+   * If a card renewal date is provided, it aligns with that date;
+   * otherwise falls back to the benefit's resetDate.
+   */
+  renewalDate: string;
+  /**
+   * Days until this credit renews / expires (relative to referenceDate).
+   * Positive means days remaining; negative means already past renewal.
+   */
+  daysUntilRenewal: number;
+  /**
+   * True if renewalDate has passed (daysUntilRenewal < 0).
+   */
+  isExpired: boolean;
+  /**
+   * True if renewing within 30 days (0 <= daysUntilRenewal <= 30).
+   */
+  isExpiringSoon: boolean;
+  /**
+   * True if benefit has been fully used for this cardmember year.
+   */
+  isCompleted: boolean;
+  /**
+   * Human-readable formatted renewal date string (e.g. "Aug 15, 2026").
+   */
+  formattedRenewalDate: string;
+  /**
+   * Status of this credit for UI badges and indicators:
+   * 'completed' (fully used), 'expired' (renewal passed with unused credit),
+   * 'expiring_soon' (within 30 days), 'active' (healthy unused credit).
+   */
+  status: "completed" | "expired" | "expiring_soon" | "active";
+}
+
+/**
+ * Returns true if a benefit is an annual statement credit tied to the cardmember year / annual cycle.
+ */
+export function isAnnualCredit(
+  benefit: Pick<Benefit, "type" | "resetPeriod">
+): boolean {
+  return (
+    benefit.type === "credit" &&
+    (benefit.resetPeriod === "cardmember_year" || benefit.resetPeriod === "annual")
+  );
+}
+
+export interface AnnualAnniversaryCycle {
+  /** The last anniversary date that occurred (start of current cycle, YYYY-MM-DD) */
+  lastAnniversaryDate: string;
+  /** The next upcoming anniversary date when the credit refreshes again (end of current cycle, YYYY-MM-DD) */
+  nextAnniversaryDate: string;
+  /** Number of days remaining until next anniversary refresh */
+  daysUntilNextRefresh: number;
+  /** The starting year of this anniversary cycle (e.g. 2026 for April 2026 - April 2027) */
+  cycleStartYear: number;
+  /** The ending year of this anniversary cycle (e.g. 2027 for April 2026 - April 2027) */
+  cycleEndYear: number;
+  /** Human-readable cycle range (e.g. "Apr 18, 2026 – Apr 18, 2027") */
+  cycleLabel: string;
+}
+
+/**
+ * Calculates the current anniversary cycle for an annual card benefit, based on the
+ * card's Last Annual Payment / Card Open Date.
+ *
+ * Credit card annual statement credits refresh every year after the card's anniversary.
+ * This helper calculates the start of the current cycle (last anniversary) and the end
+ * of the cycle (next anniversary when it refreshes again), guaranteeing positive countdowns.
+ *
+ * @param baseDateStr The last annual payment date or card open date (YYYY-MM-DD)
+ * @param referenceDate Reference date for the calculation (defaults to today)
+ */
+export function getAnnualAnniversaryCycle(
+  baseDateStr?: string,
+  referenceDate: Date = new Date()
+): AnnualAnniversaryCycle {
+  const ref = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  );
+
+  if (!baseDateStr) {
+    const startYear = ref.getFullYear();
+    const last = new Date(startYear, ref.getMonth(), ref.getDate());
+    const next = new Date(startYear + 1, ref.getMonth(), ref.getDate());
+    const nextStr = toISODateString(next);
+    return {
+      lastAnniversaryDate: toISODateString(last),
+      nextAnniversaryDate: nextStr,
+      daysUntilNextRefresh: Math.max(0, daysUntil(nextStr, ref)),
+      cycleStartYear: startYear,
+      cycleEndYear: startYear + 1,
+      cycleLabel: `${formatDate(toISODateString(last))} – ${formatDate(nextStr)}`,
+    };
+  }
+
+  const parsed = parseLocalDate(baseDateStr);
+  if (Number.isNaN(parsed.getTime())) {
+    const startYear = ref.getFullYear();
+    const last = new Date(startYear, ref.getMonth(), ref.getDate());
+    const next = new Date(startYear + 1, ref.getMonth(), ref.getDate());
+    const nextStr = toISODateString(next);
+    return {
+      lastAnniversaryDate: toISODateString(last),
+      nextAnniversaryDate: nextStr,
+      daysUntilNextRefresh: Math.max(0, daysUntil(nextStr, ref)),
+      cycleStartYear: startYear,
+      cycleEndYear: startYear + 1,
+      cycleLabel: `${formatDate(toISODateString(last))} – ${formatDate(nextStr)}`,
+    };
+  }
+
+  const month = parsed.getMonth();
+  const day = parsed.getDate();
+  const refYear = ref.getFullYear();
+
+  // Candidate anniversary in the reference year
+  const daysInRefYearMonth = new Date(refYear, month + 1, 0).getDate();
+  const candidateThisYear = new Date(refYear, month, Math.min(day, daysInRefYearMonth));
+
+  let lastAnniversary: Date;
+  let nextAnniversary: Date;
+  let cycleStartYear: number;
+
+  if (candidateThisYear.getTime() <= ref.getTime()) {
+    // Anniversary for this calendar year has already arrived or passed (after anniversary):
+    // Current cycle runs from this year's anniversary to next year's anniversary.
+    lastAnniversary = candidateThisYear;
+    cycleStartYear = refYear;
+
+    const nextYear = refYear + 1;
+    const daysInNextYearMonth = new Date(nextYear, month + 1, 0).getDate();
+    nextAnniversary = new Date(nextYear, month, Math.min(day, daysInNextYearMonth));
+  } else {
+    // This year's anniversary has not arrived yet:
+    // Current cycle runs from last year's anniversary to this year's anniversary.
+    nextAnniversary = candidateThisYear;
+    const prevYear = refYear - 1;
+    cycleStartYear = prevYear;
+
+    const daysInPrevYearMonth = new Date(prevYear, month + 1, 0).getDate();
+    lastAnniversary = new Date(prevYear, month, Math.min(day, daysInPrevYearMonth));
+  }
+
+  const lastStr = toISODateString(lastAnniversary);
+  const nextStr = toISODateString(nextAnniversary);
+
+  return {
+    lastAnniversaryDate: lastStr,
+    nextAnniversaryDate: nextStr,
+    daysUntilNextRefresh: Math.max(0, daysUntil(nextStr, ref)),
+    cycleStartYear,
+    cycleEndYear: cycleStartYear + 1,
+    cycleLabel: `${formatDate(lastStr)} – ${formatDate(nextStr)}`,
+  };
+}
+
+/**
+ * Given a base date (such as a card open date, last annual payment date, or previous reset date),
+ * calculates the next upcoming annual refresh date on or after the reference date.
+ * Because credit card annual benefits and annual fees refresh every year after anniversary,
+ * this is guaranteed to resolve to a date strictly on or after referenceDate, ensuring positive countdowns.
+ *
+ * @param baseDateStr The last annual payment date, card open date, or previous reset date (YYYY-MM-DD)
+ * @param referenceDate Reference date for the calculation (defaults to today)
+ * @returns Next annual refresh ISO date string (YYYY-MM-DD)
+ */
+export function getNextAnnualRefreshDate(
+  baseDateStr?: string,
+  referenceDate: Date = new Date()
+): string {
+  return getAnnualAnniversaryCycle(baseDateStr, referenceDate).nextAnniversaryDate;
+}
+
+/**
+ * Returns the used value for an annual statement credit for a given year.
+ * If annualCompletion has an entry for the year, uses that value.
+ * If viewing the current cycle year, falls back to benefit.usedValue.
+ * Otherwise defaults to 0 (credit refreshed for other cycles).
+ */
+export function getBenefitAnnualValueUsed(
+  benefit: Benefit,
+  year: number = new Date().getFullYear(),
+  baseDateStr?: string,
+  referenceDate: Date = new Date()
+): number {
+  if (benefit.annualCompletion && String(year) in benefit.annualCompletion) {
+    return Math.max(0, Number(benefit.annualCompletion[String(year)]) || 0);
+  }
+  const cycle = getAnnualAnniversaryCycle(baseDateStr || benefit.resetDate, referenceDate);
+  if (year === cycle.cycleStartYear || year === referenceDate.getFullYear()) {
+    return Math.max(0, benefit.usedValue);
+  }
+  return 0;
+}
+
+/**
+ * Tracks the renewal date for a single annual credit, calculating remaining days,
+ * completion, expiration status, and formatted renewal date.
+ *
+ * Annual statement credits refresh every year after the card's anniversary,
+ * ensuring days remaining is always positive and aligned with the upcoming renewal cycle.
+ *
+ * @param benefit The benefit object
+ * @param renewalDate The card's last annual payment or open date (YYYY-MM-DD), if available
+ * @param referenceDate Reference date for countdown (defaults to today)
+ */
+export function trackAnnualCreditRenewal(
+  benefit: Benefit,
+  renewalDate?: string,
+  referenceDate: Date = new Date()
+): AnnualCreditRenewalTrack {
+  const effectiveBaseDate = renewalDate || benefit.resetDate;
+  const cycle = getAnnualAnniversaryCycle(effectiveBaseDate, referenceDate);
+  const nextRefreshDate = cycle.nextAnniversaryDate;
+  const daysUntilRenewal = cycle.daysUntilNextRefresh;
+
+  const usedValue = getBenefitAnnualValueUsed(
+    benefit,
+    cycle.cycleStartYear,
+    effectiveBaseDate,
+    referenceDate
+  );
+  const isCompleted = benefit.annualValue > 0 && usedValue >= benefit.annualValue;
+  const remainingValue = Math.max(0, benefit.annualValue - usedValue);
+  const isExpiringSoon = daysUntilRenewal <= 30 && !isCompleted;
+
+  let status: AnnualCreditRenewalTrack["status"] = "active";
+  if (isCompleted) {
+    status = "completed";
+  } else if (isExpiringSoon) {
+    status = "expiring_soon";
+  }
+
+  return {
+    benefitId: benefit.id,
+    cardId: benefit.cardId,
+    name: benefit.name,
+    description: benefit.description,
+    annualValue: benefit.annualValue,
+    usedValue,
+    remainingValue,
+    resetPeriod: benefit.resetPeriod,
+    renewalDate: nextRefreshDate,
+    daysUntilRenewal,
+    isExpired: false, // Annual credits refresh every year; positive cycle
+    isExpiringSoon,
+    isCompleted,
+    formattedRenewalDate: formatDate(nextRefreshDate),
+    status,
+  };
+}
+
+/**
+ * For each annual credit in a list of benefits, tracks its renewal date,
+ * days remaining, completion, and expiration status.
+ *
+ * @param benefits List of benefits (e.g. from a card or wallet)
+ * @param renewalDateOrLookup The card's renewal date, or a cardId -> renewalDate lookup function
+ * @param referenceDate Reference date for calculations (defaults to today)
+ * @returns Array of AnnualCreditRenewalTrack items for each annual credit
+ */
+export function trackAnnualCreditsRenewal(
+  benefits: Benefit[],
+  renewalDateOrLookup?: string | ((cardId: string) => string | undefined),
+  referenceDate: Date = new Date()
+): AnnualCreditRenewalTrack[] {
+  return benefits
+    .filter(isAnnualCredit)
+    .map((b) => {
+      const renewal =
+        typeof renewalDateOrLookup === "function"
+          ? renewalDateOrLookup(b.cardId)
+          : renewalDateOrLookup;
+      return trackAnnualCreditRenewal(b, renewal, referenceDate);
+    });
+}
+
 export function getBenefitTermResetInfo(
   benefit: Benefit,
   viewYear: number,
   viewMonth: number,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  renewalDate?: string
 ): { dateStr: string; daysLeft: number } {
   const ref = new Date(
     referenceDate.getFullYear(),
@@ -186,26 +479,27 @@ export function getBenefitTermResetInfo(
   }
 
   if (benefit.resetPeriod === "calendar_year") {
-    const target = new Date(viewYear, 11, 31);
+    let target = new Date(viewYear, 11, 31);
+    if (target.getTime() < ref.getTime()) {
+      target = new Date(ref.getFullYear(), 11, 31);
+      if (target.getTime() < ref.getTime()) {
+        target = new Date(ref.getFullYear() + 1, 11, 31);
+      }
+    }
     const dateStr = toISODateString(target);
-    const daysLeft = Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+    const daysLeft = Math.max(0, Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24)));
     return { dateStr, daysLeft };
   }
 
-  // annual / cardmember_year:
-  const parsed = parseLocalDate(benefit.resetDate);
-  if (Number.isNaN(parsed.getTime())) {
-    return { dateStr: benefit.resetDate, daysLeft: 0 };
+  // annual / cardmember_year: refreshes every year based on last annual payment or card open date
+  const refDateStr = renewalDate || benefit.resetDate;
+  const nextRefreshDate = getNextAnnualRefreshDate(refDateStr, ref);
+  const target = parseLocalDate(nextRefreshDate);
+  if (Number.isNaN(target.getTime())) {
+    return { dateStr: refDateStr, daysLeft: 0 };
   }
-
-  const target = new Date(
-    viewYear,
-    parsed.getMonth(),
-    Math.min(parsed.getDate(), new Date(viewYear, parsed.getMonth() + 1, 0).getDate())
-  );
-  const dateStr = toISODateString(target);
-  const daysLeft = Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
-  return { dateStr, daysLeft };
+  const daysLeft = Math.max(0, Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24)));
+  return { dateStr: nextRefreshDate, daysLeft };
 }
 
 export function advanceResetDate(currentDateStr: string, period: BenefitResetPeriod): string {
@@ -624,6 +918,9 @@ export function calculateBenefitUsedValue(benefit: Benefit, year: number = 2026)
     const quarterlyVal = getBenefitQuarterlyValue(benefit);
     const completedCount = countBenefitCompletedQuarters(benefit, year);
     return Math.min(benefit.annualValue, completedCount * quarterlyVal);
+  }
+  if (isAnnualCredit(benefit)) {
+    return getBenefitAnnualValueUsed(benefit, year);
   }
   return benefit.usedValue;
 }

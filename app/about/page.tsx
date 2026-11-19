@@ -42,11 +42,11 @@ const QUICK_START_STEPS: GuideStep[] = [
     step: "01",
     title: "Set up your cards & track your perks",
     summary:
-      "Start with the 5 included cards or adjust renewal dates, notes, benefits, and earn rates to match your wallet.",
+      "Start with the 5 included cards or adjust card open / last annual payment dates, notes, benefits, and earn rates to match your wallet.",
     href: "/cards",
     cta: "Open My Cards",
     tips: [
-      "Filter your cards by issuer or annual fee, and click the edit button on any card to update its renewal date, personal notes, or active status.",
+      "Filter your cards by issuer or annual fee, and click the edit button on any card to update its last annual payment or open date, personal notes, or active status.",
       "Click into any card to mark statement credits as used, advance reset periods, add or remove benefits and earn rates, or customize its transfer ratios.",
       "Removed a card by mistake? Click Restore Default 5 Cards on My Cards, Dashboard, or Settings to bring back the starter wallet.",
     ],
@@ -121,7 +121,7 @@ const FEATURE_PAGES: FeatureGuideItem[] = [
     icon: CreditCard,
     badge: "Wallet",
     description:
-      "Manage the cards you hold, filter by issuer or annual fee, edit renewal dates and notes, and open individual card details.",
+      "Manage the cards you hold, filter by issuer or annual fee, edit card open / payment dates and notes, and open individual card details.",
     highlights: [
       "Click any card to manage its benefits, earn rates, and transfer ratios",
       "Mark a card inactive to pause it from dashboard and optimizer picks",

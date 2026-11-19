@@ -33,10 +33,13 @@ import {
   getBenefitMonthlyValue,
   getBenefitQuarterlyValue,
   getBenefitTermResetInfo,
+  getNextAnnualRefreshDate,
   getResetPeriodLabel,
+  isAnnualCredit,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   parseLocalDate,
+  trackAnnualCreditRenewal,
 } from "@/lib/utils";
 import type { BenefitResetPeriod, TransferBonus } from "@/lib/types";
 import {
@@ -173,12 +176,13 @@ export default function DashboardPage() {
     const items: UpcomingItem[] = [];
 
     for (const { userCard, card } of activeWalletCards) {
-      const renewalDays = daysUntil(userCard.renewalDate);
-      if (renewalDays >= -7 && renewalDays <= 90) {
+      const nextRenewalDate = getNextAnnualRefreshDate(userCard.renewalDate, today);
+      const renewalDays = daysUntil(nextRenewalDate, today);
+      if (renewalDays <= 90) {
         items.push({
           kind: "renewal",
           id: `renewal-${userCard.id}`,
-          date: userCard.renewalDate,
+          date: nextRenewalDate,
           days: renewalDays,
           title:
             card.annualFee > 0
@@ -206,7 +210,13 @@ export default function DashboardPage() {
         let termValue = benefit.annualValue;
         let remaining = Math.max(0, benefit.annualValue - benefit.usedValue);
 
-        if (benefit.resetPeriod === "monthly") {
+        if (isAnnualCredit(benefit)) {
+          const track = trackAnnualCreditRenewal(benefit, userCard.renewalDate, today);
+          termDate = track.renewalDate;
+          d = track.daysUntilRenewal;
+          termValue = track.annualValue;
+          remaining = track.remainingValue;
+        } else if (benefit.resetPeriod === "monthly") {
           const resetInfo = getBenefitTermResetInfo(benefit, currentYear, currentMonth, today);
           termDate = resetInfo.dateStr;
           d = resetInfo.daysLeft;

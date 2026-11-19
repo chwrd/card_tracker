@@ -12,6 +12,7 @@ import {
   formatDate,
   getCardSurfaceGradient,
   getIssuerLabel,
+  getNextAnnualRefreshDate,
   isLightHexColor,
 } from "@/lib/utils";
 import type { CardWithDetails, UserCard } from "@/lib/types";
@@ -38,7 +39,8 @@ export function CreditCardTile({
 
   const netValue = totalUsedValue - card.annualFee;
   const potentialNet = totalCreditValue - card.annualFee;
-  const renewalDays = userCard ? daysUntil(userCard.renewalDate) : null;
+  const nextRefreshDate = userCard ? getNextAnnualRefreshDate(userCard.renewalDate) : null;
+  const renewalDays = nextRefreshDate ? daysUntil(nextRefreshDate) : null;
 
   const topEarnRates = card.earnRates
     .filter((r) => r.multiplier > 1)
@@ -198,11 +200,14 @@ export function CreditCardTile({
         {/* Renewal date & actions */}
         {(userCard || actions) && (
           <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
-            {userCard ? (
-              <div className="flex items-center gap-1.5 text-muted-foreground min-w-0">
+            {userCard && nextRefreshDate ? (
+              <div
+                className="flex items-center gap-1.5 text-muted-foreground min-w-0"
+                title={`Last Annual Payment / Card Open Date: ${formatDate(userCard.renewalDate)} • Next Annual Refresh: ${formatDate(nextRefreshDate)}`}
+              >
                 <Calendar className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Renews {formatDate(userCard.renewalDate)}</span>
-                {renewalDays !== null && renewalDays <= 45 && renewalDays >= 0 && (
+                <span className="truncate">Renews {formatDate(nextRefreshDate)}</span>
+                {renewalDays !== null && renewalDays <= 45 && (
                   <Badge variant={renewalDays <= 14 ? "warning" : "secondary"} className="px-1.5 py-0 text-[10px]">
                     {renewalDays}d
                   </Badge>

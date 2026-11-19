@@ -87,6 +87,7 @@ export interface Benefit {
   resetDate: string; // ISO date string
   monthlyCompletion?: Record<string, boolean>; // e.g. { "2026-01": true, "2026-02": true, ... }
   quarterlyCompletion?: Record<string, boolean>; // e.g. { "2026-Q1": true, "2026-Q2": true, ... }
+  annualCompletion?: Record<string, number>; // e.g. { "2026": 300, "2027": 0 }
 }
 
 export interface TransferPartner {
@@ -174,8 +175,10 @@ export interface TransferBonus {
 export interface UserCard {
   id: string;
   cardId: string;
-  addedDate: string;
-  renewalDate: string;
+  addedDate: string; // ISO date string when card was added or opened
+  renewalDate: string; // ISO date string: last annual payment date or card open date (refreshes every year)
+  lastPaymentDate?: string; // Optional explicit last annual fee payment date
+  openDate?: string; // Optional explicit card open date
   isActive: boolean;
   notes: string;
 }

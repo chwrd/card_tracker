@@ -32,7 +32,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 19;
+export const SEED_VERSION = 22;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -1176,9 +1176,13 @@ function makeBenefit(
 
 // ─── Benefits ────────────────────────────────────────────────────────────────
 export function getDefaultBenefits(): Benefit[] {
+  const now = new Date();
+  const addMonths = (m: number) =>
+    toISODateString(new Date(now.getFullYear(), now.getMonth() + m, now.getDate()));
+
   return [
     // Chase Sapphire Preferred
-    makeBenefit('benefit-csp-hotel-credit', CARD_IDS.CSP, '$100 Chase Travel Hotel Credit', '$100 annual statement credit on hotel stays booked through Chase Travel', 'credit', 100, 'cardmember_year'),
+    makeBenefit('benefit-csp-hotel-credit', CARD_IDS.CSP, '$100 Chase Travel Hotel Credit', '$100 annual statement credit on hotel stays booked through Chase Travel', 'credit', 100, 'cardmember_year', addMonths(10)),
     makeBenefit('benefit-csp-doordash-credit', CARD_IDS.CSP, '$10 Monthly DoorDash Grocery/Retail Credit', '$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders', 'credit', 120, 'monthly'),
     makeBenefit('benefit-csp-global-entry', CARD_IDS.CSP, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-csp-apple-tv', CARD_IDS.CSP, 'Complimentary Apple TV+ (1 Year)', 'Complimentary 1-year Apple TV+ subscription (activate by Dec 31, 2026)', 'perk', 120, 'one_time', '2026-12-31'),
@@ -1195,13 +1199,13 @@ export function getDefaultBenefits(): Benefit[] {
 
     // Chase Co-Branded & Ink
     makeBenefit('benefit-cip-cell', CARD_IDS.CIP, 'Cell Phone Protection', 'Up to $1,000 per claim against damage or theft when paying phone bill', 'insurance', 0, 'annual'),
-    makeBenefit('benefit-uexp-hotels', CARD_IDS.UNITED_EXPLORER, '$100 United Hotels Credit', '$100 total annual, Up to $50 back on 1st and 2nd prepaid United Hotels stays each anniversary year', 'credit', 100, 'cardmember_year'),
+    makeBenefit('benefit-uexp-hotels', CARD_IDS.UNITED_EXPLORER, '$100 United Hotels Credit', '$100 total annual, Up to $50 back on 1st and 2nd prepaid United Hotels stays each anniversary year', 'credit', 100, 'cardmember_year', addMonths(3)),
     makeBenefit('benefit-uexp-instacart', CARD_IDS.UNITED_EXPLORER, '$10 Monthly Instacart+ Credit', '$120 total annual, Up to $10/month statement credit plus 3-month complimentary Instacart+ trial', 'credit', 120, 'monthly'),
-    makeBenefit('benefit-uexp-jsx', CARD_IDS.UNITED_EXPLORER, '$100 JSX Flight Credit', 'Up to $100 annual statement credit on bookings directly with JSX', 'credit', 100, 'cardmember_year'),
+    makeBenefit('benefit-uexp-jsx', CARD_IDS.UNITED_EXPLORER, '$100 JSX Flight Credit', 'Up to $100 annual statement credit on bookings directly with JSX', 'credit', 100, 'cardmember_year', addMonths(3)),
     makeBenefit('benefit-uexp-rideshare', CARD_IDS.UNITED_EXPLORER, '$5 Monthly Rideshare Credit', '$60 total annual, Up to $5/month in statement credits on rideshare purchases (enrollment required)', 'credit', 60, 'monthly'),
-    makeBenefit('benefit-uexp-avis', CARD_IDS.UNITED_EXPLORER, '$50 Avis/Budget Rental Credit', 'Up to $50 annual statement credit on car rentals via cars.united.com', 'credit', 50, 'cardmember_year'),
+    makeBenefit('benefit-uexp-avis', CARD_IDS.UNITED_EXPLORER, '$50 Avis/Budget Rental Credit', 'Up to $50 annual statement credit on car rentals via cars.united.com', 'credit', 50, 'cardmember_year', addMonths(3)),
     makeBenefit('benefit-uexp-ge', CARD_IDS.UNITED_EXPLORER, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
-    makeBenefit('benefit-uexp-club', CARD_IDS.UNITED_EXPLORER, '2 United Club One-Time Passes', 'Two annual one-time passes to United Club airport lounges', 'access', 118, 'cardmember_year'),
+    makeBenefit('benefit-uexp-club', CARD_IDS.UNITED_EXPLORER, '2 United Club One-Time Passes', 'Two annual one-time passes to United Club airport lounges', 'access', 118, 'cardmember_year', addMonths(3)),
     makeBenefit('benefit-uexp-bag', CARD_IDS.UNITED_EXPLORER, 'Free First Checked Bag', 'First checked bag free for cardholder and 1 companion on United', 'perk', 80, 'annual'),
     makeBenefit('benefit-uexp-boarding', CARD_IDS.UNITED_EXPLORER, 'Group 2 Priority Boarding', 'Priority Group 2 boarding for cardholder and companions on same reservation', 'perk', 0, 'annual'),
     makeBenefit('benefit-uexp-milestone', CARD_IDS.UNITED_EXPLORER, '$100 Travel Credit ($10K Spend Milestone)', '$100 United travel credit after $10,000 calendar-year spend (+ 10K mile discount at $20K)', 'perk', 0, 'calendar_year'),
@@ -1262,7 +1266,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-dplat-rideshare', CARD_IDS.DELTA_PLAT, '$10 Monthly Rideshare Credit', '$120 total annual, Up to $10/month in US rideshare statement credits (enrollment required)', 'credit', 120, 'monthly'),
     makeBenefit('benefit-dplat-resy', CARD_IDS.DELTA_PLAT, '$10 Monthly Resy Credit', '$120 total annual, Up to $10/month in US Resy restaurant statement credits (enrollment required)', 'credit', 120, 'monthly'),
     makeBenefit('benefit-dplat-ge', CARD_IDS.DELTA_PLAT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
-    makeBenefit('benefit-dplat-companion', CARD_IDS.DELTA_PLAT, 'Annual Main Cabin Companion Certificate', 'Round-trip Main Cabin domestic/Caribbean/Mexico/Central America companion ticket each renewal', 'perk', 300, 'cardmember_year'),
+    makeBenefit('benefit-dplat-companion', CARD_IDS.DELTA_PLAT, 'Annual Main Cabin Companion Certificate', 'Round-trip Main Cabin domestic/Caribbean/Mexico/Central America companion ticket each renewal', 'perk', 300, 'cardmember_year', addMonths(9)),
     makeBenefit('benefit-dplat-takeoff15', CARD_IDS.DELTA_PLAT, 'TakeOff 15 Award Discount', '15% discount on Delta SkyMiles award flights booked on delta.com or Fly Delta app', 'perk', 0, 'annual'),
     makeBenefit('benefit-dplat-bag', CARD_IDS.DELTA_PLAT, 'First Checked Bag Free & Zone 1 Boarding', 'Free first checked bag for up to 8 companions plus Zone 1 priority boarding', 'perk', 70, 'annual'),
     makeBenefit('benefit-dplat-mqd', CARD_IDS.DELTA_PLAT, '$2,500 MQD Headstart & MQD Boost', 'Automatic $2,500 MQDs each Medallion qualification year plus $1 MQD per $20 spent', 'perk', 0, 'calendar_year'),
@@ -1283,8 +1287,8 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-mbril-ge', CARD_IDS.MARRIOTT_BRILLIANT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
 
     // Capital One Venture X / Business
-    makeBenefit('benefit-cap1-vx-travel-credit', CARD_IDS.CAP1_VX, '$300 Annual Travel Credit', '$300 annual credit for bookings through Capital One Travel', 'credit', 300, 'cardmember_year'),
-    makeBenefit('benefit-cap1-vx-anniversary', CARD_IDS.CAP1_VX, '10,000 Anniversary Miles', '10,000 bonus miles on every account anniversary (worth $100–$185+)', 'perk', 185, 'cardmember_year'),
+    makeBenefit('benefit-cap1-vx-travel-credit', CARD_IDS.CAP1_VX, '$300 Annual Travel Credit', '$300 annual credit for bookings through Capital One Travel', 'credit', 300, 'cardmember_year', addMonths(5)),
+    makeBenefit('benefit-cap1-vx-anniversary', CARD_IDS.CAP1_VX, '10,000 Anniversary Miles', '10,000 bonus miles on every account anniversary (worth $100–$185+)', 'perk', 185, 'cardmember_year', addMonths(5)),
     makeBenefit('benefit-cap1-vx-priority-pass', CARD_IDS.CAP1_VX, 'Capital One & Priority Pass Lounges', 'Unlimited primary cardholder access to Capital One Lounges, Landings & Priority Pass', 'access', 429, 'annual'),
     makeBenefit('benefit-cap1-vx-global-entry', CARD_IDS.CAP1_VX, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
     makeBenefit('benefit-cap1-vx-hertz', CARD_IDS.CAP1_VX, 'Hertz President\'s Circle Status', 'Complimentary Hertz Gold Plus Rewards President\'s Circle elite status', 'perk', 0, 'annual'),

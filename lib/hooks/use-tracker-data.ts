@@ -18,9 +18,13 @@ import {
   advanceResetDate,
   calculateBenefitUsedValue,
   generateId,
+  getAnnualAnniversaryCycle,
+  getBenefitAnnualValueUsed,
   getBenefitMonthKey,
   getBenefitQuarterKey,
+  getNextAnnualRefreshDate,
   getNextResetDate,
+  isAnnualCredit,
   toISODateString,
 } from "@/lib/utils";
 import {
@@ -304,10 +308,18 @@ export function useTrackerData() {
       earnRatesByCard.set(rate.cardId, list);
     }
 
+    const userCardRenewalMap = new Map(state.userCards.map((u) => [u.cardId, u.renewalDate]));
     const benefitsByCard = new Map<string, Benefit[]>();
     for (const benefit of state.benefits) {
+      let b = benefit;
+      const cardRenewal = userCardRenewalMap.get(benefit.cardId);
+      if (cardRenewal && isAnnualCredit(benefit)) {
+        const cycle = getAnnualAnniversaryCycle(cardRenewal);
+        const currentCycleUsed = getBenefitAnnualValueUsed(benefit, cycle.cycleStartYear, cardRenewal);
+        b = { ...benefit, resetDate: cycle.nextAnniversaryDate, usedValue: currentCycleUsed };
+      }
       const list = benefitsByCard.get(benefit.cardId) ?? [];
-      list.push(benefit);
+      list.push(b);
       benefitsByCard.set(benefit.cardId, list);
     }
 
@@ -473,6 +485,8 @@ export function useTrackerData() {
   const addCardToWallet = React.useCallback(
     async (cardId: string, renewalDate?: string, notes = "") => {
       const existing = await db.userCards.where("cardId").equals(cardId).first();
+      const now = new Date();
+      const baseDate = renewalDate || toISODateString(now);
       if (existing) {
         await db.userCards.update(existing.id, {
           isActive: true,
@@ -480,16 +494,25 @@ export function useTrackerData() {
           ...(notes ? { notes } : {}),
         });
       } else {
-        const now = new Date();
-        const defaultRenewal = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate());
         await db.userCards.add({
           id: generateId(),
           cardId,
           addedDate: toISODateString(now),
-          renewalDate: renewalDate || toISODateString(defaultRenewal),
+          renewalDate: baseDate,
           isActive: true,
           notes,
         });
+      }
+      const nextRefresh = getNextAnnualRefreshDate(baseDate);
+      const cardBenefits = await db.benefits.where("cardId").equals(cardId).toArray();
+      const annualCredits = cardBenefits.filter(isAnnualCredit);
+      if (annualCredits.length > 0) {
+        await db.benefits.bulkPut(
+          annualCredits.map((b) => ({
+            ...b,
+            resetDate: nextRefresh,
+          }))
+        );
       }
       refresh();
     },
@@ -507,6 +530,22 @@ export function useTrackerData() {
   const updateUserCard = React.useCallback(
     async (userCardId: string, patch: Partial<Pick<UserCard, "renewalDate" | "isActive" | "notes" | "addedDate">>) => {
       await db.userCards.update(userCardId, patch);
+      if (patch.renewalDate) {
+        const userCard = await db.userCards.get(userCardId);
+        if (userCard) {
+          const nextRefresh = getNextAnnualRefreshDate(patch.renewalDate);
+          const annualBenefits = await db.benefits.where("cardId").equals(userCard.cardId).toArray();
+          const toUpdate = annualBenefits.filter(isAnnualCredit);
+          if (toUpdate.length > 0) {
+            await db.benefits.bulkPut(
+              toUpdate.map((b) => ({
+                ...b,
+                resetDate: nextRefresh,
+              }))
+            );
+          }
+        }
+      }
       refresh();
     },
     [refresh]
@@ -587,15 +626,21 @@ export function useTrackerData() {
 
           if (input.addToWallet) {
             const now = new Date();
-            const defaultRenewal = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate());
+            const effectiveDate = input.renewalDate || toISODateString(now);
             await db.userCards.add({
               id: generateId(),
               cardId,
               addedDate: toISODateString(now),
-              renewalDate: input.renewalDate || toISODateString(defaultRenewal),
+              renewalDate: effectiveDate,
               isActive: true,
               notes: "",
             });
+            const nextRefresh = getNextAnnualRefreshDate(effectiveDate);
+            const annualBenefits = await db.benefits.where("cardId").equals(cardId).toArray();
+            const toUpdate = annualBenefits.filter(isAnnualCredit);
+            if (toUpdate.length > 0) {
+              await db.benefits.bulkPut(toUpdate.map((b) => ({ ...b, resetDate: nextRefresh })));
+            }
           }
         }
       );
@@ -633,7 +678,12 @@ export function useTrackerData() {
   );
 
   const updateBenefitUsage = React.useCallback(
-    async (benefitId: string, usedValue: number, resetDate?: string) => {
+    async (
+      benefitId: string,
+      usedValue: number,
+      resetDate?: string,
+      year?: number
+    ) => {
       const benefit = await db.benefits.get(benefitId);
       const updates: Partial<Benefit> = {
         usedValue: Math.max(0, usedValue),
@@ -641,7 +691,7 @@ export function useTrackerData() {
       };
       if (benefit && benefit.resetPeriod === "monthly") {
         const isComplete = usedValue >= benefit.annualValue;
-        const currentYear = new Date().getFullYear();
+        const currentYear = year ?? new Date().getFullYear();
         const monthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
         for (let m = 0; m < 12; m++) {
           monthlyCompletion[getBenefitMonthKey(currentYear, m)] = isComplete;
@@ -649,17 +699,36 @@ export function useTrackerData() {
         updates.monthlyCompletion = monthlyCompletion;
       } else if (benefit && benefit.resetPeriod === "quarterly") {
         const isComplete = usedValue >= benefit.annualValue;
-        const currentYear = new Date().getFullYear();
+        const currentYear = year ?? new Date().getFullYear();
         const quarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
         for (let q = 0; q < 4; q++) {
           quarterlyCompletion[getBenefitQuarterKey(currentYear, q)] = isComplete;
         }
         updates.quarterlyCompletion = quarterlyCompletion;
+      } else if (benefit && isAnnualCredit(benefit)) {
+        const targetYear = year ?? new Date().getFullYear();
+        const annualCompletion = {
+          ...(benefit.annualCompletion || {}),
+          [String(targetYear)]: Math.max(0, usedValue),
+        };
+        updates.annualCompletion = annualCompletion;
       }
       await db.benefits.update(benefitId, updates);
       refresh();
     },
     [refresh]
+  );
+
+  const setBenefitAnnualUsage = React.useCallback(
+    async (
+      benefitId: string,
+      year: number,
+      usedValue: number,
+      resetDate?: string
+    ) => {
+      await updateBenefitUsage(benefitId, usedValue, resetDate, year);
+    },
+    [updateBenefitUsage]
   );
 
   const setBenefitMonthCompletion = React.useCallback(
@@ -1382,6 +1451,7 @@ export function useTrackerData() {
     updateCard,
     deleteCustomCard,
     updateBenefitUsage,
+    setBenefitAnnualUsage,
     setBenefitMonthCompletion,
     setAllBenefitMonthsCompletion,
     setBenefitQuarterCompletion,

@@ -23,7 +23,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatCurrency, getIssuerLabel } from "@/lib/utils";
+import {
+  daysUntil,
+  formatCurrency,
+  formatDate,
+  getIssuerLabel,
+  getNextAnnualRefreshDate,
+} from "@/lib/utils";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import type { UserCard } from "@/lib/types";
 import {
@@ -260,7 +266,7 @@ export default function CardsPage() {
                         size="sm"
                         variant="ghost"
                         onClick={() => openEditWallet(userCard, card.name)}
-                        title="Edit renewal date or notes"
+                        title="Edit last annual payment, card open date, or notes"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
@@ -310,7 +316,7 @@ export default function CardsPage() {
           <form onSubmit={handleSaveWalletEdit} className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Next Renewal / Annual Fee Date
+                Last Annual Payment / Card Open Date
               </label>
               <Input
                 type="date"
@@ -318,6 +324,15 @@ export default function CardsPage() {
                 onChange={(e) => setEditRenewalDate(e.target.value)}
                 required
               />
+              {editRenewalDate && (
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Refreshes every year automatically. Next refresh:{" "}
+                  <span className="font-semibold text-foreground">
+                    {formatDate(getNextAnnualRefreshDate(editRenewalDate))}
+                  </span>{" "}
+                  ({daysUntil(getNextAnnualRefreshDate(editRenewalDate))}d left)
+                </p>
+              )}
             </div>
 
             <div>

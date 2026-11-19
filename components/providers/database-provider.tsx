@@ -3,6 +3,7 @@
 import * as React from "react";
 import { db } from "@/lib/db";
 import { ensureDefaultStateCache } from "@/lib/default-cache";
+import { getNextAnnualRefreshDate, isAnnualCredit } from "@/lib/utils";
 import {
   mergeTransferDatabaseIntoDb,
   mergeWeeklySnapshotIntoDb,
@@ -118,6 +119,15 @@ export async function seedMissingDefaults(
   const missingEarnRates = defaultEarnRates.filter(
     (e) => !earnRateIds.has(e.id) || TARGET_REFRESH_CARD_IDS.has(e.cardId)
   );
+  const defaultUserCards = getDefaultUserCards();
+  const userCardRenewalMap = new Map<string, string>();
+  for (const u of defaultUserCards) {
+    if (u.renewalDate) userCardRenewalMap.set(u.cardId, u.renewalDate);
+  }
+  for (const u of existingUserCards) {
+    if (u.renewalDate) userCardRenewalMap.set(u.cardId, u.renewalDate);
+  }
+
   const missingOrUpdatedBenefits = defaultBenefits
     .filter(
       (b) =>
@@ -126,18 +136,32 @@ export async function seedMissingDefaults(
     )
     .map((b) => {
       const existing = benefitMap.get(b.id);
+      const cardRenewalDate = userCardRenewalMap.get(b.cardId);
       if (existing) {
         const isPeriodUpdated = existing.resetPeriod !== b.resetPeriod;
         const isOneTimeDateUpdated =
           b.resetPeriod === "one_time" && existing.resetDate !== b.resetDate;
-        const shouldUpdateResetDate = isPeriodUpdated || isOneTimeDateUpdated;
+        const isAnnualRenewalMisaligned = Boolean(
+          isAnnualCredit(b) && cardRenewalDate && existing.resetDate !== cardRenewalDate
+        );
+        const shouldUpdateResetDate =
+          isPeriodUpdated || isOneTimeDateUpdated || isAnnualRenewalMisaligned;
+        const resetDate =
+          isAnnualRenewalMisaligned && cardRenewalDate
+            ? getNextAnnualRefreshDate(cardRenewalDate)
+            : shouldUpdateResetDate
+              ? b.resetDate
+              : existing.resetDate;
         return {
           ...b,
           usedValue: existing.usedValue,
-          resetDate: shouldUpdateResetDate ? b.resetDate : existing.resetDate,
+          resetDate,
           monthlyCompletion: existing.monthlyCompletion ?? b.monthlyCompletion,
           quarterlyCompletion: existing.quarterlyCompletion ?? b.quarterlyCompletion,
         };
+      }
+      if (isAnnualCredit(b) && cardRenewalDate) {
+        return { ...b, resetDate: getNextAnnualRefreshDate(cardRenewalDate) };
       }
       return b;
     });

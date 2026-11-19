@@ -25,6 +25,7 @@ import {
   cn,
   countBenefitCompletedMonths,
   countBenefitCompletedQuarters,
+  daysUntil,
   formatCurrency,
   formatDate,
   formatRatio,
@@ -33,6 +34,7 @@ import {
   getBenefitTermResetInfo,
   getCardSurfaceGradient,
   getIssuerLabel,
+  getNextAnnualRefreshDate,
   getNextResetDate,
   getResetPeriodLabel,
   isBenefitMonthCompleted,
@@ -48,6 +50,7 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { MonthlyBenefitDialog } from "@/components/cards/monthly-benefit-dialog";
 import { QuarterlyBenefitDialog } from "@/components/cards/quarterly-benefit-dialog";
+import { AnnualBenefitDialog } from "@/components/cards/annual-benefit-dialog";
 import type { Benefit, BenefitResetPeriod, SpendCategory } from "@/lib/types";
 import {
   AlertTriangle,
@@ -168,6 +171,14 @@ function CardDetailContent() {
     return card.benefits.find((b) => b.id === quarterlyModalBenefit.id) ?? quarterlyModalBenefit;
   }, [card, quarterlyModalBenefit]);
 
+  // Annual benefit breakdown dialog
+  const [annualModalBenefit, setAnnualModalBenefit] = React.useState<Benefit | null>(null);
+
+  const liveAnnualBenefit = React.useMemo(() => {
+    if (!annualModalBenefit || !card) return null;
+    return card.benefits.find((b) => b.id === annualModalBenefit.id) ?? annualModalBenefit;
+  }, [card, annualModalBenefit]);
+
   const credits = React.useMemo(
     () => (card ? card.benefits.filter((b) => b.type === "credit") : []),
     [card]
@@ -244,7 +255,11 @@ function CardDetailContent() {
     setBType("credit");
     setBValue("100");
     setBPeriod("annual");
-    setBResetDate(getNextResetDate("annual"));
+    setBResetDate(
+      userCard?.renewalDate
+        ? getNextAnnualRefreshDate(userCard.renewalDate, today)
+        : getNextResetDate("annual")
+    );
     setBenefitDialogOpen(true);
   };
 
@@ -255,7 +270,11 @@ function CardDetailContent() {
     setBType("perk");
     setBValue("0");
     setBPeriod("annual");
-    setBResetDate(getNextResetDate("annual"));
+    setBResetDate(
+      userCard?.renewalDate
+        ? getNextAnnualRefreshDate(userCard.renewalDate, today)
+        : getNextResetDate("annual")
+    );
     setBenefitDialogOpen(true);
   };
 
@@ -418,9 +437,10 @@ function CardDetailContent() {
                     setWNotes(userCard.notes || "");
                     setWalletEditOpen(true);
                   }}
+                  title={`Last Annual Payment / Card Open Date: ${formatDate(userCard.renewalDate)}`}
                 >
                   <Calendar className="h-4 w-4" />
-                  Renews {formatDate(userCard.renewalDate)}
+                  Renews {formatDate(getNextAnnualRefreshDate(userCard.renewalDate, today))}
                 </Button>
                 <Button
                   variant="destructive"
@@ -696,7 +716,8 @@ function CardDetailContent() {
                   b,
                   currentYear,
                   currentMonth,
-                  today
+                  today,
+                  userCard?.renewalDate
                 );
                 const pct = Math.min(
                   100,
@@ -789,9 +810,7 @@ function CardDetailContent() {
                           } else if (b.resetPeriod === "quarterly") {
                             setQuarterlyModalBenefit(b);
                           } else {
-                            setUsageEditing(b);
-                            setUsageValue(String(b.usedValue));
-                            setUsageDate(b.resetDate);
+                            setAnnualModalBenefit(b);
                           }
                         }}
                       >
@@ -964,7 +983,8 @@ function CardDetailContent() {
                   b,
                   currentYear,
                   currentMonth,
-                  today
+                  today,
+                  userCard?.renewalDate
                 );
                 const pct = b.annualValue > 0
                   ? Math.min(100, Math.round((b.usedValue / b.annualValue) * 100))
@@ -1097,9 +1117,7 @@ function CardDetailContent() {
                           } else if (b.resetPeriod === "quarterly") {
                             setQuarterlyModalBenefit(b);
                           } else {
-                            setUsageEditing(b);
-                            setUsageValue(String(b.usedValue));
-                            setUsageDate(b.resetDate);
+                            setAnnualModalBenefit(b);
                           }
                         }}
                       >
@@ -1464,7 +1482,11 @@ function CardDetailContent() {
                   onChange={(e) => {
                     const p = e.target.value as BenefitResetPeriod;
                     setBPeriod(p);
-                    setBResetDate(getNextResetDate(p));
+                    if ((p === "annual" || p === "cardmember_year") && userCard?.renewalDate) {
+                      setBResetDate(getNextAnnualRefreshDate(userCard.renewalDate, today));
+                    } else {
+                      setBResetDate(getNextResetDate(p));
+                    }
                   }}
                 />
               </div>
@@ -1657,13 +1679,22 @@ function CardDetailContent() {
           >
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Renewal Date
+                Last Annual Payment / Card Open Date
               </label>
               <Input
                 type="date"
                 value={wRenewal}
                 onChange={(e) => setWRenewal(e.target.value)}
               />
+              {wRenewal && (
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Refreshes every year automatically. Next refresh:{" "}
+                  <span className="font-semibold text-foreground">
+                    {formatDate(getNextAnnualRefreshDate(wRenewal, today))}
+                  </span>{" "}
+                  ({daysUntil(getNextAnnualRefreshDate(wRenewal, today), today)}d left)
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -1709,6 +1740,19 @@ function CardDetailContent() {
         }}
         onToggleQuarter={setBenefitQuarterCompletion}
         onSetAllQuarters={setAllBenefitQuartersCompletion}
+      />
+
+      {/* Annual Benefit Dialog */}
+      <AnnualBenefitDialog
+        benefit={liveAnnualBenefit}
+        card={card}
+        userCard={userCard}
+        year={currentYear}
+        open={annualModalBenefit !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setAnnualModalBenefit(null);
+        }}
+        onUpdateUsage={updateBenefitUsage}
       />
 
       {/* Delete Benefit / Credit Warning Dialog */}

@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogClose,
@@ -22,6 +21,7 @@ import {
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { MonthlyBenefitDialog } from "@/components/cards/monthly-benefit-dialog";
 import { QuarterlyBenefitDialog } from "@/components/cards/quarterly-benefit-dialog";
+import { AnnualBenefitDialog } from "@/components/cards/annual-benefit-dialog";
 import {
   calculateBenefitUsedValue,
   cleanBenefitDescription,
@@ -216,8 +216,8 @@ export default function CalendarPage() {
     };
   } | null>(null);
 
-  // Dialog for editing non-monthly / non-quarterly credit usage
-  const [editingBenefit, setEditingBenefit] = React.useState<{
+  // Dialog for editing annual / cardmember-year credit usage
+  const [selectedAnnualBenefitForDetails, setSelectedAnnualBenefitForDetails] = React.useState<{
     benefit: Benefit;
     card: {
       id: string;
@@ -226,14 +226,14 @@ export default function CalendarPage() {
       iconEmoji: string;
       imageUrl?: string;
     };
+    userCard?: (typeof activeWalletCards)[number]["userCard"];
   } | null>(null);
-  const [usageValue, setUsageValue] = React.useState("");
-  const [usageDate, setUsageDate] = React.useState("");
 
   const handleEditCredit = React.useCallback(
     (
       card: (typeof activeWalletCards)[number]["card"],
-      benefit: Benefit
+      benefit: Benefit,
+      userCard?: (typeof activeWalletCards)[number]["userCard"]
     ) => {
       const cardData = {
         id: card.id,
@@ -247,9 +247,7 @@ export default function CalendarPage() {
       } else if (benefit.resetPeriod === "quarterly") {
         setSelectedQuarterlyBenefitForDetails({ benefit, card: cardData });
       } else {
-        setEditingBenefit({ benefit, card: cardData });
-        setUsageValue(String(benefit.usedValue));
-        setUsageDate(benefit.resetDate);
+        setSelectedAnnualBenefitForDetails({ benefit, card: cardData, userCard });
       }
     },
     []
@@ -274,10 +272,23 @@ export default function CalendarPage() {
     return selectedQuarterlyBenefitForDetails.benefit;
   }, [activeWalletCards, selectedQuarterlyBenefitForDetails]);
 
+  const liveAnnualBenefitForDetails = React.useMemo(() => {
+    if (!selectedAnnualBenefitForDetails) return null;
+    for (const { card } of activeWalletCards) {
+      const match = card.benefits.find((b) => b.id === selectedAnnualBenefitForDetails.benefit.id);
+      if (match) return match;
+    }
+    return selectedAnnualBenefitForDetails.benefit;
+  }, [activeWalletCards, selectedAnnualBenefitForDetails]);
+
   // All credits utilization overview
   const allCredits = React.useMemo(() => {
-    const items: { card: (typeof activeWalletCards)[number]["card"]; benefit: Benefit }[] = [];
-    for (const { card } of activeWalletCards) {
+    const items: {
+      card: (typeof activeWalletCards)[number]["card"];
+      userCard: (typeof activeWalletCards)[number]["userCard"];
+      benefit: Benefit;
+    }[] = [];
+    for (const { card, userCard } of activeWalletCards) {
       if (cardFilter !== "all" && card.id !== cardFilter) continue;
       for (const b of card.benefits) {
         if (kindFilter === "credits" && b.type !== "credit") continue;
@@ -293,7 +304,7 @@ export default function CalendarPage() {
                 : false;
         if (statusFilter === "remaining" && isFull) continue;
         if (statusFilter === "completed" && !isFull) continue;
-        items.push({ card, benefit: b });
+        items.push({ card, userCard, benefit: b });
       }
     }
     return items.sort((a, b) => a.benefit.resetDate.localeCompare(b.benefit.resetDate));
@@ -314,8 +325,16 @@ export default function CalendarPage() {
     };
 
     const sortByCompletion = (
-      a: { card: (typeof activeWalletCards)[number]["card"]; benefit: Benefit },
-      b: { card: (typeof activeWalletCards)[number]["card"]; benefit: Benefit }
+      a: {
+        card: (typeof activeWalletCards)[number]["card"];
+        userCard: (typeof activeWalletCards)[number]["userCard"];
+        benefit: Benefit;
+      },
+      b: {
+        card: (typeof activeWalletCards)[number]["card"];
+        userCard: (typeof activeWalletCards)[number]["userCard"];
+        benefit: Benefit;
+      }
     ) => {
       const aDone = isCompleteForTerm(a.benefit);
       const bDone = isCompleteForTerm(b.benefit);
@@ -326,13 +345,15 @@ export default function CalendarPage() {
         a.benefit,
         selectedYear,
         selectedMonth,
-        today || new Date()
+        today || new Date(),
+        a.userCard?.renewalDate
       );
       const bTerm = getBenefitTermResetInfo(
         b.benefit,
         selectedYear,
         selectedMonth,
-        today || new Date()
+        today || new Date(),
+        b.userCard?.renewalDate
       );
       return aTerm.dateStr.localeCompare(bTerm.dateStr);
     };
@@ -669,13 +690,14 @@ export default function CalendarPage() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {section.items.map(({ card, benefit }) => {
+                    {section.items.map(({ card, userCard, benefit }) => {
                       const currentQuarter = Math.floor(selectedMonth / 3);
                       const { dateStr: termResetDate, daysLeft: dLeft } = getBenefitTermResetInfo(
                         benefit,
                         selectedYear,
                         selectedMonth,
-                        today || new Date()
+                        today || new Date(),
+                        userCard?.renewalDate
                       );
                       const displayedUsedValue = calculateBenefitUsedValue(benefit, selectedYear);
                       const pct = Math.min(
@@ -754,7 +776,7 @@ export default function CalendarPage() {
                             <Button
                               size="sm"
                               variant="secondary"
-                              onClick={() => handleEditCredit(card, benefit)}
+                              onClick={() => handleEditCredit(card, benefit, userCard)}
                             >
                               <Pencil className="mr-1 h-3.5 w-3.5" />
                               Edit
@@ -838,91 +860,18 @@ export default function CalendarPage() {
         onSetAllQuarters={setAllBenefitQuartersCompletion}
       />
 
-      {/* Edit Non-Monthly Credit Usage Modal */}
-      <Dialog
-        open={editingBenefit !== null}
-        onOpenChange={(open) => !open && setEditingBenefit(null)}
-      >
-        <DialogContent className="relative space-y-4">
-          <DialogClose onClose={() => setEditingBenefit(null)} />
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              {editingBenefit && (
-                <CardArtwork card={editingBenefit.card} size="xs" />
-              )}
-              <div>
-                <DialogTitle>Edit Credit Usage</DialogTitle>
-                <DialogDescription>
-                  {editingBenefit?.benefit.name} (
-                  {editingBenefit ? getBenefitAnnualLabel(editingBenefit.benefit) : ""}) •{" "}
-                  {editingBenefit?.card.name}
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!editingBenefit) return;
-              const val = Math.max(0, Number(usageValue) || 0);
-              await updateBenefitUsage(editingBenefit.benefit.id, val, usageDate);
-              setEditingBenefit(null);
-            }}
-            className="space-y-4"
-          >
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Used Amount ($)
-              </label>
-              <Input
-                type="number"
-                min="0"
-                step="1"
-                value={usageValue}
-                onChange={(e) => setUsageValue(e.target.value)}
-                placeholder="0"
-                required
-              />
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {editingBenefit?.benefit.resetPeriod === "four_years"
-                  ? "Total credit value (every 4 years): "
-                  : editingBenefit?.benefit.resetPeriod === "one_time"
-                  ? "Total one-time value: "
-                  : "Total annual credit value: "}
-                {editingBenefit ? formatCurrency(editingBenefit.benefit.annualValue) : "$0"}
-              </p>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Next Reset / Expiration Date
-              </label>
-              <Input
-                type="date"
-                value={usageDate}
-                onChange={(e) => setUsageDate(e.target.value)}
-                required
-              />
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Frequency:{" "}
-                {editingBenefit ? getBenefitFrequencyBadgeLabel(editingBenefit.benefit) : ""}
-              </p>
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditingBenefit(null)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit">Save Changes</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {/* Annual Benefit Completion & Details Modal */}
+      <AnnualBenefitDialog
+        benefit={liveAnnualBenefitForDetails}
+        card={selectedAnnualBenefitForDetails?.card}
+        userCard={selectedAnnualBenefitForDetails?.userCard}
+        year={selectedYear}
+        open={selectedAnnualBenefitForDetails !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSelectedAnnualBenefitForDetails(null);
+        }}
+        onUpdateUsage={updateBenefitUsage}
+      />
 
       {/* Reset Benefits Confirmation Dialog */}
       <Dialog

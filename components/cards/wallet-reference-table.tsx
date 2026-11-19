@@ -5,7 +5,14 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CardArtwork } from "@/components/cards/card-artwork";
-import { cleanBenefitDescription, cn, formatCurrency, formatDate, getBenefitAnnualLabel } from "@/lib/utils";
+import {
+  cleanBenefitDescription,
+  cn,
+  formatCurrency,
+  formatDate,
+  getBenefitAnnualLabel,
+  getNextAnnualRefreshDate,
+} from "@/lib/utils";
 import type { WalletCardWithDetails } from "@/lib/types";
 
 interface WalletReferenceTableProps {
@@ -328,8 +335,11 @@ export function WalletReferenceTable({
                       >
                         Net: {netUsed >= 0 ? `+${formatCurrency(netUsed)}` : formatCurrency(netUsed)}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-muted-foreground">
-                        Renews {formatDate(userCard.renewalDate)}
+                      <div
+                        className="mt-0.5 text-[11px] text-muted-foreground"
+                        title={`Last Annual Payment / Card Open Date: ${formatDate(userCard.renewalDate)}`}
+                      >
+                        Renews {formatDate(getNextAnnualRefreshDate(userCard.renewalDate))}
                       </div>
                     </td>
                   </tr>
