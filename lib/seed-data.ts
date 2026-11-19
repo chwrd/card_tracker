@@ -32,7 +32,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 22;
+export const SEED_VERSION = 23;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -172,6 +172,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#1A1A2E',
       iconEmoji: '🏆',
+      imageUrl: '/cards/chase-sapphire-reserve.png',
     },
     {
       id: CARD_IDS.CFF,
@@ -184,6 +185,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0068B3',
       iconEmoji: '🔄',
+      imageUrl: '/cards/chase-freedom-flex.png',
     },
     {
       id: CARD_IDS.CFU,
@@ -196,6 +198,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0070BA',
       iconEmoji: '♾️',
+      imageUrl: '/cards/chase-freedom-unlimited.png',
     },
     {
       id: CARD_IDS.CIP,
@@ -208,6 +211,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#1C2340',
       iconEmoji: '🖋️',
+      imageUrl: '/cards/chase-ink-business-preferred.png',
     },
     {
       id: CARD_IDS.CIC,
@@ -220,6 +224,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#1B365D',
       iconEmoji: '💵',
+      imageUrl: '/cards/chase-ink-business-cash.png',
     },
     {
       id: CARD_IDS.CIU,
@@ -232,6 +237,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#2B4C7E',
       iconEmoji: '🏢',
+      imageUrl: '/cards/chase-ink-business-unlimited.png',
     },
     {
       id: CARD_IDS.CI_PREMIER,
@@ -244,6 +250,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0F172A',
       iconEmoji: '💼',
+      imageUrl: '/cards/chase-ink-business-premier.png',
     },
     {
       id: CARD_IDS.UNITED_EXPLORER,
@@ -270,6 +277,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0A2E5C',
       iconEmoji: '🌍',
+      imageUrl: '/cards/chase-united-quest.png',
     },
     {
       id: CARD_IDS.UNITED_CLUB,
@@ -282,6 +290,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#091E3A',
       iconEmoji: '🥂',
+      imageUrl: '/cards/chase-united-club-infinite.png',
     },
     {
       id: CARD_IDS.HYATT,
@@ -294,6 +303,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#1E293B',
       iconEmoji: '🏨',
+      imageUrl: '/cards/chase-world-of-hyatt.png',
     },
     {
       id: CARD_IDS.HYATT_BIZ,
@@ -306,6 +316,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#334155',
       iconEmoji: '🛎️',
+      imageUrl: '/cards/chase-world-of-hyatt-business.png',
     },
     {
       id: CARD_IDS.IHG_PREMIER,
@@ -318,6 +329,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#D9531E',
       iconEmoji: '🛏️',
+      imageUrl: '/cards/chase-ihg-premier.png',
     },
     {
       id: CARD_IDS.SW_PRIORITY,
@@ -330,6 +342,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#304CB2',
       iconEmoji: '❤️',
+      imageUrl: '/cards/chase-southwest-priority.png',
       signupBonus: '90,000 Rapid Rewards points after $3,000 spend in 3 months',
       signupBonusPoints: 90000,
       signupMinSpend: 3000,
@@ -346,6 +359,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#D22630',
       iconEmoji: '🍁',
+      imageUrl: '/cards/chase-aeroplan.png',
     },
     {
       id: CARD_IDS.MARRIOTT_BOUNDLESS,
@@ -358,6 +372,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#8C1D40',
       iconEmoji: '🏩',
+      imageUrl: '/cards/chase-marriott-boundless.png',
     },
 
     // Amex Membership Rewards & Co-Branded
@@ -372,6 +387,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#B8860B',
       iconEmoji: '🥇',
+      imageUrl: '/cards/amex-gold.png',
     },
     {
       id: CARD_IDS.AMEX_PLAT,
@@ -384,6 +400,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#64748B',
       iconEmoji: '💠',
+      imageUrl: '/cards/amex-platinum.png',
     },
     {
       id: CARD_IDS.AMEX_GREEN,
@@ -396,6 +413,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#2E8B57',
       iconEmoji: '🌿',
+      imageUrl: '/cards/amex-green.png',
     },
     {
       id: CARD_IDS.AMEX_BBP,
@@ -408,6 +426,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#006FCF',
       iconEmoji: '🔵',
+      imageUrl: '/cards/amex-blue-business-plus.png',
     },
     {
       id: CARD_IDS.AMEX_BG,
@@ -420,6 +439,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#DAA520',
       iconEmoji: '💼',
+      imageUrl: '/cards/amex-business-gold.png',
     },
     {
       id: CARD_IDS.AMEX_BP,
@@ -432,6 +452,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#475569',
       iconEmoji: '🏛️',
+      imageUrl: '/cards/amex-business-platinum.png',
     },
     {
       id: CARD_IDS.AMEX_BCP,
@@ -444,6 +465,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#005A9C',
       iconEmoji: '🛒',
+      imageUrl: '/cards/amex-blue-cash-preferred.png',
     },
     {
       id: CARD_IDS.AMEX_BCE,
@@ -456,6 +478,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0077C8',
       iconEmoji: '🛍️',
+      imageUrl: '/cards/amex-blue-cash-everyday.png',
     },
     {
       id: CARD_IDS.DELTA_GOLD,
@@ -468,6 +491,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#003366',
       iconEmoji: '🔺',
+      imageUrl: '/cards/amex-delta-gold.png',
     },
     {
       id: CARD_IDS.DELTA_PLAT,
@@ -494,6 +518,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#4A154B',
       iconEmoji: '✈️',
+      imageUrl: '/cards/amex-delta-reserve.png',
     },
     {
       id: CARD_IDS.HILTON_SURPASS,
@@ -520,6 +545,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0C2340',
       iconEmoji: '🏝️',
+      imageUrl: '/cards/amex-hilton-aspire.png',
     },
     {
       id: CARD_IDS.MARRIOTT_BRILLIANT,
@@ -532,6 +558,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#2B1B2D',
       iconEmoji: '✨',
+      imageUrl: '/cards/amex-marriott-brilliant.png',
     },
 
     // Citi
@@ -546,6 +573,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#003B70',
       iconEmoji: '🌐',
+      imageUrl: '/cards/citi-strata-premier.png',
     },
     {
       id: CARD_IDS.CITI_DC,
@@ -558,6 +586,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0073CF',
       iconEmoji: '2️⃣',
+      imageUrl: '/cards/citi-double-cash.png',
     },
     {
       id: CARD_IDS.CITI_CC,
@@ -570,6 +599,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#5B9BD5',
       iconEmoji: '🎯',
+      imageUrl: '/cards/citi-custom-cash.png',
     },
     {
       id: CARD_IDS.CITI_REWARDS_PLUS,
@@ -582,6 +612,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#1D4ED8',
       iconEmoji: '➕',
+      imageUrl: '/cards/citi-rewards-plus.png',
     },
     {
       id: CARD_IDS.CITI_AA_PLAT,
@@ -594,6 +625,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0078D2',
       iconEmoji: '🦅',
+      imageUrl: '/cards/citi-aa-platinum-select.png',
     },
     {
       id: CARD_IDS.CITI_AA_EXEC,
@@ -606,6 +638,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#1E293B',
       iconEmoji: '🛫',
+      imageUrl: '/cards/citi-aa-executive.png',
     },
 
     // Capital One
@@ -634,6 +667,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#991B1B',
       iconEmoji: '💼',
+      imageUrl: '/cards/capital-one-venture-x-business.png',
     },
     {
       id: CARD_IDS.CAP1_V,
@@ -646,6 +680,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#E04038',
       iconEmoji: '🧭',
+      imageUrl: '/cards/capital-one-venture.png',
     },
     {
       id: CARD_IDS.CAP1_V_ONE,
@@ -658,6 +693,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#DC2626',
       iconEmoji: '🗺️',
+      imageUrl: '/cards/capital-one-venture-one.png',
     },
     {
       id: CARD_IDS.CAP1_SAVOR,
@@ -670,6 +706,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#C41230',
       iconEmoji: '🍽️',
+      imageUrl: '/cards/capital-one-savor.png',
     },
     {
       id: CARD_IDS.CAP1_QUICKSILVER,
@@ -682,6 +719,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#6B7280',
       iconEmoji: '⚡',
+      imageUrl: '/cards/capital-one-quicksilver.png',
     },
 
     // Bilt
@@ -696,6 +734,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#111827',
       iconEmoji: '🏠',
+      imageUrl: '/cards/bilt-mastercard.png',
     },
 
     // U.S. Bank
@@ -710,6 +749,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0C2074',
       iconEmoji: '🏔️',
+      imageUrl: '/cards/usbank-altitude-reserve.png',
     },
     {
       id: CARD_IDS.USB_ALTITUDE_CONNECT,
@@ -722,6 +762,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#1E3A8A',
       iconEmoji: '📡',
+      imageUrl: '/cards/usbank-altitude-connect.png',
     },
     {
       id: CARD_IDS.USB_ALTITUDE_GO,
@@ -734,6 +775,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#B91C1C',
       iconEmoji: '🍜',
+      imageUrl: '/cards/usbank-altitude-go.png',
     },
     {
       id: CARD_IDS.USB_CASH_PLUS,
@@ -746,6 +788,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#2563EB',
       iconEmoji: '💵',
+      imageUrl: '/cards/usbank-cash-plus.png',
     },
 
     // Wells Fargo
@@ -760,6 +803,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#991B1B',
       iconEmoji: '🧳',
+      imageUrl: '/cards/wf-autograph-journey.png',
     },
     {
       id: CARD_IDS.WF_AUTOGRAPH,
@@ -772,6 +816,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#B31B1B',
       iconEmoji: '✍️',
+      imageUrl: '/cards/wf-autograph.png',
     },
     {
       id: CARD_IDS.WF_ACTIVE_CASH,
@@ -784,6 +829,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#DC2626',
       iconEmoji: '💳',
+      imageUrl: '/cards/wf-active-cash.png',
     },
     {
       id: CARD_IDS.WF_ATTUNE,
@@ -796,6 +842,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#0F766E',
       iconEmoji: '🧘',
+      imageUrl: '/cards/wf-attune.png',
     },
 
     // Bank of America & Barclays
@@ -810,6 +857,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#01426A',
       iconEmoji: '🏔️',
+      imageUrl: '/cards/boa-alaska-airlines.png',
     },
     {
       id: CARD_IDS.BOA_CCR,
@@ -822,6 +870,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#012169',
       iconEmoji: '🔴',
+      imageUrl: '/cards/boa-customized-cash.png',
     },
     {
       id: CARD_IDS.BOA_PREMIUM,
@@ -834,6 +883,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#1E293B',
       iconEmoji: '🏅',
+      imageUrl: '/cards/boa-premium-rewards.png',
     },
     {
       id: CARD_IDS.BARCLAYS_AA_RED,
@@ -846,6 +896,7 @@ export function getDefaultCards(): CreditCard[] {
       isCustom: false,
       color: '#00AEEF',
       iconEmoji: '🛫',
+      imageUrl: '/cards/barclays-aviator-red.png',
     },
   ];
 

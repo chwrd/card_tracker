@@ -109,7 +109,7 @@ app/
   page.tsx                # Dashboard
 components/
   bonuses/                # Transfer bonuses table
-  cards/                  # Card artwork, tiles, reference table, monthly/quarterly/annual dialogs, card changes
+  cards/                  # Card artwork, tiles, benefit tracker cards, unified action dialog, monthly/quarterly/annual dialogs, card changes
   layout/                 # Responsive sidebar & mobile navigation
   partners/               # Theme-aware partner logos
   providers/              # Database, Theme, and PWA providers
@@ -122,7 +122,7 @@ lib/
   db.ts                   # Dexie IndexedDB v3 schema
   db-sync.ts              # Non-destructive snapshot & transfer DB merge logic
   default-cache.ts        # Default state caching & monthly spend defaults
-  seed-data.ts            # Curated cards, benefits, bonuses, wallet defaults (SEED_VERSION = 19)
+  seed-data.ts            # Curated cards, benefits, bonuses, wallet defaults (SEED_VERSION = 23)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 205 links, Nov 2026 TPG valuations
   types.ts                # Shared TypeScript interfaces (BenefitResetPeriod, CreditCardChange, etc.)
   utils.ts                # Date, formatting, term reset info, monthly & quarterly completion, contrast helpers

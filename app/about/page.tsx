@@ -61,7 +61,7 @@ const QUICK_START_STEPS: GuideStep[] = [
     tips: [
       "Check the Dashboard summary and Annual Fee & Break-Even chart to compare your annual fees against credits used and total benefit value.",
       "In Upcoming Expirations & Renewals, click Mark Used on credits resetting within 60 days and keep track of renewals due within 90 days.",
-      "Use Benefit Calendar to switch between Monthly View and Yearly View, click specific days to see resets, and filter by card or unused credits.",
+      "Use Benefit Calendar to track monthly, quarterly, and annual credit deadlines, log usage with interactive dialogs, and filter by card or remaining credits.",
     ],
   },
   {
@@ -160,11 +160,11 @@ const FEATURE_PAGES: FeatureGuideItem[] = [
     icon: Calendar,
     badge: "Schedule",
     description:
-      "Interactive monthly calendar and 12-month overview showing when statement credits reset and annual fees renew.",
+      "Interactive schedule and tracking dashboard showing when statement credits reset and renewal deadlines arrive.",
     highlights: [
-      "Click any day to inspect credits resetting or cards renewing",
-      "Yearly bar chart compares monthly expiring credit value vs. annual fees",
-      "Update or reset benefit usage directly from the list",
+      "Track monthly, quarterly, and annual credits with term countdowns and reset dates",
+      "Log or clear credit usage with interactive 12-month, quarterly, and annual dialogs",
+      "Filter by card, benefit type, and completion status, or export schedules to iCal (.ics)",
     ],
   },
   {
@@ -277,14 +277,14 @@ export default function AboutPage() {
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <Link
                 href="/"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200 dark:focus-visible:ring-zinc-300"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200 dark:focus-visible:ring-zinc-400"
               >
                 Open Dashboard
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/cards"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-transparent px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-700 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-300"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-transparent px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 dark:border-zinc-700 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-400"
               >
                 <CreditCard className="h-4 w-4" />
                 View My Cards

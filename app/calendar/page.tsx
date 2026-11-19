@@ -7,7 +7,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
-import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Dialog,
@@ -18,36 +17,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CardArtwork } from "@/components/cards/card-artwork";
-import { MonthlyBenefitDialog } from "@/components/cards/monthly-benefit-dialog";
-import { QuarterlyBenefitDialog } from "@/components/cards/quarterly-benefit-dialog";
-import { AnnualBenefitDialog } from "@/components/cards/annual-benefit-dialog";
+import { BenefitTrackerCard } from "@/components/cards/benefit-tracker-card";
+import { BenefitActionDialog } from "@/components/cards/benefit-action-dialog";
 import {
-  calculateBenefitUsedValue,
-  cleanBenefitDescription,
   cn,
-  countBenefitCompletedMonths,
-  countBenefitCompletedQuarters,
   formatCurrency,
-  formatDate,
-  getBenefitAnnualLabel,
-  getBenefitFrequencyBadgeLabel,
   getBenefitTermResetInfo,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isOtherCredit,
   parseLocalDate,
-  QUARTER_DEFINITIONS,
 } from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
+import { exportCalendarToFile } from "@/lib/ics-export";
+import { showToast } from "@/components/providers/database-provider";
 import {
   AlertTriangle,
   Calendar as CalendarIcon,
-  Check,
   ChevronLeft,
   ChevronRight,
+  Download,
   Lightbulb,
-  Pencil,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -100,13 +90,10 @@ export default function CalendarPage() {
     loading,
     todayStr,
     activeWalletCards,
-    updateBenefitUsage,
-    setBenefitMonthCompletion,
-    setAllBenefitMonthsCompletion,
-    setBenefitQuarterCompletion,
-    setAllBenefitQuartersCompletion,
     resetBenefitsUsage,
     restoreDefaultWalletCards,
+    transferBonuses,
+    transferPartners,
   } = useTrackerData();
 
   const today = React.useMemo(
@@ -187,45 +174,42 @@ export default function CalendarPage() {
     }
   }, [tipDismissed]);
 
+  const handleExportCalendar = React.useCallback(() => {
+    try {
+      exportCalendarToFile(
+        {
+          walletCards: activeWalletCards,
+          transferBonuses,
+          transferPartners,
+          year: selectedYear,
+          referenceDate: today ?? new Date(),
+        },
+        `howcard-calendar-${selectedYear}.ics`
+      );
+      showToast({
+        type: "success",
+        title: "Calendar Exported",
+        message: `Exported ${selectedYear} statement credit expirations, card renewals, and transfer bonus deadlines to .ics.`,
+      });
+    } catch (err) {
+      console.error("Failed to export calendar:", err);
+      showToast({
+        type: "warning",
+        title: "Export Failed",
+        message: "Could not export calendar file.",
+      });
+    }
+  }, [activeWalletCards, selectedYear, today, transferBonuses, transferPartners]);
+
   const selectedCard = React.useMemo(() => {
     if (cardFilter === "all") return null;
     return activeWalletCards.find((c) => c.card.id === cardFilter)?.card || null;
   }, [activeWalletCards, cardFilter]);
 
-  // Dialog for modifying monthly completion and viewing details
-  const [selectedBenefitForDetails, setSelectedBenefitForDetails] = React.useState<{
+  // Dialog for modifying credit completion and viewing details
+  const [selectedBenefitAction, setSelectedBenefitAction] = React.useState<{
     benefit: Benefit;
-    card: {
-      id: string;
-      name: string;
-      color: string;
-      iconEmoji: string;
-      imageUrl?: string;
-    };
-  } | null>(null);
-
-  // Dialog for modifying quarterly completion and viewing details
-  const [selectedQuarterlyBenefitForDetails, setSelectedQuarterlyBenefitForDetails] = React.useState<{
-    benefit: Benefit;
-    card: {
-      id: string;
-      name: string;
-      color: string;
-      iconEmoji: string;
-      imageUrl?: string;
-    };
-  } | null>(null);
-
-  // Dialog for editing annual / cardmember-year credit usage
-  const [selectedAnnualBenefitForDetails, setSelectedAnnualBenefitForDetails] = React.useState<{
-    benefit: Benefit;
-    card: {
-      id: string;
-      name: string;
-      color: string;
-      iconEmoji: string;
-      imageUrl?: string;
-    };
+    card: (typeof activeWalletCards)[number]["card"];
     userCard?: (typeof activeWalletCards)[number]["userCard"];
   } | null>(null);
 
@@ -235,51 +219,20 @@ export default function CalendarPage() {
       benefit: Benefit,
       userCard?: (typeof activeWalletCards)[number]["userCard"]
     ) => {
-      const cardData = {
-        id: card.id,
-        name: card.name,
-        color: card.color,
-        iconEmoji: card.iconEmoji,
-        imageUrl: card.imageUrl,
-      };
-      if (benefit.resetPeriod === "monthly") {
-        setSelectedBenefitForDetails({ benefit, card: cardData });
-      } else if (benefit.resetPeriod === "quarterly") {
-        setSelectedQuarterlyBenefitForDetails({ benefit, card: cardData });
-      } else {
-        setSelectedAnnualBenefitForDetails({ benefit, card: cardData, userCard });
-      }
+      setSelectedBenefitAction({ benefit, card, userCard });
     },
     []
   );
 
   // Keep live benefit state updated when toggling
-  const liveBenefitForDetails = React.useMemo(() => {
-    if (!selectedBenefitForDetails) return null;
+  const liveBenefitForAction = React.useMemo(() => {
+    if (!selectedBenefitAction) return null;
     for (const { card } of activeWalletCards) {
-      const match = card.benefits.find((b) => b.id === selectedBenefitForDetails.benefit.id);
+      const match = card.benefits.find((b) => b.id === selectedBenefitAction.benefit.id);
       if (match) return match;
     }
-    return selectedBenefitForDetails.benefit;
-  }, [activeWalletCards, selectedBenefitForDetails]);
-
-  const liveQuarterlyBenefitForDetails = React.useMemo(() => {
-    if (!selectedQuarterlyBenefitForDetails) return null;
-    for (const { card } of activeWalletCards) {
-      const match = card.benefits.find((b) => b.id === selectedQuarterlyBenefitForDetails.benefit.id);
-      if (match) return match;
-    }
-    return selectedQuarterlyBenefitForDetails.benefit;
-  }, [activeWalletCards, selectedQuarterlyBenefitForDetails]);
-
-  const liveAnnualBenefitForDetails = React.useMemo(() => {
-    if (!selectedAnnualBenefitForDetails) return null;
-    for (const { card } of activeWalletCards) {
-      const match = card.benefits.find((b) => b.id === selectedAnnualBenefitForDetails.benefit.id);
-      if (match) return match;
-    }
-    return selectedAnnualBenefitForDetails.benefit;
-  }, [activeWalletCards, selectedAnnualBenefitForDetails]);
+    return selectedBenefitAction.benefit;
+  }, [activeWalletCards, selectedBenefitAction]);
 
   // All credits utilization overview
   const allCredits = React.useMemo(() => {
@@ -296,9 +249,9 @@ export default function CalendarPage() {
         if (kindFilter === "credits" && b.annualValue <= 0) continue;
         const isFull =
           b.resetPeriod === "monthly"
-            ? countBenefitCompletedMonths(b, selectedYear) === 12
+            ? isBenefitMonthCompleted(b, selectedYear, selectedMonth)
             : b.resetPeriod === "quarterly"
-              ? countBenefitCompletedQuarters(b, selectedYear) === 4
+              ? isBenefitQuarterCompleted(b, selectedYear, Math.floor(selectedMonth / 3))
               : b.annualValue > 0
                 ? b.usedValue >= b.annualValue
                 : false;
@@ -308,7 +261,7 @@ export default function CalendarPage() {
       }
     }
     return items.sort((a, b) => a.benefit.resetDate.localeCompare(b.benefit.resetDate));
-  }, [activeWalletCards, cardFilter, kindFilter, selectedYear, statusFilter]);
+  }, [activeWalletCards, cardFilter, kindFilter, selectedYear, selectedMonth, statusFilter]);
 
   // Group credits by frequency: monthly, quarterly, semi-annual (if any), annual
   // and sort items complete-for-the-term to the bottom of each section
@@ -490,6 +443,18 @@ export default function CalendarPage() {
               )}
             />
             <span>Tip</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportCalendar}
+            className="h-8 gap-1.5 px-2.5 text-xs font-medium"
+            title="Export credit expirations, card renewals, and transfer bonus deadlines to .ics"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export to Calendar (.ics)</span>
           </Button>
 
           <Button
@@ -690,142 +655,19 @@ export default function CalendarPage() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {section.items.map(({ card, userCard, benefit }) => {
-                      const currentQuarter = Math.floor(selectedMonth / 3);
-                      const { dateStr: termResetDate, daysLeft: dLeft } = getBenefitTermResetInfo(
-                        benefit,
-                        selectedYear,
-                        selectedMonth,
-                        today || new Date(),
-                        userCard?.renewalDate
-                      );
-                      const displayedUsedValue = calculateBenefitUsedValue(benefit, selectedYear);
-                      const pct = Math.min(
-                        100,
-                        Math.round((displayedUsedValue / Math.max(1, benefit.annualValue)) * 100)
-                      );
-                      const isBenefitComplete =
-                        benefit.resetPeriod === "monthly"
-                          ? isBenefitMonthCompleted(benefit, selectedYear, selectedMonth)
-                          : benefit.resetPeriod === "quarterly"
-                            ? isBenefitQuarterCompleted(benefit, selectedYear, currentQuarter)
-                            : displayedUsedValue >= benefit.annualValue;
-
-                      return (
-                        <div
-                          key={benefit.id}
-                          className={cn(
-                            "flex flex-col justify-between gap-3 rounded-lg border p-3.5 transition-colors",
-                            isBenefitComplete
-                              ? "border-emerald-200 bg-emerald-50/30 dark:border-emerald-900/30 dark:bg-emerald-950/10"
-                              : "border-border"
-                          )}
-                        >
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <CardArtwork card={card} size="sm" />
-                              <Link
-                                href={`/cards/${card.id}`}
-                                className="text-sm font-semibold hover:underline"
-                              >
-                                {benefit.name}
-                              </Link>
-                              <Badge variant="outline">{getBenefitFrequencyBadgeLabel(benefit)}</Badge>
-                              <Badge
-                                variant={
-                                  isBenefitComplete
-                                    ? "success"
-                                    : dLeft <= 14
-                                      ? "destructive"
-                                      : "secondary"
-                                }
-                              >
-                                {isBenefitComplete
-                                  ? benefit.resetPeriod === "monthly"
-                                    ? `${MONTH_NAMES[selectedMonth]} Used`
-                                    : benefit.resetPeriod === "quarterly"
-                                      ? `Q${currentQuarter + 1} Used`
-                                      : "Used"
-                                  : dLeft < 0
-                                    ? `Expired ${Math.abs(dLeft)}d ago`
-                                    : dLeft === 0
-                                      ? "Expires today"
-                                      : `${dLeft}d left`}
-                              </Badge>
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {card.name} • Resets {formatDate(termResetDate)}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {benefit.resetPeriod === "monthly"
-                                ? `${countBenefitCompletedMonths(benefit, selectedYear)} of 12 months used in ${selectedYear} • ${cleanBenefitDescription(benefit.description) || getBenefitAnnualLabel(benefit)}`
-                                : benefit.resetPeriod === "quarterly"
-                                  ? `${countBenefitCompletedQuarters(benefit, selectedYear)} of 4 quarters used in ${selectedYear} • ${cleanBenefitDescription(benefit.description) || getBenefitAnnualLabel(benefit)}`
-                                  : cleanBenefitDescription(benefit.description) || getBenefitAnnualLabel(benefit)}
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <Progress value={displayedUsedValue} max={Math.max(1, benefit.annualValue)} className="flex-1" />
-                              <span className="shrink-0 text-xs font-medium">
-                                {formatCurrency(displayedUsedValue)} / {formatCurrency(benefit.annualValue)} (
-                                {pct}%)
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-1">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => handleEditCredit(card, benefit, userCard)}
-                            >
-                              <Pencil className="mr-1 h-3.5 w-3.5" />
-                              Edit
-                            </Button>
-                            {!isBenefitComplete && (
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  if (benefit.resetPeriod === "monthly") {
-                                    void setBenefitMonthCompletion(benefit.id, selectedYear, selectedMonth, true);
-                                  } else if (benefit.resetPeriod === "quarterly") {
-                                    void setBenefitQuarterCompletion(benefit.id, selectedYear, currentQuarter, true);
-                                  } else {
-                                    void updateBenefitUsage(benefit.id, benefit.annualValue);
-                                  }
-                                }}
-                                title={
-                                  benefit.resetPeriod === "monthly"
-                                    ? `Mark ${MONTH_NAMES[selectedMonth]} complete`
-                                    : benefit.resetPeriod === "quarterly"
-                                      ? `Mark Q${currentQuarter + 1} (${QUARTER_DEFINITIONS[currentQuarter].months}) complete`
-                                      : "Mark benefit complete"
-                                }
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                Complete
-                              </Button>
-                            )}
-                            {displayedUsedValue > 0 && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  if (benefit.resetPeriod === "monthly") {
-                                    void setAllBenefitMonthsCompletion(benefit.id, selectedYear, false);
-                                  } else if (benefit.resetPeriod === "quarterly") {
-                                    void setAllBenefitQuartersCompletion(benefit.id, selectedYear, false);
-                                  } else {
-                                    void updateBenefitUsage(benefit.id, 0);
-                                  }
-                                }}
-                              >
-                                Clear $0
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
+                    {section.items.map(({ card, userCard, benefit }) => (
+                      <BenefitTrackerCard
+                        key={benefit.id}
+                        benefit={benefit}
+                        card={card}
+                        userCard={userCard}
+                        year={selectedYear}
+                        month={selectedMonth}
+                        referenceDate={today || new Date()}
+                        linkCard
+                        onEdit={() => handleEditCredit(card, benefit, userCard)}
+                      />
+                    ))}
                   </div>
                 </div>
               );
@@ -834,43 +676,16 @@ export default function CalendarPage() {
         </CardContent>
       </Card>
 
-      {/* Monthly Benefit Completion & Details Modal */}
-      <MonthlyBenefitDialog
-        benefit={liveBenefitForDetails}
-        card={selectedBenefitForDetails?.card}
+      {/* Unified Benefit Action Dialog */}
+      <BenefitActionDialog
+        benefit={liveBenefitForAction}
+        card={selectedBenefitAction?.card}
+        userCard={selectedBenefitAction?.userCard}
         year={selectedYear}
-        open={selectedBenefitForDetails !== null}
+        open={selectedBenefitAction !== null}
         onOpenChange={(isOpen) => {
-          if (!isOpen) setSelectedBenefitForDetails(null);
+          if (!isOpen) setSelectedBenefitAction(null);
         }}
-        onToggleMonth={setBenefitMonthCompletion}
-        onSetAllMonths={setAllBenefitMonthsCompletion}
-      />
-
-      {/* Quarterly Benefit Completion & Details Modal */}
-      <QuarterlyBenefitDialog
-        benefit={liveQuarterlyBenefitForDetails}
-        card={selectedQuarterlyBenefitForDetails?.card}
-        year={selectedYear}
-        open={selectedQuarterlyBenefitForDetails !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setSelectedQuarterlyBenefitForDetails(null);
-        }}
-        onToggleQuarter={setBenefitQuarterCompletion}
-        onSetAllQuarters={setAllBenefitQuartersCompletion}
-      />
-
-      {/* Annual Benefit Completion & Details Modal */}
-      <AnnualBenefitDialog
-        benefit={liveAnnualBenefitForDetails}
-        card={selectedAnnualBenefitForDetails?.card}
-        userCard={selectedAnnualBenefitForDetails?.userCard}
-        year={selectedYear}
-        open={selectedAnnualBenefitForDetails !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setSelectedAnnualBenefitForDetails(null);
-        }}
-        onUpdateUsage={updateBenefitUsage}
       />
 
       {/* Reset Benefits Confirmation Dialog */}

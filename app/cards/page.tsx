@@ -1,18 +1,16 @@
 "use client";
 
 import * as React from "react";
-// import Link from "next/link";
+import Link from "next/link";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { CreditCardTile } from "@/components/cards/credit-card-tile";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { SelectedCardChanges } from "@/components/cards/selected-card-changes";
-// Hidden: non-target card database browser / custom card dialog
-// import { QuickAddCardDialog } from "@/components/cards/quick-add-card-dialog";
+import { QuickAddCardDialog } from "@/components/cards/quick-add-card-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-// import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Dialog,
@@ -34,12 +32,10 @@ import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import type { UserCard } from "@/lib/types";
 import {
   CreditCard,
-  // Plus,
+  Plus,
   Search,
   Trash2,
   Pencil,
-  // Check,
-  // Eye,
 } from "lucide-react";
 
 const ISSUER_FILTER_OPTIONS = [
@@ -69,10 +65,10 @@ export default function CardsPage() {
     allCardsWithDetails,
     walletByCardId,
     walletCards,
-    // addCardToWallet,
+    addCardToWallet,
     removeCardFromWallet,
     updateUserCard,
-    // createCustomCard,
+    createCustomCard,
     restoreDefaultWalletCards,
   } = useTrackerData();
 
@@ -92,8 +88,7 @@ export default function CardsPage() {
     return map;
   }, [allCardsWithDetails]);
 
-  // const [tab, setTab] = React.useState<"wallet" | "database">("wallet");
-  // const [quickAddOpen, setQuickAddOpen] = React.useState(false);
+  const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const [issuerFilter, setIssuerFilter] = React.useState("all");
   const [feeFilter, setFeeFilter] = React.useState("all");
@@ -109,7 +104,7 @@ export default function CardsPage() {
 
   const openEditWallet = (userCard: UserCard, cardName: string) => {
     setEditingWallet({ userCard, cardName });
-    setEditRenewalDate(userCard.renewalDate);
+    setEditRenewalDate(userCard.renewalDate || "");
     setEditNotes(userCard.notes || "");
     setEditActive(userCard.isActive);
   };
@@ -187,17 +182,21 @@ export default function CardsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/cards/browse">
+            <Button variant="outline">
+              <Search className="h-4 w-4" />
+              Browse Catalog
+            </Button>
+          </Link>
+          <Button onClick={() => setQuickAddOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Quick Add
+          </Button>
           {!hasAllDefaultFive && (
             <Button variant="outline" onClick={restoreDefaultWalletCards}>
               Restore Default 5 Cards
             </Button>
           )}
-          {/* Hidden: Add / Create Card (other cards hidden)
-          <Button onClick={() => setQuickAddOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Add / Create Card
-          </Button>
-          */}
         </div>
       </div>
 
@@ -224,19 +223,28 @@ export default function CardsPage() {
         />
       </div>
 
-      {/* Hidden: Tabs switching to non-target Card Database */}
       {filteredWallet.length === 0 ? (
         <EmptyState
           icon={CreditCard}
           title={walletCards.length === 0 ? "Your wallet is empty" : "No matching cards"}
           description={
             walletCards.length === 0
-              ? "Restore your 5 pre-configured target cards."
+              ? "Add cards from the catalog or restore the 5 default cards."
               : "Try clearing your search or issuer filter."
           }
           action={
             walletCards.length === 0 ? (
-              <Button onClick={restoreDefaultWalletCards}>Restore Default 5 Cards</Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Link href="/cards/browse">
+                  <Button>Browse Catalog</Button>
+                </Link>
+                <Button variant="outline" onClick={() => setQuickAddOpen(true)}>
+                  Quick Add
+                </Button>
+                <Button variant="outline" onClick={restoreDefaultWalletCards}>
+                  Restore Default 5 Cards
+                </Button>
+              </div>
             ) : (
               <Button
                 variant="outline"
@@ -267,6 +275,7 @@ export default function CardsPage() {
                         variant="ghost"
                         onClick={() => openEditWallet(userCard, card.name)}
                         title="Edit last annual payment, card open date, or notes"
+                        aria-label={`Edit ${card.name} settings`}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
@@ -279,6 +288,7 @@ export default function CardsPage() {
                           }
                         }}
                         title="Remove from wallet"
+                        aria-label={`Remove ${card.name} from wallet`}
                         className="text-red-600 hover:text-red-700 dark:text-red-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -370,9 +380,15 @@ export default function CardsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Hidden: QuickAddCardDialog
-      <QuickAddCardDialog ... />
-      */}
+      {/* Quick Add Card Dialog */}
+      <QuickAddCardDialog
+        open={quickAddOpen}
+        onOpenChange={setQuickAddOpen}
+        cards={allCardsWithDetails}
+        walletByCardId={walletByCardId}
+        onAddExistingCard={addCardToWallet}
+        onCreateCustomCard={createCustomCard}
+      />
     </div>
   );
 }

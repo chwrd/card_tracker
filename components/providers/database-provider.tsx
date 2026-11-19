@@ -3,13 +3,23 @@
 import * as React from "react";
 import { db } from "@/lib/db";
 import { ensureDefaultStateCache } from "@/lib/default-cache";
-import { getNextAnnualRefreshDate, isAnnualCredit } from "@/lib/utils";
+import {
+  advanceResetDate,
+  cn,
+  formatCurrency,
+  getBenefitMonthlyValue,
+  getBenefitQuarterlyValue,
+  getNextAnnualRefreshDate,
+  isAnnualCredit,
+  toISODateString,
+} from "@/lib/utils";
 import {
   mergeTransferDatabaseIntoDb,
   mergeWeeklySnapshotIntoDb,
   type TransferDatabasePayload,
 } from "@/lib/db-sync";
-import type { LiveCardCandidate, TransferBonus } from "@/lib/types";
+import type { Benefit, LiveCardCandidate, TransferBonus } from "@/lib/types";
+import { AlertTriangle, Info, Sparkles, X } from "lucide-react";
 import {
   PARTNER_IDS,
   SEED_VERSION,
@@ -26,16 +36,261 @@ import {
   getDefaultUserCards,
 } from "@/lib/seed-data";
 
+export interface ToastItem {
+  id: string;
+  title?: string;
+  message: string;
+  type?: "info" | "success" | "warning";
+  duration?: number;
+}
+
+let activeToasts: ToastItem[] = [];
+const toastListeners = new Set<() => void>();
+
+export function showToast(toast: Omit<ToastItem, "id"> & { id?: string }): string {
+  const id = toast.id || Math.random().toString(36).slice(2, 9);
+  const newToast: ToastItem = {
+    id,
+    title: toast.title,
+    message: toast.message,
+    type: toast.type || "info",
+    duration: toast.duration ?? 6000,
+  };
+  activeToasts = [...activeToasts, newToast];
+  toastListeners.forEach((fn) => fn());
+
+  if (newToast.duration && newToast.duration > 0) {
+    setTimeout(() => {
+      dismissToast(id);
+    }, newToast.duration);
+  }
+  return id;
+}
+
+export function dismissToast(id: string): void {
+  activeToasts = activeToasts.filter((t) => t.id !== id);
+  toastListeners.forEach((fn) => fn());
+}
+
+function subscribeToasts(callback: () => void) {
+  toastListeners.add(callback);
+  return () => {
+    toastListeners.delete(callback);
+  };
+}
+
+const emptyToastsSnapshot: ToastItem[] = [];
+function getToastsSnapshot(): ToastItem[] {
+  return activeToasts;
+}
+function getToastsServerSnapshot(): ToastItem[] {
+  return emptyToastsSnapshot;
+}
+
+export function useToasts(): ToastItem[] {
+  return React.useSyncExternalStore(
+    subscribeToasts,
+    getToastsSnapshot,
+    getToastsServerSnapshot
+  );
+}
+
+function ToastContainer() {
+  const toasts = useToasts();
+  if (toasts.length === 0) return null;
+
+  return (
+    <div
+      aria-live="polite"
+      aria-atomic="true"
+      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+    >
+      {toasts.map((toast) => {
+        const isSuccess = toast.type === "success";
+        const isWarning = toast.type === "warning";
+        return (
+          <div
+            key={toast.id}
+            role="status"
+            className={cn(
+              "pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg backdrop-blur transition-all animate-in fade-in slide-in-from-bottom-2",
+              isSuccess
+                ? "border-emerald-200 bg-white/95 text-emerald-950 dark:border-emerald-800/60 dark:bg-zinc-950/95 dark:text-emerald-100"
+                : isWarning
+                  ? "border-amber-200 bg-white/95 text-amber-950 dark:border-amber-800/60 dark:bg-zinc-950/95 dark:text-amber-100"
+                  : "border-border bg-white/95 text-foreground dark:bg-zinc-950/95"
+            )}
+          >
+            <div className="shrink-0 mt-0.5">
+              {isSuccess ? (
+                <Sparkles className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
+              ) : isWarning ? (
+                <AlertTriangle className="h-4 w-4 text-amber-500 dark:text-amber-400" />
+              ) : (
+                <Info className="h-4 w-4 text-sky-500 dark:text-sky-400" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              {toast.title && (
+                <p className="text-xs font-semibold leading-none mb-1 text-foreground">
+                  {toast.title}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground leading-relaxed break-words">
+                {toast.message}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => dismissToast(toast.id)}
+              className="shrink-0 text-muted-foreground hover:text-foreground p-0.5 rounded-md hover:bg-muted/50 transition-colors"
+              aria-label="Dismiss toast"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Benefit Auto-Reset Engine:
+ * When a credit's resetDate has passed (or month/quarter rolls over),
+ * automatically reset usedValue to 0 and advance resetDate in IndexedDB (`benefits` table).
+ * Trigger a toast notification summarizing what reset (e.g. 'Your $10/mo Uber credit is available again').
+ * Strict statement credit isolation: b.type === 'credit'.
+ */
+export async function checkAndResetExpiredBenefits(): Promise<{
+  resetCount: number;
+  resetBenefitNames: string[];
+}> {
+  try {
+    const todayStr = toISODateString(new Date());
+    const [allBenefits, allCards, userCards] = await Promise.all([
+      db.benefits.toArray(),
+      db.cards.toArray(),
+      db.userCards.toArray(),
+    ]);
+
+    const cardMap = new Map(allCards.map((c) => [c.id, c]));
+    const ownedCardIds = new Set(
+      userCards.filter((u) => u.isActive !== false).map((u) => u.cardId)
+    );
+
+    // Strict statement credit isolation per knowledgeai.md: b.type === 'credit'
+    const credits = allBenefits.filter((b) => b.type === "credit");
+
+    const benefitsToUpdate: Benefit[] = [];
+    const resetCreditsForNotification: {
+      benefit: Benefit;
+      cardName: string;
+      amountStr: string;
+      isOwned: boolean;
+    }[] = [];
+
+    for (const b of credits) {
+      // Do not auto-reset non-recurring one-time credits
+      if (b.resetPeriod === "one_time") continue;
+      if (!b.resetDate || b.resetDate >= todayStr) continue;
+
+      // resetDate is strictly in the past: advance resetDate until it reaches today or future
+      let nextResetDate = b.resetDate;
+      let safety = 0;
+      while (nextResetDate < todayStr && safety < 120) {
+        nextResetDate = advanceResetDate(nextResetDate, b.resetPeriod);
+        safety++;
+      }
+
+      const updatedBenefit: Benefit = {
+        ...b,
+        usedValue: 0,
+        resetDate: nextResetDate,
+      };
+      benefitsToUpdate.push(updatedBenefit);
+
+      const card = cardMap.get(b.cardId);
+      const cardName = card ? card.name : "Card";
+
+      let amountStr = formatCurrency(b.annualValue);
+      if (b.resetPeriod === "monthly") {
+        amountStr = `${formatCurrency(getBenefitMonthlyValue(b))}/mo`;
+      } else if (b.resetPeriod === "quarterly") {
+        amountStr = `${formatCurrency(getBenefitQuarterlyValue(b))}/quarter`;
+      } else if (b.resetPeriod === "semi_annual") {
+        amountStr = `${formatCurrency(Math.round(b.annualValue / 2))} semi-annual`;
+      } else if (b.resetPeriod === "annual" || b.resetPeriod === "cardmember_year") {
+        amountStr = `${formatCurrency(b.annualValue)} annual`;
+      }
+
+      resetCreditsForNotification.push({
+        benefit: b,
+        cardName,
+        amountStr,
+        isOwned: ownedCardIds.has(b.cardId),
+      });
+    }
+
+    if (benefitsToUpdate.length > 0) {
+      await db.benefits.bulkPut(benefitsToUpdate);
+    }
+
+    // Trigger toast notification summarizing what reset
+    if (resetCreditsForNotification.length > 0) {
+      const walletReset = resetCreditsForNotification.filter((r) => r.isOwned);
+      const listToNotify = walletReset.length > 0 ? walletReset : resetCreditsForNotification;
+
+      const formatItemLabel = (item: (typeof resetCreditsForNotification)[number]) => {
+        const hasCreditWord = item.benefit.name.toLowerCase().includes("credit");
+        return `${item.amountStr} ${item.benefit.name}${hasCreditWord ? "" : " credit"}`;
+      };
+
+      let message = "";
+      if (listToNotify.length === 1) {
+        message = `Your ${formatItemLabel(listToNotify[0])} is available again.`;
+      } else if (listToNotify.length === 2) {
+        message = `Your ${formatItemLabel(listToNotify[0])} and ${formatItemLabel(listToNotify[1])} are available again.`;
+      } else if (listToNotify.length === 3) {
+        message = `Your ${formatItemLabel(listToNotify[0])}, ${formatItemLabel(listToNotify[1])}, and ${formatItemLabel(listToNotify[2])} are available again.`;
+      } else {
+        const preview = listToNotify.slice(0, 2).map(formatItemLabel).join(", ");
+        const remaining = listToNotify.length - 2;
+        message = `Your credits have reset: ${preview}, and ${remaining} more are available again.`;
+      }
+
+      showToast({
+        type: "success",
+        title: "Credit Reset",
+        message,
+        duration: 7000,
+      });
+    }
+
+    return {
+      resetCount: benefitsToUpdate.length,
+      resetBenefitNames: resetCreditsForNotification.map((r) => r.benefit.name),
+    };
+  } catch (err) {
+    console.error("Auto-reset benefits error:", err);
+    return { resetCount: 0, resetBenefitNames: [] };
+  }
+}
+
 interface DatabaseContextValue {
   isReady: boolean;
   refreshKey: number;
   refresh: () => void;
+  showToast: typeof showToast;
+  checkAndResetExpiredBenefits: typeof checkAndResetExpiredBenefits;
 }
 
 const DatabaseContext = React.createContext<DatabaseContextValue>({
   isReady: false,
   refreshKey: 0,
   refresh: () => {},
+  showToast,
+  checkAndResetExpiredBenefits,
 });
 
 export function useDatabaseContext() {
@@ -103,17 +358,21 @@ export async function seedMissingDefaults(
     .map((existing) => {
       const def = defaultCardMap.get(existing.id);
       if (!def) return null;
+      let needsUpdate = false;
+      const updated = { ...existing };
       if (
-        existing.ecosystemId === def.ecosystemId &&
-        existing.transferRatioScale === def.transferRatioScale
+        existing.ecosystemId !== def.ecosystemId ||
+        existing.transferRatioScale !== def.transferRatioScale
       ) {
-        return null;
+        updated.ecosystemId = def.ecosystemId;
+        updated.transferRatioScale = def.transferRatioScale;
+        needsUpdate = true;
       }
-      return {
-        ...existing,
-        ecosystemId: def.ecosystemId,
-        transferRatioScale: def.transferRatioScale,
-      };
+      if (def.imageUrl && existing.imageUrl !== def.imageUrl) {
+        updated.imageUrl = def.imageUrl;
+        needsUpdate = true;
+      }
+      return needsUpdate ? updated : null;
     })
     .filter((c): c is NonNullable<typeof c> => c !== null);
   const missingEarnRates = defaultEarnRates.filter(
@@ -468,9 +727,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               Boolean(p.logoUrl || p.darkLogoUrl)
             );
             const partnerById = new Map(existingPartners.map((p) => [p.id, p]));
-            const needsCardVisualSync = existingCards.some(
-              (c) => TARGET_CARD_ID_SET.has(c.id) && !c.imageUrl
-            );
+            const needsCardVisualSync = existingCards.some((c) => {
+              const def = defaultCardMap.get(c.id);
+              return Boolean(def?.imageUrl && c.imageUrl !== def.imageUrl);
+            });
             const needsEcosystemSync =
               ecoCount === 0 ||
               ecoTransferCount === 0 ||
@@ -513,6 +773,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           }
         }
         ensureDefaultStateCache();
+        // Benefit Auto-Reset Engine: check and reset expired credits on load
+        await checkAndResetExpiredBenefits();
         if (!cancelled) {
           setIsReady(true);
           void syncFromWeeklyServerCache();
@@ -532,9 +794,31 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refresh]);
 
+  // Catch roll-overs if app is left open across midnight or month rollover
+  React.useEffect(() => {
+    const handleFocus = () => {
+      void checkAndResetExpiredBenefits().then((res) => {
+        if (res.resetCount > 0) {
+          refresh();
+        }
+      });
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [refresh]);
+
   return (
-    <DatabaseContext.Provider value={{ isReady, refreshKey, refresh }}>
+    <DatabaseContext.Provider
+      value={{
+        isReady,
+        refreshKey,
+        refresh,
+        showToast,
+        checkAndResetExpiredBenefits,
+      }}
+    >
       {children}
+      <ToastContainer />
     </DatabaseContext.Provider>
   );
 }

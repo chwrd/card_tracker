@@ -514,6 +514,7 @@ export function useTrackerData() {
           }))
         );
       }
+      await db.appSettings.delete("localDataCleared");
       refresh();
     },
     [refresh]
@@ -569,7 +570,7 @@ export function useTrackerData() {
       const cardId = `custom-${generateId()}`;
       await db.transaction(
         "rw",
-        [db.cards, db.earnRates, db.benefits, db.userCards],
+        [db.cards, db.earnRates, db.benefits, db.userCards, db.appSettings],
         async () => {
           await db.cards.add({
             id: cardId,
@@ -642,6 +643,8 @@ export function useTrackerData() {
               await db.benefits.bulkPut(toUpdate.map((b) => ({ ...b, resetDate: nextRefresh })));
             }
           }
+
+          await db.appSettings.delete("localDataCleared");
         }
       );
       refresh();

@@ -23,6 +23,7 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
+import { QuickAddCardDialog } from "@/components/cards/quick-add-card-dialog";
 import {
   cn,
   daysUntil,
@@ -44,6 +45,7 @@ import {
 import type { BenefitResetPeriod, TransferBonus } from "@/lib/types";
 import {
   CreditCard,
+  Plus,
   Sparkles,
   CalendarClock,
   TrendingUp,
@@ -53,16 +55,31 @@ import {
   Wallet,
 } from "lucide-react";
 
+const POPULAR_STARTER_IDS: readonly string[] = [
+  "card-chase-sapphire-preferred",
+  "card-capital-one-venture-x",
+  "card-amex-gold",
+  "card-chase-freedom-unlimited",
+  "card-bilt-mastercard",
+  "card-amex-platinum",
+  "card-amex-hilton-surpass",
+  "card-chase-united-explorer",
+];
+
 export default function DashboardPage() {
   const {
     loading,
     todayStr,
+    allCardsWithDetails,
     cardDetailsMap,
     partnerMap,
+    walletByCardId,
     walletCards,
     activeWalletCards,
     activeBonuses,
     expiredBonuses,
+    addCardToWallet,
+    createCustomCard,
     restoreDefaultWalletCards,
     updateBenefitUsage,
     setBenefitMonthCompletion,
@@ -71,7 +88,14 @@ export default function DashboardPage() {
 
   const [cardsView, setCardsView] = React.useState<"grid" | "table">("grid");
   const [bonusesView, setBonusesView] = React.useState<"grid" | "table">("grid");
+  const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const mounted = useHydrated();
+
+  const starterCards = React.useMemo(() => {
+    return POPULAR_STARTER_IDS.map((id) => cardDetailsMap.get(id)).filter(
+      (card): card is NonNullable<typeof card> => card !== undefined
+    );
+  }, [cardDetailsMap]);
 
   const activeWalletCardIds = React.useMemo(
     () => new Set(activeWalletCards.map((c) => c.card.id)),
@@ -368,6 +392,10 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => setQuickAddOpen(true)} size="sm">
+            <Plus className="h-4 w-4" />
+            Quick Add Card
+          </Button>
           <Link href="/optimizer">
             <Button variant="outline" size="sm">
               <Zap className="h-4 w-4" />
@@ -379,26 +407,70 @@ export default function DashboardPage() {
 
       {/* Empty Wallet Onboarding */}
       {walletCards.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="rounded-full bg-muted p-4">
-              <Wallet className="h-8 w-8 text-muted-foreground" />
+        <div className="space-y-6">
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="rounded-full bg-muted p-4">
+                <Wallet className="h-8 w-8 text-muted-foreground" />
+              </div>
+              <h2 className="mt-4 text-xl font-semibold">Your wallet is empty</h2>
+              <p className="mt-2 max-w-md text-sm text-muted-foreground">
+                Load your 5 configured cards (Hilton Surpass, Delta SkyMiles Platinum, Venture X,
+                Chase Sapphire Preferred, and United Explorer), browse popular picks below, or explore the catalog.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <Button onClick={restoreDefaultWalletCards}>
+                  Restore Default 5 Cards
+                </Button>
+                <Link href="/cards/browse">
+                  <Button variant="outline">Browse All</Button>
+                </Link>
+                <Link href="/cards">
+                  <Button variant="outline">Go to My Cards</Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Popular Starter Cards Grid */}
+          {starterCards.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold tracking-tight">Popular Starter Cards</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Curated top picks for travel rewards, dining, and everyday spending.
+                  </p>
+                </div>
+                <Link href="/cards/browse">
+                  <Button variant="ghost" size="sm" className="text-xs">
+                    Browse All Cards
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {starterCards.map((card) => (
+                  <CreditCardTile
+                    key={card.id}
+                    card={card}
+                    compact
+                    actions={
+                      <Button
+                        size="sm"
+                        onClick={() => addCardToWallet(card.id)}
+                        className="gap-1 text-xs"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add to Wallet
+                      </Button>
+                    }
+                  />
+                ))}
+              </div>
             </div>
-            <h2 className="mt-4 text-xl font-semibold">Restore your default 5-card wallet</h2>
-            <p className="mt-2 max-w-md text-sm text-muted-foreground">
-              Load your 5 configured cards (Hilton Surpass, Delta SkyMiles Platinum, Venture X,
-              Chase Sapphire Preferred, and United Explorer).
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              <Button onClick={restoreDefaultWalletCards}>
-                Restore Default 5 Cards
-              </Button>
-              <Link href="/cards">
-                <Button variant="outline">Go to My Cards</Button>
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
+          )}
+        </div>
       ) : (
         <>
           {/* KPI Summary Grid */}
@@ -835,6 +907,16 @@ export default function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Quick Add Card Dialog */}
+      <QuickAddCardDialog
+        open={quickAddOpen}
+        onOpenChange={setQuickAddOpen}
+        cards={allCardsWithDetails}
+        walletByCardId={walletByCardId}
+        onAddExistingCard={addCardToWallet}
+        onCreateCustomCard={createCustomCard}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
@@ -50,7 +51,8 @@ export default function TransferBonusesPage() {
     seedSampleBonusesOnly,
   } = useTrackerData();
 
-  const [walletOnly, setWalletOnly] = React.useState(false);
+  const isHydrated = useHydrated();
+  const [walletOnly, setWalletOnly] = React.useState(true);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editingBonus, setEditingBonus] = React.useState<TransferBonus | null>(null);
 
@@ -141,6 +143,11 @@ export default function TransferBonusesPage() {
   const handleSaveBonus = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cardId || !partnerId) return;
+
+    if (!startDate.trim() || !endDate.trim()) {
+      setDateError("Start date and end date are required.");
+      return;
+    }
 
     if (endDate < startDate) {
       setDateError("End date cannot be earlier than start date.");
@@ -301,7 +308,7 @@ export default function TransferBonusesPage() {
     );
   };
 
-  if (loading) {
+  if (loading || !isHydrated) {
     return <div className="h-96 animate-pulse rounded-xl bg-muted" />;
   }
 
@@ -321,13 +328,14 @@ export default function TransferBonusesPage() {
           <Button
             size="sm"
             onClick={() => setWalletOnly((v) => !v)}
+            title={walletOnly ? "Click to show all bonuses" : "Click to show only cards in wallet"}
             className={`w-52 justify-center whitespace-nowrap ${
               walletOnly
-                ? "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 border border-zinc-800 dark:border-zinc-700"
-                : "bg-white text-zinc-900 hover:bg-zinc-50 border border-zinc-200 shadow-xs dark:bg-zinc-50 dark:text-zinc-900 dark:border-zinc-200 dark:hover:bg-zinc-200"
+                ? "bg-zinc-200 text-zinc-900 hover:bg-zinc-300/80 border border-zinc-300 font-semibold shadow-xs dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 dark:border-zinc-200"
+                : "bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-700"
             }`}
           >
-            {walletOnly ? "View: My Wallet Only" : "View: All Bonuses"}
+            {walletOnly ? "Showing: My wallet only" : "Showing: All bonuses"}
           </Button>
           <Button size="sm" onClick={() => openNewBonusModal()}>
             <Plus className="h-4 w-4" />

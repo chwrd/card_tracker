@@ -87,7 +87,7 @@ export function SelectedCardChanges({
       <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
               <History className="h-4 w-4" />
             </div>
             <div>
@@ -229,7 +229,7 @@ export function SelectedCardChanges({
                         <span>•</span>
                         <span>{change.cardName}</span>
                         {isWalletCard && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-primary/10 px-1 py-0.2 text-[10px] font-medium text-primary">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-zinc-200/80 px-1 py-0.2 text-[10px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
                             In Wallet
                           </span>
                         )}

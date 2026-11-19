@@ -222,7 +222,7 @@ export default function SettingsPage() {
                   className={cn(
                     "flex flex-col items-center justify-center gap-2 rounded-lg border p-3 text-xs font-medium transition-colors",
                     theme === mode
-                      ? "border-primary bg-primary text-primary-foreground"
+                      ? "border-zinc-400 bg-zinc-100 text-zinc-950 font-semibold shadow-xs ring-1 ring-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-zinc-700"
                       : "border-border hover:bg-muted"
                   )}
                 >
@@ -397,7 +397,7 @@ export default function SettingsPage() {
                   <div className="flex items-center gap-1.5 truncate text-sm font-medium">
                     <span className="truncate">{v.label}</span>
                     {v.isCustomized && (
-                      <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                      <span className="shrink-0 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[10px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
                         Custom
                       </span>
                     )}

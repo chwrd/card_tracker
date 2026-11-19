@@ -15,7 +15,7 @@ import {
   getCategoryLabel,
   getImpactBadgeInfo,
 } from "@/lib/card-changes-data";
-import { formatDate, getIssuerLabel } from "@/lib/utils";
+import { cn, formatDate, getIssuerLabel } from "@/lib/utils";
 import type { CardIssuer } from "@/lib/types";
 import {
   ArrowLeft,
@@ -146,6 +146,7 @@ export default function CardChangesPage() {
     issuerFilter !== "all" ||
     categoryFilter !== "all" ||
     impactFilter !== "all" ||
+    !walletOnly ||
     sortBy !== "date_desc";
 
   const resetFilters = () => {
@@ -153,7 +154,7 @@ export default function CardChangesPage() {
     setIssuerFilter("all");
     setCategoryFilter("all");
     setImpactFilter("all");
-    setWalletOnly(false);
+    setWalletOnly(true);
     setSortBy("date_desc");
   };
 
@@ -221,11 +222,19 @@ export default function CardChangesPage() {
         </div>
 
         <div
+          role="button"
+          tabIndex={0}
           onClick={() => setWalletOnly((prev) => !prev)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setWalletOnly((prev) => !prev);
+            }
+          }}
           className={`cursor-pointer rounded-xl border p-3.5 shadow-sm transition-colors ${
             walletOnly
-              ? "border-primary bg-primary/5"
-              : "border-border bg-card hover:border-primary/40"
+              ? "border-zinc-400 bg-zinc-100/90 ring-1 ring-zinc-300 dark:border-zinc-600 dark:bg-zinc-800/80 dark:ring-zinc-700"
+              : "border-border bg-card hover:border-zinc-300 dark:hover:border-zinc-700"
           }`}
           title="Click to toggle wallet cards filter"
         >
@@ -287,14 +296,19 @@ export default function CardChangesPage() {
             <div className="sm:col-span-2">
               <Button
                 type="button"
-                variant={walletOnly ? "default" : "outline"}
+                variant="outline"
                 onClick={() => setWalletOnly((prev) => !prev)}
-                className="w-full gap-1.5 text-xs font-medium"
+                className={cn(
+                  "w-full gap-1.5 text-xs font-medium transition-colors",
+                  walletOnly
+                    ? "border-zinc-300 bg-zinc-200 text-zinc-900 font-semibold shadow-xs hover:bg-zinc-300/80 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                    : "border-zinc-200 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                )}
               >
                 <CreditCard className="h-3.5 w-3.5" />
                 <span>{walletOnly ? "Wallet Only" : "All Cards"}</span>
                 {walletOnly && (
-                  <span className="rounded bg-primary-foreground/20 px-1 py-0.2 text-[10px]">
+                  <span className="rounded bg-zinc-300/80 px-1 py-0.2 text-[10px] text-zinc-900 font-semibold dark:bg-zinc-700 dark:text-zinc-100">
                     {stats.walletCount}
                   </span>
                 )}
@@ -416,7 +430,7 @@ export default function CardChangesPage() {
                       <span>•</span>
                       <span className="text-foreground">{change.cardName}</span>
                       {inWallet && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-primary/10 px-1 py-0.2 text-[10px] font-medium text-primary">
+                        <span className="inline-flex items-center gap-0.5 rounded bg-zinc-200/80 px-1 py-0.2 text-[10px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
                           In Wallet
                         </span>
                       )}

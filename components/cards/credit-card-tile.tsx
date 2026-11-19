@@ -63,11 +63,6 @@ export function CreditCardTile({
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            {!card.imageUrl && (
-              <span className="text-xl leading-none" aria-hidden>
-                {card.iconEmoji}
-              </span>
-            )}
             <span
               className={cn(
                 "truncate text-xs font-medium uppercase tracking-wider",
@@ -95,20 +90,18 @@ export function CreditCardTile({
           </div>
         </div>
 
-        {card.imageUrl && (
-          <div className={cn("flex items-center justify-center", compact ? "my-3.5" : "my-4")}>
-            <CardArtwork
-              card={card}
-              size="lg"
-              className={cn(
-                "transition-transform duration-300 group-hover:scale-[1.03]",
-                compact ? "w-56 sm:w-60" : "w-64 sm:w-72"
-              )}
-            />
-          </div>
-        )}
+        <div className={cn("flex items-center justify-center", compact ? "my-3.5" : "my-4")}>
+          <CardArtwork
+            card={card}
+            size="sm"
+            className={cn(
+              "transition-transform duration-300 group-hover:scale-[1.03]",
+              compact ? "w-56 sm:w-60" : "w-64 sm:w-72"
+            )}
+          />
+        </div>
 
-        <div className={card.imageUrl ? undefined : "mt-4"}>
+        <div>
           <h3
             className={cn(
               "text-base font-semibold leading-snug tracking-tight line-clamp-1",

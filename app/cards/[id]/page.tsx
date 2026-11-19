@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  calculateBenefitUsedValue,
   cleanBenefitDescription,
   cn,
   countBenefitCompletedMonths,
@@ -48,9 +49,8 @@ import {
 } from "@/lib/utils";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
-import { MonthlyBenefitDialog } from "@/components/cards/monthly-benefit-dialog";
-import { QuarterlyBenefitDialog } from "@/components/cards/quarterly-benefit-dialog";
-import { AnnualBenefitDialog } from "@/components/cards/annual-benefit-dialog";
+import { BenefitTrackerCard } from "@/components/cards/benefit-tracker-card";
+import { BenefitActionDialog } from "@/components/cards/benefit-action-dialog";
 import type { Benefit, BenefitResetPeriod, SpendCategory } from "@/lib/types";
 import {
   AlertTriangle,
@@ -155,29 +155,13 @@ function CardDetailContent() {
   const [usageValue, setUsageValue] = React.useState("0");
   const [usageDate, setUsageDate] = React.useState("");
 
-  // Monthly benefit breakdown dialog
-  const [monthlyModalBenefit, setMonthlyModalBenefit] = React.useState<Benefit | null>(null);
+  // Benefit breakdown dialog
+  const [modalBenefit, setModalBenefit] = React.useState<Benefit | null>(null);
 
-  const liveMonthlyBenefit = React.useMemo(() => {
-    if (!monthlyModalBenefit || !card) return null;
-    return card.benefits.find((b) => b.id === monthlyModalBenefit.id) ?? monthlyModalBenefit;
-  }, [card, monthlyModalBenefit]);
-
-  // Quarterly benefit breakdown dialog
-  const [quarterlyModalBenefit, setQuarterlyModalBenefit] = React.useState<Benefit | null>(null);
-
-  const liveQuarterlyBenefit = React.useMemo(() => {
-    if (!quarterlyModalBenefit || !card) return null;
-    return card.benefits.find((b) => b.id === quarterlyModalBenefit.id) ?? quarterlyModalBenefit;
-  }, [card, quarterlyModalBenefit]);
-
-  // Annual benefit breakdown dialog
-  const [annualModalBenefit, setAnnualModalBenefit] = React.useState<Benefit | null>(null);
-
-  const liveAnnualBenefit = React.useMemo(() => {
-    if (!annualModalBenefit || !card) return null;
-    return card.benefits.find((b) => b.id === annualModalBenefit.id) ?? annualModalBenefit;
-  }, [card, annualModalBenefit]);
+  const liveModalBenefit = React.useMemo(() => {
+    if (!modalBenefit || !card) return null;
+    return card.benefits.find((b) => b.id === modalBenefit.id) ?? modalBenefit;
+  }, [card, modalBenefit]);
 
   const credits = React.useMemo(
     () => (card ? card.benefits.filter((b) => b.type === "credit") : []),
@@ -231,7 +215,7 @@ function CardDetailContent() {
 
   const totalCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
   const totalCreditUsed = credits.reduce(
-    (sum, b) => sum + Math.min(b.usedValue, b.annualValue),
+    (sum, b) => sum + Math.min(calculateBenefitUsedValue(b, currentYear), b.annualValue),
     0
   );
   const netCreditUsed = totalCreditUsed - card.annualFee;
@@ -258,7 +242,7 @@ function CardDetailContent() {
     setBResetDate(
       userCard?.renewalDate
         ? getNextAnnualRefreshDate(userCard.renewalDate, today)
-        : getNextResetDate("annual")
+        : getNextResetDate("annual", today)
     );
     setBenefitDialogOpen(true);
   };
@@ -273,7 +257,7 @@ function CardDetailContent() {
     setBResetDate(
       userCard?.renewalDate
         ? getNextAnnualRefreshDate(userCard.renewalDate, today)
-        : getNextResetDate("annual")
+        : getNextResetDate("annual", today)
     );
     setBenefitDialogOpen(true);
   };
@@ -433,7 +417,7 @@ function CardDetailContent() {
                   variant="secondary"
                   size="sm"
                   onClick={() => {
-                    setWRenewal(userCard.renewalDate);
+                    setWRenewal(userCard.renewalDate || "");
                     setWNotes(userCard.notes || "");
                     setWalletEditOpen(true);
                   }}
@@ -623,7 +607,7 @@ function CardDetailContent() {
                   className={cn(
                     "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     creditFrequencyFilter === "all"
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                       : "bg-muted text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -636,7 +620,7 @@ function CardDetailContent() {
                     className={cn(
                       "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                       creditFrequencyFilter === "monthly"
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                         : "bg-muted text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -650,7 +634,7 @@ function CardDetailContent() {
                     className={cn(
                       "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                       creditFrequencyFilter === "quarterly"
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                         : "bg-muted text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -664,7 +648,7 @@ function CardDetailContent() {
                     className={cn(
                       "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                       creditFrequencyFilter === "annual"
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                         : "bg-muted text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -678,7 +662,7 @@ function CardDetailContent() {
                     className={cn(
                       "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                       creditFrequencyFilter === "other"
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                         : "bg-muted text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -711,159 +695,19 @@ function CardDetailContent() {
             </Card>
           ) : (
             <div className="grid gap-3.5 md:grid-cols-2">
-              {filteredCredits.map((b) => {
-                const { dateStr: termResetDate, daysLeft: dLeft } = getBenefitTermResetInfo(
-                  b,
-                  currentYear,
-                  currentMonth,
-                  today,
-                  userCard?.renewalDate
-                );
-                const pct = Math.min(
-                  100,
-                  Math.round((b.usedValue / Math.max(1, b.annualValue)) * 100)
-                );
-                const isBenefitComplete =
-                  b.resetPeriod === "monthly"
-                    ? isBenefitMonthCompleted(b, currentYear, currentMonth)
-                    : b.resetPeriod === "quarterly"
-                      ? isBenefitQuarterCompleted(b, currentYear, currentQuarter)
-                      : b.usedValue >= b.annualValue;
-                const detailsText = cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b);
-
-                return (
-                  <div
-                    key={b.id}
-                    className={cn(
-                      "flex flex-col justify-between gap-3 rounded-lg border p-3.5 transition-colors",
-                      isBenefitComplete
-                        ? "border-emerald-200 bg-emerald-50/30 dark:border-emerald-900/30 dark:bg-emerald-950/10"
-                        : "border-border"
-                    )}
-                  >
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <CardArtwork card={card} size="sm" />
-                          <span className="text-sm font-semibold">{b.name}</span>
-                          <Badge variant="outline">{getBenefitFrequencyBadgeLabel(b)}</Badge>
-                          <Badge
-                            variant={
-                              isBenefitComplete
-                                ? "success"
-                                : dLeft <= 14
-                                  ? "destructive"
-                                  : "secondary"
-                            }
-                          >
-                            {isBenefitComplete
-                              ? b.resetPeriod === "monthly"
-                                ? `${MONTH_NAMES[currentMonth]} Used`
-                                : b.resetPeriod === "quarterly"
-                                  ? `Q${currentQuarter + 1} Used`
-                                  : "Used"
-                              : dLeft < 0
-                                ? `Expired ${Math.abs(dLeft)}d ago`
-                                : dLeft === 0
-                                  ? "Expires today"
-                                  : `${dLeft}d left`}
-                          </Badge>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setBenefitToDelete(b)}
-                          className="h-7 w-7 p-0 text-muted-foreground hover:text-red-600"
-                          title="Delete credit"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-
-                      <div className="text-xs text-muted-foreground">
-                        {card.name} • Resets {formatDate(termResetDate)}
-                      </div>
-
-                      <div className="text-xs text-muted-foreground">
-                        {b.resetPeriod === "monthly"
-                          ? `${countBenefitCompletedMonths(b, currentYear)} of 12 months used in ${currentYear} • ${detailsText}`
-                          : b.resetPeriod === "quarterly"
-                            ? `${countBenefitCompletedQuarters(b, currentYear)} of 4 quarters used in ${currentYear} • ${detailsText}`
-                            : detailsText}
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <Progress value={b.usedValue} max={b.annualValue} className="flex-1" />
-                        <span className="shrink-0 text-xs font-medium">
-                          {formatCurrency(b.usedValue)} / {formatCurrency(b.annualValue)} ({pct}%)
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-1">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          if (b.resetPeriod === "monthly") {
-                            setMonthlyModalBenefit(b);
-                          } else if (b.resetPeriod === "quarterly") {
-                            setQuarterlyModalBenefit(b);
-                          } else {
-                            setAnnualModalBenefit(b);
-                          }
-                        }}
-                      >
-                        <Pencil className="mr-1 h-3.5 w-3.5" />
-                        Edit
-                      </Button>
-
-                      {!isBenefitComplete && (
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            if (b.resetPeriod === "monthly") {
-                              void setBenefitMonthCompletion(b.id, currentYear, currentMonth, true);
-                            } else if (b.resetPeriod === "quarterly") {
-                              void setBenefitQuarterCompletion(b.id, currentYear, currentQuarter, true);
-                            } else {
-                              void updateBenefitUsage(b.id, b.annualValue);
-                            }
-                          }}
-                          title={
-                            b.resetPeriod === "monthly"
-                              ? `Mark ${MONTH_NAMES[currentMonth]} complete`
-                              : b.resetPeriod === "quarterly"
-                                ? `Mark Q${currentQuarter + 1} (${QUARTER_DEFINITIONS[currentQuarter].months}) complete`
-                                : "Mark credit complete"
-                          }
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                          Complete
-                        </Button>
-                      )}
-
-                      {b.usedValue > 0 && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            if (b.resetPeriod === "monthly") {
-                              void setAllBenefitMonthsCompletion(b.id, currentYear, false);
-                            } else if (b.resetPeriod === "quarterly") {
-                              void setAllBenefitQuartersCompletion(b.id, currentYear, false);
-                            } else {
-                              void updateBenefitUsage(b.id, 0);
-                            }
-                          }}
-                        >
-                          Clear $0
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              {filteredCredits.map((b) => (
+                <BenefitTrackerCard
+                  key={b.id}
+                  benefit={b}
+                  card={card}
+                  userCard={userCard}
+                  year={currentYear}
+                  month={currentMonth}
+                  referenceDate={today}
+                  onEdit={setModalBenefit}
+                  onDelete={setBenefitToDelete}
+                />
+              ))}
             </div>
           )}
         </TabsContent>
@@ -905,7 +749,7 @@ function CardDetailContent() {
                 className={cn(
                   "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                   benefitTypeFilter === "all"
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                     : "bg-muted text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -918,7 +762,7 @@ function CardDetailContent() {
                   className={cn(
                     "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     benefitTypeFilter === "perk"
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                       : "bg-muted text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -932,7 +776,7 @@ function CardDetailContent() {
                   className={cn(
                     "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     benefitTypeFilter === "access"
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                       : "bg-muted text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -946,7 +790,7 @@ function CardDetailContent() {
                   className={cn(
                     "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     benefitTypeFilter === "insurance"
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                       : "bg-muted text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -1111,15 +955,7 @@ function CardDetailContent() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => {
-                          if (b.resetPeriod === "monthly") {
-                            setMonthlyModalBenefit(b);
-                          } else if (b.resetPeriod === "quarterly") {
-                            setQuarterlyModalBenefit(b);
-                          } else {
-                            setAnnualModalBenefit(b);
-                          }
-                        }}
+                        onClick={() => setModalBenefit(b)}
                       >
                         <Pencil className="mr-1 h-3.5 w-3.5" />
                         Edit
@@ -1213,7 +1049,7 @@ function CardDetailContent() {
                 <Card key={rate.id}>
                   <CardContent className="flex items-center justify-between gap-3 p-4">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-base font-bold">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-900 border border-zinc-200 text-base font-bold dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700">
                         {rate.multiplier}x
                       </div>
                       <div className="min-w-0">
@@ -1485,7 +1321,7 @@ function CardDetailContent() {
                     if ((p === "annual" || p === "cardmember_year") && userCard?.renewalDate) {
                       setBResetDate(getNextAnnualRefreshDate(userCard.renewalDate, today));
                     } else {
-                      setBResetDate(getNextResetDate(p));
+                      setBResetDate(getNextResetDate(p, today));
                     }
                   }}
                 />
@@ -1716,43 +1552,16 @@ function CardDetailContent() {
         </DialogContent>
       </Dialog>
 
-      {/* Monthly Benefit Dialog */}
-      <MonthlyBenefitDialog
-        benefit={liveMonthlyBenefit}
-        card={card}
-        year={currentYear}
-        open={monthlyModalBenefit !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setMonthlyModalBenefit(null);
-        }}
-        onToggleMonth={setBenefitMonthCompletion}
-        onSetAllMonths={setAllBenefitMonthsCompletion}
-      />
-
-      {/* Quarterly Benefit Dialog */}
-      <QuarterlyBenefitDialog
-        benefit={liveQuarterlyBenefit}
-        card={card}
-        year={currentYear}
-        open={quarterlyModalBenefit !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setQuarterlyModalBenefit(null);
-        }}
-        onToggleQuarter={setBenefitQuarterCompletion}
-        onSetAllQuarters={setAllBenefitQuartersCompletion}
-      />
-
-      {/* Annual Benefit Dialog */}
-      <AnnualBenefitDialog
-        benefit={liveAnnualBenefit}
+      {/* Unified Benefit Action Dialog */}
+      <BenefitActionDialog
+        benefit={liveModalBenefit}
         card={card}
         userCard={userCard}
         year={currentYear}
-        open={annualModalBenefit !== null}
+        open={modalBenefit !== null}
         onOpenChange={(isOpen) => {
-          if (!isOpen) setAnnualModalBenefit(null);
+          if (!isOpen) setModalBenefit(null);
         }}
-        onUpdateUsage={updateBenefitUsage}
       />
 
       {/* Delete Benefit / Credit Warning Dialog */}

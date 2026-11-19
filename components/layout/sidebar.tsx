@@ -126,13 +126,18 @@ export function Sidebar() {
                     className={cn(
                       "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                       active
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                        ? "bg-zinc-200/90 text-zinc-900 font-semibold shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:shadow-none"
+                        : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
                       collapsed && "justify-center px-2"
                     )}
                     title={collapsed ? item.label : undefined}
                   >
-                    <item.icon className="h-5 w-5 shrink-0" />
+                    <item.icon
+                      className={cn(
+                        "h-5 w-5 shrink-0",
+                        active ? "text-zinc-900 dark:text-zinc-100" : "text-muted-foreground"
+                      )}
+                    />
                     <span
                       className={cn(
                         "truncate transition-opacity duration-200",
@@ -155,7 +160,7 @@ export function Sidebar() {
             onClick={() => setCollapsed((prev) => !prev)}
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-              "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+              "text-muted-foreground transition-colors hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
               collapsed && "justify-center px-2"
             )}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -175,7 +180,7 @@ export function Sidebar() {
             onClick={cycleTheme}
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-              "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+              "text-muted-foreground transition-colors hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
               collapsed && "justify-center px-2"
             )}
             title={themeLabel}
@@ -189,8 +194,8 @@ export function Sidebar() {
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
               isActiveRoute(pathname, "/about")
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                ? "bg-zinc-200/90 text-zinc-900 font-semibold shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:shadow-none"
+                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
               collapsed && "justify-center px-2"
             )}
             title={collapsed ? "How to Use" : undefined}
@@ -205,8 +210,8 @@ export function Sidebar() {
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
               isActiveRoute(pathname, "/settings")
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                ? "bg-zinc-200/90 text-zinc-900 font-semibold shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:shadow-none"
+                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
               collapsed && "justify-center px-2"
             )}
             title={collapsed ? "Settings" : undefined}
@@ -222,7 +227,7 @@ export function Sidebar() {
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur-md lg:hidden">
         <Link
           href="/about"
-          className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-accent/60"
+          className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/60"
           title="About howcard & How to Use"
           aria-label="About howcard and how to use"
         >
@@ -248,8 +253,8 @@ export function Sidebar() {
             className={cn(
               "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
               isActiveRoute(pathname, "/transfer-bonuses")
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                ? "bg-zinc-200 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-zinc-100"
+                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
             )}
           >
             <Sparkles className="h-3.5 w-3.5" />
@@ -258,7 +263,7 @@ export function Sidebar() {
           <button
             type="button"
             onClick={cycleTheme}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
             title={themeLabel}
             aria-label={themeLabel}
           >
@@ -269,8 +274,8 @@ export function Sidebar() {
             className={cn(
               "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
               isActiveRoute(pathname, "/about")
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                ? "bg-zinc-200 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-zinc-100"
+                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
             )}
             title="How to Use"
             aria-label="How to Use"
@@ -282,8 +287,8 @@ export function Sidebar() {
             className={cn(
               "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
               isActiveRoute(pathname, "/settings")
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                ? "bg-zinc-200 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-zinc-100"
+                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
             )}
             title="Settings"
             aria-label="Settings"
@@ -309,7 +314,7 @@ export function Sidebar() {
                   className={cn(
                     "flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-medium transition-colors",
                     active
-                      ? "text-foreground"
+                      ? "text-foreground font-semibold"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -319,7 +324,7 @@ export function Sidebar() {
                   />
                   <span className="truncate">{item.shortLabel}</span>
                   {active && (
-                    <span className="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-primary" />
+                    <span className="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-zinc-500 dark:bg-zinc-400" />
                   )}
                 </Link>
               </li>

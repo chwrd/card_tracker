@@ -2,6 +2,7 @@ import type {
   EcosystemTransfer,
   ExtraTpgValuation,
   PointValuation,
+  PointsCurrency,
   TransferEcosystem,
   TransferPartner,
 } from './types';
@@ -96,6 +97,102 @@ export const ECOSYSTEM_IDS = {
   RAMP: 'ramp',
   HSBC_US: 'hsbc-us',
 } as const;
+
+export const MAJOR_ECOSYSTEM_IDS: readonly string[] = [
+  ECOSYSTEM_IDS.CHASE_UR,
+  ECOSYSTEM_IDS.AMEX_MR,
+  ECOSYSTEM_IDS.CITI_TY,
+  ECOSYSTEM_IDS.CAPITAL_ONE,
+  ECOSYSTEM_IDS.BILT,
+  ECOSYSTEM_IDS.WELLS_FARGO,
+  ECOSYSTEM_IDS.US_BANK,
+] as const;
+
+export const CURRENCY_TO_DEFAULT_ECOSYSTEM_ID: Record<string, string> = {
+  ultimate_rewards: ECOSYSTEM_IDS.CHASE_UR,
+  membership_rewards: ECOSYSTEM_IDS.AMEX_MR,
+  thankyou_points: ECOSYSTEM_IDS.CITI_TY,
+  capital_one_miles: ECOSYSTEM_IDS.CAPITAL_ONE,
+  bilt_points: ECOSYSTEM_IDS.BILT,
+  wells_fargo_rewards: ECOSYSTEM_IDS.WELLS_FARGO,
+  us_bank_points: ECOSYSTEM_IDS.US_BANK,
+  rove_miles: ECOSYSTEM_IDS.ROVE,
+  hotel_points: ECOSYSTEM_IDS.MARRIOTT_BONVOY,
+};
+
+export const ECOSYSTEM_META: Record<
+  string,
+  { name: string; shortName: string; issuer: string }
+> = {
+  [ECOSYSTEM_IDS.CHASE_UR]: {
+    name: 'Chase Ultimate Rewards',
+    shortName: 'Chase UR',
+    issuer: 'Chase',
+  },
+  [ECOSYSTEM_IDS.AMEX_MR]: {
+    name: 'American Express Membership Rewards',
+    shortName: 'Amex MR',
+    issuer: 'American Express',
+  },
+  [ECOSYSTEM_IDS.CAPITAL_ONE]: {
+    name: 'Capital One Miles',
+    shortName: 'Capital One',
+    issuer: 'Capital One',
+  },
+  [ECOSYSTEM_IDS.CITI_TY]: {
+    name: 'Citi ThankYou Rewards',
+    shortName: 'Citi ThankYou',
+    issuer: 'Citi',
+  },
+  [ECOSYSTEM_IDS.BILT]: {
+    name: 'Bilt Rewards',
+    shortName: 'Bilt',
+    issuer: 'Bilt',
+  },
+  [ECOSYSTEM_IDS.WELLS_FARGO]: {
+    name: 'Wells Fargo Rewards',
+    shortName: 'Wells Fargo',
+    issuer: 'Wells Fargo',
+  },
+  [ECOSYSTEM_IDS.US_BANK]: {
+    name: 'U.S. Bank Rewards',
+    shortName: 'U.S. Bank',
+    issuer: 'U.S. Bank',
+  },
+  [ECOSYSTEM_IDS.ROVE]: {
+    name: 'Rove Miles',
+    shortName: 'Rove',
+    issuer: 'Rove',
+  },
+  [ECOSYSTEM_IDS.MARRIOTT_BONVOY]: {
+    name: 'Marriott Bonvoy',
+    shortName: 'Marriott',
+    issuer: 'Marriott',
+  },
+  [ECOSYSTEM_IDS.BREX]: {
+    name: 'Brex Rewards',
+    shortName: 'Brex',
+    issuer: 'Brex',
+  },
+  [ECOSYSTEM_IDS.RAMP]: {
+    name: 'Ramp Rewards',
+    shortName: 'Ramp',
+    issuer: 'Ramp',
+  },
+  [ECOSYSTEM_IDS.HSBC_US]: {
+    name: 'HSBC US Rewards for Miles',
+    shortName: 'HSBC US',
+    issuer: 'HSBC',
+  },
+};
+
+export function getEcosystemById(id: string): TransferEcosystem | undefined {
+  return getDefaultTransferEcosystems().find((e) => e.id === id);
+}
+
+export function getEcosystemByCurrency(currency: PointsCurrency): TransferEcosystem | undefined {
+  return getDefaultTransferEcosystems().find((e) => e.pointsCurrency === currency);
+}
 
 export function getDefaultTransferEcosystems(): TransferEcosystem[] {
   return [
