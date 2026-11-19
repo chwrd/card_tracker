@@ -18,7 +18,7 @@ Offline-first credit card benefits, transfer partner, transfer bonus, policy cha
 
 ## Default Pre-Seeded Wallet & Data
 
-On first load, howcard seeds local IndexedDB (`HowCardDB` v3, `SEED_VERSION = 22` in `lib/seed-data.ts`) with 5 default wallet cards:
+On first load, howcard seeds local IndexedDB (`HowCardDB` v3, `SEED_VERSION = 23` in `lib/seed-data.ts`) with 5 default wallet cards:
 
 - **Hilton Honors Amex Surpass** ($150 AF)
 - **Delta SkyMiles Platinum Amex** ($350 AF)
@@ -98,6 +98,7 @@ app/
   calendar/               # Benefit Calendar page with monthly & quarterly completion tracking
   card-changes/           # Redirect route to /cards/changes
   cards/                  # Wallet list, Selected Card Changes, and /cards/[id] detail pages
+    browse/               # Catalog discovery directory with search, filter bar & quick-add
     changes/              # Credit Card Changes & Policy Updates directory
   optimizer/              # Category Spend Optimizer page
   settings/               # Theme, backup/restore, valuations, reset
@@ -122,6 +123,7 @@ lib/
   db.ts                   # Dexie IndexedDB v3 schema
   db-sync.ts              # Non-destructive snapshot & transfer DB merge logic
   default-cache.ts        # Default state caching & monthly spend defaults
+  ics-export.ts           # Calendar .ics export for credits, renewals, and bonus expirations
   seed-data.ts            # Curated cards, benefits, bonuses, wallet defaults (SEED_VERSION = 23)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 205 links, Nov 2026 TPG valuations
   types.ts                # Shared TypeScript interfaces (BenefitResetPeriod, CreditCardChange, etc.)
@@ -129,7 +131,7 @@ lib/
   valuations.ts           # Per-program/per-currency valuation resolver & presets
 public/
   airlines/               # Airline partner logos (48 light & 48 dark PNGs)
-  cards/                  # Target card artwork PNGs (5 PNGs)
+  cards/                  # Standardized retina card artwork (57 transparent 1000x630 PNGs)
   hotels/                 # Hotel partner logos (9 light & 9 dark PNGs)
   rail/                   # Rail partner logos (1 light & 1 dark PNG)
   apple-touch-icon.png    # Apple touch icon (180x180)
