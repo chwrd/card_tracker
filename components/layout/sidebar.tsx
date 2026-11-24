@@ -21,7 +21,9 @@ import {
   Moon,
   Monitor,
   History,
+  Heart,
 } from "lucide-react";
+import { hasSupportLink, getPrimarySupportLink } from "@/lib/referral-links";
 
 interface NavItem {
   label: string;
@@ -38,12 +40,6 @@ const navItems: NavItem[] = [
     shortLabel: "Partners",
     href: "/transfer-partners",
     icon: ArrowRightLeft,
-  },
-  {
-    label: "Transfer Bonuses",
-    shortLabel: "Bonuses",
-    href: "/transfer-bonuses",
-    icon: Sparkles,
   },
   { label: "Benefit Calendar", shortLabel: "Calendar", href: "/calendar", icon: Calendar },
   { label: "Spend Optimizer", shortLabel: "Optimize", href: "/optimizer", icon: Zap },
@@ -87,14 +83,13 @@ export function Sidebar() {
       >
         {/* Logo / brand */}
         <Link
-          href="/about"
+          href="/"
           className={cn(
             "flex h-16 items-center border-b border-border px-4 transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            collapsed ? "justify-center" : "gap-3",
-            isActiveRoute(pathname, "/about") && "bg-accent/70"
+            collapsed ? "justify-center" : "gap-3"
           )}
-          title="About howcard & How to Use"
-          aria-label="About howcard and how to use"
+          title="howcard Dashboard"
+          aria-label="howcard Dashboard"
         >
           <Image
             src="/icon-192.png"
@@ -220,16 +215,34 @@ export function Sidebar() {
             <Settings className="h-4 w-4 shrink-0" />
             <span className={cn("truncate", collapsed && "sr-only")}>Settings</span>
           </Link>
+
+          {hasSupportLink() && (
+            <a
+              href={getPrimarySupportLink()?.url || "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15",
+                collapsed && "justify-center px-2"
+              )}
+              title={getPrimarySupportLink()?.label || "Support howcard"}
+            >
+              <Heart className="h-4 w-4 shrink-0 fill-amber-500/20 text-amber-600 dark:text-amber-400" />
+              <span className={cn("truncate", collapsed && "sr-only")}>
+                {getPrimarySupportLink()?.label || "Support"}
+              </span>
+            </a>
+          )}
         </div>
       </aside>
 
       {/* Mobile top bar */}
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur-md lg:hidden">
         <Link
-          href="/about"
+          href="/"
           className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/60"
-          title="About howcard & How to Use"
-          aria-label="About howcard and how to use"
+          title="howcard Dashboard"
+          aria-label="howcard Dashboard"
         >
           <Image
             src="/icon-192.png"
@@ -249,10 +262,10 @@ export function Sidebar() {
 
         <div className="flex items-center gap-1.5">
           <Link
-            href="/transfer-bonuses"
+            href="/transfer-partners"
             className={cn(
               "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
-              isActiveRoute(pathname, "/transfer-bonuses")
+              isActiveRoute(pathname, "/transfer-partners")
                 ? "bg-zinc-200 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-zinc-100"
                 : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
             )}

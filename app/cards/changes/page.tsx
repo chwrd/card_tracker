@@ -33,7 +33,7 @@ import {
 const ISSUER_OPTIONS = [
   { value: "all", label: "All Issuers" },
   { value: "chase", label: "Chase" },
-  { value: "amex", label: "American Express" },
+  { value: "amex", label: "Amex" },
   { value: "capital_one", label: "Capital One" },
   { value: "citi", label: "Citi" },
   { value: "bilt", label: "Bilt" },

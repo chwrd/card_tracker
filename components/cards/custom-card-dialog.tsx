@@ -101,7 +101,7 @@ interface ToastNotification {
 
 const COMMON_ISSUER_OPTIONS: { value: CardIssuer; label: string }[] = [
   { value: "chase", label: "Chase" },
-  { value: "amex", label: "American Express" },
+  { value: "amex", label: "Amex" },
   { value: "capital_one", label: "Capital One" },
   { value: "citi", label: "Citi" },
   { value: "bilt", label: "Bilt" },
@@ -116,7 +116,7 @@ const COMMON_ISSUER_OPTIONS: { value: CardIssuer; label: string }[] = [
 const NETWORK_OPTIONS: { value: CreditCard["network"]; label: string }[] = [
   { value: "visa", label: "Visa" },
   { value: "mastercard", label: "Mastercard" },
-  { value: "amex", label: "American Express" },
+  { value: "amex", label: "Amex" },
   { value: "discover", label: "Discover" },
 ];
 

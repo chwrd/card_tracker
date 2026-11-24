@@ -18,6 +18,10 @@ import {
   mergeWeeklySnapshotIntoDb,
   type TransferDatabasePayload,
 } from "@/lib/db-sync";
+import {
+  CARDAPI_SLUG_TO_CARD_ID,
+  SUPERSEDED_CARDAPI_IDS,
+} from "@/lib/cardapi-mapping";
 import type { Benefit, LiveCardCandidate, TransferBonus } from "@/lib/types";
 import { AlertTriangle, Info, Sparkles, X } from "lucide-react";
 import {
@@ -372,12 +376,53 @@ export async function seedMissingDefaults(
         updated.imageUrl = def.imageUrl;
         needsUpdate = true;
       }
+      if (def.annualFee !== undefined && existing.annualFee !== def.annualFee) {
+        updated.annualFee = def.annualFee;
+        needsUpdate = true;
+      }
+      if (def.externalSlug && existing.externalSlug !== def.externalSlug) {
+        updated.externalSlug = def.externalSlug;
+        needsUpdate = true;
+      }
+      if (def.pointsCurrency && existing.pointsCurrency !== def.pointsCurrency) {
+        updated.pointsCurrency = def.pointsCurrency;
+        updated.pointsCurrencyName = def.pointsCurrencyName;
+        needsUpdate = true;
+      }
+      if (def.name && existing.name !== def.name) {
+        updated.name = def.name;
+        needsUpdate = true;
+      }
+      if (def.fullName !== undefined && existing.fullName !== def.fullName) {
+        updated.fullName = def.fullName;
+        needsUpdate = true;
+      }
       return needsUpdate ? updated : null;
     })
     .filter((c): c is NonNullable<typeof c> => c !== null);
   const missingEarnRates = defaultEarnRates.filter(
     (e) => !earnRateIds.has(e.id) || TARGET_REFRESH_CARD_IDS.has(e.cardId)
   );
+  const defaultEarnRateMap = new Map(defaultEarnRates.map((e) => [e.id, e]));
+  const earnRatesNeedingSync = existingEarnRates
+    .map((existing) => {
+      const def = defaultEarnRateMap.get(existing.id);
+      if (!def) return null;
+      if (
+        existing.multiplier !== def.multiplier ||
+        existing.categoryLabel !== def.categoryLabel ||
+        existing.category !== def.category
+      ) {
+        return {
+          ...existing,
+          multiplier: def.multiplier,
+          categoryLabel: def.categoryLabel,
+          category: def.category,
+        };
+      }
+      return null;
+    })
+    .filter((e): e is NonNullable<typeof e> => e !== null);
   const defaultUserCards = getDefaultUserCards();
   const userCardRenewalMap = new Map<string, string>();
   for (const u of defaultUserCards) {
@@ -529,15 +574,48 @@ export async function seedMissingDefaults(
           })
         );
       }
-      // Clean up superseded seed/duplicate IDs without touching user items
-      await db.cards.bulkDelete(["cardapi-hilton-honors-surpass-card"]);
-      await db.earnRates
-        .where("cardId")
-        .equals("cardapi-hilton-honors-surpass-card")
-        .delete();
+      // Clean up superseded duplicate cardapi-* cards across catalog entries
+      const allExistingCards = await db.cards.toArray();
+      const duplicateCardApiCards = allExistingCards.filter((c) => {
+        if (!c.id.startsWith("cardapi-")) return false;
+        const slug = c.externalSlug || c.id.replace(/^cardapi-/, "");
+        return Boolean(CARDAPI_SLUG_TO_CARD_ID[slug]);
+      });
+
+      const supersededIdsToDelete = Array.from(
+        new Set([...SUPERSEDED_CARDAPI_IDS, ...duplicateCardApiCards.map((c) => c.id)])
+      );
+
+      if (supersededIdsToDelete.length > 0) {
+        // Migrate any userCards pointing to duplicate cardapi IDs to their canonical card ID
+        const allUserCards = await db.userCards.toArray();
+        const activeOwnedCardIds = new Set(allUserCards.map((u) => u.cardId));
+
+        for (const uc of allUserCards) {
+          if (supersededIdsToDelete.includes(uc.cardId)) {
+            const slug = uc.cardId.replace(/^cardapi-/, "");
+            const canonicalId = CARDAPI_SLUG_TO_CARD_ID[slug];
+            if (canonicalId) {
+              if (!activeOwnedCardIds.has(canonicalId)) {
+                await db.userCards.update(uc.id, { cardId: canonicalId });
+                activeOwnedCardIds.add(canonicalId);
+              } else {
+                await db.userCards.delete(uc.id);
+              }
+            }
+          }
+        }
+
+        await db.cards.bulkDelete(supersededIdsToDelete);
+        for (const dupId of supersededIdsToDelete) {
+          await db.earnRates.where("cardId").equals(dupId).delete();
+        }
+      }
+
       await db.earnRates.bulkDelete(["earn-uexp-hotels"]);
       await db.benefits.bulkDelete(["benefit-csp-travel-boost"]);
       if (missingEarnRates.length > 0) await db.earnRates.bulkPut(missingEarnRates);
+      if (earnRatesNeedingSync.length > 0) await db.earnRates.bulkPut(earnRatesNeedingSync);
       if (missingOrUpdatedBenefits.length > 0) {
         await db.benefits.bulkPut(missingOrUpdatedBenefits);
       }
@@ -691,13 +769,15 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         } else {
           const seedSetting = await db.appSettings.get("seedVersion");
           const currentVersion = seedSetting ? Number(seedSetting.value) : 1;
+          const needsSeed = isNaN(currentVersion) || currentVersion < SEED_VERSION;
+
           if (currentVersion < 4) {
             await seedMissingDefaults({
               includeWallet: true,
               includeBonuses: true,
               includeValuations: true,
             });
-          } else if (currentVersion < SEED_VERSION) {
+          } else if (needsSeed) {
             if (currentVersion < 24) {
               const legacyDefaultIds = new Set([
                 "wallet-hilton-surpass",
@@ -758,6 +838,18 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
                       c.transferRatioScale !== def.transferRatioScale)
                 );
               });
+            const needsFeeSync = existingCards.some((c) => {
+              const def = defaultCardMap.get(c.id);
+              return Boolean(def && def.annualFee !== undefined && c.annualFee !== def.annualFee);
+            });
+            const needsNameSync = existingCards.some((c) => {
+              const def = defaultCardMap.get(c.id);
+              return Boolean(
+                def &&
+                  ((def.name && c.name !== def.name) ||
+                    (def.fullName !== undefined && c.fullName !== def.fullName))
+              );
+            });
             const needsPartnerLogoSync = defaultPartnersWithLogos.some((dp) => {
               const existing = partnerById.get(dp.id);
               return Boolean(
@@ -774,11 +866,21 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
                   (b.id === "live-wsc-capital-one-virgin-red-2026-11" &&
                     b.partnerId !== PARTNER_IDS.VIRGIN_RED)
               );
+            const hasDuplicateCardApiCards = existingCards.some(
+              (c) =>
+                c.id.startsWith("cardapi-") &&
+                Boolean(
+                  CARDAPI_SLUG_TO_CARD_ID[c.externalSlug || c.id.replace(/^cardapi-/, "")]
+                )
+            );
             if (
               needsCardVisualSync ||
               needsEcosystemSync ||
+              needsFeeSync ||
+              needsNameSync ||
               needsPartnerLogoSync ||
-              needsBonusRepair
+              needsBonusRepair ||
+              hasDuplicateCardApiCards
             ) {
               await seedMissingDefaults({
                 includeWallet: false,

@@ -579,7 +579,7 @@ export function getCategoryLabel(category: string): string {
 export function getIssuerLabel(issuer: string): string {
   const labels: Record<string, string> = {
     chase: 'Chase',
-    amex: 'American Express',
+    amex: 'Amex',
     citi: 'Citi',
     capital_one: 'Capital One',
     bilt: 'Bilt',
@@ -923,5 +923,23 @@ export function calculateBenefitUsedValue(benefit: Benefit, year: number = 2026)
     return getBenefitAnnualValueUsed(benefit, year);
   }
   return benefit.usedValue;
+}
+
+/**
+ * Returns the full formal display name for a credit card.
+ * Prioritizes explicit card.fullName, with automatic formal expansion for Amex cards.
+ */
+export function getCardFullName(
+  card?: { id?: string; name?: string; fullName?: string } | null
+): string {
+  if (!card) return '';
+  if (card.fullName) return card.fullName;
+  if (!card.name) return '';
+
+  if (card.name.startsWith('Amex ')) {
+    const rest = card.name.slice(5);
+    return rest.endsWith('Card') ? `American Express ${rest}` : `American Express ${rest} Card`;
+  }
+  return card.name;
 }
 

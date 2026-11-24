@@ -185,7 +185,17 @@ async function fetchCardApiWeeklyCards(): Promise<LiveCardCandidate[]> {
     offset += limit;
   }
 
-  return cards;
+  // Deduplicate live candidates by card.id to prevent multiple candidates for the same canonical card
+  const seenIds = new Set<string>();
+  const uniqueCards: LiveCardCandidate[] = [];
+  for (const c of cards) {
+    if (!seenIds.has(c.card.id)) {
+      seenIds.add(c.card.id);
+      uniqueCards.push(c);
+    }
+  }
+
+  return uniqueCards;
 }
 
 async function fetchWeeklyTransferBonuses(): Promise<{

@@ -1,4 +1,10 @@
 import { db } from "@/lib/db";
+import {
+  CARDAPI_SLUG_TO_CARD_ID,
+  matchCandidateToExistingCard,
+  normalizeCardNameForMatch,
+  normalizeCardNameWithoutIssuer,
+} from "@/lib/cardapi-mapping";
 import type {
   EcosystemTransfer,
   LiveCardCandidate,
@@ -8,6 +14,8 @@ import type {
   TransferPartner,
 } from "@/lib/types";
 
+export { normalizeCardNameForMatch, normalizeCardNameWithoutIssuer };
+
 export interface TransferDatabasePayload {
   schemaVersion?: number;
   updatedAt?: string;
@@ -15,16 +23,6 @@ export interface TransferDatabasePayload {
   transferPartners?: TransferPartner[];
   ecosystemTransfers?: EcosystemTransfer[];
   pointValuations?: PointValuation[];
-}
-
-export function normalizeCardNameForMatch(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[®™]/g, "")
-    .replace(/\bcredit card\b/g, "")
-    .replace(/\bcard\b/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 }
 
 export async function mergeTransferDatabaseIntoDb(
@@ -87,13 +85,6 @@ export async function mergeWeeklySnapshotIntoDb(payload: {
   }
 
   const allCards = await db.cards.toArray();
-  const bySlug = new Map(
-    allCards.filter((c) => c.externalSlug).map((c) => [c.externalSlug!, c])
-  );
-  const byNormName = new Map(
-    allCards.map((c) => [normalizeCardNameForMatch(c.name), c])
-  );
-  const byId = new Map(allCards.map((c) => [c.id, c]));
 
   let updatedCount = 0;
   let addedCount = 0;
@@ -113,12 +104,13 @@ export async function mergeWeeklySnapshotIntoDb(payload: {
     async () => {
       if (payload.fetchedAt) {
         for (const candidate of payload.cards) {
-          const matched =
-            bySlug.get(candidate.slug) ??
-            byId.get(candidate.card.id) ??
-            byNormName.get(normalizeCardNameForMatch(candidate.card.name));
+          const matched = matchCandidateToExistingCard(
+            { slug: candidate.slug, name: candidate.card.name, id: candidate.card.id },
+            allCards
+          );
 
-          const finalCardId = matched ? matched.id : candidate.card.id;
+          const canonicalId = candidate.slug ? CARDAPI_SLUG_TO_CARD_ID[candidate.slug] : undefined;
+          const finalCardId = matched ? matched.id : (canonicalId ?? candidate.card.id);
 
           if (matched) {
             updatedCount++;
@@ -130,12 +122,18 @@ export async function mergeWeeklySnapshotIntoDb(payload: {
               signupMinSpend: candidate.card.signupMinSpend,
               signupMinSpendMonths: candidate.card.signupMinSpendMonths,
               applicationRules: candidate.card.applicationRules,
-              cardType: candidate.card.cardType,
+              cardType: candidate.card.cardType ?? matched.cardType,
               lastSyncedAt: candidate.card.lastSyncedAt,
             });
           } else {
             addedCount++;
-            await db.cards.put(candidate.card);
+            const newCard = {
+              ...candidate.card,
+              id: finalCardId,
+              externalSlug: candidate.slug,
+            };
+            await db.cards.put(newCard);
+            allCards.push(newCard);
           }
 
           if (candidate.earnRates.length > 0 && (!matched || matched.id.startsWith("cardapi-"))) {

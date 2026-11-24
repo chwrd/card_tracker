@@ -6,6 +6,7 @@ import type {
   PointsCurrency,
   SpendCategory,
 } from "@/lib/types";
+import { CARDAPI_SLUG_TO_CARD_ID } from "@/lib/cardapi-mapping";
 import { getUpstreamFetchCacheInit } from "@/lib/server/storage";
 import { getIssuerColor } from "@/lib/utils";
 
@@ -263,7 +264,8 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
     issuer
   );
 
-  const cardId = `cardapi-${raw.slug}`;
+  const canonicalId = CARDAPI_SLUG_TO_CARD_ID[raw.slug];
+  const cardId = canonicalId ?? `cardapi-${raw.slug}`;
   const nowIso = new Date().toISOString();
 
   const card: CreditCard = {

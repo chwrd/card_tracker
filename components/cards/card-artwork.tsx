@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { cn, getCardSurfaceGradient, isLightHexColor } from "@/lib/utils";
+import { resolveCanonicalCardId } from "@/lib/cardapi-mapping";
 import type { CreditCard } from "@/lib/types";
 
 export type CardArtworkSize = "2xs" | "xs" | "sm" | "md" | "lg" | "hero";
@@ -118,6 +119,11 @@ export const SIZE_DIMENSIONS: Record<CardArtworkSize, { width: number; height: n
  */
 export function getCardArtworkUrl(card: { id?: string; name?: string; imageUrl?: string }): string | undefined {
   if (card.imageUrl && card.imageUrl.endsWith(".png")) return card.imageUrl;
+
+  const canonicalId = resolveCanonicalCardId(undefined, card.name, card.id);
+  if (canonicalId && DEFAULT_CARD_IMAGE_URLS[canonicalId]) {
+    return DEFAULT_CARD_IMAGE_URLS[canonicalId];
+  }
 
   if (card.id) {
     if (DEFAULT_CARD_IMAGE_URLS[card.id]) {

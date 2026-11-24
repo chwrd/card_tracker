@@ -21,6 +21,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { CardFilterBar, filterCards } from "@/components/cards/card-filter-bar";
 import { CardSearchDialog } from "@/components/cards/card-search-dialog";
+import { AffiliateDisclosure } from "@/components/referral/affiliate-disclosure";
+import { useReferralLinks } from "@/lib/referral-links";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
@@ -41,6 +43,7 @@ export default function BrowseCardsPage() {
   } = useTrackerData();
 
   const isHydrated = useHydrated();
+  const { getCardReferralUrl } = useReferralLinks();
 
   // Search & Filter state
   const [search, setSearch] = React.useState("");
@@ -253,6 +256,7 @@ export default function BrowseCardsPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredCards.map((card) => {
             const isInWallet = walletByCardId.has(card.id);
+            const referralUrl = getCardReferralUrl(card.id);
             const isAdding = addingCardId === card.id;
             const isLight = isLightHexColor(card.color);
 
@@ -419,34 +423,61 @@ export default function BrowseCardsPage() {
                           <Check className="h-3.5 w-3.5" />
                           <span>In Wallet</span>
                         </Badge>
-                        <Link
-                          href={`/cards/${card.id}`}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          <span>Manage</span>
-                          <ArrowUpRight className="h-3.5 w-3.5" />
-                        </Link>
+                        <div className="flex items-center gap-2.5">
+                          {referralUrl && (
+                            <a
+                              href={referralUrl}
+                              target="_blank"
+                              rel="noopener noreferrer sponsored"
+                              className="inline-flex items-center gap-0.5 text-xs font-semibold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400 transition-colors"
+                              title="Apply with referral offer"
+                            >
+                              <span>Apply</span>
+                              <ArrowUpRight className="h-3 w-3" />
+                            </a>
+                          )}
+                          <Link
+                            href={`/cards/${card.id}`}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            <span>Manage</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
                       </div>
                     ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => handleAddCard(card.id)}
-                        disabled={isAdding}
-                        className="w-full gap-1.5 font-medium"
-                      >
-                        {isAdding ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Adding to Wallet...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Plus className="h-3.5 w-3.5" />
-                            <span>Add to Wallet</span>
-                          </>
+                      <div className="space-y-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleAddCard(card.id)}
+                          disabled={isAdding}
+                          className="w-full gap-1.5 font-medium"
+                        >
+                          {isAdding ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <span>Adding to Wallet...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="h-3.5 w-3.5" />
+                              <span>Add to Wallet</span>
+                            </>
+                          )}
+                        </Button>
+                        {referralUrl && (
+                          <a
+                            href={referralUrl}
+                            target="_blank"
+                            rel="noopener noreferrer sponsored"
+                            className="flex items-center justify-center gap-1 text-xs font-medium text-emerald-600 hover:text-emerald-500 dark:text-emerald-400 transition-colors py-0.5"
+                          >
+                            <span>Apply with Referral Offer</span>
+                            <ArrowUpRight className="h-3 w-3" />
+                          </a>
                         )}
-                      </Button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -455,6 +486,9 @@ export default function BrowseCardsPage() {
           })}
         </div>
       )}
+
+      {/* FTC Affiliate Disclosure */}
+      <AffiliateDisclosure className="mt-8" />
 
       {/* Reusable Card Search Dialog Modal */}
       <CardSearchDialog

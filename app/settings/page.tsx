@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
+import { ReferralManagerCard } from "@/components/referral/referral-manager-card";
 import {
   Dialog,
   DialogClose,
@@ -425,6 +426,9 @@ export default function SettingsPage() {
       </Card>
 
       {/* Hidden: Card Database Maintenance & Custom Cards (non-target cards hidden) */}
+
+      {/* Personal Referral Links & Creator Support */}
+      <ReferralManagerCard cards={allCardsWithDetails} />
 
       {/* Danger Zone */}
       <Card className="border-red-300 dark:border-red-900">

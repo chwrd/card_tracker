@@ -19,8 +19,16 @@ import {
   getDefaultTransferPartners,
   getOtherTpgValuations,
 } from './transfer-catalog';
+import {
+  CARDAPI_SLUG_TO_CARD_ID,
+  CANONICAL_CARD_ID_TO_SLUG,
+  SUPERSEDED_CARDAPI_IDS,
+} from './cardapi-mapping';
 
 export {
+  CARDAPI_SLUG_TO_CARD_ID,
+  CANONICAL_CARD_ID_TO_SLUG,
+  SUPERSEDED_CARDAPI_IDS,
   ECOSYSTEM_IDS,
   PARTNER_IDS,
   TPG_TRANSFER_GUIDE_URL,
@@ -32,7 +40,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 24;
+export const SEED_VERSION = 261126;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -132,11 +140,13 @@ const CARD_ECOSYSTEM_BINDINGS: Record<string, { ecosystemId: string; transferRat
   [CARD_IDS.CITI_PREMIER]: { ecosystemId: ECOSYSTEM_IDS.CITI_TY },
   [CARD_IDS.CITI_DC]: { ecosystemId: ECOSYSTEM_IDS.CITI_TY, transferRatioScale: 0.7 },
   [CARD_IDS.CITI_CC]: { ecosystemId: ECOSYSTEM_IDS.CITI_TY, transferRatioScale: 0.7 },
+  [CARD_IDS.CITI_REWARDS_PLUS]: { ecosystemId: ECOSYSTEM_IDS.CITI_TY, transferRatioScale: 0.7 },
   [CARD_IDS.CAP1_VX]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
   [CARD_IDS.CAP1_VX_BIZ]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
   [CARD_IDS.CAP1_V]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
   [CARD_IDS.CAP1_V_ONE]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
   [CARD_IDS.CAP1_SAVOR]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
+  [CARD_IDS.CAP1_QUICKSILVER]: { ecosystemId: ECOSYSTEM_IDS.CAPITAL_ONE },
   [CARD_IDS.BILT]: { ecosystemId: ECOSYSTEM_IDS.BILT },
   [CARD_IDS.WF_AUTOGRAPH_JOURNEY]: { ecosystemId: ECOSYSTEM_IDS.WELLS_FARGO },
   [CARD_IDS.WF_AUTOGRAPH]: { ecosystemId: ECOSYSTEM_IDS.WELLS_FARGO },
@@ -168,11 +178,12 @@ export function getDefaultCards(): CreditCard[] {
       network: 'visa',
       pointsCurrency: 'ultimate_rewards',
       pointsCurrencyName: 'Ultimate Rewards',
-      annualFee: 550,
+      annualFee: 795,
       isCustom: false,
       color: '#1A1A2E',
       iconEmoji: '🏆',
       imageUrl: '/cards/chase-sapphire-reserve.png',
+      externalSlug: 'chase-sapphire-reserve-credit-card',
     },
     {
       id: CARD_IDS.CFF,
@@ -186,7 +197,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#0068B3',
       iconEmoji: '🔄',
       imageUrl: '/cards/chase-freedom-flex.png',
-    },
+      externalSlug: 'chase-freedom-flex-credit-card',    },
     {
       id: CARD_IDS.CFU,
       name: 'Chase Freedom Unlimited',
@@ -199,7 +210,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#0070BA',
       iconEmoji: '♾️',
       imageUrl: '/cards/chase-freedom-unlimited.png',
-    },
+      externalSlug: 'chase-freedom-unlimited-credit-card',    },
     {
       id: CARD_IDS.CIP,
       name: 'Chase Ink Business Preferred',
@@ -212,7 +223,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#1C2340',
       iconEmoji: '🖋️',
       imageUrl: '/cards/chase-ink-business-preferred.png',
-    },
+      externalSlug: 'ink-business-preferred-credit-card',    },
     {
       id: CARD_IDS.CIC,
       name: 'Chase Ink Business Cash',
@@ -225,7 +236,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#1B365D',
       iconEmoji: '💵',
       imageUrl: '/cards/chase-ink-business-cash.png',
-    },
+      externalSlug: 'ink-business-cash-credit-card',    },
     {
       id: CARD_IDS.CIU,
       name: 'Chase Ink Business Unlimited',
@@ -238,7 +249,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#2B4C7E',
       iconEmoji: '🏢',
       imageUrl: '/cards/chase-ink-business-unlimited.png',
-    },
+      externalSlug: 'ink-business-unlimited-credit-card',    },
     {
       id: CARD_IDS.CI_PREMIER,
       name: 'Chase Ink Business Premier',
@@ -251,10 +262,11 @@ export function getDefaultCards(): CreditCard[] {
       color: '#0F172A',
       iconEmoji: '💼',
       imageUrl: '/cards/chase-ink-business-premier.png',
-    },
+      externalSlug: 'ink-business-premier-credit-card',    },
     {
       id: CARD_IDS.UNITED_EXPLORER,
-      name: 'United Explorer Card',
+      name: 'United Explorer',
+      fullName: 'United Explorer Card',
       issuer: 'chase',
       network: 'visa',
       pointsCurrency: 'airline_miles',
@@ -268,33 +280,38 @@ export function getDefaultCards(): CreditCard[] {
     },
     {
       id: CARD_IDS.UNITED_QUEST,
-      name: 'United Quest Card',
+      name: 'United Quest',
+      fullName: 'United Quest Card',
       issuer: 'chase',
       network: 'visa',
       pointsCurrency: 'airline_miles',
       pointsCurrencyName: 'United MileagePlus',
-      annualFee: 250,
+      annualFee: 350,
       isCustom: false,
       color: '#0A2E5C',
       iconEmoji: '🌍',
       imageUrl: '/cards/chase-united-quest.png',
+      externalSlug: 'united-quest-card',
     },
     {
       id: CARD_IDS.UNITED_CLUB,
-      name: 'United Club Infinite Card',
+      name: 'United Club Infinite',
+      fullName: 'United Club Infinite Card',
       issuer: 'chase',
       network: 'visa',
       pointsCurrency: 'airline_miles',
       pointsCurrencyName: 'United MileagePlus',
-      annualFee: 525,
+      annualFee: 695,
       isCustom: false,
       color: '#091E3A',
       iconEmoji: '🥂',
       imageUrl: '/cards/chase-united-club-infinite.png',
+      externalSlug: 'united-club-sm-card',
     },
     {
       id: CARD_IDS.HYATT,
-      name: 'World of Hyatt Credit Card',
+      name: 'World of Hyatt',
+      fullName: 'World of Hyatt Credit Card',
       issuer: 'chase',
       network: 'visa',
       pointsCurrency: 'hotel_points',
@@ -304,10 +321,11 @@ export function getDefaultCards(): CreditCard[] {
       color: '#1E293B',
       iconEmoji: '🏨',
       imageUrl: '/cards/chase-world-of-hyatt.png',
-    },
+      externalSlug: 'world-of-hyatt-credit-card',    },
     {
       id: CARD_IDS.HYATT_BIZ,
-      name: 'World of Hyatt Business Card',
+      name: 'World of Hyatt Business',
+      fullName: 'World of Hyatt Business Card',
       issuer: 'chase',
       network: 'visa',
       pointsCurrency: 'hotel_points',
@@ -317,7 +335,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#334155',
       iconEmoji: '🛎️',
       imageUrl: '/cards/chase-world-of-hyatt-business.png',
-    },
+      externalSlug: 'world-of-hyatt-business-credit-card',    },
     {
       id: CARD_IDS.IHG_PREMIER,
       name: 'IHG One Rewards Premier',
@@ -325,11 +343,12 @@ export function getDefaultCards(): CreditCard[] {
       network: 'mastercard',
       pointsCurrency: 'hotel_points',
       pointsCurrencyName: 'IHG One Rewards',
-      annualFee: 99,
+      annualFee: 150,
       isCustom: false,
       color: '#D9531E',
       iconEmoji: '🛏️',
       imageUrl: '/cards/chase-ihg-premier.png',
+      externalSlug: 'ihg-one-rewards-premier-credit-card',
     },
     {
       id: CARD_IDS.SW_PRIORITY,
@@ -343,14 +362,15 @@ export function getDefaultCards(): CreditCard[] {
       color: '#304CB2',
       iconEmoji: '❤️',
       imageUrl: '/cards/chase-southwest-priority.png',
-      signupBonus: '90,000 Rapid Rewards points after $3,000 spend in 3 months',
+      externalSlug: 'southwest-rapid-rewards-priority-credit-card',      signupBonus: '90,000 Rapid Rewards points after $3,000 spend in 3 months',
       signupBonusPoints: 90000,
       signupMinSpend: 3000,
       signupMinSpendMonths: 3,
     },
     {
       id: CARD_IDS.AEROPLAN,
-      name: 'Chase Aeroplan Card',
+      name: 'Chase Aeroplan',
+      fullName: 'Chase Aeroplan Card',
       issuer: 'chase',
       network: 'mastercard',
       pointsCurrency: 'airline_miles',
@@ -360,7 +380,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#D22630',
       iconEmoji: '🍁',
       imageUrl: '/cards/chase-aeroplan.png',
-    },
+      externalSlug: 'aeroplan-card',    },
     {
       id: CARD_IDS.MARRIOTT_BOUNDLESS,
       name: 'Marriott Bonvoy Boundless',
@@ -373,12 +393,13 @@ export function getDefaultCards(): CreditCard[] {
       color: '#8C1D40',
       iconEmoji: '🏩',
       imageUrl: '/cards/chase-marriott-boundless.png',
-    },
+      externalSlug: 'marriott-bonvoy-boundless-credit-card',    },
 
     // Amex Membership Rewards & Co-Branded
     {
       id: CARD_IDS.AMEX_GOLD,
-      name: 'American Express Gold Card',
+      name: 'Amex Gold',
+      fullName: 'American Express Gold Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'membership_rewards',
@@ -388,23 +409,27 @@ export function getDefaultCards(): CreditCard[] {
       color: '#B8860B',
       iconEmoji: '🥇',
       imageUrl: '/cards/amex-gold.png',
+      externalSlug: 'american-express-gold-card',
     },
     {
       id: CARD_IDS.AMEX_PLAT,
-      name: 'American Express Platinum Card',
+      name: 'Amex Platinum',
+      fullName: 'American Express Platinum Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'membership_rewards',
       pointsCurrencyName: 'Membership Rewards',
-      annualFee: 695,
+      annualFee: 895,
       isCustom: false,
       color: '#64748B',
       iconEmoji: '💠',
       imageUrl: '/cards/amex-platinum.png',
+      externalSlug: 'american-express-platinum-card',
     },
     {
       id: CARD_IDS.AMEX_GREEN,
-      name: 'American Express Green Card',
+      name: 'Amex Green',
+      fullName: 'American Express Green Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'membership_rewards',
@@ -414,10 +439,12 @@ export function getDefaultCards(): CreditCard[] {
       color: '#2E8B57',
       iconEmoji: '🌿',
       imageUrl: '/cards/amex-green.png',
+      externalSlug: 'american-express-green-card',
     },
     {
       id: CARD_IDS.AMEX_BBP,
       name: 'Amex Blue Business Plus',
+      fullName: 'American Express Blue Business Plus Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'membership_rewards',
@@ -427,10 +454,12 @@ export function getDefaultCards(): CreditCard[] {
       color: '#006FCF',
       iconEmoji: '🔵',
       imageUrl: '/cards/amex-blue-business-plus.png',
+      externalSlug: 'american-express-blue-business-plus-card',
     },
     {
       id: CARD_IDS.AMEX_BG,
-      name: 'Amex Business Gold Card',
+      name: 'Amex Business Gold',
+      fullName: 'American Express Business Gold Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'membership_rewards',
@@ -440,23 +469,27 @@ export function getDefaultCards(): CreditCard[] {
       color: '#DAA520',
       iconEmoji: '💼',
       imageUrl: '/cards/amex-business-gold.png',
+      externalSlug: 'american-express-business-gold-card',
     },
     {
       id: CARD_IDS.AMEX_BP,
-      name: 'Amex Business Platinum Card',
+      name: 'Amex Business Platinum',
+      fullName: 'American Express Business Platinum Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'membership_rewards',
       pointsCurrencyName: 'Membership Rewards',
-      annualFee: 695,
+      annualFee: 895,
       isCustom: false,
       color: '#475569',
       iconEmoji: '🏛️',
       imageUrl: '/cards/amex-business-platinum.png',
+      externalSlug: 'business-platinum-card',
     },
     {
       id: CARD_IDS.AMEX_BCP,
       name: 'Amex Blue Cash Preferred',
+      fullName: 'American Express Blue Cash Preferred Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'cash_back',
@@ -466,10 +499,12 @@ export function getDefaultCards(): CreditCard[] {
       color: '#005A9C',
       iconEmoji: '🛒',
       imageUrl: '/cards/amex-blue-cash-preferred.png',
+      externalSlug: 'blue-cash-preferred-card',
     },
     {
       id: CARD_IDS.AMEX_BCE,
       name: 'Amex Blue Cash Everyday',
+      fullName: 'American Express Blue Cash Everyday Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'cash_back',
@@ -479,10 +514,12 @@ export function getDefaultCards(): CreditCard[] {
       color: '#0077C8',
       iconEmoji: '🛍️',
       imageUrl: '/cards/amex-blue-cash-everyday.png',
+      externalSlug: 'blue-cash-everyday-card',
     },
     {
       id: CARD_IDS.DELTA_GOLD,
-      name: 'Delta SkyMiles Gold Amex',
+      name: 'Delta SkyMiles Gold',
+      fullName: 'Delta SkyMiles Gold American Express Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'airline_miles',
@@ -492,10 +529,12 @@ export function getDefaultCards(): CreditCard[] {
       color: '#003366',
       iconEmoji: '🔺',
       imageUrl: '/cards/amex-delta-gold.png',
+      externalSlug: 'delta-skymiles-gold-card',
     },
     {
       id: CARD_IDS.DELTA_PLAT,
-      name: 'Delta SkyMiles Platinum Amex',
+      name: 'Delta SkyMiles Platinum',
+      fullName: 'Delta SkyMiles Platinum American Express Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'airline_miles',
@@ -509,7 +548,8 @@ export function getDefaultCards(): CreditCard[] {
     },
     {
       id: CARD_IDS.DELTA_RESERVE,
-      name: 'Delta SkyMiles Reserve Amex',
+      name: 'Delta SkyMiles Reserve',
+      fullName: 'Delta SkyMiles Reserve American Express Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'airline_miles',
@@ -519,10 +559,12 @@ export function getDefaultCards(): CreditCard[] {
       color: '#4A154B',
       iconEmoji: '✈️',
       imageUrl: '/cards/amex-delta-reserve.png',
+      externalSlug: 'delta-skymiles-reserve-card',
     },
     {
       id: CARD_IDS.HILTON_SURPASS,
-      name: 'Hilton Honors Amex Surpass',
+      name: 'Hilton Honors Surpass',
+      fullName: 'Hilton Honors American Express Surpass Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'hotel_points',
@@ -536,7 +578,8 @@ export function getDefaultCards(): CreditCard[] {
     },
     {
       id: CARD_IDS.HILTON_ASPIRE,
-      name: 'Hilton Honors Amex Aspire',
+      name: 'Hilton Honors Aspire',
+      fullName: 'Hilton Honors American Express Aspire Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'hotel_points',
@@ -546,10 +589,12 @@ export function getDefaultCards(): CreditCard[] {
       color: '#0C2340',
       iconEmoji: '🏝️',
       imageUrl: '/cards/amex-hilton-aspire.png',
+      externalSlug: 'hilton-honors-aspire-card',
     },
     {
       id: CARD_IDS.MARRIOTT_BRILLIANT,
-      name: 'Marriott Bonvoy Brilliant Amex',
+      name: 'Marriott Bonvoy Brilliant',
+      fullName: 'Marriott Bonvoy Brilliant American Express Card',
       issuer: 'amex',
       network: 'amex',
       pointsCurrency: 'hotel_points',
@@ -559,6 +604,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#2B1B2D',
       iconEmoji: '✨',
       imageUrl: '/cards/amex-marriott-brilliant.png',
+      externalSlug: 'marriott-bonvoy-brilliant-card',
     },
 
     // Citi
@@ -574,7 +620,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#003B70',
       iconEmoji: '🌐',
       imageUrl: '/cards/citi-strata-premier.png',
-    },
+      externalSlug: 'citi-strata-premier-card',    },
     {
       id: CARD_IDS.CITI_DC,
       name: 'Citi Double Cash',
@@ -587,7 +633,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#0073CF',
       iconEmoji: '2️⃣',
       imageUrl: '/cards/citi-double-cash.png',
-    },
+      externalSlug: 'citi-double-cash-credit-card',    },
     {
       id: CARD_IDS.CITI_CC,
       name: 'Citi Custom Cash',
@@ -600,7 +646,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#5B9BD5',
       iconEmoji: '🎯',
       imageUrl: '/cards/citi-custom-cash.png',
-    },
+      externalSlug: 'citi-custom-cash-card',    },
     {
       id: CARD_IDS.CITI_REWARDS_PLUS,
       name: 'Citi Rewards+',
@@ -613,7 +659,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#1D4ED8',
       iconEmoji: '➕',
       imageUrl: '/cards/citi-rewards-plus.png',
-    },
+      externalSlug: 'citi-rewards-plus-card',    },
     {
       id: CARD_IDS.CITI_AA_PLAT,
       name: 'Citi / AAdvantage Platinum Select',
@@ -626,7 +672,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#0078D2',
       iconEmoji: '🦅',
       imageUrl: '/cards/citi-aa-platinum-select.png',
-    },
+      externalSlug: 'citi-aadvantage-platinum-select-world-elite-mastercard',    },
     {
       id: CARD_IDS.CITI_AA_EXEC,
       name: 'Citi / AAdvantage Executive',
@@ -639,7 +685,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#1E293B',
       iconEmoji: '🛫',
       imageUrl: '/cards/citi-aa-executive.png',
-    },
+      externalSlug: 'citi-aadvantage-executive-world-elite-mastercard',    },
 
     // Capital One
     {
@@ -668,7 +714,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#991B1B',
       iconEmoji: '💼',
       imageUrl: '/cards/capital-one-venture-x-business.png',
-    },
+      externalSlug: 'capital-one-venture-x-business-card',    },
     {
       id: CARD_IDS.CAP1_V,
       name: 'Capital One Venture',
@@ -681,7 +727,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#E04038',
       iconEmoji: '🧭',
       imageUrl: '/cards/capital-one-venture.png',
-    },
+      externalSlug: 'venture-rewards-from-capital-one',    },
     {
       id: CARD_IDS.CAP1_V_ONE,
       name: 'Capital One VentureOne',
@@ -694,19 +740,23 @@ export function getDefaultCards(): CreditCard[] {
       color: '#DC2626',
       iconEmoji: '🗺️',
       imageUrl: '/cards/capital-one-venture-one.png',
-    },
+      externalSlug: 'capital-one-venture-one-credit-card',    },
     {
       id: CARD_IDS.CAP1_SAVOR,
-      name: 'Capital One Savor',
+      name: 'Capital One Savor Cash Rewards',
       issuer: 'capital_one',
       network: 'mastercard',
-      pointsCurrency: 'capital_one_miles',
-      pointsCurrencyName: 'Capital One Miles',
-      annualFee: 95,
+      pointsCurrency: 'cash_back',
+      pointsCurrencyName: 'Cash Back',
+      annualFee: 0,
       isCustom: false,
       color: '#C41230',
       iconEmoji: '🍽️',
       imageUrl: '/cards/capital-one-savor.png',
+      externalSlug: 'savor-rewards-from-capital-one',
+      signupBonus: '$200 cash bonus after spending $500 in the first 3 months',
+      signupMinSpend: 500,
+      signupMinSpendMonths: 3,
     },
     {
       id: CARD_IDS.CAP1_QUICKSILVER,
@@ -720,7 +770,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#6B7280',
       iconEmoji: '⚡',
       imageUrl: '/cards/capital-one-quicksilver.png',
-    },
+      externalSlug: 'quicksilver-cash-back-rewards-card',    },
 
     // Bilt
     {
@@ -735,7 +785,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#111827',
       iconEmoji: '🏠',
       imageUrl: '/cards/bilt-mastercard.png',
-    },
+      externalSlug: 'bilt-mastercard',    },
 
     // U.S. Bank
     {
@@ -750,7 +800,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#0C2074',
       iconEmoji: '🏔️',
       imageUrl: '/cards/usbank-altitude-reserve.png',
-    },
+      externalSlug: 'us-bank-altitude-reserve-visa-infinite-card',    },
     {
       id: CARD_IDS.USB_ALTITUDE_CONNECT,
       name: 'U.S. Bank Altitude Connect',
@@ -763,7 +813,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#1E3A8A',
       iconEmoji: '📡',
       imageUrl: '/cards/usbank-altitude-connect.png',
-    },
+      externalSlug: 'us-bank-altitude-connect-visa-signature-card',    },
     {
       id: CARD_IDS.USB_ALTITUDE_GO,
       name: 'U.S. Bank Altitude Go',
@@ -776,7 +826,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#B91C1C',
       iconEmoji: '🍜',
       imageUrl: '/cards/usbank-altitude-go.png',
-    },
+      externalSlug: 'us-bank-altitude-go-visa-signature-card',    },
     {
       id: CARD_IDS.USB_CASH_PLUS,
       name: 'U.S. Bank Cash+',
@@ -789,7 +839,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#2563EB',
       iconEmoji: '💵',
       imageUrl: '/cards/usbank-cash-plus.png',
-    },
+      externalSlug: 'us-bank-cash-visa-signature-card',    },
 
     // Wells Fargo
     {
@@ -804,7 +854,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#991B1B',
       iconEmoji: '🧳',
       imageUrl: '/cards/wf-autograph-journey.png',
-    },
+      externalSlug: 'wells-fargo-autograph-journey-visa-credit-card',    },
     {
       id: CARD_IDS.WF_AUTOGRAPH,
       name: 'Wells Fargo Autograph',
@@ -817,7 +867,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#B31B1B',
       iconEmoji: '✍️',
       imageUrl: '/cards/wf-autograph.png',
-    },
+      externalSlug: 'wells-fargo-autograph-card',    },
     {
       id: CARD_IDS.WF_ACTIVE_CASH,
       name: 'Wells Fargo Active Cash',
@@ -830,7 +880,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#DC2626',
       iconEmoji: '💳',
       imageUrl: '/cards/wf-active-cash.png',
-    },
+      externalSlug: 'wells-fargo-active-cash-credit-card',    },
     {
       id: CARD_IDS.WF_ATTUNE,
       name: 'Wells Fargo Attune',
@@ -843,7 +893,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#0F766E',
       iconEmoji: '🧘',
       imageUrl: '/cards/wf-attune.png',
-    },
+      externalSlug: 'wells-fargo-attune-card',    },
 
     // Bank of America & Barclays
     {
@@ -858,7 +908,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#01426A',
       iconEmoji: '🏔️',
       imageUrl: '/cards/boa-alaska-airlines.png',
-    },
+      externalSlug: 'alaska-airlines-visa-signature-credit-card',    },
     {
       id: CARD_IDS.BOA_CCR,
       name: 'BofA Customized Cash Rewards',
@@ -871,7 +921,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#012169',
       iconEmoji: '🔴',
       imageUrl: '/cards/boa-customized-cash.png',
-    },
+      externalSlug: 'bank-of-america-customized-cash-rewards-credit-card',    },
     {
       id: CARD_IDS.BOA_PREMIUM,
       name: 'BofA Premium Rewards',
@@ -884,7 +934,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#1E293B',
       iconEmoji: '🏅',
       imageUrl: '/cards/boa-premium-rewards.png',
-    },
+      externalSlug: 'bank-of-america-premium-rewards-credit-card',    },
     {
       id: CARD_IDS.BARCLAYS_AA_RED,
       name: 'AAdvantage Aviator Red',
@@ -897,7 +947,7 @@ export function getDefaultCards(): CreditCard[] {
       color: '#00AEEF',
       iconEmoji: '🛫',
       imageUrl: '/cards/barclays-aviator-red.png',
-    },
+      externalSlug: 'aadvantage-aviator-red-world-elite-mastercard',    },
   ];
 
   return cards.map((card) => {
@@ -1069,7 +1119,7 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-hsurp-dining', cardId: CARD_IDS.HILTON_SURPASS, category: 'dining', categoryLabel: 'U.S. Restaurants', multiplier: 6 },
     { id: 'earn-hsurp-groceries', cardId: CARD_IDS.HILTON_SURPASS, category: 'groceries', categoryLabel: 'U.S. Supermarkets', multiplier: 6 },
     { id: 'earn-hsurp-gas', cardId: CARD_IDS.HILTON_SURPASS, category: 'gas', categoryLabel: 'U.S. Gas Stations', multiplier: 6 },
-    { id: 'earn-hsurp-online', cardId: CARD_IDS.HILTON_SURPASS, category: 'online_shopping', categoryLabel: 'U.S. Online Retail', multiplier: 4 },
+    { id: 'earn-hsurp-online', cardId: CARD_IDS.HILTON_SURPASS, category: 'online_shopping', categoryLabel: 'U.S. Online Retail', multiplier: 4, capAmount: 15000, capPeriod: 'annual' },
     { id: 'earn-hsurp-other', cardId: CARD_IDS.HILTON_SURPASS, category: 'other', categoryLabel: 'Everything Else', multiplier: 3 },
 
     { id: 'earn-hasp-hotels', cardId: CARD_IDS.HILTON_ASPIRE, category: 'hotels', categoryLabel: 'Hilton Hotels & Resorts', multiplier: 14 },
@@ -1083,6 +1133,7 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-mbril-other', cardId: CARD_IDS.MARRIOTT_BRILLIANT, category: 'other', categoryLabel: 'Everything Else', multiplier: 2 },
 
     // Citi
+    { id: 'earn-citi-premier-portal', cardId: CARD_IDS.CITI_PREMIER, category: 'hotels', categoryLabel: 'Hotels, Car Rentals & Attractions via Citi Travel', multiplier: 10 },
     { id: 'earn-citi-premier-airfare', cardId: CARD_IDS.CITI_PREMIER, category: 'airfare', categoryLabel: 'Airfare', multiplier: 3 },
     { id: 'earn-citi-premier-hotels', cardId: CARD_IDS.CITI_PREMIER, category: 'hotels', categoryLabel: 'Hotels', multiplier: 3 },
     { id: 'earn-citi-premier-dining', cardId: CARD_IDS.CITI_PREMIER, category: 'dining', categoryLabel: 'Restaurants', multiplier: 3 },
@@ -1090,8 +1141,10 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-citi-premier-gas', cardId: CARD_IDS.CITI_PREMIER, category: 'gas', categoryLabel: 'Gas Stations', multiplier: 3 },
     { id: 'earn-citi-premier-other', cardId: CARD_IDS.CITI_PREMIER, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
 
+    { id: 'earn-citi-dc-portal', cardId: CARD_IDS.CITI_DC, category: 'hotels', categoryLabel: 'Hotels, Car Rentals & Attractions via Citi Travel', multiplier: 5 },
     { id: 'earn-citi-dc-all', cardId: CARD_IDS.CITI_DC, category: 'other', categoryLabel: 'Everything (1% buy + 1% pay)', multiplier: 2 },
 
+    { id: 'earn-citi-cc-portal', cardId: CARD_IDS.CITI_CC, category: 'hotels', categoryLabel: 'Hotels, Car Rentals & Attractions via Citi Travel', multiplier: 5 },
     { id: 'earn-citi-cc-top', cardId: CARD_IDS.CITI_CC, category: 'other', categoryLabel: 'Top Eligible Spend Category', multiplier: 5, capAmount: 500, capPeriod: 'monthly' },
     { id: 'earn-citi-cc-other', cardId: CARD_IDS.CITI_CC, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
 
@@ -1104,6 +1157,7 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-citi-aaplat-gas', cardId: CARD_IDS.CITI_AA_PLAT, category: 'gas', categoryLabel: 'Gas Stations', multiplier: 2 },
     { id: 'earn-citi-aaplat-other', cardId: CARD_IDS.CITI_AA_PLAT, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
 
+    { id: 'earn-citi-aaexec-hotels', cardId: CARD_IDS.CITI_AA_EXEC, category: 'hotels', categoryLabel: 'Hotels & Car Rentals via aa.com', multiplier: 10 },
     { id: 'earn-citi-aaexec-airfare', cardId: CARD_IDS.CITI_AA_EXEC, category: 'airfare', categoryLabel: 'American Airlines Purchases', multiplier: 4 },
     { id: 'earn-citi-aaexec-other', cardId: CARD_IDS.CITI_AA_EXEC, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
 
@@ -1122,12 +1176,15 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-cap1-v1-hotels', cardId: CARD_IDS.CAP1_V_ONE, category: 'hotels', categoryLabel: 'Hotels/Cars via Portal', multiplier: 5 },
     { id: 'earn-cap1-v1-other', cardId: CARD_IDS.CAP1_V_ONE, category: 'other', categoryLabel: 'Everything Else', multiplier: 1.25 },
 
-    { id: 'earn-cap1-savor-dining', cardId: CARD_IDS.CAP1_SAVOR, category: 'dining', categoryLabel: 'Dining', multiplier: 4 },
-    { id: 'earn-cap1-savor-entertainment', cardId: CARD_IDS.CAP1_SAVOR, category: 'other', categoryLabel: 'Entertainment', multiplier: 4 },
+    { id: 'earn-cap1-savor-portal-ent', cardId: CARD_IDS.CAP1_SAVOR, category: 'other', categoryLabel: 'Capital One Entertainment', multiplier: 8 },
+    { id: 'earn-cap1-savor-portal-travel', cardId: CARD_IDS.CAP1_SAVOR, category: 'hotels', categoryLabel: 'Hotels & Rental Cars via Portal', multiplier: 5 },
+    { id: 'earn-cap1-savor-dining', cardId: CARD_IDS.CAP1_SAVOR, category: 'dining', categoryLabel: 'Dining', multiplier: 3 },
+    { id: 'earn-cap1-savor-entertainment', cardId: CARD_IDS.CAP1_SAVOR, category: 'other', categoryLabel: 'Entertainment', multiplier: 3 },
     { id: 'earn-cap1-savor-groceries', cardId: CARD_IDS.CAP1_SAVOR, category: 'groceries', categoryLabel: 'Groceries', multiplier: 3 },
     { id: 'earn-cap1-savor-streaming', cardId: CARD_IDS.CAP1_SAVOR, category: 'streaming', categoryLabel: 'Streaming', multiplier: 3 },
     { id: 'earn-cap1-savor-other', cardId: CARD_IDS.CAP1_SAVOR, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
 
+    { id: 'earn-cap1-qs-travel-portal', cardId: CARD_IDS.CAP1_QUICKSILVER, category: 'hotels', categoryLabel: 'Hotels & Rental Cars via Portal', multiplier: 5 },
     { id: 'earn-cap1-qs-all', cardId: CARD_IDS.CAP1_QUICKSILVER, category: 'other', categoryLabel: 'All Purchases (1.5%)', multiplier: 1.5 },
 
     // Bilt
@@ -1245,7 +1302,8 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-csr-travel-credit', CARD_IDS.CSR, '$300 Annual Travel Credit', '$300 annual statement credit for travel purchases', 'credit', 300, 'cardmember_year'),
     makeBenefit('benefit-csr-priority-pass', CARD_IDS.CSR, 'Priority Pass Lounge Access', 'Unlimited Priority Pass Select & Chase Sapphire Lounge visits', 'access', 429, 'annual'),
     makeBenefit('benefit-csr-global-entry', CARD_IDS.CSR, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
-    makeBenefit('benefit-csr-dashpass', CARD_IDS.CSR, 'DoorDash DashPass & $5 Monthly Credit', '$96 total annual, Complimentary DashPass and monthly restaurant/retail credits', 'perk', 96, 'monthly'),
+    makeBenefit('benefit-csr-doordash-credit', CARD_IDS.CSR, '$5 Monthly DoorDash Credit', '$60 total annual, Up to $5/month statement credit on DoorDash', 'credit', 60, 'monthly'),
+    makeBenefit('benefit-csr-dashpass', CARD_IDS.CSR, 'DoorDash DashPass', 'Complimentary DoorDash DashPass membership', 'perk', 120, 'annual'),
     makeBenefit('benefit-csr-rental-car', CARD_IDS.CSR, 'Primary Rental Car Insurance', 'Primary coverage for theft and collision damage', 'insurance', 0, 'annual'),
 
     // Chase Co-Branded & Ink
@@ -1268,7 +1326,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-uclub-ge', CARD_IDS.UNITED_CLUB, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-hyatt-fna', CARD_IDS.HYATT, 'Category 1-4 Free Night Award', 'One annual free night award at any Category 1-4 World of Hyatt property', 'perk', 200, 'cardmember_year'),
     makeBenefit('benefit-hyattbiz-credit', CARD_IDS.HYATT_BIZ, '$50 Semi-Annual Hyatt Credit', '$100 total annual, $50 statement credit twice per anniversary year on Hyatt stays', 'credit', 100, 'semi_annual'),
-    makeBenefit('benefit-ihg-fna', CARD_IDS.IHG_PREMIER, 'Annual Free Night Award (40K pts)', 'One free night award up to 40,000 points each anniversary year', 'perk', 200, 'cardmember_year'),
+    makeBenefit('benefit-ihg-fna', CARD_IDS.IHG_PREMIER, 'Annual Free Night Award (50K pts)', 'One free night award up to 50,000 points each anniversary year', 'perk', 200, 'cardmember_year'),
     makeBenefit('benefit-ihg-united', CARD_IDS.IHG_PREMIER, '$25 Semi-Annual United TravelBank Cash', '$50 total annual, $25 semiannually deposited into United TravelBank', 'credit', 50, 'semi_annual'),
     makeBenefit('benefit-ihg-ge', CARD_IDS.IHG_PREMIER, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-sw-credit', CARD_IDS.SW_PRIORITY, '$75 Southwest Travel Credit', '$75 annual credit toward Southwest Airlines purchases', 'credit', 75, 'cardmember_year'),
@@ -1279,6 +1337,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-aeroplan-status', CARD_IDS.AEROPLAN, 'Aeroplan 25K Elite Status', 'Automatic Aeroplan 25K elite status for as long as card remains open', 'perk', 500, 'cardmember_year'),
     makeBenefit('benefit-aeroplan-credit', CARD_IDS.AEROPLAN, '$100 Air Canada Statement Credit', '$100 total annual, Up to $50 semiannual credit for direct Air Canada purchases', 'credit', 100, 'semi_annual'),
     makeBenefit('benefit-aeroplan-award-discount', CARD_IDS.AEROPLAN, '15% Air Canada Award Flight Discount', '15% points discount on eligible Air Canada flight rewards', 'perk', 0, 'annual'),
+    makeBenefit('benefit-aeroplan-ge', CARD_IDS.AEROPLAN, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
 
     // Amex Gold
     makeBenefit('benefit-amex-gold-dining-credit', CARD_IDS.AMEX_GOLD, '$10 Monthly Dining Credit', '$120 total annual, $10/month credit at Grubhub, The Cheesecake Factory, Goldbelly, Wine.com, and Five Guys', 'credit', 120, 'monthly'),
@@ -1311,7 +1370,9 @@ export function getDefaultBenefits(): Benefit[] {
 
     // Amex Blue Cash & Co-Branded
     makeBenefit('benefit-bcp-disney', CARD_IDS.AMEX_BCP, '$7 Monthly Disney Bundle Credit', '$84 total annual, $7/month statement credit on eligible Disney Bundle subscriptions', 'credit', 84, 'monthly'),
-    makeBenefit('benefit-dgold-flight', CARD_IDS.DELTA_GOLD, '$200 Delta Flight Credit', 'Earned after spending $10,000 in a calendar year', 'credit', 200, 'calendar_year'),
+    makeBenefit('benefit-bce-disney', CARD_IDS.AMEX_BCE, '$7 Monthly Disney Bundle Credit', '$84 total annual, $7/month statement credit on eligible Disney Bundle subscriptions', 'credit', 84, 'monthly'),
+    makeBenefit('benefit-bce-homechef', CARD_IDS.AMEX_BCE, '$15 Monthly Home Chef Credit', '$180 total annual, Up to $15/month statement credit for online Home Chef purchases', 'credit', 180, 'monthly'),
+    makeBenefit('benefit-dgold-flight', CARD_IDS.DELTA_GOLD, '$200 Delta Flight Credit ($10K Spend)', 'Earned after spending $10,000 in a calendar year', 'perk', 0, 'calendar_year'),
     makeBenefit('benefit-dgold-stays', CARD_IDS.DELTA_GOLD, '$100 Delta Stays Credit', '$100 annual credit for prepaid hotel stays booked through Delta Stays', 'credit', 100, 'calendar_year'),
     makeBenefit('benefit-dplat-stays', CARD_IDS.DELTA_PLAT, '$150 Delta Stays Credit', '$150 annual credit for prepaid hotel/vacation rental stays via Delta Stays', 'credit', 150, 'calendar_year'),
     makeBenefit('benefit-dplat-rideshare', CARD_IDS.DELTA_PLAT, '$10 Monthly Rideshare Credit', '$120 total annual, Up to $10/month in US rideshare statement credits (enrollment required)', 'credit', 120, 'monthly'),
@@ -1332,12 +1393,13 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-hsurp-insurance', CARD_IDS.HILTON_SURPASS, 'Rental Car, Baggage & Purchase Protection', 'Secondary car rental loss/damage insurance, baggage insurance, and extended warranty', 'insurance', 0, 'annual'),
     makeBenefit('benefit-hasp-resort', CARD_IDS.HILTON_ASPIRE, '$200 Semi-Annual Hilton Resort Credit', '$400 total annual, Up to $200 semiannually at participating Hilton Resorts', 'credit', 400, 'semi_annual'),
     makeBenefit('benefit-hasp-airline', CARD_IDS.HILTON_ASPIRE, '$50 Quarterly Flight Credit', '$200 total annual, Up to $50/quarter for eligible flight purchases', 'credit', 200, 'quarterly'),
+    makeBenefit('benefit-hasp-clear', CARD_IDS.HILTON_ASPIRE, '$199 CLEAR Plus Credit', 'Up to $199 annual credit for CLEAR Plus membership', 'credit', 199, 'calendar_year'),
     makeBenefit('benefit-hasp-fna', CARD_IDS.HILTON_ASPIRE, 'Uncapped Free Night Reward', 'Annual Hilton Free Night Reward valid at nearly any Hilton property', 'perk', 500, 'cardmember_year'),
     makeBenefit('benefit-mbril-dining', CARD_IDS.MARRIOTT_BRILLIANT, '$25 Monthly Brilliant Dining Credit', '$300 total annual, Up to $25/month in statement credits at restaurants worldwide', 'credit', 300, 'monthly'),
     makeBenefit('benefit-mbril-fna', CARD_IDS.MARRIOTT_BRILLIANT, '85K Free Night Award', 'Annual Free Night Award up to 85,000 Bonvoy points', 'perk', 450, 'cardmember_year'),
     makeBenefit('benefit-mbril-ge', CARD_IDS.MARRIOTT_BRILLIANT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
 
-    // Capital One Venture X / Business
+    // Capital One Venture X / Business / Venture
     makeBenefit('benefit-cap1-vx-travel-credit', CARD_IDS.CAP1_VX, '$300 Annual Travel Credit', '$300 annual credit for bookings through Capital One Travel', 'credit', 300, 'cardmember_year', addMonths(5)),
     makeBenefit('benefit-cap1-vx-anniversary', CARD_IDS.CAP1_VX, '10,000 Anniversary Miles', '10,000 bonus miles on every account anniversary (worth $100–$185+)', 'perk', 185, 'cardmember_year', addMonths(5)),
     makeBenefit('benefit-cap1-vx-priority-pass', CARD_IDS.CAP1_VX, 'Capital One & Priority Pass Lounges', 'Unlimited primary cardholder access to Capital One Lounges, Landings & Priority Pass', 'access', 429, 'annual'),
@@ -1348,6 +1410,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-cap1-vxb-travel', CARD_IDS.CAP1_VX_BIZ, '$300 Annual Travel Credit', '$300 annual credit through Capital One Travel', 'credit', 300, 'cardmember_year'),
     makeBenefit('benefit-cap1-vxb-anniv', CARD_IDS.CAP1_VX_BIZ, '10,000 Anniversary Miles', '10,000 bonus miles every account anniversary', 'perk', 185, 'cardmember_year'),
     makeBenefit('benefit-cap1-vxb-ge', CARD_IDS.CAP1_VX_BIZ, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
+    makeBenefit('benefit-cap1-v-ge', CARD_IDS.CAP1_V, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
 
     // Citi
     makeBenefit('benefit-citi-premier-hotel', CARD_IDS.CITI_PREMIER, '$100 Annual Hotel Savings Benefit', '$100 annual savings on single hotel stays of $500+ via CitiTravel.com', 'credit', 100, 'calendar_year'),
@@ -1355,20 +1418,25 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-citi-aaexec-vacations', CARD_IDS.CITI_AA_EXEC, '$500 AA Vacations Credit', '$500 total annual, Up to $250 semiannual statement credit for American Airlines Vacations packages', 'credit', 500, 'semi_annual'),
     makeBenefit('benefit-citi-aaexec-inkind', CARD_IDS.CITI_AA_EXEC, '$200 inKind Dining Credit', '$200 total annual, Up to $100 semiannual statement credit for dining via inKind app', 'credit', 200, 'semi_annual'),
     makeBenefit('benefit-citi-aaexec-avis', CARD_IDS.CITI_AA_EXEC, '$120 Avis/Budget Car Rental Credit', '$120 annual statement credit for Avis or Budget car rentals', 'credit', 120, 'cardmember_year'),
+    makeBenefit('benefit-citi-aaexec-lyft', CARD_IDS.CITI_AA_EXEC, '$15 Monthly Lyft Credit', '$180 total annual, $15/month statement credit after taking 3 eligible Lyft rides', 'credit', 180, 'monthly'),
     makeBenefit('benefit-citi-aaexec-ge', CARD_IDS.CITI_AA_EXEC, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
 
     // Bilt
     makeBenefit('benefit-bilt-rent-day', CARD_IDS.BILT, 'Rent Day Bonus (1st of Month)', 'Earn bonus points on dining, travel, and Rent Day offers on the 1st of each month', 'perk', 0, 'monthly'),
     makeBenefit('benefit-bilt-cell', CARD_IDS.BILT, 'Cell Phone Protection', 'Up to $800 per claim against damage or theft when paying phone bill', 'insurance', 0, 'annual'),
 
-    // U.S. Bank, Wells Fargo, BofA
+    // U.S. Bank, Wells Fargo, BofA, Barclays
     makeBenefit('benefit-usbar-credit', CARD_IDS.USB_ALTITUDE_RESERVE, '$325 Travel & Dining Credit', '$325 annual statement credit automatically applied to travel and dining', 'credit', 325, 'cardmember_year'),
     makeBenefit('benefit-usbar-lounges', CARD_IDS.USB_ALTITUDE_RESERVE, 'Priority Pass (8 Visits)', '8 complimentary Priority Pass Select visits per membership year', 'access', 250, 'cardmember_year'),
     makeBenefit('benefit-usbar-ge', CARD_IDS.USB_ALTITUDE_RESERVE, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
+    makeBenefit('benefit-usbac-ge', CARD_IDS.USB_ALTITUDE_CONNECT, 'Global Entry / TSA PreCheck Credit', 'Up to $100 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 100, 'four_years'),
+    makeBenefit('benefit-usbac-lounges', CARD_IDS.USB_ALTITUDE_CONNECT, 'Priority Pass (4 Visits)', '4 complimentary Priority Pass Select lounge visits per membership year', 'access', 125, 'cardmember_year'),
+    makeBenefit('benefit-usbag-streaming', CARD_IDS.USB_ALTITUDE_GO, '$15 Annual Streaming Credit', '$15 annual statement credit after 11 consecutive months of streaming purchases', 'credit', 15, 'cardmember_year'),
     makeBenefit('benefit-wfaj-air', CARD_IDS.WF_AUTOGRAPH_JOURNEY, '$50 Annual Airline Credit', '$50 annual statement credit on eligible $50+ airline purchases', 'credit', 50, 'cardmember_year'),
     makeBenefit('benefit-boapr-incidental', CARD_IDS.BOA_PREMIUM, '$100 Airline Incidental Credit', 'Up to $100 annual statement credit for qualifying airline incidental fees', 'credit', 100, 'calendar_year'),
     makeBenefit('benefit-boapr-ge', CARD_IDS.BOA_PREMIUM, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
     makeBenefit('benefit-boaal-companion', CARD_IDS.BOA_ALASKA, 'Alaska Famous Companion Fare', '$99 + taxes/fees companion fare each anniversary after $6,000 spend', 'perk', 200, 'cardmember_year'),
+    makeBenefit('benefit-barcaa-wifi', CARD_IDS.BARCLAYS_AA_RED, '$25 Annual Inflight Wi-Fi Credit', 'Up to $25 back per anniversary year in statement credits on AA inflight Wi-Fi', 'credit', 25, 'cardmember_year'),
   ];
 }
 
@@ -1469,8 +1537,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 30,
       startDate: '2026-10-21',
       endDate: '2026-11-20',
-      notes: '30% transfer bonus from Capital One Miles to Virgin Red (transfers 1:1 to Virgin Atlantic Flying Club).',
-      isActive: true,
+      notes: 'Historical 30% transfer bonus from Capital One Miles to Virgin Red (transfers 1:1 to Virgin Atlantic Flying Club).',
+      isActive: false,
     },
     {
       id: 'bonus-cap1-flyingblue-2026-11',

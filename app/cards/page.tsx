@@ -40,7 +40,7 @@ import {
 const ISSUER_FILTER_OPTIONS = [
   { value: "all", label: "All Issuers" },
   { value: "chase", label: "Chase" },
-  { value: "amex", label: "American Express" },
+  { value: "amex", label: "Amex" },
   { value: "citi", label: "Citi" },
   { value: "capital_one", label: "Capital One" },
   { value: "bilt", label: "Bilt" },

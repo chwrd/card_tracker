@@ -33,6 +33,7 @@ import {
   getBenefitAnnualLabel,
   getBenefitFrequencyBadgeLabel,
   getBenefitTermResetInfo,
+  getCardFullName,
   getCardSurfaceGradient,
   getIssuerLabel,
   getNextAnnualRefreshDate,
@@ -51,6 +52,9 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { BenefitTrackerCard } from "@/components/cards/benefit-tracker-card";
 import { BenefitActionDialog } from "@/components/cards/benefit-action-dialog";
+import { CardReferralButton } from "@/components/referral/card-referral-button";
+import { AffiliateDisclosure } from "@/components/referral/affiliate-disclosure";
+import { useReferralLinks } from "@/lib/referral-links";
 import type { Benefit, BenefitResetPeriod, SpendCategory } from "@/lib/types";
 import {
   AlertTriangle,
@@ -162,6 +166,9 @@ function CardDetailContent() {
     if (!modalBenefit || !card) return null;
     return card.benefits.find((b) => b.id === modalBenefit.id) ?? modalBenefit;
   }, [card, modalBenefit]);
+
+  const { getCardReferralUrl } = useReferralLinks();
+  const cardReferralUrl = card ? getCardReferralUrl(card.id) : undefined;
 
   const credits = React.useMemo(
     () => (card ? card.benefits.filter((b) => b.type === "credit") : []),
@@ -400,7 +407,7 @@ function CardDetailContent() {
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{card.name}</h1>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{getCardFullName(card)}</h1>
               <p className={cn("text-sm", isLightBanner ? "text-zinc-800" : "text-white/85")}>
                 Earns <span className="font-semibold">{card.pointsCurrencyName}</span> • Annual Fee:{" "}
                 <span className="font-semibold">
@@ -411,6 +418,11 @@ function CardDetailContent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <CardReferralButton
+              cardId={card.id}
+              isLightBanner={isLightBanner}
+              size="sm"
+            />
             {userCard ? (
               <>
                 <Button
@@ -498,6 +510,10 @@ function CardDetailContent() {
           </div>
         )}
       </div>
+
+      {cardReferralUrl && (
+        <AffiliateDisclosure variant="card" />
+      )}
 
       {userCard?.notes && (
         <div className="rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm">

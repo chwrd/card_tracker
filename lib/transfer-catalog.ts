@@ -132,7 +132,7 @@ export const ECOSYSTEM_META: Record<
   [ECOSYSTEM_IDS.AMEX_MR]: {
     name: 'American Express Membership Rewards',
     shortName: 'Amex MR',
-    issuer: 'American Express',
+    issuer: 'Amex',
   },
   [ECOSYSTEM_IDS.CAPITAL_ONE]: {
     name: 'Capital One Miles',
@@ -256,7 +256,7 @@ export function getDefaultTransferEcosystems(): TransferEcosystem[] {
     {
       id: ECOSYSTEM_IDS.AMEX_MR,
       name: 'American Express Membership Rewards',
-      issuer: 'American Express',
+      issuer: 'Amex',
       pointsCurrency: 'membership_rewards',
       category: 'major_bank',
       tpgValuationCpp: 2.0,

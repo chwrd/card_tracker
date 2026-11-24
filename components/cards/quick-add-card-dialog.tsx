@@ -81,7 +81,7 @@ interface IssuerChip {
 const ISSUER_CHIPS: IssuerChip[] = [
   { id: "all", label: "All Issuers" },
   { id: "chase", label: "Chase" },
-  { id: "amex", label: "American Express" },
+  { id: "amex", label: "Amex" },
   { id: "capital_one", label: "Capital One" },
   { id: "citi", label: "Citi" },
   { id: "bilt", label: "Bilt" },

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { normalizeCardNameForMatch } from "@/lib/db-sync";
+import { matchCandidateToExistingCard } from "@/lib/cardapi-mapping";
 import { getNextAnnualRefreshDate, isAnnualCredit } from "@/lib/utils";
 import {
   SEED_VERSION,
@@ -141,20 +141,12 @@ export function buildDefaultStateCache(
   }
 
   if (snapshotFetchedAt) {
-    const bySlug = new Map(
-      cards.filter((c) => c.externalSlug).map((c) => [c.externalSlug!, c])
-    );
-    const byId = new Map(cards.map((c) => [c.id, c]));
-    const byNormName = new Map(
-      cards.map((c) => [normalizeCardNameForMatch(c.name), c])
-    );
-
     for (const candidate of snapshotCards) {
       if (!candidate?.card?.id || !candidate.card.name) continue;
-      const matched =
-        (candidate.slug ? bySlug.get(candidate.slug) : undefined) ??
-        byId.get(candidate.card.id) ??
-        byNormName.get(normalizeCardNameForMatch(candidate.card.name));
+      const matched = matchCandidateToExistingCard(
+        { slug: candidate.slug, name: candidate.card.name, id: candidate.card.id },
+        cards
+      );
 
       if (matched) {
         matched.annualFee = candidate.card.annualFee;
@@ -164,7 +156,7 @@ export function buildDefaultStateCache(
         matched.signupMinSpend = candidate.card.signupMinSpend;
         matched.signupMinSpendMonths = candidate.card.signupMinSpendMonths;
         matched.applicationRules = candidate.card.applicationRules;
-        matched.cardType = candidate.card.cardType;
+        matched.cardType = candidate.card.cardType ?? matched.cardType;
         matched.lastSyncedAt = candidate.card.lastSyncedAt;
       }
     }

@@ -17,10 +17,11 @@ import {
   Settings,
   ShieldCheck,
   Download,
-  Sparkles,
   WifiOff,
   Zap,
+  Heart,
 } from "lucide-react";
+import { AffiliateDisclosure } from "@/components/referral/affiliate-disclosure";
 
 export const metadata: Metadata = {
   title: "About & How to Use — howcard",
@@ -115,15 +116,8 @@ const FEATURE_ITEMS: FeatureItem[] = [
     title: "Transfer Partners",
     href: "/transfer-partners",
     icon: ArrowRightLeft,
-    badge: "Compare",
-    description: "Side-by-side comparison of 59 airline, hotel, and rail partner transfer ratios across ecosystems.",
-  },
-  {
-    title: "Transfer Bonuses",
-    href: "/transfer-bonuses",
-    icon: Sparkles,
-    badge: "Promotions",
-    description: "Track active, upcoming, and past promotional transfer bonuses with countdown badges.",
+    badge: "Compare & Bonuses",
+    description: "Promotional transfer bonus tracker and side-by-side comparison of 59 airline, hotel, and rail partners across cards and ecosystems.",
   },
   {
     title: "Settings",
@@ -135,11 +129,11 @@ const FEATURE_ITEMS: FeatureItem[] = [
 ];
 
 const STARTER_WALLET_CARDS = [
-  "Hilton Honors Amex Surpass",
-  "Delta SkyMiles Platinum Amex",
+  "Hilton Honors Surpass",
+  "Delta SkyMiles Platinum",
   "Capital One Venture X",
   "Chase Sapphire Preferred",
-  "United Explorer Card",
+  "United Explorer",
 ];
 
 export default function AboutPage() {
@@ -407,6 +401,45 @@ export default function AboutPage() {
             </CardContent>
           </Card>
         </div>
+      </section>
+
+      {/* Support & Affiliate Transparency */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
+            Support howcard &amp; Affiliate Transparency
+          </h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            How we maintain a free, offline-first, and honest tool without advertising or data tracking.
+          </p>
+        </div>
+
+        <Card className="border-border">
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-2">
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                <Heart className="h-3.5 w-3.5 fill-amber-500/20 text-amber-600 dark:text-amber-400" />
+              </div>
+              <CardTitle className="text-sm font-semibold">Honest Analytics &amp; Voluntary Support</CardTitle>
+            </div>
+            <CardDescription className="pt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              howcard does not serve third-party ads, track your personal finances, or sell user data. When you use our credit card referral links to apply for cards you find valuable, we may earn referral bonus points or compensation at no additional cost to you. This directly funds maintenance, catalog research, and hosting.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 pt-0">
+            <AffiliateDisclosure />
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link
+                href="/settings"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                <Settings className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>Configure Referral &amp; Support Links in Settings</span>
+                <ArrowRight className="h-3 w-3 opacity-60" />
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
       </section>
     </div>
   );

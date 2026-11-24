@@ -831,7 +831,7 @@ export default function DashboardPage() {
                 Reference Table
               </button>
             </div>
-            <Link href="/transfer-bonuses">
+            <Link href="/transfer-partners">
               <Button variant="outline" size="sm">
                 Manage Bonuses
                 <ArrowRight className="h-3.5 w-3.5" />

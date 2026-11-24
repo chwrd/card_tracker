@@ -44,6 +44,7 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 export interface CreditCard {
   id: string;
   name: string;
+  fullName?: string;
   issuer: CardIssuer;
   network: 'visa' | 'mastercard' | 'amex' | 'discover';
   pointsCurrency: PointsCurrency;

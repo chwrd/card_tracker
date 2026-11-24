@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Dialog,
   DialogClose,
@@ -18,8 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { db } from "@/lib/db";
-import { cn, daysUntil, formatDate, formatRatio, generateId, parseLocalDate } from "@/lib/utils";
+import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import {
@@ -30,9 +31,9 @@ import {
   getDefaultEcosystemTransfers,
   getEcosystemById,
 } from "@/lib/transfer-catalog";
+import { cn, daysUntil, formatDate, formatRatio, toISODateString } from "@/lib/utils";
 import type {
   CardTransfer,
-  CardWithDetails,
   CreditCard,
   EcosystemTransfer,
   PartnerType,
@@ -42,6 +43,7 @@ import type {
   TransferPartner,
 } from "@/lib/types";
 import {
+  AlertTriangle,
   Calendar,
   Check,
   Coins,
@@ -49,12 +51,17 @@ import {
   Globe,
   Info,
   Layers,
+  Pencil,
   Plus,
+  Power,
+  RotateCcw,
   Search,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 
-export type MatrixViewMode = "wallet_cards" | "all_ecosystems" | "wallet_currencies";
+export type TransferPageViewMode = "bonuses" | "wallet_cards" | "all_ecosystems";
+export type MatrixViewMode = "wallet_cards" | "all_ecosystems";
 
 export interface MatrixColumn {
   id: string;
@@ -107,8 +114,11 @@ function ColumnTogglePill({ column, selected, onToggle, mode }: ColumnTogglePill
   );
 }
 
-export default function TransferPartnersPage() {
+function TransferPartnersContent() {
   const isHydrated = useHydrated();
+  const searchParams = useSearchParams();
+  const urlParam = searchParams?.get("view") || searchParams?.get("tab");
+
   const {
     loading,
     activeWalletCards,
@@ -117,24 +127,336 @@ export default function TransferPartnersPage() {
     ecosystemTransfers,
     cardTransfers,
     activeBonuses,
+    upcomingBonuses,
+    expiredBonuses,
     cardMap,
+    cardDetailsMap,
+    allCardsWithDetails,
+    cardsWithDetails,
+    partnerMap,
+    walletByCardId,
     valuationsMap,
-    refresh,
     addTransferPartner,
     upsertCardTransfer,
     deleteCardTransfer,
     restoreDefaultWalletCards,
+    addTransferBonus,
+    updateTransferBonus,
+    deleteTransferBonus,
+    seedSampleBonusesOnly,
   } = useTrackerData();
 
-  // View mode: wallet cards (default), all supported ecosystems, or wallet currencies
-  const [viewMode, setViewMode] = React.useState<MatrixViewMode>("wallet_cards");
+  // 3-way view toggle: transfer bonuses (default), wallet cards, all ecosystems
+  const [viewMode, setViewMode] = React.useState<TransferPageViewMode>(() => {
+    if (urlParam === "wallet_cards") return "wallet_cards";
+    if (urlParam === "all_ecosystems") return "all_ecosystems";
+    return "bonuses";
+  });
+
+  const handleViewChange = (mode: TransferPageViewMode) => {
+    setViewMode(mode);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (mode === "bonuses") {
+        url.searchParams.delete("view");
+        url.searchParams.delete("tab");
+      } else {
+        url.searchParams.set("view", mode);
+        url.searchParams.delete("tab");
+      }
+      window.history.replaceState(null, "", url.pathname + (url.search ? url.search : ""));
+    }
+  };
+
+  // ─── Bonus Management State ─────────────────────────────────────────────────
+  const [bonusWalletOnly, setBonusWalletOnly] = React.useState(true);
+  const [bonusModalOpen, setBonusModalOpen] = React.useState(false);
+  const [editingBonus, setEditingBonus] = React.useState<TransferBonus | null>(null);
+  const [bonusToDelete, setBonusToDelete] = React.useState<TransferBonus | null>(null);
+  const [linkToRemove, setLinkToRemove] = React.useState<{ id: string; cardName: string; partnerName: string } | null>(null);
+
+  const transferableCards = React.useMemo(
+    () =>
+      (allCardsWithDetails ?? cardsWithDetails)
+        .filter((c) => c.transfers.length > 0)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [allCardsWithDetails, cardsWithDetails]
+  );
+
+  const [bonusCardId, setBonusCardId] = React.useState("");
+  const [bonusPartnerId, setBonusPartnerId] = React.useState("");
+  const [bonusPercent, setBonusPercent] = React.useState("30");
+  const [bonusStartDate, setBonusStartDate] = React.useState("");
+  const [bonusEndDate, setBonusEndDate] = React.useState("");
+  const [bonusNotes, setBonusNotes] = React.useState("");
+  const [bonusIsActive, setBonusIsActive] = React.useState(true);
+  const [bonusDateError, setBonusDateError] = React.useState<string | null>(null);
+
+  const openNewBonusModal = (prefill?: TransferBonus) => {
+    setBonusDateError(null);
+    const defaultCard = transferableCards[0]?.id ?? cardsWithDetails[0]?.id ?? "";
+    const chosenCardId = prefill?.cardId ?? defaultCard;
+    const chosenCard = cardDetailsMap.get(chosenCardId);
+    const defaultPartner =
+      prefill?.partnerId ??
+      chosenCard?.transfers[0]?.partnerId ??
+      transferPartners[0]?.id ??
+      "";
+
+    setEditingBonus(prefill ?? null);
+    setBonusCardId(chosenCardId);
+    setBonusPartnerId(defaultPartner);
+    setBonusPercent(prefill ? String(prefill.bonusPercent) : "30");
+    setBonusStartDate(prefill?.startDate ?? toISODateString(new Date()));
+    if (prefill) {
+      setBonusEndDate(prefill.endDate);
+      setBonusNotes(prefill.notes);
+      setBonusIsActive(prefill.isActive);
+    } else {
+      const d = new Date();
+      d.setDate(d.getDate() + 30);
+      setBonusEndDate(toISODateString(d));
+      setBonusNotes("");
+      setBonusIsActive(true);
+    }
+    setBonusModalOpen(true);
+  };
+
+  const selectedBonusCard = cardDetailsMap.get(bonusCardId);
+  const bonusPartnerOptions = React.useMemo(() => {
+    let opts: { value: string; label: string }[];
+    if (selectedBonusCard && selectedBonusCard.transfers.length > 0) {
+      opts = selectedBonusCard.transfers.map((t) => ({
+        value: t.partnerId,
+        label: `${t.partner.logoEmoji} ${t.partner.name} (base ${formatRatio(t.ratio)})`,
+      }));
+    } else {
+      opts = transferPartners
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((p) => ({
+          value: p.id,
+          label: `${p.logoEmoji} ${p.name}`,
+        }));
+    }
+
+    if (bonusPartnerId && !opts.some((o) => o.value === bonusPartnerId)) {
+      const partner = transferPartners.find((p) => p.id === bonusPartnerId) ?? partnerMap.get(bonusPartnerId);
+      if (partner) {
+        opts.push({
+          value: partner.id,
+          label: `${partner.logoEmoji} ${partner.name}`,
+        });
+      }
+    }
+
+    return opts;
+  }, [bonusPartnerId, partnerMap, selectedBonusCard, transferPartners]);
+
+  const baseRatioForBonusSelection = React.useMemo(() => {
+    const tr = selectedBonusCard?.transfers.find((t) => t.partnerId === bonusPartnerId);
+    return tr?.ratio ?? 1;
+  }, [bonusPartnerId, selectedBonusCard]);
+
+  const handleSaveBonus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bonusCardId || !bonusPartnerId) return;
+
+    if (!bonusStartDate.trim() || !bonusEndDate.trim()) {
+      setBonusDateError("Start date and end date are required.");
+      return;
+    }
+
+    if (bonusEndDate < bonusStartDate) {
+      setBonusDateError("End date cannot be earlier than start date.");
+      return;
+    }
+    setBonusDateError(null);
+
+    const payload = {
+      cardId: bonusCardId,
+      partnerId: bonusPartnerId,
+      bonusPercent: Math.max(1, Number(bonusPercent) || 0),
+      startDate: bonusStartDate,
+      endDate: bonusEndDate,
+      notes: bonusNotes.trim(),
+      isActive: bonusIsActive,
+    };
+
+    if (editingBonus) {
+      await updateTransferBonus(editingBonus.id, payload);
+    } else {
+      await addTransferBonus(payload);
+    }
+    setBonusModalOpen(false);
+    setEditingBonus(null);
+  };
+
+  const filterBonusList = React.useCallback(
+    (list: TransferBonus[]) =>
+      bonusWalletOnly ? list.filter((b) => walletByCardId.has(b.cardId)) : list,
+    [walletByCardId, bonusWalletOnly]
+  );
+
+  const visibleActiveBonuses = filterBonusList(activeBonuses);
+  const visibleUpcomingBonuses = filterBonusList(upcomingBonuses);
+  const visibleExpiredBonuses = filterBonusList(expiredBonuses);
+
+  const handleToggleBonusActive = (bonus: TransferBonus, makeActive: boolean) => {
+    const today = toISODateString(new Date());
+    if (!makeActive) {
+      void updateTransferBonus(bonus.id, { isActive: false });
+    } else {
+      const future = new Date();
+      future.setDate(future.getDate() + 30);
+      void updateTransferBonus(bonus.id, {
+        isActive: true,
+        startDate: bonus.endDate < today ? today : bonus.startDate,
+        endDate: bonus.endDate < today ? toISODateString(future) : bonus.endDate,
+      });
+    }
+  };
+
+  const renderBonusCard = (bonus: TransferBonus, mode: "active" | "upcoming") => {
+    const card = cardDetailsMap.get(bonus.cardId);
+    const partner = partnerMap.get(bonus.partnerId);
+    const inWallet = walletByCardId.has(bonus.cardId);
+    const daysLeft = daysUntil(bonus.endDate);
+    const daysToStart = daysUntil(bonus.startDate);
+    const baseRatio =
+      card?.transfers.find((t) => t.partnerId === bonus.partnerId)?.ratio ?? 1;
+
+    return (
+      <Card key={bonus.id} className="flex flex-col h-full">
+        <CardHeader className="pb-3 space-y-2">
+          {/* Top Badges row with stable height */}
+          <div className="flex items-center justify-between gap-2 h-6">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Badge variant="success" className="text-xs font-bold shrink-0">
+                +{bonus.bonusPercent}% Bonus
+              </Badge>
+              {inWallet && <Badge variant="outline" className="text-[10px] shrink-0">In Wallet</Badge>}
+            </div>
+
+            <div className="shrink-0">
+              {mode === "active" ? (
+                <Badge variant={daysLeft <= 7 ? "destructive" : "warning"} className="text-[11px]">
+                  {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[11px]">Starts in {daysToStart}d</Badge>
+              )}
+            </div>
+          </div>
+
+          {/* Partner Title with fixed height & truncation to avoid shifting layout */}
+          <CardTitle className="flex items-center gap-2.5 text-base h-7">
+            <PartnerLogo partner={partner} size="md" />
+            <span className="truncate">{partner?.name ?? "Transfer Partner"}</span>
+          </CardTitle>
+
+          {/* Card info with fixed height & truncation */}
+          <div className="flex items-center gap-2 text-xs text-muted-foreground h-5">
+            {card ? (
+              <CardArtwork card={card} size="2xs" />
+            ) : (
+              <span>💳</span>
+            )}
+            <span className="truncate">
+              {card ? `${card.name} (${card.pointsCurrencyName})` : "Card"}
+            </span>
+          </div>
+        </CardHeader>
+
+        <CardContent className="flex flex-1 flex-col justify-between pt-0 space-y-3">
+          <div className="space-y-2.5">
+            {/* Effective Transfer Ratio */}
+            <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-xs">
+              <span className="text-muted-foreground">Effective Ratio</span>
+              <span className="font-mono font-medium text-foreground">
+                {formatRatio(baseRatio)} → {formatRatio(baseRatio, bonus.bonusPercent)}
+              </span>
+            </div>
+
+            {/* Date Window */}
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                {formatDate(bonus.startDate)} – {formatDate(bonus.endDate)}
+              </span>
+            </div>
+
+            {/* Notes Section with min-height so cards without notes align identically */}
+            <div className="min-h-[2.5rem] flex items-start">
+              {bonus.notes ? (
+                <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                  {bonus.notes}
+                </p>
+              ) : (
+                <span className="text-[11px] text-muted-foreground/40 italic">
+                  No additional terms or restrictions
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Action Bar pinned to bottom with consistent button styling */}
+          <div className="mt-auto flex items-center justify-end gap-1.5 border-t border-border pt-3">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              onClick={() => openNewBonusModal(bonus)}
+              title="Edit bonus"
+            >
+              <Pencil className="mr-1 h-3.5 w-3.5" />
+              Edit
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              onClick={() => handleToggleBonusActive(bonus, mode !== "active")}
+              title={mode === "active" ? "End promotion early" : "Activate promotion"}
+            >
+              {mode === "active" ? (
+                <>
+                  <Power className="mr-1 h-3.5 w-3.5 text-amber-500" />
+                  End
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="mr-1 h-3.5 w-3.5 text-emerald-500" />
+                  Activate
+                </>
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setBonusToDelete(bonus)}
+              title="Delete bonus"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  // ─── Matrix State (Wallet Cards & All Ecosystems) ───────────────────────────
   const [typeFilter, setTypeFilter] = React.useState<"all" | PartnerType>("all");
   const [allianceFilter, setAllianceFilter] = React.useState("all");
   const [sharedOnly, setSharedOnly] = React.useState(false);
   const [search, setSearch] = React.useState("");
 
-  // Deselected columns per view mode
-  const [deselectedCurrencyIds, setDeselectedCurrencyIds] = React.useState<Set<string>>(() => new Set());
   const [deselectedEcosystemIds, setDeselectedEcosystemIds] = React.useState<Set<string>>(() => new Set());
   const [deselectedCardIds, setDeselectedCardIds] = React.useState<Set<string>>(() => new Set());
 
@@ -159,7 +481,7 @@ export default function TransferPartnersPage() {
   const [editRatio, setEditRatio] = React.useState("1");
   const [editMinTransfer, setEditMinTransfer] = React.useState("");
 
-  // Ecosystem detail dialog (for exploring ecosystem ratios, tiers & notes)
+  // Ecosystem detail dialog
   const [detailCell, setDetailCell] = React.useState<{
     column: MatrixColumn;
     partner: TransferPartner;
@@ -174,8 +496,6 @@ export default function TransferPartnersPage() {
   } | null>(null);
 
   // ─── Fast Lookups ────────────────────────────────────────────────────────────
-
-  // CardTransfer lookup: cardId + partnerId -> CardTransfer
   const transferByCardAndPartner = React.useMemo(() => {
     const map = new Map<string, CardTransfer>();
     for (const tr of cardTransfers) {
@@ -185,7 +505,6 @@ export default function TransferPartnersPage() {
     return map;
   }, [cardTransfers]);
 
-  // EcosystemTransfer lookup: ecosystemId + partnerId -> EcosystemTransfer
   const transferByEcoAndPartner = React.useMemo(() => {
     const map = new Map<string, EcosystemTransfer>();
     const list = ecosystemTransfers && ecosystemTransfers.length > 0
@@ -197,7 +516,6 @@ export default function TransferPartnersPage() {
     return map;
   }, [ecosystemTransfers]);
 
-  // Active bonuses indexed by cardId + partnerId
   const bonusByCardAndPartner = React.useMemo(() => {
     const map = new Map<string, TransferBonus>();
     for (const b of activeBonuses) {
@@ -214,7 +532,6 @@ export default function TransferPartnersPage() {
     return map;
   }, [activeBonuses]);
 
-  // Active bonuses indexed by ecosystemId + partnerId
   const bonusByEcoAndPartner = React.useMemo(() => {
     const map = new Map<string, TransferBonus>();
     for (const b of activeBonuses) {
@@ -234,36 +551,75 @@ export default function TransferPartnersPage() {
     return map;
   }, [activeBonuses, cardMap]);
 
-  // ─── Column Generation ───────────────────────────────────────────────────────
-
-  // Mode 1: Wallet Cards (Individual cards in wallet)
+  // Mode 1: Wallet Cards (Highest annual fee card for each ecosystem)
   const walletCardColumns = React.useMemo<MatrixColumn[]>(() => {
     const withTransfers = activeWalletCards.filter(({ card }) => card.transfers.length > 0);
     const eligible = withTransfers.length > 0 ? withTransfers : activeWalletCards;
 
-    return eligible.map(({ card }): MatrixColumn => {
-      const eco = card.ecosystemId
-        ? (transferEcosystems.find((e) => e.id === card.ecosystemId) ?? getEcosystemById(card.ecosystemId))
-        : undefined;
+    // Group cards by ecosystem and pick the card with the highest annual fee
+    const groups = new Map<
+      string,
+      {
+        highestCard: CreditCard;
+        allCards: CreditCard[];
+        ecoId?: string;
+      }
+    >();
 
-      return {
-        id: `card:${card.id}`,
-        title: card.name,
-        shortTitle: card.name,
-        subtitle: card.issuer,
-        issuer: card.issuer,
-        pointsCurrency: card.pointsCurrency,
-        ecosystemId: card.ecosystemId,
-        ecosystem: eco,
-        tpgValuationCpp: eco?.tpgValuationCpp ?? valuationsMap?.get(card.pointsCurrency) ?? null,
-        card,
-        cards: [card],
-        inWallet: true,
-      };
-    });
+    for (const { card } of eligible) {
+      const ecoId =
+        card.ecosystemId ||
+        (card.pointsCurrency !== "hotel_points" &&
+        card.pointsCurrency !== "airline_miles" &&
+        card.pointsCurrency !== "cash_back"
+          ? CURRENCY_TO_DEFAULT_ECOSYSTEM_ID[card.pointsCurrency]
+          : undefined);
+
+      const groupKey = ecoId ? `eco:${ecoId}` : `card:${card.id}`;
+
+      const existing = groups.get(groupKey);
+      if (!existing) {
+        groups.set(groupKey, {
+          highestCard: card,
+          allCards: [card],
+          ecoId,
+        });
+      } else {
+        existing.allCards.push(card);
+        if (
+          card.annualFee > existing.highestCard.annualFee ||
+          (card.annualFee === existing.highestCard.annualFee &&
+            card.name.localeCompare(existing.highestCard.name) < 0)
+        ) {
+          existing.highestCard = card;
+        }
+      }
+    }
+
+    return Array.from(groups.values())
+      .map(({ highestCard, allCards, ecoId }): MatrixColumn => {
+        const eco = ecoId
+          ? (transferEcosystems.find((e) => e.id === ecoId) ?? getEcosystemById(ecoId))
+          : undefined;
+
+        return {
+          id: `card:${highestCard.id}`,
+          title: highestCard.name,
+          shortTitle: highestCard.name,
+          subtitle: highestCard.issuer,
+          issuer: highestCard.issuer,
+          pointsCurrency: highestCard.pointsCurrency,
+          ecosystemId: ecoId ?? highestCard.ecosystemId,
+          ecosystem: eco,
+          tpgValuationCpp: eco?.tpgValuationCpp ?? valuationsMap?.get(highestCard.pointsCurrency) ?? null,
+          card: highestCard,
+          cards: allCards,
+          inWallet: true,
+        };
+      })
+      .sort((a, b) => (b.card?.annualFee ?? 0) - (a.card?.annualFee ?? 0) || a.title.localeCompare(b.title));
   }, [activeWalletCards, transferEcosystems, valuationsMap]);
 
-  // Mode 2: All Supported Ecosystems (from catalog)
   const allEcosystemColumns = React.useMemo<MatrixColumn[]>(() => {
     const ecosystems = transferEcosystems && transferEcosystems.length > 0
       ? transferEcosystems
@@ -304,126 +660,25 @@ export default function TransferPartnersPage() {
     });
   }, [transferEcosystems, activeWalletCards]);
 
-  // Mode 3: Wallet Currencies (Dynamic to all points currencies owned in wallet with transfer partners)
-  const walletCurrencyColumns = React.useMemo<MatrixColumn[]>(() => {
-    if (activeWalletCards.length === 0) return [];
-
-    const availableEcos = transferEcosystems && transferEcosystems.length > 0
-      ? transferEcosystems
-      : getDefaultTransferEcosystems();
-    const ecoMap = new Map<string, TransferEcosystem>();
-    for (const eco of availableEcos) {
-      ecoMap.set(eco.id, eco);
-    }
-
-    const availableEcoTransfers = ecosystemTransfers && ecosystemTransfers.length > 0
-      ? ecosystemTransfers
-      : getDefaultEcosystemTransfers();
-    const ecoTransferCount = new Map<string, number>();
-    for (const et of availableEcoTransfers) {
-      ecoTransferCount.set(et.ecosystemId, (ecoTransferCount.get(et.ecosystemId) ?? 0) + 1);
-    }
-
-    // Filter out cards that don't have transfer partners (e.g. cards/currencies with 0 partner transfer links or cash-back only)
-    const eligibleCards = activeWalletCards.filter(({ card }) => {
-      if (card.pointsCurrency === "cash_back") return false;
-      const cardTransferCount = card.transfers?.length ?? 0;
-      if (cardTransferCount > 0) return true;
-      if (card.ecosystemId && (ecoTransferCount.get(card.ecosystemId) ?? 0) > 0) return true;
-      return false;
-    });
-
-    if (eligibleCards.length === 0) return [];
-
-    // Group active wallet cards by currency/ecosystem
-    const groups = new Map<
-      string,
-      {
-        key: string;
-        ecosystemId?: string;
-        pointsCurrency: PointsCurrency;
-        cards: CardWithDetails[];
-      }
-    >();
-
-    for (const { card } of eligibleCards) {
-      const ecoId =
-        card.ecosystemId ||
-        (card.pointsCurrency !== "hotel_points" &&
-        card.pointsCurrency !== "airline_miles" &&
-        card.pointsCurrency !== "cash_back"
-          ? CURRENCY_TO_DEFAULT_ECOSYSTEM_ID[card.pointsCurrency]
-          : undefined);
-      const key = ecoId ? `eco:${ecoId}` : `curr:${card.pointsCurrency}`;
-
-      if (!groups.has(key)) {
-        groups.set(key, {
-          key,
-          ecosystemId: ecoId,
-          pointsCurrency: card.pointsCurrency,
-          cards: [],
-        });
-      }
-      groups.get(key)!.cards.push(card);
-    }
-
-    const cols: MatrixColumn[] = [];
-    for (const group of groups.values()) {
-      const eco = group.ecosystemId ? ecoMap.get(group.ecosystemId) : undefined;
-      const valuation = eco?.tpgValuationCpp ?? valuationsMap?.get(group.pointsCurrency) ?? null;
-      const title = eco?.name ?? group.cards[0]?.pointsCurrencyName ?? group.pointsCurrency;
-      const shortTitle = eco ? (ECOSYSTEM_META[eco.id]?.shortName ?? eco.name) : title;
-
-      // Filter out and remove any wallet currencies that don't have transfer partners (0 partner transfer links)
-      const hasLinks =
-        (group.ecosystemId && (ecoTransferCount.get(group.ecosystemId) ?? 0) > 0) ||
-        group.cards.some((c) => ((c as CardWithDetails).transfers?.length ?? 0) > 0);
-
-      if (!hasLinks) continue;
-
-      cols.push({
-        id: group.key,
-        title,
-        shortTitle,
-        subtitle: eco?.issuer ?? group.cards[0]?.issuer,
-        issuer: eco?.issuer ?? group.cards[0]?.issuer,
-        pointsCurrency: group.pointsCurrency,
-        ecosystemId: group.ecosystemId,
-        ecosystem: eco,
-        tpgValuationCpp: valuation,
-        cards: group.cards,
-        inWallet: true,
-      });
-    }
-
-    return cols.sort((a, b) => a.title.localeCompare(b.title));
-  }, [activeWalletCards, ecosystemTransfers, transferEcosystems, valuationsMap]);
-
-  // Active columns based on selected view mode
   const currentColumns = React.useMemo<MatrixColumn[]>(() => {
     switch (viewMode) {
       case "all_ecosystems":
         return allEcosystemColumns;
-      case "wallet_currencies":
-        return walletCurrencyColumns;
       case "wallet_cards":
       default:
         return walletCardColumns;
     }
-  }, [allEcosystemColumns, viewMode, walletCardColumns, walletCurrencyColumns]);
+  }, [allEcosystemColumns, viewMode, walletCardColumns]);
 
-  // Deselected ID set for current viewMode
   const deselectedIds = React.useMemo(() => {
     switch (viewMode) {
       case "all_ecosystems":
         return deselectedEcosystemIds;
-      case "wallet_currencies":
-        return deselectedCurrencyIds;
       case "wallet_cards":
       default:
         return deselectedCardIds;
     }
-  }, [deselectedCardIds, deselectedCurrencyIds, deselectedEcosystemIds, viewMode]);
+  }, [deselectedCardIds, deselectedEcosystemIds, viewMode]);
 
   const selectedColumns = React.useMemo(
     () => currentColumns.filter((col) => !deselectedIds.has(col.id)),
@@ -432,39 +687,76 @@ export default function TransferPartnersPage() {
 
   const showAllPartners = selectedColumns.length === 0;
 
-  const toggleColumnSelection = React.useCallback(
-    (colId: string) => {
-      const setter =
-        viewMode === "all_ecosystems"
-          ? setDeselectedEcosystemIds
-          : viewMode === "wallet_currencies"
-          ? setDeselectedCurrencyIds
-          : setDeselectedCardIds;
+  const toggleColumnSelection = (colId: string) => {
+    const setter =
+      viewMode === "all_ecosystems"
+        ? setDeselectedEcosystemIds
+        : setDeselectedCardIds;
 
-      setter((prev) => {
-        const next = new Set(prev);
-        if (next.has(colId)) next.delete(colId);
-        else next.add(colId);
-        return next;
-      });
-    },
-    [viewMode]
-  );
+    setter((prev) => {
+      const next = new Set(prev);
+      if (next.has(colId)) next.delete(colId);
+      else next.add(colId);
+      return next;
+    });
+  };
 
-  const selectAllColumns = React.useCallback(() => {
+  const isAllSelected = currentColumns.length > 0 && selectedColumns.length === currentColumns.length;
+
+  const selectAllColumns = () => {
     if (viewMode === "all_ecosystems") setDeselectedEcosystemIds(new Set());
-    else if (viewMode === "wallet_currencies") setDeselectedCurrencyIds(new Set());
     else setDeselectedCardIds(new Set());
-  }, [viewMode]);
+  };
+
+  const unselectAllColumns = () => {
+    if (viewMode === "all_ecosystems") {
+      setDeselectedEcosystemIds(new Set(allEcosystemColumns.map((c) => c.id)));
+    } else {
+      setDeselectedCardIds(new Set(walletCardColumns.map((c) => c.id)));
+    }
+  };
+
+  const toggleSelectAll = () => {
+    if (isAllSelected) {
+      unselectAllColumns();
+    } else {
+      selectAllColumns();
+    }
+  };
 
   // ─── Cell Resolver ──────────────────────────────────────────────────────────
-
   const getTransferCellInfo = React.useCallback(
     (col: MatrixColumn, partner: TransferPartner) => {
       // 1. Single card column (wallet_cards mode)
       if (col.card) {
-        const tr = transferByCardAndPartner.get(`${col.card.id}::${partner.id}`);
-        const bonus = bonusByCardAndPartner.get(`${col.card.id}::${partner.id}`);
+        let tr = transferByCardAndPartner.get(`${col.card.id}::${partner.id}`);
+        if (!tr && col.cards && col.cards.length > 0) {
+          for (const otherCard of col.cards) {
+            tr = transferByCardAndPartner.get(`${otherCard.id}::${partner.id}`);
+            if (tr) break;
+          }
+        }
+
+        const bonus =
+          bonusByCardAndPartner.get(`${col.card.id}::${partner.id}`) ??
+          (col.ecosystemId ? bonusByEcoAndPartner.get(`${col.ecosystemId}::${partner.id}`) : undefined);
+
+        if (!tr && col.ecosystemId) {
+          const et = transferByEcoAndPartner.get(`${col.ecosystemId}::${partner.id}`);
+          if (et) {
+            return {
+              isLinked: true,
+              ratio: et.ratio,
+              ratioDisplay: et.ratioDisplay,
+              minTransfer: et.minTransfer,
+              cardTierNote: et.cardTierNote,
+              notes: et.notes,
+              bonus,
+              matchedCard: col.card,
+            };
+          }
+        }
+
         if (tr) {
           return {
             isLinked: true,
@@ -479,28 +771,7 @@ export default function TransferPartnersPage() {
         return { isLinked: false, ratio: 0, ratioDisplay: "—" };
       }
 
-      // 2. Owned card overrides in wallet_currencies mode
-      if (col.cards && col.cards.length > 0) {
-        for (const card of col.cards) {
-          const tr = transferByCardAndPartner.get(`${card.id}::${partner.id}`);
-          if (tr) {
-            const bonus =
-              bonusByCardAndPartner.get(`${card.id}::${partner.id}`) ??
-              (col.ecosystemId ? bonusByEcoAndPartner.get(`${col.ecosystemId}::${partner.id}`) : undefined);
-            return {
-              isLinked: true,
-              ratio: tr.ratio,
-              ratioDisplay: tr.ratioDisplay ?? formatRatio(tr.ratio),
-              minTransfer: tr.minTransfer,
-              bonus,
-              cardTransfer: tr,
-              matchedCard: card,
-            };
-          }
-        }
-      }
-
-      // 3. Ecosystem transfer rates
+      // 2. Ecosystem transfer rates
       if (col.ecosystemId) {
         const et = transferByEcoAndPartner.get(`${col.ecosystemId}::${partner.id}`);
         const bonus = bonusByEcoAndPartner.get(`${col.ecosystemId}::${partner.id}`);
@@ -524,7 +795,6 @@ export default function TransferPartnersPage() {
   );
 
   // ─── Rows & Matching ────────────────────────────────────────────────────────
-
   const availablePartnerRows = React.useMemo(() => {
     return transferPartners
       .map((partner) => {
@@ -533,7 +803,6 @@ export default function TransferPartnersPage() {
         let earliestBonusEndDate: string | null = null;
 
         if (showAllPartners) {
-          // Check all active bonuses if no column is selected
           for (const bonus of activeBonuses) {
             if (bonus.partnerId !== partner.id) continue;
             if (bonus.bonusPercent > maxBonusPercent) {
@@ -601,47 +870,33 @@ export default function TransferPartnersPage() {
       ...preferredOrder.filter((a) => present.has(a)),
       ...Array.from(present)
         .filter((a) => !preferredOrder.includes(a))
-        .sort((a, b) => a.localeCompare(b)),
+        .sort(),
     ];
     return [
       { value: "all", label: "All Alliances" },
       ...ordered.map((a) => ({ value: a, label: a })),
-      { value: "none", label: "Independent / No Alliance" },
+      { value: "none", label: "No Alliance / Non-allied" },
     ];
   }, [allianceFilter, availablePartnerRows]);
 
   const rows = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-
     return availablePartnerRows
       .filter(({ partner, matchCount }) => {
-        if (typeFilter !== "all" && partner.type !== typeFilter) return false;
-        if (allianceFilter === "none") {
-          if (partner.alliance) return false;
-        } else if (allianceFilter !== "all" && partner.alliance !== allianceFilter) {
-          return false;
-        }
         if (sharedOnly && selectedColumns.length >= 2 && matchCount < 2) return false;
+        if (typeFilter !== "all" && partner.type !== typeFilter) return false;
+        if (allianceFilter === "none" && Boolean(partner.alliance)) return false;
+        if (allianceFilter !== "all" && allianceFilter !== "none" && partner.alliance !== allianceFilter) return false;
         if (!q) return true;
         return (
           partner.name.toLowerCase().includes(q) ||
           partner.program.toLowerCase().includes(q) ||
-          (partner.alliance?.toLowerCase().includes(q) ?? false)
+          (partner.alliance && partner.alliance.toLowerCase().includes(q))
         );
       })
       .sort((a, b) => {
-        if (a.earliestBonusEndDate && b.earliestBonusEndDate) {
-          const dateA = parseLocalDate(a.earliestBonusEndDate).getTime();
-          const dateB = parseLocalDate(b.earliestBonusEndDate).getTime();
-          if (dateA !== dateB) return dateA - dateB;
-          if (b.maxBonusPercent !== a.maxBonusPercent) {
-            return b.maxBonusPercent - a.maxBonusPercent;
-          }
-        } else if (a.earliestBonusEndDate || b.earliestBonusEndDate) {
-          return a.earliestBonusEndDate ? -1 : 1;
-        }
-        const order: Record<PartnerType, number> = { airline: 0, rail: 1, hotel: 2 };
         if (a.partner.type !== b.partner.type) {
+          const order: Record<PartnerType, number> = { airline: 0, hotel: 1, rail: 2 };
           return order[a.partner.type] - order[b.partner.type];
         }
         if (b.matchCount !== a.matchCount) return b.matchCount - a.matchCount;
@@ -654,8 +909,7 @@ export default function TransferPartnersPage() {
     [rows]
   );
 
-  // ─── Modal Actions ──────────────────────────────────────────────────────────
-
+  // ─── Matrix Modal Actions ───────────────────────────────────────────────────
   const openAddPartnerModal = () => {
     const defaultCardId = activeWalletCards[0]?.card.id;
     setNpCardIds(defaultCardId ? new Set([defaultCardId]) : new Set());
@@ -667,92 +921,96 @@ export default function TransferPartnersPage() {
     e.preventDefault();
     if (!npName.trim()) return;
     const newPartnerId = await addTransferPartner({
-      name: npName,
-      program: npProgram,
+      name: npName.trim(),
+      program: npProgram.trim() || npName.trim(),
       type: npType,
-      alliance: npAlliance || undefined,
-      logoEmoji: npEmoji,
+      alliance: npAlliance.trim() || undefined,
+      logoEmoji: npEmoji.trim() || "✈️",
     });
-    const ratioNum = Number(npRatio);
-    if (ratioNum > 0 && npCardIds.size > 0) {
-      const newTransfers: CardTransfer[] = [];
-      for (const targetCardId of npCardIds) {
-        const targetCard = activeWalletCards.find((w) => w.card.id === targetCardId)?.card;
-        if (!targetCard) continue;
-        newTransfers.push({
-          id: generateId(),
-          cardId: targetCard.id,
+
+    if (npCardIds.size > 0) {
+      const parsedRatio = parseFloat(npRatio);
+      const ratio = Number.isFinite(parsedRatio) && parsedRatio > 0 ? parsedRatio : 1;
+      for (const cid of npCardIds) {
+        const card = cardMap?.get(cid);
+        if (!card) continue;
+        await upsertCardTransfer({
+          cardId: cid,
           partnerId: newPartnerId,
-          pointsCurrency: targetCard.pointsCurrency,
-          ratio: ratioNum,
-          disabled: false,
+          pointsCurrency: card.pointsCurrency,
+          ratio,
         });
       }
-      if (newTransfers.length > 0) {
-        await db.cardTransfers.bulkPut(newTransfers);
-        refresh();
-      }
     }
+
+    setAddPartnerOpen(false);
     setNpName("");
     setNpProgram("");
     setNpAlliance("");
     setNpCardIds(new Set());
     setNpRatio("1");
-    setAddPartnerOpen(false);
   };
 
   const handleCellClick = (col: MatrixColumn, partner: TransferPartner) => {
-    const cell = getTransferCellInfo(col, partner);
+    const info = getTransferCellInfo(col, partner);
 
-    // If viewing by individual card, open card edit dialog
     if (col.card) {
       setEditCell({
         partner,
         cardId: col.card.id,
         cardName: col.card.name,
         pointsCurrency: col.card.pointsCurrency,
-        existing: cell.cardTransfer,
+        existing: info.cardTransfer,
       });
-      setEditRatio(cell.ratio > 0 ? String(cell.ratio) : "1");
-      setEditMinTransfer(cell.minTransfer ? String(cell.minTransfer) : "");
+      setEditRatio(info.cardTransfer ? String(info.cardTransfer.ratio) : "1");
+      setEditMinTransfer(info.minTransfer ? String(info.minTransfer) : "");
       return;
     }
 
-    // Otherwise open informative ecosystem & currency detail modal
     setDetailCell({
       column: col,
       partner,
-      ratio: cell.ratio,
-      ratioDisplay: cell.ratioDisplay,
-      minTransfer: cell.minTransfer,
-      cardTierNote: cell.cardTierNote,
-      notes: cell.notes,
-      bonus: cell.bonus,
-      cardTransfer: cell.cardTransfer,
-      matchedCard: cell.matchedCard,
+      ratio: info.ratio,
+      ratioDisplay: info.ratioDisplay,
+      minTransfer: info.minTransfer,
+      cardTierNote: (info as { cardTierNote?: string }).cardTierNote,
+      notes: (info as { notes?: string }).notes,
+      bonus: info.bonus,
+      cardTransfer: info.cardTransfer,
+      matchedCard: info.matchedCard,
     });
   };
 
   const handleSaveCellRatio = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editCell) return;
-    const ratioNum = Number(editRatio);
-    if (ratioNum <= 0) return;
+    const r = parseFloat(editRatio);
+    if (!Number.isFinite(r) || r <= 0) return;
+    const mt = editMinTransfer.trim() ? parseInt(editMinTransfer, 10) : undefined;
 
     await upsertCardTransfer({
       cardId: editCell.cardId,
       partnerId: editCell.partner.id,
       pointsCurrency: editCell.pointsCurrency,
-      ratio: ratioNum,
-      minTransfer: editMinTransfer ? Number(editMinTransfer) : undefined,
+      ratio: r,
+      minTransfer: Number.isFinite(mt) ? mt : undefined,
     });
     setEditCell(null);
   };
 
-  const handleRemoveCellTransfer = async () => {
+  const handleRemoveCellTransfer = () => {
     if (!editCell?.existing) return;
-    await deleteCardTransfer(editCell.existing.id);
-    setEditCell(null);
+    setLinkToRemove({
+      id: editCell.existing.id,
+      cardName: editCell.cardName,
+      partnerName: editCell.partner.name,
+    });
+  };
+
+  const handleDeleteBonusConfirmed = async () => {
+    if (!bonusToDelete) return;
+    await deleteTransferBonus(bonusToDelete.id);
+    setBonusToDelete(null);
   };
 
   // Safe hydration fallback
@@ -766,88 +1024,38 @@ export default function TransferPartnersPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Transfer Partner Matrix
+            Transfer Partners
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Compare airline, hotel &amp; rail transfer partners, live ratios, active bonuses, and shared currency overlaps.
+            {viewMode === "bonuses"
+              ? "Track active transfer promotions, expiration countdowns, and historical bonus rates."
+              : "Compare airline, hotel & rail transfer partners, live ratios, active bonuses, and shared currency overlaps."}
           </p>
         </div>
+
+        {/* View-specific action buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/transfer-bonuses">
-            <Button variant="outline" size="sm">
-              <Sparkles className="h-4 w-4" />
-              Transfer Bonuses ({activeBonuses.length})
-            </Button>
-          </Link>
-          <Button size="sm" onClick={openAddPartnerModal}>
-            <Plus className="h-4 w-4" />
-            Add Partner
-          </Button>
-        </div>
-      </div>
-
-      {/* Controls */}
-      <Card>
-        <CardContent className="p-4 space-y-4">
-          {/* View Mode Toggle Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mr-1">
-                View Mode:
-              </span>
-              <div className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-1">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("wallet_cards")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                    viewMode === "wallet_cards"
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <CreditCardIcon className="h-3.5 w-3.5" />
-                  <span>Wallet Cards</span>
-                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px]">
-                    {walletCardColumns.length}
-                  </Badge>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("all_ecosystems")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                    viewMode === "all_ecosystems"
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Globe className="h-3.5 w-3.5" />
-                  <span>All Ecosystems</span>
-                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px]">
-                    {allEcosystemColumns.length}
-                  </Badge>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("wallet_currencies")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                    viewMode === "wallet_currencies"
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Coins className="h-3.5 w-3.5" />
-                  <span>Wallet Currencies</span>
-                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px]">
-                    {walletCurrencyColumns.length}
-                  </Badge>
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
+          {viewMode === "bonuses" ? (
+            <>
+              <Button
+                size="sm"
+                onClick={() => setBonusWalletOnly((v) => !v)}
+                title={bonusWalletOnly ? "Click to show all bonuses" : "Click to show only cards in wallet"}
+                className={`w-48 justify-center whitespace-nowrap ${
+                  bonusWalletOnly
+                    ? "bg-zinc-200 text-zinc-900 hover:bg-zinc-300/80 border border-zinc-300 font-semibold shadow-xs dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 dark:border-zinc-200"
+                    : "bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-700"
+                }`}
+              >
+                {bonusWalletOnly ? "Showing: My wallet only" : "Showing: All bonuses"}
+              </Button>
+              <Button size="sm" onClick={() => openNewBonusModal()}>
+                <Plus className="h-4 w-4" />
+                Log Transfer Bonus
+              </Button>
+            </>
+          ) : (
+            <>
               <Button
                 size="sm"
                 variant={sharedOnly ? "default" : "outline"}
@@ -857,364 +1065,655 @@ export default function TransferPartnersPage() {
                 <Layers className="h-3.5 w-3.5" />
                 Shared Only ({selectedColumns.length >= 2 ? sharedPartnersCount : 0})
               </Button>
-            </div>
-          </div>
+              <Button size="sm" onClick={openAddPartnerModal}>
+                <Plus className="h-4 w-4" />
+                Add Partner
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
 
-          {/* Column Selection Filter Pills */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {currentColumns.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Selected {viewMode === "wallet_cards" ? "cards" : viewMode === "all_ecosystems" ? "ecosystems" : "currencies"} ({selectedColumns.length}/{currentColumns.length}):
-                </span>
-                {currentColumns.map((col) => (
-                  <ColumnTogglePill
-                    key={col.id}
-                    column={col}
-                    selected={!deselectedIds.has(col.id)}
-                    onToggle={toggleColumnSelection}
-                    mode={viewMode}
-                  />
-                ))}
-                {selectedColumns.length < currentColumns.length && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    onClick={selectAllColumns}
-                  >
-                    Select All
-                  </Button>
-                )}
-                {viewMode === "all_ecosystems" && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2.5 text-xs"
-                    onClick={() => {
-                      const majorSet = new Set(MAJOR_ECOSYSTEM_IDS as readonly string[]);
-                      const toDeselect = new Set<string>();
-                      for (const col of allEcosystemColumns) {
-                        if (col.ecosystemId && !majorSet.has(col.ecosystemId)) {
-                          toDeselect.add(col.id);
-                        }
-                      }
-                      setDeselectedEcosystemIds(toDeselect);
-                    }}
-                  >
-                    Major Banks Only
-                  </Button>
-                )}
-              </div>
+      {/* 3-Way Top Toggle: Transfer Bonuses | Wallet Cards | All Ecosystems */}
+      <div className="flex items-center">
+        <div className="inline-flex w-full sm:w-auto items-center justify-between sm:justify-start rounded-lg border border-border bg-muted/40 p-1">
+          <button
+            type="button"
+            onClick={() => handleViewChange("bonuses")}
+            className={cn(
+              "flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
+              viewMode === "bonuses"
+                ? "bg-background text-foreground shadow-xs font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+            <span>Transfer Bonuses</span>
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
+              {activeBonuses.length}
+            </Badge>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleViewChange("wallet_cards")}
+            className={cn(
+              "flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
+              viewMode === "wallet_cards"
+                ? "bg-background text-foreground shadow-xs font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <CreditCardIcon className="h-3.5 w-3.5" />
+            <span>Wallet Cards</span>
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
+              {walletCardColumns.length}
+            </Badge>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleViewChange("all_ecosystems")}
+            className={cn(
+              "flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
+              viewMode === "all_ecosystems"
+                ? "bg-background text-foreground shadow-xs font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Globe className="h-3.5 w-3.5" />
+            <span>All Ecosystems</span>
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
+              {allEcosystemColumns.length}
+            </Badge>
+          </button>
+        </div>
+      </div>
+
+      {/* ─── TAB 1: TRANSFER BONUSES ─────────────────────────────────────────── */}
+      {viewMode === "bonuses" && (
+        <div className="space-y-6">
+          {/* Current Bonuses Section */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-lg font-semibold tracking-tight">Current Bonuses</h2>
+              <Badge variant="success">{visibleActiveBonuses.length}</Badge>
+            </div>
+
+            {visibleActiveBonuses.length === 0 ? (
+              <EmptyState
+                icon={Sparkles}
+                title={bonusWalletOnly && activeBonuses.length > 0 ? "No active bonuses for wallet cards" : "No active transfer bonuses"}
+                description={
+                  bonusWalletOnly && activeBonuses.length > 0
+                    ? "There are active bonuses available for cards not currently in your wallet."
+                    : "Log a current airline or hotel transfer promotion to track its countdown and boosted ratio."
+                }
+                action={
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {bonusWalletOnly && activeBonuses.length > 0 && (
+                      <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
+                        Show All {activeBonuses.length} Bonuses
+                      </Button>
+                    )}
+                    <Button variant={bonusWalletOnly && activeBonuses.length > 0 ? "outline" : "default"} onClick={() => openNewBonusModal()}>
+                      <Plus className="h-4 w-4" />
+                      Add Transfer Bonus
+                    </Button>
+                    <Button variant="outline" onClick={() => void seedSampleBonusesOnly()}>
+                      <RotateCcw className="h-4 w-4" />
+                      Load Default Bonuses
+                    </Button>
+                  </div>
+                }
+              />
             ) : (
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-                <span>
-                  {transferPartners.length === 0
-                    ? "Local data cleared — no cards or transfer partners loaded"
-                    : "No cards in wallet — view all supported ecosystems above"}
-                </span>
-                <Link href="/cards">
-                  <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs">
-                    My Cards
-                  </Button>
-                </Link>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 px-2.5 text-xs"
-                  onClick={() => void restoreDefaultWalletCards()}
-                >
-                  Load Sample 5 Cards
-                </Button>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {visibleActiveBonuses.map((b) => renderBonusCard(b, "active"))}
               </div>
             )}
-          </div>
 
-          {/* Search and Filters */}
-          <div className="grid gap-3 sm:grid-cols-4">
-            <div className="relative sm:col-span-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search partner, loyalty program, or alliance..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+            {visibleUpcomingBonuses.length > 0 && (
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-muted-foreground">
+                    Upcoming Bonuses
+                  </h3>
+                  <Badge variant="secondary">{visibleUpcomingBonuses.length}</Badge>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {visibleUpcomingBonuses.map((b) => renderBonusCard(b, "upcoming"))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Current Bonuses Table */}
+          <TransferBonusesTable
+            bonuses={[...visibleActiveBonuses, ...visibleUpcomingBonuses]}
+            cardDetailsMap={cardDetailsMap}
+            partnerMap={partnerMap}
+            walletByCardId={walletByCardId}
+            title="Current Bonuses Table"
+            description="Active and upcoming transfer promotions with effective ratios and windows."
+            emptyMessage="No current transfer bonuses."
+            onEdit={(bonus) => openNewBonusModal(bonus)}
+            onToggleActive={handleToggleBonusActive}
+            onDelete={(id) => {
+              const b =
+                activeBonuses.find((item) => item.id === id) ??
+                upcomingBonuses.find((item) => item.id === id) ??
+                expiredBonuses.find((item) => item.id === id);
+              if (b) setBonusToDelete(b);
+              else void deleteTransferBonus(id);
+            }}
+          />
+
+          {/* Past Bonuses Table */}
+          <TransferBonusesTable
+            bonuses={visibleExpiredBonuses}
+            cardDetailsMap={cardDetailsMap}
+            partnerMap={partnerMap}
+            walletByCardId={walletByCardId}
+            title="Past Bonuses"
+            description="Ended and historical transfer promotions for reference."
+            emptyMessage="No past bonuses yet — ended or expired transfer bonuses appear here."
+            onEdit={(bonus) => openNewBonusModal(bonus)}
+            onToggleActive={handleToggleBonusActive}
+            onDelete={(id) => {
+              const b =
+                expiredBonuses.find((item) => item.id === id) ??
+                activeBonuses.find((item) => item.id === id);
+              if (b) setBonusToDelete(b);
+              else void deleteTransferBonus(id);
+            }}
+          />
+        </div>
+      )}
+
+      {/* ─── TAB 2 & 3: WALLET CARDS & ALL ECOSYSTEMS (MATRIX) ───────────────── */}
+      {viewMode !== "bonuses" && (
+        <>
+          {/* Controls */}
+          <Card>
+            <CardContent className="p-4 space-y-4">
+              {/* Column Selection Filter Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {currentColumns.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Selected {viewMode === "wallet_cards" ? "cards" : "ecosystems"} ({selectedColumns.length}/{currentColumns.length}):
+                    </span>
+                    {currentColumns.map((col) => (
+                      <ColumnTogglePill
+                        key={col.id}
+                        column={col}
+                        selected={!deselectedIds.has(col.id)}
+                        onToggle={toggleColumnSelection}
+                        mode={viewMode}
+                      />
+                    ))}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      onClick={toggleSelectAll}
+                    >
+                      {isAllSelected ? "Unselect All" : "Select All"}
+                    </Button>
+                    {!isAllSelected && selectedColumns.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        onClick={unselectAllColumns}
+                      >
+                        Unselect All
+                      </Button>
+                    )}
+                    {viewMode === "all_ecosystems" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => {
+                          const majorSet = new Set(MAJOR_ECOSYSTEM_IDS as readonly string[]);
+                          const toDeselect = new Set<string>();
+                          for (const col of allEcosystemColumns) {
+                            if (col.ecosystemId && !majorSet.has(col.ecosystemId)) {
+                              toDeselect.add(col.id);
+                            }
+                          }
+                          setDeselectedEcosystemIds(toDeselect);
+                        }}
+                      >
+                        Major Banks Only
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+                    <span>
+                      {transferPartners.length === 0
+                        ? "Local data cleared — no cards or transfer partners loaded"
+                        : "No cards in wallet — view all supported ecosystems above"}
+                    </span>
+                    <Link href="/cards">
+                      <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+                        My Cards
+                      </Button>
+                    </Link>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => void restoreDefaultWalletCards()}
+                    >
+                      Load Sample 5 Cards
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Search and Filters */}
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div className="relative sm:col-span-2">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Search partner, loyalty program, or alliance..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+                <Select
+                  options={typeOptions}
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as "all" | PartnerType)}
+                />
+                <Select
+                  options={allianceOptions}
+                  value={allianceFilter}
+                  onChange={(e) => setAllianceFilter(e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Matrix Table */}
+          <Card className="overflow-hidden">
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">
+                    Showing {rows.length} Transfer Partner{rows.length === 1 ? "" : "s"}
+                  </CardTitle>
+                  <CardDescription>
+                    {showAllPartners
+                      ? "No columns selected — showing all transfer partners. Select a column above to compare ratios."
+                      : viewMode === "wallet_cards"
+                      ? `Comparing ratios for ${selectedColumns.length} wallet card${selectedColumns.length === 1 ? "" : "s"}.`
+                      : `Comparing ratios across ${selectedColumns.length} major transfer ecosystems.`}
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-y border-border bg-muted/50 text-left text-xs text-muted-foreground">
+                    <th className="sticky left-0 z-20 bg-muted px-4 py-3 min-w-[220px] font-medium text-xs text-muted-foreground">
+                      Transfer Partner
+                    </th>
+                    <th className="px-3 py-3 text-center min-w-[120px] font-medium text-xs text-muted-foreground">
+                      Bonus Expiry
+                    </th>
+                    {selectedColumns.map((col) => (
+                      <th
+                        key={col.id}
+                        className="px-3 py-3 text-center min-w-[140px] font-normal normal-case"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          {viewMode === "wallet_cards" && col.card ? (
+                            <CardArtwork card={col.card} size="xs" />
+                          ) : (
+                            <Coins className="h-4 w-4 text-muted-foreground" />
+                          )}
+                          <span className="font-normal normal-case text-foreground text-xs leading-tight">
+                            {col.shortTitle ?? col.title}
+                          </span>
+                          {col.tpgValuationCpp != null && (
+                            <span className="font-mono text-[10px] text-muted-foreground font-normal">
+                              {col.tpgValuationCpp}¢ TPG
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-border">
+                  {rows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={2 + selectedColumns.length}
+                        className="px-4 py-12 text-center text-sm text-muted-foreground"
+                      >
+                        {availablePartnerRows.length === 0 ? (
+                          transferPartners.length === 0 && activeWalletCards.length === 0 ? (
+                            <div className="space-y-3">
+                              <p>
+                                Local data has been cleared. Restore default catalog or load starter cards to view transfer
+                                partners and ratios.
+                              </p>
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => void restoreDefaultWalletCards()}
+                              >
+                                Load Sample 5 Cards
+                              </Button>
+                            </div>
+                          ) : (
+                            <p>
+                              Click &apos;Add Partner&apos; above to configure custom transfer partners.
+                            </p>
+                          )
+                        ) : (
+                          <div className="space-y-3">
+                            <p>No transfer partners match your current filters.</p>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSearch("");
+                                setTypeFilter("all");
+                                setAllianceFilter("all");
+                                setSharedOnly(false);
+                              }}
+                            >
+                              Clear Filters
+                            </Button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    rows.map(({ partner, matchCount, earliestBonusEndDate }) => {
+                      const isShared = matchCount >= 2;
+                      const bonusDaysLeft = earliestBonusEndDate
+                        ? daysUntil(earliestBonusEndDate)
+                        : null;
+
+                      return (
+                        <tr
+                          key={partner.id}
+                          className={cn(
+                            "transition-colors hover:bg-muted/30",
+                            isShared && "bg-indigo-50/40 dark:bg-indigo-950/20"
+                          )}
+                        >
+                          {/* Sticky Partner Column */}
+                          <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
+                            <div className="flex items-center gap-2.5">
+                              <PartnerLogo partner={partner} size="md" />
+                              <div className="min-w-0">
+                                <div className="font-medium leading-tight">{partner.name}</div>
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                                  <span className="capitalize">{partner.type}</span>
+                                  <span>•</span>
+                                  <span className="truncate">{partner.program}</span>
+                                  {partner.tpgValuationCpp != null && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="px-1.5 py-0 text-[10px] font-mono"
+                                    >
+                                      {partner.tpgValuationCpp}¢ TPG
+                                    </Badge>
+                                  )}
+                                  {partner.alliance && (
+                                    <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                                      {partner.alliance}
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Bonus Expiry */}
+                          <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                            {earliestBonusEndDate ? (
+                              <div className="inline-flex flex-col items-center gap-0.5">
+                                <Badge
+                                  variant={
+                                    bonusDaysLeft !== null && bonusDaysLeft <= 7
+                                      ? "destructive"
+                                      : "warning"
+                                  }
+                                  className="font-medium text-[11px]"
+                                >
+                                  <Calendar className="mr-1 h-3 w-3" />
+                                  {formatDate(earliestBonusEndDate)}
+                                </Badge>
+                                {bonusDaysLeft !== null && (
+                                  <span className="text-[10px] text-muted-foreground">
+                                    {bonusDaysLeft === 0 ? "Ends today" : `${bonusDaysLeft}d left`}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground/50">—</span>
+                            )}
+                          </td>
+
+                          {/* Dynamic Columns */}
+                          {selectedColumns.map((col) => {
+                            const cell = getTransferCellInfo(col, partner);
+
+                            return (
+                              <td key={col.id} className="px-2 py-2 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleCellClick(col, partner)}
+                                  className={cn(
+                                    "inline-flex flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors",
+                                    cell.isLinked
+                                      ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
+                                      : "text-muted-foreground/40 hover:bg-muted hover:text-muted-foreground"
+                                  )}
+                                >
+                                  {cell.isLinked ? (
+                                    cell.bonus ? (
+                                      <>
+                                        <span className="inline-flex items-center gap-1 font-mono font-medium">
+                                          <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                          {formatRatio(cell.ratio, cell.bonus.bonusPercent)}
+                                        </span>
+                                        <span className="mt-0.5 inline-flex items-center gap-1">
+                                          <span
+                                            title={`+${cell.bonus.bonusPercent}% bonus expires ${formatDate(cell.bonus.endDate)}`}
+                                            className="rounded bg-emerald-600 px-1 text-[10px] font-bold text-white"
+                                          >
+                                            +{cell.bonus.bonusPercent}%
+                                          </span>
+                                          <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                                            <span className="font-mono">{cell.ratioDisplay}</span>
+                                          </span>
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 font-mono font-medium">
+                                        <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                        {cell.ratioDisplay}
+                                      </span>
+                                    )
+                                  ) : (
+                                    <span>—</span>
+                                  )}
+                                </button>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </>
+      )}
+
+      {/* ─── MODALS ───────────────────────────────────────────────────────────── */}
+
+      {/* Add / Edit Bonus Modal */}
+      <Dialog open={bonusModalOpen} onOpenChange={setBonusModalOpen}>
+        <DialogContent className="relative">
+          <DialogClose onClose={() => setBonusModalOpen(false)} />
+          <DialogHeader>
+            <DialogTitle>
+              {editingBonus ? "Edit Transfer Bonus" : "Log New Transfer Bonus"}
+            </DialogTitle>
+            <DialogDescription>
+              Example: 30% bonus from Chase Ultimate Rewards to Virgin Atlantic.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveBonus} className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                Card / Points Program
+              </label>
+              <Select
+                options={(transferableCards.length > 0 ? transferableCards : allCardsWithDetails ?? cardsWithDetails).map(
+                  (c) => ({
+                    value: c.id,
+                    label: `${c.iconEmoji} ${c.name} (${c.pointsCurrencyName})`,
+                  })
+                )}
+                value={bonusCardId}
+                onChange={(e) => {
+                  const newCardId = e.target.value;
+                  setBonusCardId(newCardId);
+                  const newCard = cardDetailsMap.get(newCardId);
+                  if (newCard && newCard.transfers.length > 0) {
+                    const hasCurr = newCard.transfers.some((t) => t.partnerId === bonusPartnerId);
+                    if (!hasCurr) {
+                      setBonusPartnerId(newCard.transfers[0].partnerId);
+                    }
+                  }
+                }}
               />
             </div>
-            <Select
-              options={typeOptions}
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as "all" | PartnerType)}
-            />
-            <Select
-              options={allianceOptions}
-              value={allianceFilter}
-              onChange={(e) => setAllianceFilter(e.target.value)}
-            />
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* Matrix Table */}
-      <Card className="overflow-hidden">
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base">
-                Showing {rows.length} Transfer Partner{rows.length === 1 ? "" : "s"}
-              </CardTitle>
-              <CardDescription>
-                {showAllPartners
-                  ? "No columns selected — showing all transfer partners. Select a column above to compare ratios."
-                  : viewMode === "wallet_cards"
-                  ? `Comparing ratios for ${selectedColumns.length} wallet card${selectedColumns.length === 1 ? "" : "s"}.`
-                  : viewMode === "all_ecosystems"
-                  ? `Comparing ratios across ${selectedColumns.length} major transfer ecosystems.`
-                  : `Transfer partners for your active wallet points currencies (${selectedColumns.length} selected).`}{" "}
-                Active transfer bonuses are listed first with live countdowns. Click any cell to inspect transfer ratios, rules, or card links.
-              </CardDescription>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                Transfer Partner
+              </label>
+              <Select
+                options={bonusPartnerOptions}
+                value={bonusPartnerId}
+                onChange={(e) => setBonusPartnerId(e.target.value)}
+              />
             </div>
-          </div>
-        </CardHeader>
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-y border-border bg-muted/50">
-                <th className="sticky left-0 z-10 min-w-[240px] bg-muted/95 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur">
-                  Partner
-                </th>
-                <th className="px-3 py-3 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
-                  Bonus Expiry
-                </th>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Bonus (%)
+                </label>
+                <Input
+                  type="number"
+                  min="1"
+                  max="200"
+                  required
+                  value={bonusPercent}
+                  onChange={(e) => setBonusPercent(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Start Date
+                </label>
+                <Input
+                  type="date"
+                  required
+                  value={bonusStartDate}
+                  onChange={(e) => {
+                    setBonusStartDate(e.target.value);
+                    if (bonusDateError) setBonusDateError(null);
+                  }}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  End Date
+                </label>
+                <Input
+                  type="date"
+                  required
+                  value={bonusEndDate}
+                  onChange={(e) => {
+                    setBonusEndDate(e.target.value);
+                    if (bonusDateError) setBonusDateError(null);
+                  }}
+                />
+              </div>
+            </div>
 
-                {selectedColumns.map((col) => (
-                  <th
-                    key={col.id}
-                    className="min-w-[136px] px-3 py-3 text-center text-xs font-semibold"
-                  >
-                    {col.card ? (
-                      <Link
-                        href={`/cards/${col.card.id}`}
-                        className="flex flex-col items-center gap-1.5 hover:underline"
-                      >
-                        <CardArtwork card={col.card} size="md" />
-                        <span className="line-clamp-2 max-w-[124px] leading-tight">
-                          {col.card.name}
-                        </span>
-                      </Link>
-                    ) : (
-                      <div className="flex flex-col items-center gap-1">
-                        <div className="font-semibold text-foreground leading-tight text-center">
-                          {col.shortTitle ?? col.title}
-                        </div>
-                        <div className="flex flex-wrap items-center justify-center gap-1">
-                          {col.tpgValuationCpp != null && (
-                            <Badge
-                              variant="secondary"
-                              className="px-1.5 py-0 text-[10px] font-mono"
-                            >
-                              {col.tpgValuationCpp}¢ TPG
-                            </Badge>
-                          )}
-                          {col.inWallet && viewMode === "all_ecosystems" && (
-                            <Badge
-                              variant="outline"
-                              className="border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1 py-0 text-[9px] font-medium"
-                            >
-                              In Wallet
-                            </Badge>
-                          )}
-                        </div>
-                        {col.cards && col.cards.length > 0 && (
-                          <div className="text-[10px] text-muted-foreground truncate max-w-[120px]">
-                            {col.cards.length === 1 ? col.cards[0].name : `${col.cards.length} cards`}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            {bonusDateError && (
+              <p className="text-xs font-medium text-destructive">{bonusDateError}</p>
+            )}
 
-            <tbody className="divide-y divide-border">
-              {rows.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={2 + selectedColumns.length}
-                    className="px-4 py-12 text-center text-sm text-muted-foreground"
-                  >
-                    {availablePartnerRows.length === 0 ? (
-                      transferPartners.length === 0 && activeWalletCards.length === 0 ? (
-                        <div className="space-y-3">
-                          <p>
-                            Local data has been cleared. Restore default catalog or load starter cards to view transfer
-                            partners and ratios.
-                          </p>
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => void restoreDefaultWalletCards()}
-                          >
-                            Load Sample 5 Cards
-                          </Button>
-                        </div>
-                      ) : (
-                        <p>
-                          Click &apos;Add Partner&apos; above to configure custom transfer partners.
-                        </p>
-                      )
-                    ) : (
-                      <div className="space-y-3">
-                        <p>No transfer partners match your current filters.</p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setSearch("");
-                            setTypeFilter("all");
-                            setAllianceFilter("all");
-                            setSharedOnly(false);
-                          }}
-                        >
-                          Clear Filters
-                        </Button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                rows.map(({ partner, matchCount, earliestBonusEndDate }) => {
-                  const isShared = matchCount >= 2;
-                  const bonusDaysLeft = earliestBonusEndDate
-                    ? daysUntil(earliestBonusEndDate)
-                    : null;
+            <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs flex items-center justify-between">
+              <span className="text-muted-foreground">Preview (1,000 points transferred):</span>
+              <span className="font-mono font-semibold">
+                {Math.round(
+                  1000 * baseRatioForBonusSelection * (1 + (Number(bonusPercent) || 0) / 100)
+                ).toLocaleString()}{" "}
+                partner miles/pts ({formatRatio(baseRatioForBonusSelection, Number(bonusPercent) || 0)})
+              </span>
+            </div>
 
-                  return (
-                    <tr
-                      key={partner.id}
-                      className={cn(
-                        "transition-colors hover:bg-muted/30",
-                        isShared && "bg-indigo-50/40 dark:bg-indigo-950/20"
-                      )}
-                    >
-                      {/* Sticky Partner Column */}
-                      <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
-                        <div className="flex items-center gap-2.5">
-                          <PartnerLogo partner={partner} size="md" />
-                          <div className="min-w-0">
-                            <div className="font-medium leading-tight">{partner.name}</div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                              <span className="capitalize">{partner.type}</span>
-                              <span>•</span>
-                              <span className="truncate">{partner.program}</span>
-                              {partner.tpgValuationCpp != null && (
-                                <Badge
-                                  variant="secondary"
-                                  className="px-1.5 py-0 text-[10px] font-mono"
-                                >
-                                  {partner.tpgValuationCpp}¢ TPG
-                                </Badge>
-                              )}
-                              {partner.alliance && (
-                                <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                                  {partner.alliance}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                Notes (optional)
+              </label>
+              <Input
+                placeholder="e.g., Targeted offer, minimum 1,000 points..."
+                value={bonusNotes}
+                onChange={(e) => setBonusNotes(e.target.value)}
+              />
+            </div>
 
-                      {/* Bonus Expiry */}
-                      <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                        {earliestBonusEndDate ? (
-                          <div className="inline-flex flex-col items-center gap-0.5">
-                            <Badge
-                              variant={
-                                bonusDaysLeft !== null && bonusDaysLeft <= 7
-                                  ? "destructive"
-                                  : "warning"
-                              }
-                              className="font-medium text-[11px]"
-                            >
-                              <Calendar className="mr-1 h-3 w-3" />
-                              {formatDate(earliestBonusEndDate)}
-                            </Badge>
-                            {bonusDaysLeft !== null && (
-                              <span className="text-[10px] text-muted-foreground">
-                                {bonusDaysLeft === 0 ? "Ends today" : `${bonusDaysLeft}d left`}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground/50">—</span>
-                        )}
-                      </td>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={bonusIsActive}
+                onChange={(e) => setBonusIsActive(e.target.checked)}
+                className="h-4 w-4 rounded border-border"
+              />
+              <span>Promotion is active</span>
+            </label>
 
-                      {/* Dynamic Columns */}
-                      {selectedColumns.map((col) => {
-                        const cell = getTransferCellInfo(col, partner);
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setBonusModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">{editingBonus ? "Save Changes" : "Add Bonus"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-                        return (
-                          <td key={col.id} className="px-2 py-2 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleCellClick(col, partner)}
-                              className={cn(
-                                "inline-flex flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors",
-                                cell.isLinked
-                                  ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
-                                  : "text-muted-foreground/40 hover:bg-muted hover:text-muted-foreground"
-                              )}
-                            >
-                              {cell.isLinked ? (
-                                cell.bonus ? (
-                                  <>
-                                    <span className="inline-flex items-center gap-1 font-mono font-semibold">
-                                      <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                                      {formatRatio(cell.ratio, cell.bonus.bonusPercent)}
-                                    </span>
-                                    <span className="mt-0.5 inline-flex items-center gap-1">
-                                      <span
-                                        title={`+${cell.bonus.bonusPercent}% bonus expires ${formatDate(cell.bonus.endDate)}`}
-                                        className="rounded bg-emerald-600 px-1 text-[10px] font-bold text-white"
-                                      >
-                                        +{cell.bonus.bonusPercent}%
-                                      </span>
-                                      <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                                        <span className="font-mono">{cell.ratioDisplay}</span>
-                                      </span>
-                                    </span>
-                                  </>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 font-mono font-semibold">
-                                    <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                                    {cell.ratioDisplay}
-                                  </span>
-                                )
-                              ) : (
-                                <span>—</span>
-                              )}
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      {/* Ecosystem Detail Dialog (When clicking cells in currency or ecosystem mode) */}
+      {/* Ecosystem Detail Dialog (When clicking cells in ecosystem mode) */}
       <Dialog open={detailCell !== null} onOpenChange={(open) => !open && setDetailCell(null)}>
         <DialogContent className="relative max-w-lg">
           <DialogClose onClose={() => setDetailCell(null)} />
@@ -1534,6 +2033,132 @@ export default function TransferPartnersPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Promotion Confirmation Warning Dialog */}
+      <Dialog open={bonusToDelete !== null} onOpenChange={(open) => !open && setBonusToDelete(null)}>
+        <DialogContent className="relative max-w-md">
+          <DialogClose onClose={() => setBonusToDelete(null)} />
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              <DialogTitle className="text-base font-semibold text-destructive">
+                Delete Transfer Promotion
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground pt-1">
+              Are you sure you want to delete this promotional transfer bonus? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+
+          {bonusToDelete && (() => {
+            const card = cardDetailsMap.get(bonusToDelete.cardId);
+            const partner = partnerMap.get(bonusToDelete.partnerId);
+            return (
+              <div className="space-y-3 py-1 text-sm">
+                <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1.5">
+                  <div className="flex items-center gap-2 font-medium">
+                    <PartnerLogo partner={partner} size="sm" />
+                    <span>{partner?.name ?? "Transfer Partner"}</span>
+                    <Badge variant="success" className="text-[10px] font-bold ml-auto">
+                      +{bonusToDelete.bonusPercent}% Bonus
+                    </Badge>
+                  </div>
+                  <div className="text-xs text-muted-foreground flex items-center gap-2">
+                    <span>Card:</span>
+                    <span className="font-medium text-foreground">{card?.name ?? "Card"}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    Window: {formatDate(bonusToDelete.startDate)} – {formatDate(bonusToDelete.endDate)}
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-900 dark:text-amber-200">
+                  <p className="font-medium">
+                    Warning: This promotion will be permanently removed from your bonus tracker and partner matrix.
+                  </p>
+                </div>
+              </div>
+            );
+          })()}
+
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setBonusToDelete(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteBonusConfirmed}
+            >
+              Delete Promotion
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Remove Transfer Link Confirmation Warning Dialog */}
+      <Dialog open={linkToRemove !== null} onOpenChange={(open) => !open && setLinkToRemove(null)}>
+        <DialogContent className="relative max-w-md">
+          <DialogClose onClose={() => setLinkToRemove(null)} />
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              <DialogTitle className="text-base font-semibold text-destructive">
+                Remove Transfer Link
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground pt-1">
+              Are you sure you want to unlink this transfer partner from this card?
+            </DialogDescription>
+          </DialogHeader>
+
+          {linkToRemove && (
+            <div className="space-y-3 py-1 text-sm">
+              <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1">
+                <div className="font-medium text-foreground">
+                  {linkToRemove.cardName} → {linkToRemove.partnerName}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  The custom transfer ratio for this card will be removed.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <p className="font-medium">
+                  Warning: The card will no longer show this transfer partner unless re-linked or provided by its ecosystem.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setLinkToRemove(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={async () => {
+                if (linkToRemove) {
+                  await deleteCardTransfer(linkToRemove.id);
+                  setLinkToRemove(null);
+                  setEditCell(null);
+                }
+              }}
+            >
+              Remove Link
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+export default function TransferPartnersPage() {
+  return (
+    <React.Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-muted" />}>
+      <TransferPartnersContent />
+    </React.Suspense>
   );
 }
