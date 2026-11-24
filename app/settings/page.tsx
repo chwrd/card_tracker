@@ -74,6 +74,7 @@ export default function SettingsPage() {
   const {
     loading,
     cardsWithDetails,
+    allCardsWithDetails,
     walletCards,
     walletByCardId,
     transferPartners,
@@ -312,8 +313,8 @@ export default function SettingsPage() {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-lg border border-border p-3">
-              <div className="text-xs text-muted-foreground">Target Cards</div>
-              <div className="text-xl font-bold">{cardsWithDetails.length}</div>
+              <div className="text-xs text-muted-foreground">Catalog Cards</div>
+              <div className="text-xl font-bold">{allCardsWithDetails.length}</div>
             </div>
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">In Your Wallet</div>
@@ -434,7 +435,7 @@ export default function SettingsPage() {
           </CardTitle>
           <CardDescription>
             Remove all local cards, wallet cards, benefit usage logs, and custom settings from
-            IndexedDB. You can restore the default 5 cards anytime afterward.
+            IndexedDB. Default catalog will be restored with no cards added to your wallet.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -462,7 +463,7 @@ export default function SettingsPage() {
                     await restoreDefaultWalletCards();
                     const msg: StatusAlert = {
                       type: "success",
-                      text: "Default 5 cards and catalog data have been restored.",
+                      text: "Starter 5 cards have been added to your wallet.",
                     };
                     setStatusMessage(msg);
                     setDangerMessage(msg);
@@ -480,7 +481,7 @@ export default function SettingsPage() {
                 }}
               >
                 <RotateCcw className="h-4 w-4" />
-                {isRestoringDefaults ? "Restoring..." : "Restore Default 5 Cards"}
+                {isRestoringDefaults ? "Loading..." : "Load 5 Starter Cards"}
               </Button>
             )}
           </div>
@@ -558,9 +559,9 @@ export default function SettingsPage() {
           <DialogHeader>
             <DialogTitle>Reset All Data?</DialogTitle>
             <DialogDescription>
-              This removes all cards, wallet cards, benefit usage logs, custom valuations, and
-              transfer bonuses from your browser&apos;s IndexedDB. You can restore the default 5
-              cards anytime afterward.
+              This removes all custom cards, wallet cards, benefit usage logs, custom valuations, and
+              transfer bonuses from your browser&apos;s IndexedDB. Default catalog will be restored with
+              no cards added to your wallet.
             </DialogDescription>
           </DialogHeader>
           {resetError && (
@@ -592,7 +593,7 @@ export default function SettingsPage() {
                   setResetConfirmOpen(false);
                   const msg = {
                     type: "success" as const,
-                    text: "All local data and cards have been removed. Click Restore Default 5 Cards anytime to add them back.",
+                    text: "All local data has been reset to defaults (empty wallet). You can browse the catalog or load starter cards anytime.",
                   };
                   setStatusMessage(msg);
                   setDangerMessage(msg);

@@ -698,6 +698,22 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               includeValuations: true,
             });
           } else if (currentVersion < SEED_VERSION) {
+            if (currentVersion < 24) {
+              const legacyDefaultIds = new Set([
+                "wallet-hilton-surpass",
+                "wallet-delta-platinum",
+                "wallet-venture-x",
+                "wallet-chase-sapphire-preferred",
+                "wallet-united-explorer",
+              ]);
+              const existingUserCards = await db.userCards.toArray();
+              const hasOnlyLegacyDefaults =
+                existingUserCards.length > 0 &&
+                existingUserCards.every((uc) => legacyDefaultIds.has(uc.id));
+              if (hasOnlyLegacyDefaults) {
+                await db.userCards.bulkDelete(existingUserCards.map((uc) => uc.id));
+              }
+            }
             await seedMissingDefaults({
               includeWallet: false,
               includeBonuses: true,

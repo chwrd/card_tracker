@@ -391,15 +391,18 @@ export default function CalendarPage() {
         <EmptyState
           icon={CalendarIcon}
           title="No cards in wallet yet"
-          description="Restore your default 5 cards or visit My Cards to visualize expiring credits and annual fee renewal dates."
+          description="Add cards to your wallet or load sample starter cards to visualize expiring credits and annual fee renewal dates."
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Button type="button" onClick={() => void restoreDefaultWalletCards()}>
-                Restore Default 5 Cards
-              </Button>
+              <Link href="/cards/browse">
+                <Button>Browse Catalog</Button>
+              </Link>
               <Link href="/cards">
                 <Button variant="outline">Go to My Cards</Button>
               </Link>
+              <Button type="button" variant="outline" onClick={() => void restoreDefaultWalletCards()}>
+                Load Sample 5 Cards
+              </Button>
             </div>
           }
         />

@@ -370,15 +370,18 @@ export default function OptimizerPage() {
             <EmptyState
               icon={Wallet}
               title="No spend optimizer card data"
-              description="Your saved wallet cards and optimizer data have been cleared locally. Restore your default 5 cards or visit My Cards to run category recommendations."
+              description="Add cards to your wallet or load sample starter cards to run category recommendations."
               action={
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Button onClick={() => void restoreDefaultWalletCards()}>
-                    Restore Default 5 Cards
-                  </Button>
+                  <Link href="/cards/browse">
+                    <Button>Browse Catalog</Button>
+                  </Link>
                   <Link href="/cards">
                     <Button variant="outline">Go to My Cards</Button>
                   </Link>
+                  <Button variant="outline" onClick={() => void restoreDefaultWalletCards()}>
+                    Load Sample 5 Cards
+                  </Button>
                 </div>
               }
             />
@@ -864,15 +867,18 @@ export default function OptimizerPage() {
             <EmptyState
               icon={Wallet}
               title="No spend optimizer card data"
-              description="Your saved wallet cards and optimizer data have been cleared locally. Restore your default 5 cards or visit My Cards to run category recommendations."
+              description="Add cards to your wallet or load sample starter cards to run category recommendations."
               action={
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Button onClick={() => void restoreDefaultWalletCards()}>
-                    Restore Default 5 Cards
-                  </Button>
+                  <Link href="/cards/browse">
+                    <Button>Browse Catalog</Button>
+                  </Link>
                   <Link href="/cards">
                     <Button variant="outline">Go to My Cards</Button>
                   </Link>
+                  <Button variant="outline" onClick={() => void restoreDefaultWalletCards()}>
+                    Load Sample 5 Cards
+                  </Button>
                 </div>
               }
             />
@@ -952,15 +958,18 @@ export default function OptimizerPage() {
             <EmptyState
               icon={Wallet}
               title="No spend optimizer card data"
-              description="Your saved wallet cards and optimizer data have been cleared locally. Restore your default 5 cards or visit My Cards to run category recommendations."
+              description="Add cards to your wallet or load sample starter cards to run category recommendations."
               action={
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Button onClick={() => void restoreDefaultWalletCards()}>
-                    Restore Default 5 Cards
-                  </Button>
+                  <Link href="/cards/browse">
+                    <Button>Browse Catalog</Button>
+                  </Link>
                   <Link href="/cards">
                     <Button variant="outline">Go to My Cards</Button>
                   </Link>
+                  <Button variant="outline" onClick={() => void restoreDefaultWalletCards()}>
+                    Load Sample 5 Cards
+                  </Button>
                 </div>
               }
             />
@@ -1151,15 +1160,18 @@ export default function OptimizerPage() {
                 <EmptyState
                   icon={Wallet}
                   title="No active cards in your wallet"
-                  description="Add cards to customize your program valuations."
+                  description="Add cards to customize your program valuations or load sample starter cards."
                   action={
                     <div className="flex flex-wrap justify-center gap-2">
-                      <Button onClick={() => void restoreDefaultWalletCards()}>
-                        Restore Default 5 Cards
-                      </Button>
+                      <Link href="/cards/browse">
+                        <Button>Browse Catalog</Button>
+                      </Link>
                       <Link href="/cards">
                         <Button variant="outline">Go to My Cards</Button>
                       </Link>
+                      <Button variant="outline" onClick={() => void restoreDefaultWalletCards()}>
+                        Load Sample 5 Cards
+                      </Button>
                     </div>
                   }
                 />

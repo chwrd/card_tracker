@@ -28,7 +28,6 @@ import {
   getIssuerLabel,
   getNextAnnualRefreshDate,
 } from "@/lib/utils";
-import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import type { UserCard } from "@/lib/types";
 import {
   CreditCard,
@@ -71,10 +70,6 @@ export default function CardsPage() {
     createCustomCard,
     restoreDefaultWalletCards,
   } = useTrackerData();
-
-  const hasAllDefaultFive = React.useMemo(() => {
-    return TARGET_CARD_IDS.every((id) => walletByCardId.has(id));
-  }, [walletByCardId]);
 
   const walletCardIds = React.useMemo(() => {
     return new Set(walletByCardId.keys());
@@ -192,11 +187,6 @@ export default function CardsPage() {
             <Plus className="h-4 w-4" />
             Quick Add
           </Button>
-          {!hasAllDefaultFive && (
-            <Button variant="outline" onClick={restoreDefaultWalletCards}>
-              Restore Default 5 Cards
-            </Button>
-          )}
         </div>
       </div>
 
@@ -229,7 +219,7 @@ export default function CardsPage() {
           title={walletCards.length === 0 ? "Your wallet is empty" : "No matching cards"}
           description={
             walletCards.length === 0
-              ? "Add cards from the catalog or restore the 5 default cards."
+              ? "Add cards from the catalog or quick add custom cards to your wallet."
               : "Try clearing your search or issuer filter."
           }
           action={
@@ -242,7 +232,7 @@ export default function CardsPage() {
                   Quick Add
                 </Button>
                 <Button variant="outline" onClick={restoreDefaultWalletCards}>
-                  Restore Default 5 Cards
+                  Load Sample 5 Cards
                 </Button>
               </div>
             ) : (

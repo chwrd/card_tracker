@@ -915,19 +915,20 @@ export default function TransferPartnersPage() {
                     ? "Local data cleared — no cards or transfer partners loaded"
                     : "No cards in wallet — view all supported ecosystems above"}
                 </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-7 px-2.5 text-xs"
-                  onClick={() => void restoreDefaultWalletCards()}
-                >
-                  Restore Default 5 Cards
-                </Button>
                 <Link href="/cards">
                   <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs">
                     My Cards
                   </Button>
                 </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => void restoreDefaultWalletCards()}
+                >
+                  Load Sample 5 Cards
+                </Button>
               </div>
             )}
           </div>
@@ -1051,7 +1052,7 @@ export default function TransferPartnersPage() {
                       transferPartners.length === 0 && activeWalletCards.length === 0 ? (
                         <div className="space-y-3">
                           <p>
-                            Local data has been cleared. Restore default cards to load transfer
+                            Local data has been cleared. Restore default catalog or load starter cards to view transfer
                             partners and ratios.
                           </p>
                           <Button
@@ -1059,7 +1060,7 @@ export default function TransferPartnersPage() {
                             size="sm"
                             onClick={() => void restoreDefaultWalletCards()}
                           >
-                            Restore Default 5 Cards
+                            Load Sample 5 Cards
                           </Button>
                         </div>
                       ) : (

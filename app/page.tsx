@@ -53,6 +53,8 @@ import {
   ArrowRight,
   Zap,
   Wallet,
+  RotateCcw,
+  Search,
 } from "lucide-react";
 
 const POPULAR_STARTER_IDS: readonly string[] = [
@@ -415,16 +417,23 @@ export default function DashboardPage() {
               </div>
               <h2 className="mt-4 text-xl font-semibold">Your wallet is empty</h2>
               <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                Load your 5 configured cards (Hilton Surpass, Delta SkyMiles Platinum, Venture X,
-                Chase Sapphire Preferred, and United Explorer), browse popular picks below, or explore the catalog.
+                Get started by adding cards from the catalog below, quick adding custom cards, or loading sample starter cards.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
-                <Button onClick={restoreDefaultWalletCards}>
-                  Restore Default 5 Cards
-                </Button>
                 <Link href="/cards/browse">
-                  <Button variant="outline">Browse All</Button>
+                  <Button>
+                    <Search className="h-4 w-4" />
+                    Browse Catalog
+                  </Button>
                 </Link>
+                <Button variant="outline" onClick={() => setQuickAddOpen(true)}>
+                  <Plus className="h-4 w-4" />
+                  Quick Add
+                </Button>
+                <Button variant="outline" onClick={restoreDefaultWalletCards}>
+                  <RotateCcw className="h-4 w-4" />
+                  Load Sample 5 Cards
+                </Button>
                 <Link href="/cards">
                   <Button variant="outline">Go to My Cards</Button>
                 </Link>

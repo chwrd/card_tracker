@@ -32,7 +32,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 23;
+export const SEED_VERSION = 24;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -1595,8 +1595,13 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
   ];
 }
 
-// ─── Default User Wallet Cards ───────────────────────────────────────────────
+// ─── Default User Wallet Cards (Empty by Default) ───────────────────────────
 export function getDefaultUserCards(): UserCard[] {
+  return [];
+}
+
+// ─── Starter Sample Cards (Optional 5-Card Starter Pack) ────────────────────
+export function getStarterUserCards(): UserCard[] {
   const now = new Date();
   const addedDate = toISODateString(now);
   const addMonths = (m: number) =>

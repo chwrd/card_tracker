@@ -13,6 +13,7 @@ import {
 import {
   TARGET_CARD_ID_SET,
   getDefaultPointValuations,
+  getStarterUserCards,
 } from "@/lib/seed-data";
 import {
   advanceResetDate,
@@ -1421,27 +1422,27 @@ export function useTrackerData() {
     refresh();
   }, [refresh]);
 
-  const restoreDefaultWalletCards = React.useCallback(async () => {
-    const [existing, cardCount, clearedSetting] = await Promise.all([
-      db.userCards.toArray(),
+  const loadStarterWalletCards = React.useCallback(async () => {
+    const [cardCount, clearedSetting] = await Promise.all([
       db.cards.count(),
       db.appSettings.get("localDataCleared"),
     ]);
 
     if (clearedSetting?.value === "true" || cardCount === 0) {
       await restoreCachedDefaultStateToDb();
-      refresh();
-      return;
     }
 
-    const cached = ensureDefaultStateCache();
+    const starterCards = getStarterUserCards();
+    const existing = await db.userCards.toArray();
     const ownedCardIds = new Set(existing.map((u) => u.cardId));
-    const missing = cached.userCards.filter((uc) => !ownedCardIds.has(uc.cardId));
+    const missing = starterCards.filter((sc) => !ownedCardIds.has(sc.cardId));
     if (missing.length > 0) {
       await db.userCards.bulkPut(missing);
-      refresh();
     }
+    refresh();
   }, [refresh]);
+
+  const restoreDefaultWalletCards = loadStarterWalletCards;
 
   return {
     ...state,
@@ -1485,6 +1486,7 @@ export function useTrackerData() {
     syncDefaultCatalog,
     resetAllData,
     seedSampleBonusesOnly,
+    loadStarterWalletCards,
     restoreDefaultWalletCards,
   };
 }
