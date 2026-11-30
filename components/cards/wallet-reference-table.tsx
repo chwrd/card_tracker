@@ -6,27 +6,43 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import {
+  calculateBenefitUsedValue,
   cleanBenefitDescription,
   cn,
+  formatBenefitEndNote,
   formatCurrency,
   formatDate,
   getBenefitAnnualLabel,
+  getBenefitPerceivedValue,
   getNextAnnualRefreshDate,
+  hasCustomPerceivedValue,
+  isBenefitEnded,
 } from "@/lib/utils";
 import type { WalletCardWithDetails } from "@/lib/types";
+import { Clock } from "lucide-react";
 
 interface WalletReferenceTableProps {
   walletCards: WalletCardWithDetails[];
   title?: string;
   description?: string;
   headerAction?: React.ReactNode;
+  referenceDate?: Date;
 }
 
-export function calculateCardStats(card: WalletCardWithDetails["card"]) {
-  const credits = card.benefits.filter((b) => b.type === "credit" && b.annualValue > 0);
-  const totalValue = credits.reduce((s, b) => s + b.annualValue, 0);
+export function calculateCardStats(
+  card: WalletCardWithDetails["card"],
+  referenceDate: Date = new Date()
+) {
+  const currentYear = referenceDate.getFullYear();
+  const credits = card.benefits.filter(
+    (b) =>
+      b.type === "credit" &&
+      !isBenefitEnded(b, referenceDate) &&
+      (b.annualValue > 0 || getBenefitPerceivedValue(b) > 0)
+  );
+  const totalValue = credits.reduce((s, b) => s + getBenefitPerceivedValue(b), 0);
   const usedValue = credits.reduce(
-    (s, b) => s + Math.min(b.usedValue, b.annualValue),
+    (s, b) => s + calculateBenefitUsedValue(b, currentYear),
     0
   );
   const netUsed = usedValue - card.annualFee;
@@ -38,10 +54,14 @@ export function WalletReferenceTable({
   title = "Wallet Reference Table",
   description = "At-a-glance comparison of annual fees, credits & perks, earn multipliers, and break-even status.",
   headerAction,
+  referenceDate,
 }: WalletReferenceTableProps) {
   const [benefitSelection, setBenefitSelection] = React.useState<"all" | "credits" | "benefits">(
     "all"
   );
+  const today = React.useMemo(() => referenceDate ?? new Date(), [referenceDate]);
+  const currentYear = today.getFullYear();
+
   const totals = React.useMemo(() => {
     let annualFees = 0;
     let totalBenefitValue = 0;
@@ -49,7 +69,7 @@ export function WalletReferenceTable({
 
     for (const { card } of walletCards) {
       annualFees += card.annualFee;
-      const stats = calculateCardStats(card);
+      const stats = calculateCardStats(card, today);
       totalBenefitValue += stats.totalValue;
       totalUsedValue += stats.usedValue;
     }
@@ -61,7 +81,7 @@ export function WalletReferenceTable({
       netUsed: totalUsedValue - annualFees,
       netPotential: totalBenefitValue - annualFees,
     };
-  }, [walletCards]);
+  }, [walletCards, today]);
 
   if (walletCards.length === 0) return null;
 
@@ -152,10 +172,71 @@ export function WalletReferenceTable({
 
             <tbody className="divide-y divide-border">
               {walletCards.map(({ userCard, card }) => {
-                const { totalValue, usedValue, netUsed } = calculateCardStats(card);
+                const { totalValue, usedValue, netUsed } = calculateCardStats(card, today);
 
-                const cardCredits = card.benefits.filter((b) => b.type === "credit");
-                const cardPerks = card.benefits.filter((b) => b.type !== "credit");
+                const activeBenefits = card.benefits.filter((b) => !isBenefitEnded(b, today));
+                const cardCredits = activeBenefits.filter((b) => b.type === "credit");
+                const cardPerks = activeBenefits.filter((b) => b.type !== "credit");
+
+                const buildBenefitTooltip = (b: WalletCardWithDetails["card"]["benefits"][number]) => {
+                  const base = cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b);
+                  const endText = formatBenefitEndNote(b);
+                  const perceived = getBenefitPerceivedValue(b);
+                  const parts = [base];
+                  if (hasCustomPerceivedValue(b)) {
+                    parts.push(`Perceived: ${formatCurrency(perceived)} (face ${formatCurrency(b.annualValue)})`);
+                  }
+                  if (endText) {
+                    parts.push(endText);
+                  }
+                  return parts.filter(Boolean).join(" • ");
+                };
+
+                const renderCreditBadge = (b: WalletCardWithDetails["card"]["benefits"][number]) => {
+                  const perceived = getBenefitPerceivedValue(b);
+                  const used = calculateBenefitUsedValue(b, currentYear);
+                  const isFull =
+                    perceived > 0
+                      ? used >= perceived
+                      : b.annualValue > 0 && b.usedValue >= b.annualValue;
+                  const hasEnd = Boolean(b.endDate || b.endNote);
+                  return (
+                    <Badge
+                      key={b.id}
+                      variant={isFull ? "success" : "secondary"}
+                      className={cn(
+                        "font-normal text-[11px]",
+                        hasEnd && "border border-amber-300/80 dark:border-amber-700/60"
+                      )}
+                      title={buildBenefitTooltip(b)}
+                    >
+                      {hasEnd && (
+                        <Clock className="mr-1 h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                      )}
+                      {b.name}
+                    </Badge>
+                  );
+                };
+
+                const renderPerkBadge = (b: WalletCardWithDetails["card"]["benefits"][number]) => {
+                  const hasEnd = Boolean(b.endDate || b.endNote);
+                  return (
+                    <Badge
+                      key={b.id}
+                      variant="outline"
+                      className={cn(
+                        "font-normal text-[11px] bg-muted/40",
+                        hasEnd && "border-amber-300/80 dark:border-amber-700/60"
+                      )}
+                      title={buildBenefitTooltip(b)}
+                    >
+                      {hasEnd && (
+                        <Clock className="mr-1 h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                      )}
+                      {b.name}
+                    </Badge>
+                  );
+                };
 
                 return (
                   <tr
@@ -194,19 +275,7 @@ export function WalletReferenceTable({
                     <td className="px-4 py-3">
                       {benefitSelection === "credits" ? (
                         <div className="flex flex-wrap gap-1.5">
-                          {cardCredits.slice(0, 6).map((b) => {
-                            const isFull = b.annualValue > 0 && b.usedValue >= b.annualValue;
-                            return (
-                              <Badge
-                                key={b.id}
-                                variant={isFull ? "success" : "secondary"}
-                                className="font-normal text-[11px]"
-                                title={cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b)}
-                              >
-                                {b.name}
-                              </Badge>
-                            );
-                          })}
+                          {cardCredits.slice(0, 6).map(renderCreditBadge)}
                           {cardCredits.length > 6 && (
                             <Link href={`/cards/${card.id}`}>
                               <Badge variant="outline" className="text-[11px]">
@@ -222,16 +291,7 @@ export function WalletReferenceTable({
                         </div>
                       ) : benefitSelection === "benefits" ? (
                         <div className="flex flex-wrap gap-1.5">
-                          {cardPerks.slice(0, 6).map((b) => (
-                            <Badge
-                              key={b.id}
-                              variant="outline"
-                              className="font-normal text-[11px] bg-muted/40"
-                              title={cleanBenefitDescription(b.description)}
-                            >
-                              {b.name}
-                            </Badge>
-                          ))}
+                          {cardPerks.slice(0, 6).map(renderPerkBadge)}
                           {cardPerks.length > 6 && (
                             <Link href={`/cards/${card.id}`}>
                               <Badge variant="outline" className="text-[11px]">
@@ -253,19 +313,7 @@ export function WalletReferenceTable({
                                 Credits ({cardCredits.length})
                               </div>
                               <div className="mt-1 flex flex-wrap gap-1">
-                                {cardCredits.slice(0, 4).map((b) => {
-                                  const isFull = b.annualValue > 0 && b.usedValue >= b.annualValue;
-                                  return (
-                                    <Badge
-                                      key={b.id}
-                                      variant={isFull ? "success" : "secondary"}
-                                      className="font-normal text-[11px]"
-                                      title={cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b)}
-                                    >
-                                      {b.name}
-                                    </Badge>
-                                  );
-                                })}
+                                {cardCredits.slice(0, 4).map(renderCreditBadge)}
                                 {cardCredits.length > 4 && (
                                   <Link href={`/cards/${card.id}`}>
                                     <Badge variant="outline" className="text-[10px]">
@@ -283,16 +331,7 @@ export function WalletReferenceTable({
                                 Benefits ({cardPerks.length})
                               </div>
                               <div className="mt-1 flex flex-wrap gap-1">
-                                {cardPerks.slice(0, 4).map((b) => (
-                                  <Badge
-                                    key={b.id}
-                                    variant="outline"
-                                    className="font-normal text-[11px] bg-muted/40"
-                                    title={cleanBenefitDescription(b.description)}
-                                  >
-                                    {b.name}
-                                  </Badge>
-                                ))}
+                                {cardPerks.slice(0, 4).map(renderPerkBadge)}
                                 {cardPerks.length > 4 && (
                                   <Link href={`/cards/${card.id}`}>
                                     <Badge variant="outline" className="text-[10px]">

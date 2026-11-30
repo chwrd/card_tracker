@@ -1,10 +1,14 @@
 import {
+  formatBenefitEndNote,
   formatCurrency,
   formatDate,
   getBenefitMonthlyValue,
+  getBenefitPerceivedValue,
   getBenefitQuarterlyValue,
   getNextAnnualRefreshDate,
   isAnnualCredit,
+  isBenefitEnded,
+  isBenefitEndedForMonth,
   MONTH_NAMES,
   parseLocalDate,
   toISODateString,
@@ -162,14 +166,23 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
   if (includeCredits) {
     for (const { card, userCard } of options.walletCards) {
       const credits = card.benefits.filter(
-        (b) => b.type === "credit" && b.annualValue > 0
+        (b) =>
+          b.type === "credit" &&
+          getBenefitPerceivedValue(b) > 0 &&
+          !isBenefitEnded(b, refDate)
       );
 
       for (const b of credits) {
+        const perceivedAnnual = getBenefitPerceivedValue(b);
+        const endNotice = formatBenefitEndNote(b);
+        const endDate = b.endDate?.trim() ? b.endDate.trim().split("T")[0] : undefined;
+        const clampToEndDate = (d: string) => (endDate && d > endDate ? endDate : d);
+
         if (b.resetPeriod === "monthly") {
-          // Generate expiration for each month of targetYear
+          // Generate expiration for each month of targetYear (skipping months past endDate)
           const monthlyVal = getBenefitMonthlyValue(b);
           for (let m = 0; m < 12; m++) {
+            if (isBenefitEndedForMonth(b, targetYear, m, refDate)) continue;
             const lastDay = new Date(targetYear, m + 1, 0).getDate();
             const parsed = parseLocalDate(b.resetDate);
             const day =
@@ -179,7 +192,7 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
                 ? parsed.getDate()
                 : lastDay;
             const targetDate = new Date(targetYear, m, day);
-            const dateStr = toISODateString(targetDate);
+            const dateStr = clampToEndDate(toISODateString(targetDate));
             const monthName = MONTH_NAMES[m];
             const monthKey = `${targetYear}-${String(m + 1).padStart(2, "0")}`;
 
@@ -191,9 +204,10 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
               description: [
                 `Monthly statement credit for ${card.name} (${card.issuer.toUpperCase()}).`,
                 `Benefit: ${b.name}`,
-                `Monthly Value: ${formatCurrency(monthlyVal)} (${formatCurrency(b.annualValue)}/year)`,
+                `Monthly Value: ${formatCurrency(monthlyVal)} (${formatCurrency(perceivedAnnual)}/year)`,
                 `Period: ${monthName} ${targetYear}`,
                 b.description ? `Details: ${b.description}` : "",
+                endNotice ? `End Notice: ${endNotice}` : "",
                 "Posting Cutoff Tip: Ensure qualifying transactions post before midnight on the statement cutoff date.",
               ]
                 .filter(Boolean)
@@ -202,13 +216,18 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
             });
           }
         } else if (b.resetPeriod === "quarterly") {
-          // Generate expiration for each of the 4 quarters
+          // Generate expiration for each of the 4 quarters (skipping quarters past endDate)
           const qVal = getBenefitQuarterlyValue(b);
           const quarterEndMonths = [2, 5, 8, 11]; // Mar, Jun, Sep, Dec
           for (let q = 0; q < 4; q++) {
+            const qStartMonth = q * 3;
+            const qStartStr = `${targetYear}-${String(qStartMonth + 1).padStart(2, "0")}-01`;
+            if (endDate && qStartStr > endDate) continue;
             const qEndMonth = quarterEndMonths[q];
             const qLastDay = new Date(targetYear, qEndMonth + 1, 0).getDate();
-            const dateStr = toISODateString(new Date(targetYear, qEndMonth, qLastDay));
+            const dateStr = clampToEndDate(
+              toISODateString(new Date(targetYear, qEndMonth, qLastDay))
+            );
             const qKey = `${targetYear}-Q${q + 1}`;
 
             events.push({
@@ -219,9 +238,10 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
               description: [
                 `Quarterly statement credit for ${card.name} (${card.issuer.toUpperCase()}).`,
                 `Benefit: ${b.name}`,
-                `Quarterly Value: ${formatCurrency(qVal)} (${formatCurrency(b.annualValue)}/year)`,
+                `Quarterly Value: ${formatCurrency(qVal)} (${formatCurrency(perceivedAnnual)}/year)`,
                 `Period: Q${q + 1} ${targetYear}`,
                 b.description ? `Details: ${b.description}` : "",
+                endNotice ? `End Notice: ${endNotice}` : "",
                 "Posting Cutoff Tip: Ensure qualifying charges post before midnight on the quarter end.",
               ]
                 .filter(Boolean)
@@ -230,23 +250,35 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
             });
           }
         } else if (b.resetPeriod === "semi_annual") {
-          const semiVal = Math.round(b.annualValue / 2);
+          const semiVal = Math.round(perceivedAnnual / 2);
           const dates = [
-            { key: "H1", dateStr: `${targetYear}-06-30`, label: "H1 (Jan – Jun)" },
-            { key: "H2", dateStr: `${targetYear}-12-31`, label: "H2 (Jul – Dec)" },
+            {
+              key: "H1",
+              startDate: `${targetYear}-01-01`,
+              dateStr: `${targetYear}-06-30`,
+              label: "H1 (Jan – Jun)",
+            },
+            {
+              key: "H2",
+              startDate: `${targetYear}-07-01`,
+              dateStr: `${targetYear}-12-31`,
+              label: "H2 (Jul – Dec)",
+            },
           ];
           for (const half of dates) {
+            if (endDate && half.startDate > endDate) continue;
             events.push({
               uid: `credit-${card.id}-${b.id}-${targetYear}-${half.key}@howcard.app`,
               dtstamp,
-              startDate: half.dateStr,
+              startDate: clampToEndDate(half.dateStr),
               summary: `${card.name}: ${b.name} ($${semiVal}) ${half.key} Expiration`,
               description: [
                 `Semi-annual statement credit for ${card.name} (${card.issuer.toUpperCase()}).`,
                 `Benefit: ${b.name}`,
-                `Value: ${formatCurrency(semiVal)} (${formatCurrency(b.annualValue)}/year)`,
+                `Value: ${formatCurrency(semiVal)} (${formatCurrency(perceivedAnnual)}/year)`,
                 `Period: ${half.label} ${targetYear}`,
                 b.description ? `Details: ${b.description}` : "",
+                endNotice ? `End Notice: ${endNotice}` : "",
               ]
                 .filter(Boolean)
                 .join("\n"),
@@ -256,19 +288,22 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
         } else if (isAnnualCredit(b)) {
           // Annual credit aligned to card anniversary renewal
           const baseDate = userCard?.renewalDate || b.resetDate;
-          const nextRefreshDate = getNextAnnualRefreshDate(baseDate, refDate);
+          const nextRefreshDate = clampToEndDate(
+            getNextAnnualRefreshDate(baseDate, refDate)
+          );
 
           events.push({
             uid: `credit-${card.id}-${b.id}-${nextRefreshDate}@howcard.app`,
             dtstamp,
             startDate: nextRefreshDate,
-            summary: `${card.name}: ${b.name} ($${b.annualValue}/yr) Refresh/Renewal`,
+            summary: `${card.name}: ${b.name} ($${perceivedAnnual}/yr) Refresh/Renewal`,
             description: [
               `Annual statement credit for ${card.name} (${card.issuer.toUpperCase()}).`,
               `Benefit: ${b.name}`,
-              `Annual Value: ${formatCurrency(b.annualValue)}`,
+              `Annual Value: ${formatCurrency(perceivedAnnual)}`,
               `Account Renewal Date: ${formatDate(nextRefreshDate)}`,
               b.description ? `Details: ${b.description}` : "",
+              endNotice ? `End Notice: ${endNotice}` : "",
               "Tip: Use all remaining annual credits before your cardmember year renews.",
             ]
               .filter(Boolean)
@@ -276,18 +311,20 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
             categories: "Credit Expiration,Finance",
           });
         } else if (b.resetPeriod === "calendar_year") {
-          const dateStr = `${targetYear}-12-31`;
+          if (endDate && `${targetYear}-01-01` > endDate) continue;
+          const dateStr = clampToEndDate(`${targetYear}-12-31`);
           events.push({
             uid: `credit-${card.id}-${b.id}-${targetYear}-calyear@howcard.app`,
             dtstamp,
             startDate: dateStr,
-            summary: `${card.name}: ${b.name} ($${b.annualValue}/yr) Calendar Year Expiration`,
+            summary: `${card.name}: ${b.name} ($${perceivedAnnual}/yr) Calendar Year Expiration`,
             description: [
               `Calendar year statement credit for ${card.name} (${card.issuer.toUpperCase()}).`,
               `Benefit: ${b.name}`,
-              `Annual Value: ${formatCurrency(b.annualValue)}`,
-              `Deadline: December 31, ${targetYear}`,
+              `Annual Value: ${formatCurrency(perceivedAnnual)}`,
+              `Deadline: ${formatDate(dateStr)}`,
               b.description ? `Details: ${b.description}` : "",
+              endNotice ? `End Notice: ${endNotice}` : "",
             ]
               .filter(Boolean)
               .join("\n"),
@@ -295,18 +332,19 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
           });
         } else {
           // four_years, one_time, other
-          const dateStr = b.resetDate || `${targetYear}-12-31`;
+          const dateStr = clampToEndDate(b.resetDate || `${targetYear}-12-31`);
           events.push({
             uid: `credit-${card.id}-${b.id}-${dateStr}@howcard.app`,
             dtstamp,
             startDate: dateStr,
-            summary: `${card.name}: ${b.name} ($${b.annualValue}) Deadline`,
+            summary: `${card.name}: ${b.name} ($${perceivedAnnual}) Deadline`,
             description: [
               `Statement credit for ${card.name} (${card.issuer.toUpperCase()}).`,
               `Benefit: ${b.name}`,
-              `Value: ${formatCurrency(b.annualValue)}`,
+              `Value: ${formatCurrency(perceivedAnnual)}`,
               `Target Date: ${formatDate(dateStr)}`,
               b.description ? `Details: ${b.description}` : "",
+              endNotice ? `End Notice: ${endNotice}` : "",
             ]
               .filter(Boolean)
               .join("\n"),

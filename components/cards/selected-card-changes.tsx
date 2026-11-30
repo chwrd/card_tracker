@@ -200,7 +200,7 @@ export function SelectedCardChanges({
               return (
                 <div
                   key={change.id}
-                  className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/40 hover:shadow-sm"
+                  className="relative group flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/40 hover:shadow-sm focus-within:ring-2 focus-within:ring-primary/50"
                 >
                   <div className="space-y-2">
                     {/* Top Row: Badges & Timing */}
@@ -234,9 +234,30 @@ export function SelectedCardChanges({
                           </span>
                         )}
                       </div>
-                      <h4 className="mt-0.5 text-sm font-semibold tracking-tight text-foreground leading-snug">
-                        {change.title}
-                      </h4>
+                      {change.sourceUrl ? (
+                        <a
+                          href={change.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-0.5 block focus:outline-none"
+                        >
+                          <span className="absolute inset-0 rounded-xl" aria-hidden="true" />
+                          <h4 className="flex items-start justify-between gap-2 text-sm font-semibold tracking-tight text-foreground leading-snug transition-colors group-hover:text-primary">
+                            <span className="group-hover:underline decoration-primary/40 underline-offset-2">
+                              {change.title}
+                            </span>
+                            <ExternalLink
+                              className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground opacity-70 transition-all group-hover:text-primary group-hover:opacity-100"
+                              aria-hidden="true"
+                            />
+                          </h4>
+                          <span className="sr-only"> (opens source article in new tab)</span>
+                        </a>
+                      ) : (
+                        <h4 className="mt-0.5 text-sm font-semibold tracking-tight text-foreground leading-snug">
+                          {change.title}
+                        </h4>
+                      )}
                     </div>
 
                     {/* Summary */}
@@ -259,11 +280,11 @@ export function SelectedCardChanges({
                   </div>
 
                   {/* Card Footer with Quick Links */}
-                  <div className="mt-3 flex items-center justify-between border-t border-border pt-2 text-xs">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2 text-xs">
                     {change.cardId ? (
                       <Link
                         href={`/cards/${change.cardId}`}
-                        className="inline-flex items-center gap-1 text-primary hover:underline font-medium text-[11px]"
+                        className="relative z-10 inline-flex items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 font-medium text-[11px]"
                       >
                         <span>Card Details</span>
                         <ArrowUpRight className="h-3 w-3" />
@@ -275,21 +296,20 @@ export function SelectedCardChanges({
                     )}
 
                     {change.sourceUrl ? (
-                      <a
-                        href={change.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground text-[11px]"
-                        title={change.source}
+                      <span
+                        className="inline-flex items-center gap-1 text-muted-foreground transition-colors group-hover:text-primary text-[11px] font-medium"
+                        title={change.source || "Read Article"}
                       >
-                        <span className="truncate max-w-[140px]">{change.source || "Source"}</span>
-                        <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                      </a>
-                    ) : (
+                        <span className="truncate max-w-[140px]">
+                          {change.source || "Read Article"}
+                        </span>
+                        <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                      </span>
+                    ) : change.source ? (
                       <span className="text-[11px] text-muted-foreground truncate max-w-[140px]">
                         {change.source}
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               );

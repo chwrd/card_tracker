@@ -83,9 +83,12 @@ export interface Benefit {
   description: string;
   type: 'credit' | 'perk' | 'insurance' | 'access';
   annualValue: number;
+  perceivedValue?: number; // user-configured perceived annual value in dollars; defaults to annualValue when undefined
   usedValue: number;
   resetPeriod: BenefitResetPeriod;
   resetDate: string; // ISO date string
+  endDate?: string; // ISO 'YYYY-MM-DD'; credit/benefit permanently disappears strictly after this date
+  endNote?: string; // optional note explaining why/when it ends, e.g. 'Ends Dec 31, 2027 (Chase DoorDash partnership)'
   monthlyCompletion?: Record<string, boolean>; // e.g. { "2026-01": true, "2026-02": true, ... }
   quarterlyCompletion?: Record<string, boolean>; // e.g. { "2026-Q1": true, "2026-Q2": true, ... }
   annualCompletion?: Record<string, number>; // e.g. { "2026": 300, "2027": 0 }

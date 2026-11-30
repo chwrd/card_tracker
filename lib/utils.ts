@@ -136,6 +136,7 @@ export interface AnnualCreditRenewalTrack {
   name: string;
   description: string;
   annualValue: number;
+  perceivedValue: number;
   usedValue: number;
   remainingValue: number;
   resetPeriod: BenefitResetPeriod;
@@ -172,6 +173,139 @@ export interface AnnualCreditRenewalTrack {
    * 'expiring_soon' (within 30 days), 'active' (healthy unused credit).
    */
   status: "completed" | "expired" | "expiring_soon" | "active";
+}
+
+/**
+ * Returns the effective perceived annual dollar value for a benefit,
+ * falling back to face `annualValue` when `perceivedValue` is unset.
+ */
+export function getBenefitPerceivedValue(
+  benefit: Pick<Benefit, 'annualValue' | 'perceivedValue'>
+): number {
+  const raw =
+    typeof benefit.perceivedValue === 'number' && Number.isFinite(benefit.perceivedValue)
+      ? benefit.perceivedValue
+      : benefit.annualValue;
+  return Math.max(0, Number.isFinite(raw) ? raw : 0);
+}
+
+/**
+ * Returns true if the user has customized a benefit's perceived value
+ * away from its catalog/face `annualValue`.
+ */
+export function hasCustomPerceivedValue(
+  benefit: Pick<Benefit, 'annualValue' | 'perceivedValue'>
+): boolean {
+  return (
+    typeof benefit.perceivedValue === 'number' &&
+    Number.isFinite(benefit.perceivedValue) &&
+    benefit.perceivedValue !== benefit.annualValue
+  );
+}
+
+/**
+ * Scales a raw (face-value-relative) used amount into perceived-value dollars.
+ */
+function scaleRawUsedToPerceived(
+  benefit: Pick<Benefit, 'annualValue' | 'perceivedValue'>,
+  rawUsed: number
+): number {
+  const clampedRaw = Math.max(0, Number(rawUsed) || 0);
+  if (!hasCustomPerceivedValue(benefit)) {
+    return clampedRaw;
+  }
+  const perceivedMax = getBenefitPerceivedValue(benefit);
+  if (perceivedMax === 0) return 0;
+  if (benefit.annualValue <= 0) {
+    return Math.min(perceivedMax, clampedRaw);
+  }
+  return Math.min(
+    perceivedMax,
+    Math.round((clampedRaw / benefit.annualValue) * perceivedMax)
+  );
+}
+
+/**
+ * Converts a user-entered perceived dollar usage into the underlying raw
+ * face-value-relative `usedValue` stored on the Benefit record.
+ */
+export function convertPerceivedUsedToRawUsed(
+  benefit: Pick<Benefit, 'annualValue' | 'perceivedValue'>,
+  perceivedUsed: number
+): number {
+  const clampedPerceived = Math.max(0, Number(perceivedUsed) || 0);
+  if (!hasCustomPerceivedValue(benefit)) {
+    return clampedPerceived;
+  }
+  if (benefit.annualValue <= 0) {
+    return clampedPerceived;
+  }
+  const perceivedMax = getBenefitPerceivedValue(benefit);
+  if (perceivedMax === 0) {
+    return clampedPerceived > 0 ? benefit.annualValue : 0;
+  }
+  return Math.min(
+    benefit.annualValue,
+    Math.round((clampedPerceived / perceivedMax) * benefit.annualValue)
+  );
+}
+
+/**
+ * Timezone-safe check returning true iff `benefit.endDate` is set and
+ * the local calendar date of `referenceDate` is strictly after `benefit.endDate`.
+ */
+export function isBenefitEnded(
+  benefit: Pick<Benefit, 'endDate'>,
+  referenceDate: Date = new Date()
+): boolean {
+  const endDate = benefit.endDate?.trim();
+  if (!endDate) return false;
+  const normalizedEnd = endDate.split('T')[0];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedEnd)) return false;
+  return toISODateString(referenceDate) > normalizedEnd;
+}
+
+/**
+ * Timezone-safe check returning true if a benefit has already ended as of
+ * `referenceDate`, OR if the specified calendar month starts strictly after `benefit.endDate`.
+ */
+export function isBenefitEndedForMonth(
+  benefit: Pick<Benefit, 'endDate'>,
+  year: number,
+  monthZeroIndexed: number,
+  referenceDate: Date = new Date()
+): boolean {
+  const endDate = benefit.endDate?.trim();
+  if (!endDate) return false;
+  const normalizedEnd = endDate.split('T')[0];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedEnd)) return false;
+  if (isBenefitEnded(benefit, referenceDate)) return true;
+  const monthStartIso = `${year}-${String(monthZeroIndexed + 1).padStart(2, '0')}-01`;
+  return monthStartIso > normalizedEnd;
+}
+
+/**
+ * Formats a concise human-readable end/sunset note for a benefit with `endDate` and/or `endNote`.
+ */
+export function formatBenefitEndNote(
+  benefit: Pick<Benefit, 'endDate' | 'endNote'>
+): string | null {
+  const note = benefit.endNote?.trim();
+  const endDate = benefit.endDate?.trim();
+  if (note && endDate) {
+    const formatted = formatDate(endDate);
+    if (
+      note.toLowerCase().includes(formatted.toLowerCase()) ||
+      note.toLowerCase().includes(endDate.toLowerCase()) ||
+      /^ends\b/i.test(note)
+    ) {
+      return note;
+    }
+    return `Ends ${formatted} — ${note}`;
+  }
+  if (note) return note;
+  if (endDate) return `Ends ${formatDate(endDate)}`;
+  return null;
 }
 
 /**
@@ -316,12 +450,10 @@ export function getNextAnnualRefreshDate(
 }
 
 /**
- * Returns the used value for an annual statement credit for a given year.
- * If annualCompletion has an entry for the year, uses that value.
- * If viewing the current cycle year, falls back to benefit.usedValue.
- * Otherwise defaults to 0 (credit refreshed for other cycles).
+ * Returns the raw (face-value-relative) used amount for an annual statement credit
+ * for a given year.
  */
-export function getBenefitAnnualValueUsed(
+export function getBenefitRawAnnualValueUsed(
   benefit: Benefit,
   year: number = new Date().getFullYear(),
   baseDateStr?: string,
@@ -338,8 +470,24 @@ export function getBenefitAnnualValueUsed(
 }
 
 /**
+ * Returns the perceived used value for an annual statement credit for a given year.
+ * If annualCompletion has an entry for the year, uses that raw value; if viewing the
+ * current cycle year, falls back to benefit.usedValue; otherwise defaults to 0.
+ * Scales proportionally against `getBenefitPerceivedValue(benefit)` when `perceivedValue` differs.
+ */
+export function getBenefitAnnualValueUsed(
+  benefit: Benefit,
+  year: number = new Date().getFullYear(),
+  baseDateStr?: string,
+  referenceDate: Date = new Date()
+): number {
+  const rawUsed = getBenefitRawAnnualValueUsed(benefit, year, baseDateStr, referenceDate);
+  return scaleRawUsedToPerceived(benefit, rawUsed);
+}
+
+/**
  * Tracks the renewal date for a single annual credit, calculating remaining days,
- * completion, expiration status, and formatted renewal date.
+ * completion, expiration status, and formatted renewal date using perceived value.
  *
  * Annual statement credits refresh every year after the card's anniversary,
  * ensuring days remaining is always positive and aligned with the upcoming renewal cycle.
@@ -358,14 +506,21 @@ export function trackAnnualCreditRenewal(
   const nextRefreshDate = cycle.nextAnniversaryDate;
   const daysUntilRenewal = cycle.daysUntilNextRefresh;
 
-  const usedValue = getBenefitAnnualValueUsed(
+  const rawUsed = getBenefitRawAnnualValueUsed(
     benefit,
     cycle.cycleStartYear,
     effectiveBaseDate,
     referenceDate
   );
-  const isCompleted = benefit.annualValue > 0 && usedValue >= benefit.annualValue;
-  const remainingValue = Math.max(0, benefit.annualValue - usedValue);
+  const perceivedMax = getBenefitPerceivedValue(benefit);
+  const usedValue = scaleRawUsedToPerceived(benefit, rawUsed);
+  const isCompleted =
+    perceivedMax > 0
+      ? usedValue >= perceivedMax || (benefit.annualValue > 0 && rawUsed >= benefit.annualValue)
+      : benefit.annualValue > 0
+        ? rawUsed >= benefit.annualValue
+        : rawUsed > 0;
+  const remainingValue = Math.max(0, perceivedMax - usedValue);
   const isExpiringSoon = daysUntilRenewal <= 30 && !isCompleted;
 
   let status: AnnualCreditRenewalTrack["status"] = "active";
@@ -381,6 +536,7 @@ export function trackAnnualCreditRenewal(
     name: benefit.name,
     description: benefit.description,
     annualValue: benefit.annualValue,
+    perceivedValue: perceivedMax,
     usedValue,
     remainingValue,
     resetPeriod: benefit.resetPeriod,
@@ -680,22 +836,24 @@ export function cleanBenefitDescription(description?: string): string {
 }
 
 export function getBenefitAnnualLabel(
-  benefit: Pick<Benefit, 'type' | 'annualValue'> & Partial<Pick<Benefit, 'name' | 'description' | 'resetPeriod'>>
+  benefit: Pick<Benefit, 'type' | 'annualValue'> &
+    Partial<Pick<Benefit, 'name' | 'description' | 'resetPeriod' | 'perceivedValue'>>
 ): string {
+  const effectiveValue = getBenefitPerceivedValue(benefit);
   if (benefit.resetPeriod === 'four_years') {
-    return `${formatCurrency(benefit.annualValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (every 4 years)`;
+    return `${formatCurrency(effectiveValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (every 4 years)`;
   }
   if (benefit.resetPeriod === 'one_time') {
-    return `${formatCurrency(benefit.annualValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (one-time)`;
+    return `${formatCurrency(effectiveValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (one-time)`;
   }
   const text = `${benefit.name || ''} ${benefit.description || ''}`.toLowerCase();
   if (/global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/.test(text)) {
-    return `${formatCurrency(benefit.annualValue)} credit (every 4 years)`;
+    return `${formatCurrency(effectiveValue)} credit (every 4 years)`;
   }
   if (/one[\s-]time|single[\s-]use/.test(text)) {
-    return `${formatCurrency(benefit.annualValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (one-time)`;
+    return `${formatCurrency(effectiveValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (one-time)`;
   }
-  return `${formatCurrency(benefit.annualValue)} total annual ${benefit.type === 'credit' ? 'credit' : 'value'}`;
+  return `${formatCurrency(effectiveValue)} total annual ${benefit.type === 'credit' ? 'credit' : 'value'}`;
 }
 
 export function formatRatio(ratio: number, bonusPercent = 0): string {
@@ -776,10 +934,13 @@ export function isBenefitMonthCompleted(
 }
 
 /**
- * Returns the single-month credit amount for a monthly benefit.
+ * Returns the single-month credit amount for a monthly benefit using perceived value.
  */
-export function getBenefitMonthlyValue(benefit: Benefit): number {
-  return Math.round(benefit.annualValue / 12);
+export function getBenefitMonthlyValue(
+  benefit: Pick<Benefit, 'annualValue' | 'perceivedValue'>
+): number {
+  const perceivedMax = getBenefitPerceivedValue(benefit);
+  return Math.round(perceivedMax / 12);
 }
 
 /**
@@ -884,10 +1045,13 @@ export function isBenefitQuarterCompleted(
 }
 
 /**
- * Returns the single-quarter credit amount for a quarterly benefit.
+ * Returns the single-quarter credit amount for a quarterly benefit using perceived value.
  */
-export function getBenefitQuarterlyValue(benefit: Benefit): number {
-  return Math.round(benefit.annualValue / 4);
+export function getBenefitQuarterlyValue(
+  benefit: Pick<Benefit, 'annualValue' | 'perceivedValue'>
+): number {
+  const perceivedMax = getBenefitPerceivedValue(benefit);
+  return Math.round(perceivedMax / 4);
 }
 
 /**
@@ -904,25 +1068,27 @@ export function countBenefitCompletedQuarters(benefit: Benefit, year: number = 2
 }
 
 /**
- * Calculates the total used value for a benefit based on its completion state.
- * For monthly benefits, computes completed months * monthly credit value.
- * For quarterly benefits, computes completed quarters * quarterly credit value.
+ * Calculates the total perceived used value for a benefit based on its completion state.
+ * For monthly benefits, computes completed months * perceived monthly credit value, capped at perceived annual value.
+ * For quarterly benefits, computes completed quarters * perceived quarterly credit value, capped at perceived annual value.
+ * For annual and other benefits, scales raw face-relative usage proportionally to perceived annual value.
  */
 export function calculateBenefitUsedValue(benefit: Benefit, year: number = 2026): number {
+  const perceivedMax = getBenefitPerceivedValue(benefit);
   if (benefit.resetPeriod === 'monthly') {
     const monthlyVal = getBenefitMonthlyValue(benefit);
     const completedCount = countBenefitCompletedMonths(benefit, year);
-    return Math.min(benefit.annualValue, completedCount * monthlyVal);
+    return Math.min(perceivedMax, completedCount * monthlyVal);
   }
   if (benefit.resetPeriod === 'quarterly') {
     const quarterlyVal = getBenefitQuarterlyValue(benefit);
     const completedCount = countBenefitCompletedQuarters(benefit, year);
-    return Math.min(benefit.annualValue, completedCount * quarterlyVal);
+    return Math.min(perceivedMax, completedCount * quarterlyVal);
   }
   if (isAnnualCredit(benefit)) {
     return getBenefitAnnualValueUsed(benefit, year);
   }
-  return benefit.usedValue;
+  return scaleRawUsedToPerceived(benefit, benefit.usedValue);
 }
 
 /**

@@ -22,11 +22,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  calculateBenefitUsedValue,
+  cn,
   daysUntil,
   formatCurrency,
   formatDate,
+  getBenefitPerceivedValue,
   getIssuerLabel,
   getNextAnnualRefreshDate,
+  isBenefitEnded,
+  parseLocalDate,
 } from "@/lib/utils";
 import type { UserCard } from "@/lib/types";
 import {
@@ -61,6 +66,7 @@ const FEE_FILTER_OPTIONS = [
 export default function CardsPage() {
   const {
     loading,
+    todayStr,
     allCardsWithDetails,
     walletByCardId,
     walletCards,
@@ -70,6 +76,12 @@ export default function CardsPage() {
     createCustomCard,
     restoreDefaultWalletCards,
   } = useTrackerData();
+
+  const today = React.useMemo(
+    () => (todayStr ? parseLocalDate(todayStr) : null),
+    [todayStr]
+  );
+  const currentYear = today ? today.getFullYear() : 2026;
 
   const walletCardIds = React.useMemo(() => {
     return new Set(walletByCardId.keys());
@@ -144,13 +156,41 @@ export default function CardsPage() {
   // Hidden: non-target Card Database view
   // const filteredDatabase = React.useMemo(...);
 
-  const totalAnnualFees = React.useMemo(
-    () =>
-      walletCards
-        .filter((w) => w.userCard.isActive)
-        .reduce((sum, w) => sum + w.card.annualFee, 0),
-    [walletCards]
-  );
+  const walletSummary = React.useMemo(() => {
+    let totalAnnualFees = 0;
+    let totalCreditValue = 0;
+    let totalUsedValue = 0;
+
+    for (const { userCard, card } of walletCards) {
+      if (!userCard.isActive) continue;
+      totalAnnualFees += card.annualFee;
+      for (const benefit of card.benefits) {
+        if (benefit.type !== "credit") continue;
+        if (today && isBenefitEnded(benefit, today)) continue;
+        const perceivedMax = getBenefitPerceivedValue(benefit);
+        totalCreditValue += perceivedMax;
+        totalUsedValue += Math.min(
+          calculateBenefitUsedValue(benefit, currentYear),
+          perceivedMax
+        );
+      }
+    }
+
+    const remainingValue = Math.max(0, totalCreditValue - totalUsedValue);
+    const netUsed = totalUsedValue - totalAnnualFees;
+    const netPotential = totalCreditValue - totalAnnualFees;
+
+    return {
+      totalAnnualFees,
+      totalCreditValue,
+      totalUsedValue,
+      remainingValue,
+      netUsed,
+      netPotential,
+    };
+  }, [walletCards, currentYear, today]);
+
+  const totalAnnualFees = walletSummary.totalAnnualFees;
 
   if (loading) {
     return (
@@ -212,6 +252,56 @@ export default function CardsPage() {
           onChange={(e) => setFeeFilter(e.target.value)}
         />
       </div>
+
+      {walletCards.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+          <div className="flex flex-wrap items-center gap-4">
+            <div>
+              <span className="text-muted-foreground">Credits Available: </span>
+              <span className="font-semibold text-foreground">
+                {formatCurrency(walletSummary.totalCreditValue)}
+              </span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Credits Used: </span>
+              <span className="font-semibold text-foreground">
+                {formatCurrency(walletSummary.totalUsedValue)}
+              </span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Remaining: </span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(walletSummary.remainingValue)}
+              </span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Net Value: </span>
+              <span
+                className={cn(
+                  "font-semibold",
+                  walletSummary.netUsed >= 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-amber-600 dark:text-amber-400"
+                )}
+              >
+                {walletSummary.netUsed >= 0
+                  ? `+${formatCurrency(walletSummary.netUsed)}`
+                  : formatCurrency(walletSummary.netUsed)}
+              </span>
+              <span className="ml-1 text-muted-foreground">
+                (max{" "}
+                {walletSummary.netPotential >= 0
+                  ? `+${formatCurrency(walletSummary.netPotential)}`
+                  : formatCurrency(walletSummary.netPotential)}
+                )
+              </span>
+            </div>
+          </div>
+          <span className="text-[11px] text-muted-foreground">
+            Active wallet cards only • Statement credits
+          </span>
+        </div>
+      )}
 
       {filteredWallet.length === 0 ? (
         <EmptyState
@@ -328,9 +418,9 @@ export default function CardsPage() {
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   Refreshes every year automatically. Next refresh:{" "}
                   <span className="font-semibold text-foreground">
-                    {formatDate(getNextAnnualRefreshDate(editRenewalDate))}
+                    {formatDate(getNextAnnualRefreshDate(editRenewalDate, today ?? undefined))}
                   </span>{" "}
-                  ({daysUntil(getNextAnnualRefreshDate(editRenewalDate))}d left)
+                  ({daysUntil(getNextAnnualRefreshDate(editRenewalDate, today ?? undefined), today ?? undefined)}d left)
                 </p>
               )}
             </div>

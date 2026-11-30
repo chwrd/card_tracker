@@ -13,17 +13,24 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
 import { CardArtwork } from "@/components/cards/card-artwork";
+import { BenefitDescriptionEditor } from "@/components/cards/benefit-description-editor";
+import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import {
-  cleanBenefitDescription,
+  calculateBenefitUsedValue,
+  formatBenefitEndNote,
   formatCurrency,
   getBenefitMonthlyValue,
+  getBenefitPerceivedValue,
+  hasCustomPerceivedValue,
   isBenefitMonthCompleted,
   countBenefitCompletedMonths,
   cn,
 } from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
 import {
+  AlertTriangle,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -64,6 +71,10 @@ interface MonthlyBenefitDialogProps {
     completed: boolean
   ) => void;
   onSetAllMonths: (benefitId: string, year: number, completed: boolean) => void;
+  onUpdateBenefit?: (
+    benefitId: string,
+    patch: Partial<Omit<Benefit, "id" | "cardId">>
+  ) => Promise<void> | void;
 }
 
 export function MonthlyBenefitDialog({
@@ -74,7 +85,11 @@ export function MonthlyBenefitDialog({
   onOpenChange,
   onToggleMonth,
   onSetAllMonths,
+  onUpdateBenefit,
 }: MonthlyBenefitDialogProps) {
+  const { updateBenefit } = useTrackerData();
+  const handleUpdateBenefit = onUpdateBenefit ?? updateBenefit;
+
   const [selectedYear, setSelectedYear] = React.useState<number>(year);
   const [prevYear, setPrevYear] = React.useState<number>(year);
   if (prevYear !== year) {
@@ -82,12 +97,59 @@ export function MonthlyBenefitDialog({
     setSelectedYear(year);
   }
 
+  const perceivedSyncKey = `${open}-${benefit?.id ?? ""}-${benefit?.perceivedValue ?? ""}-${benefit?.annualValue ?? ""}`;
+  const [prevPerceivedSyncKey, setPrevPerceivedSyncKey] = React.useState<string>("");
+  const [perceivedInput, setPerceivedInput] = React.useState<string>("");
+  const [isSavingPerceived, setIsSavingPerceived] = React.useState(false);
+
+  if (prevPerceivedSyncKey !== perceivedSyncKey) {
+    setPrevPerceivedSyncKey(perceivedSyncKey);
+    setPerceivedInput(benefit ? String(getBenefitPerceivedValue(benefit)) : "");
+  }
+
   if (!benefit) return null;
 
+  const perceivedValue = getBenefitPerceivedValue(benefit);
+  const isCustomPerceived = hasCustomPerceivedValue(benefit);
   const monthlyValue = getBenefitMonthlyValue(benefit);
   const completedCount = countBenefitCompletedMonths(benefit, selectedYear);
   const percent = Math.min(100, Math.round((completedCount / 12) * 100));
-  const usedDollars = Math.min(benefit.annualValue, completedCount * monthlyValue);
+  const usedDollars = calculateBenefitUsedValue(benefit, selectedYear);
+  const endBannerText = formatBenefitEndNote(benefit);
+  const showPerceivedEditor = benefit.type === "credit" || benefit.annualValue > 0;
+
+  const handleSavePerceivedValue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = perceivedInput.trim();
+    setIsSavingPerceived(true);
+    try {
+      if (trimmed === "") {
+        await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
+        setPerceivedInput(String(benefit.annualValue));
+        return;
+      }
+      const parsed = Number(trimmed);
+      if (!Number.isFinite(parsed) || parsed < 0) return;
+      const normalized = Math.max(0, parsed);
+      if (normalized === benefit.annualValue) {
+        await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
+      } else {
+        await handleUpdateBenefit(benefit.id, { perceivedValue: normalized });
+      }
+    } finally {
+      setIsSavingPerceived(false);
+    }
+  };
+
+  const handleResetPerceivedValue = async () => {
+    setIsSavingPerceived(true);
+    try {
+      await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
+      setPerceivedInput(String(benefit.annualValue));
+    } finally {
+      setIsSavingPerceived(false);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} className="max-w-2xl">
@@ -114,15 +176,35 @@ export function MonthlyBenefitDialog({
               </div>
               <DialogDescription className="mt-1 text-xs">
                 {card?.name} • {formatCurrency(monthlyValue)}/month (
-                {formatCurrency(benefit.annualValue)} total annual credit)
+                {formatCurrency(perceivedValue)}{" "}
+                {isCustomPerceived ? "perceived" : "total"} annual{" "}
+                {benefit.type === "credit" ? "credit" : "value"})
+                {isCustomPerceived && (
+                  <span className="ml-1">
+                    • Face value: {formatCurrency(benefit.annualValue)}
+                  </span>
+                )}
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        {benefit.description && (
-          <div className="rounded-lg border border-border bg-muted/30 p-2.5 text-xs text-muted-foreground">
-            {cleanBenefitDescription(benefit.description)}
+        <BenefitDescriptionEditor
+          benefitId={benefit.id}
+          description={benefit.description}
+          open={open}
+          onSave={(nextDescription) =>
+            handleUpdateBenefit(benefit.id, { description: nextDescription })
+          }
+        />
+
+        {endBannerText && (
+          <div className="flex items-start gap-2 rounded-lg border border-amber-300/80 bg-amber-50/80 p-2.5 text-xs text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div>
+              <span className="font-semibold">Scheduled to end: </span>
+              <span>{endBannerText.replace(/^Ends\s+/i, "")}</span>
+            </div>
           </div>
         )}
 
@@ -137,10 +219,19 @@ export function MonthlyBenefitDialog({
               ({percent}%)
             </span>
             <span className="font-semibold text-foreground">
-              {formatCurrency(usedDollars)} / {formatCurrency(benefit.annualValue)}
+              {formatCurrency(usedDollars)} / {formatCurrency(perceivedValue)}
+              {isCustomPerceived && (
+                <span className="ml-1 font-normal text-muted-foreground">
+                  ({formatCurrency(benefit.annualValue)} face)
+                </span>
+              )}
             </span>
           </div>
-          <Progress value={usedDollars} max={benefit.annualValue} className="h-2" />
+          <Progress
+            value={perceivedValue > 0 ? usedDollars : completedCount}
+            max={perceivedValue > 0 ? perceivedValue : 12}
+            className="h-2"
+          />
         </div>
 
         {/* Year Selector & Bulk Action Controls */}
@@ -247,6 +338,66 @@ export function MonthlyBenefitDialog({
             );
           })}
         </div>
+
+        {/* Perceived Value ($) Override */}
+        {showPerceivedEditor && (
+          <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-foreground">
+                  Perceived Value ($)
+                </span>
+                {isCustomPerceived && (
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                    Customized (face {formatCurrency(benefit.annualValue)})
+                  </Badge>
+                )}
+              </div>
+              {isCustomPerceived && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSavingPerceived}
+                  onClick={handleResetPerceivedValue}
+                  className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="mr-1 h-3 w-3" />
+                  Reset to face value ({formatCurrency(benefit.annualValue)})
+                </Button>
+              )}
+            </div>
+            <form onSubmit={handleSavePerceivedValue} className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                  $
+                </span>
+                <Input
+                  type="number"
+                  min="0"
+                  step="any"
+                  aria-label="Perceived annual value in dollars"
+                  value={perceivedInput}
+                  onChange={(e) => setPerceivedInput(e.target.value)}
+                  placeholder={String(benefit.annualValue)}
+                  className="h-7 pl-6 text-xs"
+                />
+              </div>
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                disabled={isSavingPerceived}
+                className="h-7 px-3 text-xs"
+              >
+                Apply
+              </Button>
+            </form>
+            <p className="text-[11px] text-muted-foreground">
+              Counts as {formatCurrency(monthlyValue)}/month toward utilization and break-even (face value: {formatCurrency(benefit.annualValue)}/yr).
+            </p>
+          </div>
+        )}
 
         <DialogFooter className="mt-4">
           <Button

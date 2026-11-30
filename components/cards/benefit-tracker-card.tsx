@@ -17,8 +17,12 @@ import {
   formatDate,
   getBenefitAnnualLabel,
   getBenefitFrequencyBadgeLabel,
+  getBenefitPerceivedValue,
+  getBenefitRawAnnualValueUsed,
   getBenefitTermResetInfo,
   getQuarterIndexFromMonth,
+  hasCustomPerceivedValue,
+  isAnnualCredit,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   MONTH_NAMES,
@@ -86,17 +90,35 @@ export function BenefitTrackerCard({
   );
 
   const displayedUsedValue = calculateBenefitUsedValue(benefit, effectiveYear);
-  const pct = Math.min(
-    100,
-    Math.round((displayedUsedValue / Math.max(1, benefit.annualValue)) * 100)
-  );
+  const perceivedValue = getBenefitPerceivedValue(benefit);
+  const isCustomPerceived = hasCustomPerceivedValue(benefit);
+  const rawUsed = isAnnualCredit(benefit)
+    ? getBenefitRawAnnualValueUsed(benefit, effectiveYear, userCard?.renewalDate, now)
+    : benefit.usedValue;
 
   const isBenefitComplete =
     benefit.resetPeriod === "monthly"
       ? isBenefitMonthCompleted(benefit, effectiveYear, effectiveMonth)
       : benefit.resetPeriod === "quarterly"
         ? isBenefitQuarterCompleted(benefit, effectiveYear, effectiveQuarter)
-        : displayedUsedValue >= benefit.annualValue;
+        : perceivedValue > 0
+          ? displayedUsedValue >= perceivedValue
+          : benefit.annualValue > 0
+            ? rawUsed >= benefit.annualValue
+            : rawUsed > 0;
+
+  const pct =
+    perceivedValue > 0
+      ? Math.min(100, Math.round((displayedUsedValue / perceivedValue) * 100))
+      : isBenefitComplete
+        ? 100
+        : 0;
+
+  const hasAnyUsage =
+    displayedUsedValue > 0 ||
+    rawUsed > 0 ||
+    (benefit.resetPeriod === "monthly" && countBenefitCompletedMonths(benefit, effectiveYear) > 0) ||
+    (benefit.resetPeriod === "quarterly" && countBenefitCompletedQuarters(benefit, effectiveYear) > 0);
 
   const detailsText = cleanBenefitDescription(benefit.description) || getBenefitAnnualLabel(benefit);
 
@@ -110,7 +132,10 @@ export function BenefitTrackerCard({
     } else if (benefit.resetPeriod === "quarterly") {
       void setBenefitQuarterCompletion(benefit.id, effectiveYear, effectiveQuarter, true);
     } else {
-      void updateBenefitUsage(benefit.id, benefit.annualValue);
+      void updateBenefitUsage(
+        benefit.id,
+        benefit.annualValue > 0 ? benefit.annualValue : 1
+      );
     }
   };
 
@@ -202,9 +227,18 @@ export function BenefitTrackerCard({
         </div>
 
         <div className="flex items-center gap-3">
-          <Progress value={displayedUsedValue} max={Math.max(1, benefit.annualValue)} className="flex-1" />
+          <Progress
+            value={perceivedValue > 0 ? displayedUsedValue : isBenefitComplete ? 1 : 0}
+            max={Math.max(1, perceivedValue)}
+            className="flex-1"
+          />
           <span className="shrink-0 text-xs font-medium">
-            {formatCurrency(displayedUsedValue)} / {formatCurrency(benefit.annualValue)} ({pct}%)
+            {formatCurrency(displayedUsedValue)} / {formatCurrency(perceivedValue)} ({pct}%)
+            {isCustomPerceived && (
+              <span className="ml-1 text-[11px] font-normal text-muted-foreground">
+                ({formatCurrency(benefit.annualValue)} face value)
+              </span>
+            )}
           </span>
         </div>
       </div>
@@ -238,7 +272,7 @@ export function BenefitTrackerCard({
           </Button>
         )}
 
-        {displayedUsedValue > 0 && (
+        {hasAnyUsage && (
           <Button
             size="sm"
             variant="outline"

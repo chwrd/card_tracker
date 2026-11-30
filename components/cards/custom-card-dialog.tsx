@@ -71,8 +71,11 @@ export interface CustomCardDialogProps {
       description: string;
       type: "credit" | "perk" | "insurance" | "access";
       annualValue: number;
+      perceivedValue?: number;
       resetPeriod: BenefitResetPeriod;
       resetDate: string;
+      endDate?: string;
+      endNote?: string;
     }[];
   }) => Promise<string>;
 }
@@ -89,8 +92,11 @@ export interface DynamicCreditRow {
   id: string;
   name: string;
   annualValue: string;
+  perceivedValue?: string;
   resetPeriod: BenefitResetPeriod;
   description?: string;
+  endDate?: string;
+  endNote?: string;
 }
 
 interface ToastNotification {
@@ -296,8 +302,11 @@ export function CustomCardDialog({
         id: generateId(),
         name: "",
         annualValue: "",
+        perceivedValue: "",
         resetPeriod: "annual",
         description: "",
+        endDate: "",
+        endNote: "",
       },
     ]);
   };
@@ -414,13 +423,17 @@ export function CustomCardDialog({
       description: string;
       type: "credit";
       annualValue: number;
+      perceivedValue?: number;
       resetPeriod: BenefitResetPeriod;
       resetDate: string;
+      endDate?: string;
+      endNote?: string;
     }[] = [];
 
     for (const cred of credits) {
       const credName = cred.name.trim();
       const credVal = Number(cred.annualValue);
+      const perceivedRaw = cred.perceivedValue?.trim() ?? "";
 
       if (!credName && credVal > 0) {
         setToast({
@@ -441,6 +454,25 @@ export function CustomCardDialog({
           return;
         }
 
+        let parsedPerceived: number | undefined;
+        if (perceivedRaw !== "") {
+          const numPerceived = Number(perceivedRaw);
+          if (isNaN(numPerceived) || numPerceived < 0) {
+            setToast({
+              type: "error",
+              title: "Invalid Perceived Value",
+              message: `Perceived value for "${credName}" must be $0 or greater.`,
+            });
+            return;
+          }
+          if (numPerceived !== credVal) {
+            parsedPerceived = numPerceived;
+          }
+        }
+
+        const trimmedEndDate = cred.endDate?.trim() || undefined;
+        const trimmedEndNote = cred.endNote?.trim() || undefined;
+
         compiledCredits.push({
           name: credName,
           description:
@@ -448,8 +480,11 @@ export function CustomCardDialog({
             `Annual ${formatCurrency(credVal)} ${getResetPeriodLabel(cred.resetPeriod).toLowerCase()} credit`,
           type: "credit",
           annualValue: credVal,
+          ...(typeof parsedPerceived === "number" ? { perceivedValue: parsedPerceived } : {}),
           resetPeriod: cred.resetPeriod,
           resetDate: getNextResetDate(cred.resetPeriod),
+          ...(trimmedEndDate ? { endDate: trimmedEndDate } : {}),
+          ...(trimmedEndNote ? { endNote: trimmedEndNote } : {}),
         });
       }
     }
@@ -891,55 +926,104 @@ export function CustomCardDialog({
                 {credits.map((cred) => (
                   <div
                     key={cred.id}
-                    className="grid grid-cols-12 items-center gap-2 rounded-lg border border-border p-2.5 transition-colors hover:bg-muted/20"
+                    className="space-y-2 rounded-lg border border-border p-2.5 transition-colors hover:bg-muted/20"
                   >
-                    <div className="col-span-12 sm:col-span-5">
-                      <Input
-                        placeholder="Credit Name (e.g. Dining Credit)"
-                        value={cred.name}
-                        onChange={(e) => handleUpdateCredit(cred.id, { name: e.target.value })}
-                        className="h-8 text-xs font-medium"
-                      />
+                    <div className="grid grid-cols-12 items-center gap-2">
+                      <div className="col-span-12 sm:col-span-5">
+                        <Input
+                          placeholder="Credit Name (e.g. Dining Credit)"
+                          value={cred.name}
+                          onChange={(e) => handleUpdateCredit(cred.id, { name: e.target.value })}
+                          className="h-8 text-xs font-medium"
+                        />
+                      </div>
+
+                      <div className="col-span-6 sm:col-span-3">
+                        <Input
+                          type="number"
+                          min="1"
+                          step="1"
+                          placeholder="Face Value ($)"
+                          value={cred.annualValue}
+                          onChange={(e) =>
+                            handleUpdateCredit(cred.id, { annualValue: e.target.value })
+                          }
+                          className="h-8 text-xs font-semibold"
+                        />
+                      </div>
+
+                      <div className="col-span-5 sm:col-span-3">
+                        <Select
+                          options={RESET_PERIOD_OPTIONS}
+                          value={cred.resetPeriod}
+                          onChange={(e) =>
+                            handleUpdateCredit(cred.id, {
+                              resetPeriod: e.target.value as BenefitResetPeriod,
+                            })
+                          }
+                          className="h-8 text-xs"
+                        />
+                      </div>
+
+                      <div className="col-span-1 flex justify-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRemoveCredit(cred.id)}
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
+                          aria-label="Remove credit"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
 
-                    <div className="col-span-6 sm:col-span-3">
-                      <Input
-                        type="number"
-                        min="1"
-                        step="1"
-                        placeholder="Annual Value ($)"
-                        value={cred.annualValue}
-                        onChange={(e) =>
-                          handleUpdateCredit(cred.id, { annualValue: e.target.value })
-                        }
-                        className="h-8 text-xs font-semibold"
-                      />
-                    </div>
+                    <div className="grid grid-cols-12 items-end gap-2 border-t border-border/50 pt-2">
+                      <div className="col-span-6 sm:col-span-3">
+                        <label className="mb-0.5 block text-[10px] font-medium text-muted-foreground">
+                          Perceived Value ($ opt.)
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="Same as face"
+                          value={cred.perceivedValue ?? ""}
+                          onChange={(e) =>
+                            handleUpdateCredit(cred.id, { perceivedValue: e.target.value })
+                          }
+                          className="h-7 text-xs"
+                        />
+                      </div>
 
-                    <div className="col-span-5 sm:col-span-3">
-                      <Select
-                        options={RESET_PERIOD_OPTIONS}
-                        value={cred.resetPeriod}
-                        onChange={(e) =>
-                          handleUpdateCredit(cred.id, {
-                            resetPeriod: e.target.value as BenefitResetPeriod,
-                          })
-                        }
-                        className="h-8 text-xs"
-                      />
-                    </div>
+                      <div className="col-span-6 sm:col-span-4">
+                        <label className="mb-0.5 block text-[10px] font-medium text-muted-foreground">
+                          End Date (optional)
+                        </label>
+                        <Input
+                          type="date"
+                          value={cred.endDate ?? ""}
+                          onChange={(e) =>
+                            handleUpdateCredit(cred.id, { endDate: e.target.value })
+                          }
+                          className="h-7 text-xs"
+                        />
+                      </div>
 
-                    <div className="col-span-1 flex justify-end">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemoveCredit(cred.id)}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
-                        aria-label="Remove credit"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <div className="col-span-12 sm:col-span-5">
+                        <label className="mb-0.5 block text-[10px] font-medium text-muted-foreground">
+                          End / Sunset Note (optional)
+                        </label>
+                        <Input
+                          placeholder="e.g. Ends Dec 31, 2027"
+                          value={cred.endNote ?? ""}
+                          onChange={(e) =>
+                            handleUpdateCredit(cred.id, { endNote: e.target.value })
+                          }
+                          className="h-7 text-xs"
+                        />
+                      </div>
                     </div>
                   </div>
                 ))}

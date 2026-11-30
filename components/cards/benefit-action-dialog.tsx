@@ -19,6 +19,7 @@ export interface BenefitActionDialogProps {
   onToggleQuarter?: (benefitId: string, year: number, quarterIndex: number, completed: boolean) => Promise<void> | void;
   onSetAllQuarters?: (benefitId: string, year: number, completed: boolean) => Promise<void> | void;
   onUpdateUsage?: (benefitId: string, usedValue: number, resetDate?: string, year?: number) => Promise<void> | void;
+  onUpdateBenefit?: (benefitId: string, patch: Partial<Omit<Benefit, "id" | "cardId">>) => Promise<void> | void;
 }
 
 /**
@@ -38,12 +39,14 @@ export function BenefitActionDialog({
   onToggleQuarter,
   onSetAllQuarters,
   onUpdateUsage,
+  onUpdateBenefit,
 }: BenefitActionDialogProps) {
   const trackerData = useTrackerData();
 
   if (!benefit && !open) return null;
 
   const resetPeriod = benefit?.resetPeriod;
+  const handleUpdateBenefit = onUpdateBenefit ?? trackerData.updateBenefit;
 
   if (resetPeriod === "monthly") {
     return (
@@ -55,6 +58,7 @@ export function BenefitActionDialog({
         onOpenChange={onOpenChange}
         onToggleMonth={onToggleMonth ?? trackerData.setBenefitMonthCompletion}
         onSetAllMonths={onSetAllMonths ?? trackerData.setAllBenefitMonthsCompletion}
+        onUpdateBenefit={handleUpdateBenefit}
       />
     );
   }
@@ -69,6 +73,7 @@ export function BenefitActionDialog({
         onOpenChange={onOpenChange}
         onToggleQuarter={onToggleQuarter ?? trackerData.setBenefitQuarterCompletion}
         onSetAllQuarters={onSetAllQuarters ?? trackerData.setAllBenefitQuartersCompletion}
+        onUpdateBenefit={handleUpdateBenefit}
       />
     );
   }
@@ -82,6 +87,7 @@ export function BenefitActionDialog({
       open={open}
       onOpenChange={onOpenChange}
       onUpdateUsage={onUpdateUsage ?? trackerData.updateBenefitUsage}
+      onUpdateBenefit={handleUpdateBenefit}
     />
   );
 }

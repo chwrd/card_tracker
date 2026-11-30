@@ -43,6 +43,7 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
   "american-express-platinum-card": "card-amex-platinum",
   "amex-platinum-card": "card-amex-platinum",
   "american-express-green-card": "card-amex-green",
+  "american-express-classic-green-card": "card-amex-green",
   "amex-green-card": "card-amex-green",
   "american-express-blue-business-plus-card": "card-amex-blue-business-plus",
   "amex-blue-business-plus": "card-amex-blue-business-plus",
@@ -78,6 +79,8 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
   "citi-custom-cash": "card-citi-custom-cash",
   "citi-rewards-plus-card": "card-citi-rewards-plus",
   "citi-rewards-plus": "card-citi-rewards-plus",
+  "citi-strata-card": "card-citi-rewards-plus",
+  "citi-strata": "card-citi-rewards-plus",
   "citi-aadvantage-platinum-select-world-elite-mastercard": "card-citi-aa-platinum-select",
   "citi-aadvantage-platinum-select": "card-citi-aa-platinum-select",
   "citi-aadvantage-executive-world-elite-mastercard": "card-citi-aa-executive",
@@ -101,6 +104,8 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
   // ─── Bilt (1 card) ─────────────────────────────────────────────────────────
   "bilt-mastercard": "card-bilt-mastercard",
   "bilt-world-elite-mastercard": "card-bilt-mastercard",
+  "bilt-blue": "card-bilt-mastercard",
+  "bilt-blue-card": "card-bilt-mastercard",
 
   // ─── U.S. Bank (4 cards) ───────────────────────────────────────────────────
   "us-bank-altitude-reserve-visa-infinite-card": "card-usbank-altitude-reserve",
@@ -124,6 +129,7 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
 
   // ─── Bank of America (3 cards) ─────────────────────────────────────────────
   "alaska-airlines-visa-signature-credit-card": "card-boa-alaska-airlines",
+  "atmos-rewards-ascent-visa-signature": "card-boa-alaska-airlines",
   "bank-of-america-alaska-airlines": "card-boa-alaska-airlines",
   "bank-of-america-customized-cash-rewards-credit-card": "card-boa-customized-cash",
   "bank-of-america-customized-cash": "card-boa-customized-cash",

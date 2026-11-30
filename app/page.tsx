@@ -2,18 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-  Legend,
-} from "recharts";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
-import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +14,11 @@ import { WalletReferenceTable } from "@/components/cards/wallet-reference-table"
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 import { QuickAddCardDialog } from "@/components/cards/quick-add-card-dialog";
 import {
+  collectBenefitSunsetNotices,
+  SunsetNoticesCard,
+} from "@/components/cards/sunset-notices-card";
+import {
+  calculateBenefitUsedValue,
   cn,
   daysUntil,
   formatCurrency,
@@ -32,11 +26,14 @@ import {
   formatRatio,
   getBenefitAnnualLabel,
   getBenefitMonthlyValue,
+  getBenefitPerceivedValue,
   getBenefitQuarterlyValue,
   getBenefitTermResetInfo,
   getNextAnnualRefreshDate,
   getResetPeriodLabel,
+  hasCustomPerceivedValue,
   isAnnualCredit,
+  isBenefitEnded,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   parseLocalDate,
@@ -68,6 +65,50 @@ const POPULAR_STARTER_IDS: readonly string[] = [
   "card-chase-united-explorer",
 ];
 
+type UpcomingSortMode = "date" | "card" | "value";
+
+type UpcomingItem =
+  | {
+      kind: "benefit";
+      id: string;
+      date: string;
+      days: number;
+      title: string;
+      cardId: string;
+      cardName: string;
+      cardEmoji: string;
+      cardColor: string;
+      cardImageUrl?: string;
+      remaining: number;
+      termValue: number;
+      isRecurring: boolean;
+      resetPeriod: BenefitResetPeriod;
+      annualValue: number;
+      faceAnnualValue: number;
+      perceivedValue: number;
+      hasCustomPerceivedValue: boolean;
+      usedValue: number;
+      resetPeriodLabel: string;
+      annualLabel: string;
+    }
+  | {
+      kind: "renewal";
+      id: string;
+      date: string;
+      days: number;
+      title: string;
+      cardId: string;
+      cardName: string;
+      cardEmoji: string;
+      cardColor: string;
+      cardImageUrl?: string;
+      annualFee: number;
+    };
+
+function getUpcomingItemValue(item: UpcomingItem): number {
+  return item.kind === "benefit" ? item.remaining : item.annualFee;
+}
+
 export default function DashboardPage() {
   const {
     loading,
@@ -90,8 +131,8 @@ export default function DashboardPage() {
 
   const [cardsView, setCardsView] = React.useState<"grid" | "table">("grid");
   const [bonusesView, setBonusesView] = React.useState<"grid" | "table">("grid");
+  const [upcomingSort, setUpcomingSort] = React.useState<UpcomingSortMode>("date");
   const [quickAddOpen, setQuickAddOpen] = React.useState(false);
-  const mounted = useHydrated();
 
   const starterCards = React.useMemo(() => {
     return POPULAR_STARTER_IDS.map((id) => cardDetailsMap.get(id)).filter(
@@ -138,10 +179,14 @@ export default function DashboardPage() {
     for (const { card } of activeWalletCards) {
       totalAnnualFees += card.annualFee;
       for (const benefit of card.benefits) {
-        if (benefit.type === "credit" && benefit.annualValue > 0) {
-          totalCreditValue += benefit.annualValue;
-          totalUsedValue += Math.min(benefit.usedValue, benefit.annualValue);
-        }
+        if (benefit.type !== "credit") continue;
+        if (today && isBenefitEnded(benefit, today)) continue;
+        const perceivedValue = getBenefitPerceivedValue(benefit);
+        totalCreditValue += perceivedValue;
+        totalUsedValue += Math.min(
+          calculateBenefitUsedValue(benefit, currentYear),
+          perceivedValue
+        );
       }
     }
 
@@ -158,46 +203,11 @@ export default function DashboardPage() {
       netUsed,
       netPotential,
     };
-  }, [activeWalletCards]);
+  }, [activeWalletCards, currentYear, today]);
 
-  // Upcoming expiring credits + upcoming renewals
+  // Upcoming expiring credits + upcoming renewals (up to closest 15)
   const upcomingItems = React.useMemo(() => {
     if (!today) return [];
-
-    type UpcomingItem =
-      | {
-          kind: "benefit";
-          id: string;
-          date: string;
-          days: number;
-          title: string;
-          cardId: string;
-          cardName: string;
-          cardEmoji: string;
-          cardColor: string;
-          cardImageUrl?: string;
-          remaining: number;
-          termValue: number;
-          isRecurring: boolean;
-          resetPeriod: BenefitResetPeriod;
-          annualValue: number;
-          usedValue: number;
-          resetPeriodLabel: string;
-          annualLabel: string;
-        }
-      | {
-          kind: "renewal";
-          id: string;
-          date: string;
-          days: number;
-          title: string;
-          cardId: string;
-          cardName: string;
-          cardEmoji: string;
-          cardColor: string;
-          cardImageUrl?: string;
-          annualFee: number;
-        };
 
     const items: UpcomingItem[] = [];
 
@@ -212,7 +222,7 @@ export default function DashboardPage() {
           days: renewalDays,
           title:
             card.annualFee > 0
-              ? `Annual fee renewal (${formatCurrency(card.annualFee)})`
+              ? "Annual fee renewal"
               : "Card anniversary",
           cardId: card.id,
           cardName: card.name,
@@ -224,23 +234,28 @@ export default function DashboardPage() {
       }
 
       for (const benefit of card.benefits) {
-        if (benefit.type !== "credit" || benefit.annualValue <= 0) continue;
+        if (benefit.type !== "credit") continue;
+        if (isBenefitEnded(benefit, today)) continue;
+
+        const perceivedValue = getBenefitPerceivedValue(benefit);
+        if (perceivedValue <= 0) continue;
 
         const isRecurring =
           benefit.resetPeriod === "monthly" ||
           benefit.resetPeriod === "quarterly" ||
           benefit.resetPeriod === "semi_annual";
 
+        const perceivedUsed = calculateBenefitUsedValue(benefit, currentYear);
         let termDate = benefit.resetDate;
-        let d = daysUntil(benefit.resetDate);
-        let termValue = benefit.annualValue;
-        let remaining = Math.max(0, benefit.annualValue - benefit.usedValue);
+        let d = daysUntil(benefit.resetDate, today);
+        let termValue = perceivedValue;
+        let remaining = Math.max(0, perceivedValue - perceivedUsed);
 
         if (isAnnualCredit(benefit)) {
           const track = trackAnnualCreditRenewal(benefit, userCard.renewalDate, today);
           termDate = track.renewalDate;
           d = track.daysUntilRenewal;
-          termValue = track.annualValue;
+          termValue = track.perceivedValue;
           remaining = track.remainingValue;
         } else if (benefit.resetPeriod === "monthly") {
           const resetInfo = getBenefitTermResetInfo(benefit, currentYear, currentMonth, today);
@@ -260,12 +275,22 @@ export default function DashboardPage() {
           const resetInfo = getBenefitTermResetInfo(benefit, currentYear, currentMonth, today);
           termDate = resetInfo.dateStr;
           d = resetInfo.daysLeft;
-          termValue = Math.round(benefit.annualValue / 2);
+          termValue = Math.round(perceivedValue / 2);
           const usedInCurrentHalf =
             currentMonth < 6
-              ? Math.min(termValue, benefit.usedValue)
-              : Math.max(0, benefit.usedValue - termValue);
+              ? Math.min(termValue, perceivedUsed)
+              : Math.max(0, perceivedUsed - termValue);
           remaining = Math.max(0, termValue - usedInCurrentHalf);
+        } else {
+          const resetInfo = getBenefitTermResetInfo(benefit, currentYear, currentMonth, today);
+          termDate = resetInfo.dateStr;
+          d = resetInfo.daysLeft;
+        }
+
+        const normalizedEndDate = benefit.endDate?.trim().split("T")[0];
+        if (normalizedEndDate && (!termDate || normalizedEndDate < termDate)) {
+          termDate = normalizedEndDate;
+          d = daysUntil(normalizedEndDate, today);
         }
 
         if (remaining <= 0) continue;
@@ -286,7 +311,10 @@ export default function DashboardPage() {
             isRecurring,
             resetPeriod: benefit.resetPeriod,
             annualValue: benefit.annualValue,
-            usedValue: benefit.usedValue,
+            faceAnnualValue: benefit.annualValue,
+            perceivedValue,
+            hasCustomPerceivedValue: hasCustomPerceivedValue(benefit),
+            usedValue: perceivedUsed,
             resetPeriodLabel: getResetPeriodLabel(benefit.resetPeriod),
             annualLabel: getBenefitAnnualLabel(benefit),
           });
@@ -294,35 +322,48 @@ export default function DashboardPage() {
       }
     }
 
-    return items.sort((a, b) => a.days - b.days).slice(0, 8);
+    return items
+      .sort(
+        (a, b) =>
+          a.days - b.days ||
+          getUpcomingItemValue(b) - getUpcomingItemValue(a)
+      )
+      .slice(0, 15);
   }, [activeWalletCards, currentMonth, currentQuarter, currentYear, today]);
 
-  // Recharts break-even data for cards with annualFee > 0 or credits > 0
-  const breakEvenChartData = React.useMemo(() => {
-    return activeWalletCards
-      .filter(({ card }) => card.annualFee > 0 || card.benefits.some((b) => b.type === "credit"))
-      .map(({ card }) => {
-        const cardCredits = card.benefits.filter((b) => b.type === "credit");
-        const creditsAvailable = cardCredits.reduce((sum, b) => sum + b.annualValue, 0);
-        const creditsUsed = cardCredits.reduce(
-          (sum, b) => sum + Math.min(b.usedValue, b.annualValue),
-          0
+  const sortedUpcomingItems = React.useMemo(() => {
+    if (upcomingSort === "date") return upcomingItems;
+    return [...upcomingItems].sort((a, b) => {
+      if (upcomingSort === "card") {
+        return (
+          a.cardName.localeCompare(b.cardName) ||
+          a.days - b.days ||
+          getUpcomingItemValue(b) - getUpcomingItemValue(a)
         );
-        const shortName =
-          card.name.length > 18 ? `${card.name.slice(0, 16)}…` : card.name;
-        return {
-          name: shortName,
-          "Annual Fee": card.annualFee,
-          "Credits Used": creditsUsed,
-          "Total Value": creditsAvailable,
-        };
-      });
-  }, [activeWalletCards]);
+      }
+      return (
+        getUpcomingItemValue(b) - getUpcomingItemValue(a) ||
+        a.days - b.days ||
+        a.cardName.localeCompare(b.cardName)
+      );
+    });
+  }, [upcomingItems, upcomingSort]);
+
+  const dashboardEndingItems = React.useMemo(() => {
+    if (!today) return [];
+    return collectBenefitSunsetNotices(
+      activeWalletCards.flatMap(({ card }) =>
+        card.benefits
+          .filter((benefit) => !isBenefitEnded(benefit, today))
+          .map((benefit) => ({ card, benefit }))
+      )
+    );
+  }, [activeWalletCards, today]);
 
   const renderBonusPromotionCard = (bonus: TransferBonus) => {
     const card = cardDetailsMap.get(bonus.cardId);
     const partner = partnerMap.get(bonus.partnerId);
-    const daysLeft = daysUntil(bonus.endDate);
+    const daysLeft = daysUntil(bonus.endDate, today ?? undefined);
     const baseTransfer = card?.transfers.find((t) => t.partnerId === bonus.partnerId);
     const baseRatio = baseTransfer?.ratio ?? 1;
 
@@ -464,6 +505,8 @@ export default function DashboardPage() {
                     key={card.id}
                     card={card}
                     compact
+                    showEarnRates={false}
+                    showPerksCount={false}
                     actions={
                       <Button
                         size="sm"
@@ -519,6 +562,9 @@ export default function DashboardPage() {
                     {stats.utilizationPct}%
                   </span>
                 </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatCurrency(Math.max(0, stats.totalCreditValue - stats.totalUsedValue))} remaining
+                </p>
               </CardContent>
             </Card>
 
@@ -624,7 +670,14 @@ export default function DashboardPage() {
             ) : cardsView === "grid" ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {activeWalletCards.map(({ userCard, card }) => (
-                  <CreditCardTile key={userCard.id} card={card} userCard={userCard} compact />
+                  <CreditCardTile
+                    key={userCard.id}
+                    card={card}
+                    userCard={userCard}
+                    compact
+                    showEarnRates={false}
+                    showPerksCount={false}
+                  />
                 ))}
               </div>
             ) : (
@@ -632,59 +685,44 @@ export default function DashboardPage() {
             )}
           </section>
 
-          {/* Break-even Chart & Upcoming Expirations */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            {/* Break-even Analysis */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Annual Fee &amp; Break-Even Analysis</CardTitle>
+          {/* Upcoming Expirations & Renewals */}
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Upcoming Expirations &amp; Renewals</CardTitle>
                 <CardDescription>
-                  Compare annual fees against total available and used benefit value per card.
+                  Next {sortedUpcomingItems.length > 10 ? 15 : 10} expiring credits and upcoming card renewals.
                 </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {breakEvenChartData.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-muted-foreground">
-                    Add cards with annual fees or statement credits to view break-even analytics.
-                  </p>
-                ) : mounted ? (
-                  <div className="h-[270px] w-full">
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                      <BarChart
-                        data={breakEvenChartData}
-                        margin={{ top: 8, right: 8, left: -12, bottom: 4 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `$${v}`} />
-                        <Tooltip
-                          formatter={(value) => formatCurrency(Number(value ?? 0))}
-                          contentStyle={{
-                            borderRadius: "0.5rem",
-                            fontSize: "12px",
-                          }}
-                        />
-                        <Legend wrapperStyle={{ fontSize: "12px" }} />
-                        <Bar dataKey="Annual Fee" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="Credits Used" fill="#10b981" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="Total Value" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <div className="h-[270px] w-full animate-pulse rounded-lg bg-muted" />
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Upcoming Expirations & Renewals */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2">
-                <div>
-                  <CardTitle>Upcoming Expirations &amp; Renewals</CardTitle>
-                  <CardDescription>
-                    Unused credits resetting within 60 days and upcoming card renewals.
-                  </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="inline-flex items-center rounded-lg bg-muted p-0.5 text-xs"
+                  role="group"
+                  aria-label="Sort upcoming expirations and renewals"
+                >
+                  <span className="px-2 py-1 font-medium text-muted-foreground">Sort:</span>
+                  {(
+                    [
+                      { value: "date", label: "Soonest" },
+                      { value: "card", label: "Card" },
+                      { value: "value", label: "Value" },
+                    ] as const
+                  ).map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={upcomingSort === option.value}
+                      onClick={() => setUpcomingSort(option.value)}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 font-medium transition-colors",
+                        upcomingSort === option.value
+                          ? "bg-card text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
                 </div>
                 <Link href="/calendar">
                   <Button variant="outline" size="sm">
@@ -692,104 +730,138 @@ export default function DashboardPage() {
                     Calendar
                   </Button>
                 </Link>
-              </CardHeader>
-              <CardContent>
-                {upcomingItems.length === 0 ? (
-                  <div className="py-10 text-center text-sm text-muted-foreground">
-                    No expiring credits or renewals in the next 60 days!
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {upcomingItems.map((item) => (
+              </div>
+            </CardHeader>
+            <CardContent>
+              {sortedUpcomingItems.length === 0 ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  No expiring credits or renewals in the next 60 days!
+                </div>
+              ) : (
+                <div
+                  className={cn(
+                    "grid gap-3 md:grid-cols-2",
+                    sortedUpcomingItems.length > 10 && "lg:grid-cols-3"
+                  )}
+                >
+                  {sortedUpcomingItems.map((item) => {
+                    const countdownBadge = (
+                      <Badge
+                        className="shrink-0"
+                        variant={
+                          item.days <= 7
+                            ? "destructive"
+                            : item.days <= 21
+                              ? "warning"
+                              : "secondary"
+                        }
+                      >
+                        {item.days < 0
+                          ? `${Math.abs(item.days)}d ago`
+                          : item.days === 0
+                            ? "Today"
+                            : `${item.days}d left`}
+                      </Badge>
+                    );
+
+                    const benefitDetailsTitle =
+                      item.kind === "benefit"
+                        ? [
+                            `${item.resetPeriodLabel} • ${item.isRecurring ? `${formatCurrency(item.termValue)} credit` : item.annualLabel}`,
+                            item.hasCustomPerceivedValue
+                              ? `Valued at ${formatCurrency(item.perceivedValue)}/yr (${formatCurrency(item.faceAnnualValue)} face value)`
+                              : undefined,
+                          ]
+                            .filter(Boolean)
+                            .join(" • ")
+                        : undefined;
+
+                    return (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
+                        className="flex flex-col justify-between rounded-lg border border-border p-3.5"
                       >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <CardArtwork
-                            card={{
-                              id: item.cardId,
-                              name: item.cardName,
-                              color: item.cardColor,
-                              iconEmoji: item.cardEmoji,
-                              imageUrl: item.cardImageUrl,
-                            }}
-                            size="sm"
-                            className="mt-0.5"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <CardArtwork
+                              card={{
+                                id: item.cardId,
+                                name: item.cardName,
+                                color: item.cardColor,
+                                iconEmoji: item.cardEmoji,
+                                imageUrl: item.cardImageUrl,
+                              }}
+                              size="sm"
+                              className="shrink-0"
+                            />
+                            <div className="min-w-0">
                               <Link
                                 href={`/cards/${item.cardId}`}
-                                className="truncate text-sm font-medium hover:underline"
+                                className="block truncate text-sm font-semibold hover:underline"
+                                title={item.title}
                               >
                                 {item.title}
                               </Link>
-                              <Badge
-                                variant={
-                                  item.days <= 7
-                                    ? "destructive"
-                                    : item.days <= 21
-                                    ? "warning"
-                                    : "secondary"
-                                }
-                              >
-                                {item.days < 0
-                                  ? `${Math.abs(item.days)}d ago`
-                                  : item.days === 0
-                                  ? "Today"
-                                  : `${item.days}d left`}
-                              </Badge>
+                              <p className="truncate text-xs text-muted-foreground" title={item.cardName}>
+                                {item.cardName}
+                              </p>
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                              {item.cardName} • {formatDate(item.date)}
-                              {item.kind === "benefit" &&
-                                ` • ${item.resetPeriodLabel} • ${item.isRecurring ? `${formatCurrency(item.termValue)} credit` : item.annualLabel}`}
-                            </p>
                           </div>
+                          {countdownBadge}
                         </div>
 
-                        {item.kind === "benefit" ? (
-                          <div className="flex items-center gap-2 shrink-0">
-                            <div className="text-right">
-                              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                                {formatCurrency(item.remaining)} left
-                              </span>
-                              {item.isRecurring && (
-                                <div className="text-[10px] text-muted-foreground">
-                                  {formatCurrency(item.termValue)} term credit
-                                </div>
-                              )}
-                            </div>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                if (item.resetPeriod === "monthly") {
-                                  setBenefitMonthCompletion(item.id, currentYear, currentMonth, true);
-                                } else if (item.resetPeriod === "quarterly") {
-                                  setBenefitQuarterCompletion(item.id, currentYear, currentQuarter, true);
-                                } else {
-                                  updateBenefitUsage(item.id, item.annualValue);
-                                }
-                              }}
-                              title="Mark benefit as used"
-                            >
-                              Mark Used
-                            </Button>
-                          </div>
-                        ) : (
-                          <Badge variant="outline" className="shrink-0">
-                            Renewal
-                          </Badge>
-                        )}
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs">
+                          {item.kind === "benefit" ? (
+                            <>
+                              <div className="flex min-w-0 items-center gap-1.5" title={benefitDetailsTitle}>
+                                <span className="shrink-0 font-semibold text-emerald-600 dark:text-emerald-400">
+                                  {formatCurrency(item.remaining)} left
+                                </span>
+                                <span className="truncate text-muted-foreground">
+                                  • {formatDate(item.date)}
+                                </span>
+                              </div>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 shrink-0 px-2.5 text-xs"
+                                onClick={() => {
+                                  if (item.resetPeriod === "monthly") {
+                                    setBenefitMonthCompletion(item.id, currentYear, currentMonth, true);
+                                  } else if (item.resetPeriod === "quarterly") {
+                                    setBenefitQuarterCompletion(item.id, currentYear, currentQuarter, true);
+                                  } else {
+                                    updateBenefitUsage(item.id, item.faceAnnualValue, undefined, currentYear);
+                                  }
+                                }}
+                                title="Mark benefit as used"
+                              >
+                                Mark Used
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <span className="shrink-0 font-semibold text-foreground">
+                                  {item.annualFee > 0 ? `${formatCurrency(item.annualFee)}/yr` : "No AF"}
+                                </span>
+                                <span className="truncate text-muted-foreground">
+                                  • {formatDate(item.date)}
+                                </span>
+                              </div>
+                              <Badge variant="outline" className="shrink-0">
+                                Renewal
+                              </Badge>
+                            </>
+                          )}
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </>
       )}
 
@@ -916,6 +988,8 @@ export default function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      <SunsetNoticesCard items={dashboardEndingItems} />
 
       {/* Quick Add Card Dialog */}
       <QuickAddCardDialog

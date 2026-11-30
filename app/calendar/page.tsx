@@ -20,9 +20,17 @@ import {
 import { BenefitTrackerCard } from "@/components/cards/benefit-tracker-card";
 import { BenefitActionDialog } from "@/components/cards/benefit-action-dialog";
 import {
+  collectBenefitSunsetNotices,
+  SunsetNoticesCard,
+} from "@/components/cards/sunset-notices-card";
+import {
+  calculateBenefitUsedValue,
   cn,
   formatCurrency,
+  getBenefitPerceivedValue,
   getBenefitTermResetInfo,
+  isBenefitEnded,
+  isBenefitEndedForMonth,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isOtherCredit,
@@ -83,6 +91,21 @@ function getTipMinimizedSnapshot(): boolean {
   } catch {
     return false;
   }
+}
+
+function isCalendarBenefitComplete(b: Benefit, year: number, month: number): boolean {
+  if (b.resetPeriod === "monthly") {
+    return isBenefitMonthCompleted(b, year, month);
+  }
+  if (b.resetPeriod === "quarterly") {
+    return isBenefitQuarterCompleted(b, year, Math.floor(month / 3));
+  }
+  const perceivedMax = getBenefitPerceivedValue(b);
+  const used = calculateBenefitUsedValue(b, year);
+  if (perceivedMax > 0) {
+    return used >= perceivedMax;
+  }
+  return b.annualValue > 0 ? b.usedValue >= b.annualValue : b.usedValue > 0;
 }
 
 export default function CalendarPage() {
@@ -234,49 +257,93 @@ export default function CalendarPage() {
     return selectedBenefitAction.benefit;
   }, [activeWalletCards, selectedBenefitAction]);
 
-  // All credits utilization overview
-  const allCredits = React.useMemo(() => {
+  // All credits utilization overview (strictly excludes ended credits/benefits for the viewed month)
+  const {
+    allCredits,
+    endedCount,
+    endingItems,
+    calendarSummary,
+  } = React.useMemo(() => {
     const items: {
       card: (typeof activeWalletCards)[number]["card"];
       userCard: (typeof activeWalletCards)[number]["userCard"];
       benefit: Benefit;
     }[] = [];
+    let hiddenEnded = 0;
+    let totalCredits = 0;
+    let usedCredits = 0;
+
+    if (!today) {
+      return {
+        allCredits: items,
+        endedCount: 0,
+        endingItems: [],
+        calendarSummary: {
+          totalCredits: 0,
+          usedCredits: 0,
+          remainingCredits: 0,
+          utilizationPct: 0,
+        },
+      };
+    }
+
     for (const { card, userCard } of activeWalletCards) {
       if (cardFilter !== "all" && card.id !== cardFilter) continue;
       for (const b of card.benefits) {
+        const isEnded =
+          isBenefitEnded(b, today) ||
+          isBenefitEndedForMonth(b, selectedYear, selectedMonth, today);
+        if (isEnded) {
+          if (
+            (kindFilter === "credits" && b.type === "credit") ||
+            (kindFilter === "benefits" && b.type !== "credit") ||
+            kindFilter === "all"
+          ) {
+            hiddenEnded++;
+          }
+          continue;
+        }
+
+        const perceivedMax = getBenefitPerceivedValue(b);
+        if (b.type === "credit") {
+          totalCredits += perceivedMax;
+          usedCredits += Math.min(calculateBenefitUsedValue(b, selectedYear), perceivedMax);
+        }
+
         if (kindFilter === "credits" && b.type !== "credit") continue;
         if (kindFilter === "benefits" && b.type === "credit") continue;
-        if (kindFilter === "credits" && b.annualValue <= 0) continue;
-        const isFull =
-          b.resetPeriod === "monthly"
-            ? isBenefitMonthCompleted(b, selectedYear, selectedMonth)
-            : b.resetPeriod === "quarterly"
-              ? isBenefitQuarterCompleted(b, selectedYear, Math.floor(selectedMonth / 3))
-              : b.annualValue > 0
-                ? b.usedValue >= b.annualValue
-                : false;
+        if (kindFilter === "credits" && perceivedMax <= 0 && b.annualValue <= 0) continue;
+
+        const isFull = isCalendarBenefitComplete(b, selectedYear, selectedMonth);
         if (statusFilter === "remaining" && isFull) continue;
         if (statusFilter === "completed" && !isFull) continue;
+
         items.push({ card, userCard, benefit: b });
       }
     }
-    return items.sort((a, b) => a.benefit.resetDate.localeCompare(b.benefit.resetDate));
-  }, [activeWalletCards, cardFilter, kindFilter, selectedYear, selectedMonth, statusFilter]);
+
+    items.sort((a, b) => a.benefit.resetDate.localeCompare(b.benefit.resetDate));
+
+    const remainingCredits = Math.max(0, totalCredits - usedCredits);
+    const utilizationPct =
+      totalCredits > 0 ? Math.round((usedCredits / totalCredits) * 100) : 0;
+
+    return {
+      allCredits: items,
+      endedCount: hiddenEnded,
+      endingItems: collectBenefitSunsetNotices(items),
+      calendarSummary: {
+        totalCredits,
+        usedCredits,
+        remainingCredits,
+        utilizationPct,
+      },
+    };
+  }, [activeWalletCards, cardFilter, kindFilter, selectedYear, selectedMonth, statusFilter, today]);
 
   // Group credits by frequency: monthly, quarterly, semi-annual (if any), annual
   // and sort items complete-for-the-term to the bottom of each section
   const creditSections = React.useMemo(() => {
-    const isCompleteForTerm = (b: Benefit) => {
-      if (b.resetPeriod === "monthly") {
-        return isBenefitMonthCompleted(b, selectedYear, selectedMonth);
-      }
-      if (b.resetPeriod === "quarterly") {
-        const qIdx = Math.floor(selectedMonth / 3);
-        return isBenefitQuarterCompleted(b, selectedYear, qIdx);
-      }
-      return b.usedValue >= b.annualValue;
-    };
-
     const sortByCompletion = (
       a: {
         card: (typeof activeWalletCards)[number]["card"];
@@ -289,23 +356,26 @@ export default function CalendarPage() {
         benefit: Benefit;
       }
     ) => {
-      const aDone = isCompleteForTerm(a.benefit);
-      const bDone = isCompleteForTerm(b.benefit);
+      const aDone = isCalendarBenefitComplete(a.benefit, selectedYear, selectedMonth);
+      const bDone = isCalendarBenefitComplete(b.benefit, selectedYear, selectedMonth);
       if (aDone !== bDone) {
         return aDone ? 1 : -1; // incomplete first, completed to the bottom
+      }
+      if (!today) {
+        return a.benefit.resetDate.localeCompare(b.benefit.resetDate);
       }
       const aTerm = getBenefitTermResetInfo(
         a.benefit,
         selectedYear,
         selectedMonth,
-        today || new Date(),
+        today,
         a.userCard?.renewalDate
       );
       const bTerm = getBenefitTermResetInfo(
         b.benefit,
         selectedYear,
         selectedMonth,
-        today || new Date(),
+        today,
         b.userCard?.renewalDate
       );
       return aTerm.dateStr.localeCompare(bTerm.dateStr);
@@ -618,11 +688,37 @@ export default function CalendarPage() {
 
       {/* Full Credit Utilization Tracker Grouped by Section */}
       <Card>
-        <CardHeader>
-          <CardTitle>All Wallet Credits &amp; Utilization</CardTitle>
-          <CardDescription>
-            Update used amounts directly and track balances, grouped by reset frequency.
-          </CardDescription>
+        <CardHeader className="space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>All Wallet Credits &amp; Utilization</CardTitle>
+              <CardDescription>
+                Update used amounts directly and track balances, grouped by reset frequency.
+              </CardDescription>
+            </div>
+            {kindFilter !== "benefits" && (
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
+                <div>
+                  <span className="text-muted-foreground">Active Credits ({selectedYear}): </span>
+                  <span className="font-semibold text-foreground">
+                    {formatCurrency(calendarSummary.totalCredits)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Used: </span>
+                  <span className="font-semibold text-foreground">
+                    {formatCurrency(calendarSummary.usedCredits)} ({calendarSummary.utilizationPct}%)
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Remaining: </span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    {formatCurrency(calendarSummary.remainingCredits)}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="space-y-8">
           {creditSections.every((s) => s.items.length === 0) ? (
@@ -632,8 +728,18 @@ export default function CalendarPage() {
           ) : (
             creditSections.map((section) => {
               if (section.items.length === 0) return null;
-              const sectionTotal = section.items.reduce(
-                (sum, item) => sum + item.benefit.annualValue,
+              const creditItems = section.items.filter((item) => item.benefit.type === "credit");
+              const sectionTotal = creditItems.reduce(
+                (sum, item) => sum + getBenefitPerceivedValue(item.benefit),
+                0
+              );
+              const sectionUsed = creditItems.reduce(
+                (sum, item) =>
+                  sum +
+                  Math.min(
+                    calculateBenefitUsedValue(item.benefit, selectedYear),
+                    getBenefitPerceivedValue(item.benefit)
+                  ),
                 0
               );
 
@@ -648,13 +754,19 @@ export default function CalendarPage() {
                         {section.items.length}
                       </Badge>
                     </div>
-                    <span className="text-xs text-muted-foreground">
-                      Total Value:{" "}
-                      <span className="font-medium text-foreground">
-                        {formatCurrency(sectionTotal)}
-                        {section.id === "other" ? "" : "/yr"}
+                    {creditItems.length > 0 ? (
+                      <span className="text-xs text-muted-foreground">
+                        Used / Value:{" "}
+                        <span className="font-medium text-foreground">
+                          {formatCurrency(sectionUsed)} / {formatCurrency(sectionTotal)}
+                          {section.id === "other" ? "" : "/yr"}
+                        </span>
                       </span>
-                    </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {section.items.length} benefit{section.items.length === 1 ? "" : "s"}
+                      </span>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -666,7 +778,7 @@ export default function CalendarPage() {
                         userCard={userCard}
                         year={selectedYear}
                         month={selectedMonth}
-                        referenceDate={today || new Date()}
+                        referenceDate={today ?? undefined}
                         linkCard
                         onEdit={() => handleEditCredit(card, benefit, userCard)}
                       />
@@ -678,6 +790,15 @@ export default function CalendarPage() {
           )}
         </CardContent>
       </Card>
+
+      <SunsetNoticesCard
+        items={endingItems}
+        endedSummary={
+          endedCount > 0
+            ? `${endedCount} ended ${endedCount === 1 ? "credit/benefit is" : "credits/benefits are"} excluded for ${MONTH_NAMES[selectedMonth]} ${selectedYear} (past scheduled end date).`
+            : null
+        }
+      />
 
       {/* Unified Benefit Action Dialog */}
       <BenefitActionDialog

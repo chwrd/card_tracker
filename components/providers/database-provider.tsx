@@ -8,9 +8,11 @@ import {
   cn,
   formatCurrency,
   getBenefitMonthlyValue,
+  getBenefitPerceivedValue,
   getBenefitQuarterlyValue,
   getNextAnnualRefreshDate,
   isAnnualCredit,
+  isBenefitEnded,
   toISODateString,
 } from "@/lib/utils";
 import {
@@ -171,7 +173,8 @@ export async function checkAndResetExpiredBenefits(): Promise<{
   resetBenefitNames: string[];
 }> {
   try {
-    const todayStr = toISODateString(new Date());
+    const today = new Date();
+    const todayStr = toISODateString(today);
     const [allBenefits, allCards, userCards] = await Promise.all([
       db.benefits.toArray(),
       db.cards.toArray(),
@@ -195,8 +198,9 @@ export async function checkAndResetExpiredBenefits(): Promise<{
     }[] = [];
 
     for (const b of credits) {
-      // Do not auto-reset non-recurring one-time credits
+      // Do not auto-reset non-recurring one-time credits or permanently ended credits
       if (b.resetPeriod === "one_time") continue;
+      if (isBenefitEnded(b, today)) continue;
       if (!b.resetDate || b.resetDate >= todayStr) continue;
 
       // resetDate is strictly in the past: advance resetDate until it reaches today or future
@@ -214,18 +218,21 @@ export async function checkAndResetExpiredBenefits(): Promise<{
       };
       benefitsToUpdate.push(updatedBenefit);
 
+      const perceivedAnnual = getBenefitPerceivedValue(b);
+      if (perceivedAnnual <= 0) continue;
+
       const card = cardMap.get(b.cardId);
       const cardName = card ? card.name : "Card";
 
-      let amountStr = formatCurrency(b.annualValue);
+      let amountStr = formatCurrency(perceivedAnnual);
       if (b.resetPeriod === "monthly") {
         amountStr = `${formatCurrency(getBenefitMonthlyValue(b))}/mo`;
       } else if (b.resetPeriod === "quarterly") {
         amountStr = `${formatCurrency(getBenefitQuarterlyValue(b))}/quarter`;
       } else if (b.resetPeriod === "semi_annual") {
-        amountStr = `${formatCurrency(Math.round(b.annualValue / 2))} semi-annual`;
+        amountStr = `${formatCurrency(Math.round(perceivedAnnual / 2))} semi-annual`;
       } else if (b.resetPeriod === "annual" || b.resetPeriod === "cardmember_year") {
-        amountStr = `${formatCurrency(b.annualValue)} annual`;
+        amountStr = `${formatCurrency(perceivedAnnual)} annual`;
       }
 
       resetCreditsForNotification.push({
@@ -456,12 +463,22 @@ export async function seedMissingDefaults(
             : shouldUpdateResetDate
               ? b.resetDate
               : existing.resetDate;
+        const mergedEndDate = b.endDate ?? existing.endDate;
+        const mergedEndNote = b.endNote ?? existing.endNote;
         return {
           ...b,
           usedValue: existing.usedValue,
           resetDate,
+          ...(typeof existing.perceivedValue === "number" && Number.isFinite(existing.perceivedValue)
+            ? { perceivedValue: existing.perceivedValue }
+            : {}),
+          ...(mergedEndDate ? { endDate: mergedEndDate } : {}),
+          ...(mergedEndNote ? { endNote: mergedEndNote } : {}),
           monthlyCompletion: existing.monthlyCompletion ?? b.monthlyCompletion,
           quarterlyCompletion: existing.quarterlyCompletion ?? b.quarterlyCompletion,
+          ...(existing.annualCompletion || b.annualCompletion
+            ? { annualCompletion: existing.annualCompletion ?? b.annualCompletion }
+            : {}),
         };
       }
       if (isAnnualCredit(b) && cardRenewalDate) {
@@ -805,6 +822,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               ecoCount,
               ecoTransferCount,
               existingCards,
+              existingBenefits,
               existingPartners,
               existingBonuses,
             ] = await Promise.all([
@@ -812,6 +830,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               db.transferEcosystems.count(),
               db.ecosystemTransfers.count(),
               db.cards.toArray(),
+              db.benefits.toArray(),
               db.transferPartners.toArray(),
               db.transferBonuses.toArray(),
             ]);
@@ -819,6 +838,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               await db.pointValuations.bulkAdd(getDefaultPointValuations());
             }
             const defaultCardMap = new Map(getDefaultCards().map((c) => [c.id, c]));
+            const benefitById = new Map(existingBenefits.map((b) => [b.id, b]));
+            const existingCardIdSet = new Set(existingCards.map((c) => c.id));
+            const needsBenefitEndSync = getDefaultBenefits().some((dbBenefit) => {
+              const existing = benefitById.get(dbBenefit.id);
+              if (!existing) return existingCardIdSet.has(dbBenefit.cardId);
+              return (
+                (dbBenefit.endDate && existing.endDate !== dbBenefit.endDate) ||
+                (dbBenefit.endNote && existing.endNote !== dbBenefit.endNote)
+              );
+            });
             const defaultPartnersWithLogos = getDefaultTransferPartners().filter((p) =>
               Boolean(p.logoUrl || p.darkLogoUrl)
             );
@@ -878,6 +907,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               needsEcosystemSync ||
               needsFeeSync ||
               needsNameSync ||
+              needsBenefitEndSync ||
               needsPartnerLogoSync ||
               needsBonusRepair ||
               hasDuplicateCardApiCards

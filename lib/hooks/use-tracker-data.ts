@@ -18,14 +18,18 @@ import {
 import {
   advanceResetDate,
   calculateBenefitUsedValue,
+  convertPerceivedUsedToRawUsed,
   generateId,
   getAnnualAnniversaryCycle,
-  getBenefitAnnualValueUsed,
   getBenefitMonthKey,
+  getBenefitPerceivedValue,
   getBenefitQuarterKey,
+  getBenefitRawAnnualValueUsed,
   getNextAnnualRefreshDate,
   getNextResetDate,
   isAnnualCredit,
+  isBenefitEnded,
+  parseLocalDate,
   toISODateString,
 } from "@/lib/utils";
 import {
@@ -316,7 +320,7 @@ export function useTrackerData() {
       const cardRenewal = userCardRenewalMap.get(benefit.cardId);
       if (cardRenewal && isAnnualCredit(benefit)) {
         const cycle = getAnnualAnniversaryCycle(cardRenewal);
-        const currentCycleUsed = getBenefitAnnualValueUsed(benefit, cycle.cycleStartYear, cardRenewal);
+        const currentCycleUsed = getBenefitRawAnnualValueUsed(benefit, cycle.cycleStartYear, cardRenewal);
         b = { ...benefit, resetDate: cycle.nextAnniversaryDate, usedValue: currentCycleUsed };
       }
       const list = benefitsByCard.get(benefit.cardId) ?? [];
@@ -415,6 +419,22 @@ export function useTrackerData() {
     );
 
     const walletByCardId = new Map<string, UserCard>();
+    const todayRef = state.todayStr ? parseLocalDate(state.todayStr) : null;
+    const creditValueCache = new Map<string, number>();
+    const getTotalCreditValue = (card: CardWithDetails): number => {
+      const cached = creditValueCache.get(card.id);
+      if (cached !== undefined) return cached;
+      let total = 0;
+      for (const benefit of card.benefits) {
+        if (benefit.type !== "credit") continue;
+        if (todayRef && isBenefitEnded(benefit, todayRef)) continue;
+        const val = getBenefitPerceivedValue(benefit);
+        if (val > 0) total += val;
+      }
+      creditValueCache.set(card.id, total);
+      return total;
+    };
+
     const walletCards: WalletCardWithDetails[] = [];
     for (const uc of state.userCards) {
       walletByCardId.set(uc.cardId, uc);
@@ -423,6 +443,13 @@ export function useTrackerData() {
         walletCards.push({ userCard: uc, card });
       }
     }
+
+    walletCards.sort(
+      (a, b) =>
+        b.card.annualFee - a.card.annualFee ||
+        getTotalCreditValue(b.card) - getTotalCreditValue(a.card) ||
+        a.card.name.localeCompare(b.card.name)
+    );
 
     const activeWalletCards = walletCards.filter((w) => w.userCard.isActive);
 
@@ -566,7 +593,17 @@ export function useTrackerData() {
       addToWallet: boolean;
       renewalDate?: string;
       earnRates?: { category: SpendCategory; categoryLabel: string; multiplier: number; capAmount?: number; capPeriod?: "monthly" | "quarterly" | "annual" }[];
-      benefits?: { name: string; description: string; type: Benefit["type"]; annualValue: number; resetPeriod: BenefitResetPeriod; resetDate: string }[];
+      benefits?: {
+        name: string;
+        description: string;
+        type: Benefit["type"];
+        annualValue: number;
+        perceivedValue?: number;
+        resetPeriod: BenefitResetPeriod;
+        resetDate: string;
+        endDate?: string;
+        endNote?: string;
+      }[];
     }) => {
       const cardId = `custom-${generateId()}`;
       await db.transaction(
@@ -617,9 +654,14 @@ export function useTrackerData() {
                 description: b.description,
                 type: b.type,
                 annualValue: b.annualValue,
+                ...(typeof b.perceivedValue === "number" && Number.isFinite(b.perceivedValue)
+                  ? { perceivedValue: Math.max(0, b.perceivedValue) }
+                  : {}),
                 usedValue: 0,
                 resetPeriod: b.resetPeriod,
                 resetDate: b.resetDate,
+                ...(b.endDate?.trim() ? { endDate: b.endDate.trim() } : {}),
+                ...(b.endNote?.trim() ? { endNote: b.endNote.trim() } : {}),
                 ...(b.resetPeriod === "monthly" ? { monthlyCompletion: {} } : {}),
                 ...(b.resetPeriod === "quarterly" ? { quarterlyCompletion: {} } : {}),
               }))
@@ -686,34 +728,56 @@ export function useTrackerData() {
       benefitId: string,
       usedValue: number,
       resetDate?: string,
-      year?: number
+      year?: number,
+      valueSpace: "face" | "perceived" = "face"
     ) => {
       const benefit = await db.benefits.get(benefitId);
+      const clampedInput = Math.max(0, Number(usedValue) || 0);
+      const rawUsed =
+        benefit && valueSpace === "perceived"
+          ? convertPerceivedUsedToRawUsed(benefit, clampedInput)
+          : clampedInput;
       const updates: Partial<Benefit> = {
-        usedValue: Math.max(0, usedValue),
+        usedValue: rawUsed,
         ...(resetDate ? { resetDate } : {}),
       };
       if (benefit && benefit.resetPeriod === "monthly") {
-        const isComplete = usedValue >= benefit.annualValue;
+        const threshold =
+          valueSpace === "perceived"
+            ? getBenefitPerceivedValue(benefit)
+            : benefit.annualValue;
+        const isComplete = threshold > 0 ? clampedInput >= threshold : clampedInput > 0;
         const currentYear = year ?? new Date().getFullYear();
         const monthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
         for (let m = 0; m < 12; m++) {
           monthlyCompletion[getBenefitMonthKey(currentYear, m)] = isComplete;
         }
         updates.monthlyCompletion = monthlyCompletion;
+        updates.usedValue = calculateBenefitUsedValue(
+          { ...benefit, monthlyCompletion },
+          currentYear
+        );
       } else if (benefit && benefit.resetPeriod === "quarterly") {
-        const isComplete = usedValue >= benefit.annualValue;
+        const threshold =
+          valueSpace === "perceived"
+            ? getBenefitPerceivedValue(benefit)
+            : benefit.annualValue;
+        const isComplete = threshold > 0 ? clampedInput >= threshold : clampedInput > 0;
         const currentYear = year ?? new Date().getFullYear();
         const quarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
         for (let q = 0; q < 4; q++) {
           quarterlyCompletion[getBenefitQuarterKey(currentYear, q)] = isComplete;
         }
         updates.quarterlyCompletion = quarterlyCompletion;
+        updates.usedValue = calculateBenefitUsedValue(
+          { ...benefit, quarterlyCompletion },
+          currentYear
+        );
       } else if (benefit && isAnnualCredit(benefit)) {
         const targetYear = year ?? new Date().getFullYear();
         const annualCompletion = {
           ...(benefit.annualCompletion || {}),
-          [String(targetYear)]: Math.max(0, usedValue),
+          [String(targetYear)]: rawUsed,
         };
         updates.annualCompletion = annualCompletion;
       }
@@ -728,9 +792,10 @@ export function useTrackerData() {
       benefitId: string,
       year: number,
       usedValue: number,
-      resetDate?: string
+      resetDate?: string,
+      valueSpace: "face" | "perceived" = "face"
     ) => {
-      await updateBenefitUsage(benefitId, usedValue, resetDate, year);
+      await updateBenefitUsage(benefitId, usedValue, resetDate, year, valueSpace);
     },
     [updateBenefitUsage]
   );
@@ -855,6 +920,7 @@ export function useTrackerData() {
         usedValue: 0,
         monthlyCompletion: {},
         quarterlyCompletion: {},
+        annualCompletion: {},
       }));
 
       await db.benefits.bulkPut(updated);
@@ -934,7 +1000,7 @@ export function useTrackerData() {
 
   const addBenefit = React.useCallback(
     async (benefit: Omit<Benefit, "id">) => {
-      await db.benefits.add({
+      const cleanBenefit: Benefit = {
         ...benefit,
         id: generateId(),
         ...(benefit.resetPeriod === "monthly" && !benefit.monthlyCompletion
@@ -943,7 +1009,26 @@ export function useTrackerData() {
         ...(benefit.resetPeriod === "quarterly" && !benefit.quarterlyCompletion
           ? { quarterlyCompletion: {} }
           : {}),
-      });
+      };
+      if (
+        typeof cleanBenefit.perceivedValue !== "number" ||
+        !Number.isFinite(cleanBenefit.perceivedValue)
+      ) {
+        delete cleanBenefit.perceivedValue;
+      } else {
+        cleanBenefit.perceivedValue = Math.max(0, cleanBenefit.perceivedValue);
+      }
+      if (!cleanBenefit.endDate?.trim()) {
+        delete cleanBenefit.endDate;
+      } else {
+        cleanBenefit.endDate = cleanBenefit.endDate.trim();
+      }
+      if (!cleanBenefit.endNote?.trim()) {
+        delete cleanBenefit.endNote;
+      } else {
+        cleanBenefit.endNote = cleanBenefit.endNote.trim();
+      }
+      await db.benefits.add(cleanBenefit);
       refresh();
     },
     [refresh]
@@ -951,7 +1036,36 @@ export function useTrackerData() {
 
   const updateBenefit = React.useCallback(
     async (benefitId: string, patch: Partial<Omit<Benefit, "id" | "cardId">>) => {
-      await db.benefits.update(benefitId, patch);
+      const existing = await db.benefits.get(benefitId);
+      if (!existing) return;
+      const next: Benefit = { ...existing, ...patch };
+      for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
+        if (patch[key] === undefined) {
+          delete next[key];
+        }
+      }
+      if (
+        "perceivedValue" in patch &&
+        (typeof next.perceivedValue !== "number" || !Number.isFinite(next.perceivedValue))
+      ) {
+        delete next.perceivedValue;
+      } else if (typeof next.perceivedValue === "number") {
+        next.perceivedValue = Math.max(0, next.perceivedValue);
+      }
+      if ("endDate" in patch && !next.endDate?.trim()) {
+        delete next.endDate;
+      } else if (next.endDate) {
+        next.endDate = next.endDate.trim();
+      }
+      if ("endNote" in patch && !next.endNote?.trim()) {
+        delete next.endNote;
+      } else if (next.endNote) {
+        next.endNote = next.endNote.trim();
+      }
+      if (next.resetPeriod === "monthly" || next.resetPeriod === "quarterly") {
+        next.usedValue = calculateBenefitUsedValue(next, new Date().getFullYear());
+      }
+      await db.benefits.put(next);
       refresh();
     },
     [refresh]

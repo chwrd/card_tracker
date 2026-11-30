@@ -32,6 +32,7 @@ import {
   formatRatio,
   getBenefitAnnualLabel,
   getBenefitFrequencyBadgeLabel,
+  getBenefitPerceivedValue,
   getBenefitTermResetInfo,
   getCardFullName,
   getCardSurfaceGradient,
@@ -39,6 +40,8 @@ import {
   getNextAnnualRefreshDate,
   getNextResetDate,
   getResetPeriodLabel,
+  hasCustomPerceivedValue,
+  isBenefitEnded,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isLightHexColor,
@@ -52,6 +55,10 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { BenefitTrackerCard } from "@/components/cards/benefit-tracker-card";
 import { BenefitActionDialog } from "@/components/cards/benefit-action-dialog";
+import {
+  collectBenefitSunsetNotices,
+  SunsetNoticesCard,
+} from "@/components/cards/sunset-notices-card";
 import { CardReferralButton } from "@/components/referral/card-referral-button";
 import { AffiliateDisclosure } from "@/components/referral/affiliate-disclosure";
 import { useReferralLinks } from "@/lib/referral-links";
@@ -124,8 +131,11 @@ function CardDetailContent() {
   const [bDesc, setBDesc] = React.useState("");
   const [bType, setBType] = React.useState<Benefit["type"]>("credit");
   const [bValue, setBValue] = React.useState("100");
+  const [bPerceivedValue, setBPerceivedValue] = React.useState("");
   const [bPeriod, setBPeriod] = React.useState<BenefitResetPeriod>("annual");
   const [bResetDate, setBResetDate] = React.useState("");
+  const [bEndDate, setBEndDate] = React.useState("");
+  const [bEndNote, setBEndNote] = React.useState("");
 
   // Sub-filter selections for Credits and Benefits
   const [creditFrequencyFilter, setCreditFrequencyFilter] = React.useState<
@@ -154,11 +164,6 @@ function CardDetailContent() {
   const [wRenewal, setWRenewal] = React.useState("");
   const [wNotes, setWNotes] = React.useState("");
 
-  // Custom benefit usage modal
-  const [usageEditing, setUsageEditing] = React.useState<Benefit | null>(null);
-  const [usageValue, setUsageValue] = React.useState("0");
-  const [usageDate, setUsageDate] = React.useState("");
-
   // Benefit breakdown dialog
   const [modalBenefit, setModalBenefit] = React.useState<Benefit | null>(null);
 
@@ -171,12 +176,18 @@ function CardDetailContent() {
   const cardReferralUrl = card ? getCardReferralUrl(card.id) : undefined;
 
   const credits = React.useMemo(
-    () => (card ? card.benefits.filter((b) => b.type === "credit") : []),
-    [card]
+    () =>
+      card
+        ? card.benefits.filter((b) => b.type === "credit" && !isBenefitEnded(b, today))
+        : [],
+    [card, today]
   );
   const benefits = React.useMemo(
-    () => (card ? card.benefits.filter((b) => b.type !== "credit") : []),
-    [card]
+    () =>
+      card
+        ? card.benefits.filter((b) => b.type !== "credit" && !isBenefitEnded(b, today))
+        : [],
+    [card, today]
   );
 
   const filteredCredits = React.useMemo(() => {
@@ -193,6 +204,18 @@ function CardDetailContent() {
     if (benefitTypeFilter === "all") return benefits;
     return benefits.filter((b) => b.type === benefitTypeFilter);
   }, [benefits, benefitTypeFilter]);
+
+  const cardEndingItems = React.useMemo(() => {
+    if (!card) return [];
+    return collectBenefitSunsetNotices(
+      [...credits, ...benefits].map((benefit) => ({ card, benefit }))
+    );
+  }, [benefits, card, credits]);
+
+  const endedBenefitsCount = React.useMemo(
+    () => (card ? card.benefits.filter((b) => isBenefitEnded(b, today)).length : 0),
+    [card, today]
+  );
 
   if (loading) {
     return (
@@ -220,9 +243,14 @@ function CardDetailContent() {
     );
   }
 
-  const totalCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
+  const totalFaceCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
+  const totalCreditValue = credits.reduce(
+    (sum, b) => sum + getBenefitPerceivedValue(b),
+    0
+  );
   const totalCreditUsed = credits.reduce(
-    (sum, b) => sum + Math.min(calculateBenefitUsedValue(b, currentYear), b.annualValue),
+    (sum, b) =>
+      sum + Math.min(calculateBenefitUsedValue(b, currentYear), getBenefitPerceivedValue(b)),
     0
   );
   const netCreditUsed = totalCreditUsed - card.annualFee;
@@ -245,12 +273,15 @@ function CardDetailContent() {
     setBDesc("");
     setBType("credit");
     setBValue("100");
+    setBPerceivedValue("");
     setBPeriod("annual");
     setBResetDate(
       userCard?.renewalDate
         ? getNextAnnualRefreshDate(userCard.renewalDate, today)
         : getNextResetDate("annual", today)
     );
+    setBEndDate("");
+    setBEndNote("");
     setBenefitDialogOpen(true);
   };
 
@@ -260,12 +291,15 @@ function CardDetailContent() {
     setBDesc("");
     setBType("perk");
     setBValue("0");
+    setBPerceivedValue("");
     setBPeriod("annual");
     setBResetDate(
       userCard?.renewalDate
         ? getNextAnnualRefreshDate(userCard.renewalDate, today)
         : getNextResetDate("annual", today)
     );
+    setBEndDate("");
+    setBEndNote("");
     setBenefitDialogOpen(true);
   };
 
@@ -276,21 +310,37 @@ function CardDetailContent() {
     e.preventDefault();
     if (!bName.trim()) return;
     const isMonthly = bPeriod === "monthly";
-    const val = Number(bValue) || 0;
+    const val = Math.max(0, Number(bValue) || 0);
+    const trimmedPerceived = bPerceivedValue.trim();
+    const parsedPerceived =
+      trimmedPerceived === "" ? undefined : Math.max(0, Number(trimmedPerceived));
+    const effectivePerceived =
+      typeof parsedPerceived === "number" &&
+      Number.isFinite(parsedPerceived) &&
+      parsedPerceived !== val
+        ? parsedPerceived
+        : undefined;
+
     await addBenefit({
       cardId: card.id,
       name: bName.trim(),
       description: bDesc.trim(),
       type: bType,
       annualValue: val,
+      ...(effectivePerceived !== undefined ? { perceivedValue: effectivePerceived } : {}),
       usedValue: 0,
       resetPeriod: bPeriod,
       resetDate: bResetDate,
+      ...(bEndDate.trim() ? { endDate: bEndDate.trim() } : {}),
+      ...(bEndNote.trim() ? { endNote: bEndNote.trim() } : {}),
       ...(isMonthly ? { monthlyCompletion: {} } : {}),
       ...(bPeriod === "quarterly" ? { quarterlyCompletion: {} } : {}),
     });
     setBName("");
     setBDesc("");
+    setBPerceivedValue("");
+    setBEndDate("");
+    setBEndNote("");
     setBenefitDialogOpen(false);
   };
 
@@ -319,13 +369,6 @@ function CardDetailContent() {
       minTransfer: pMin ? Number(pMin) : undefined,
     });
     setPartnerDialogOpen(false);
-  };
-
-  const handleSaveUsage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!usageEditing) return;
-    await updateBenefitUsage(usageEditing.id, Number(usageValue) || 0, usageDate);
-    setUsageEditing(null);
   };
 
   const handleDeleteCustom = async () => {
@@ -470,7 +513,19 @@ function CardDetailContent() {
             <div className={cn("text-xs", isLightBanner ? "text-zinc-700" : "text-white/75")}>
               Annual Statement Credits
             </div>
-            <div className="text-xl font-bold">{formatCurrency(totalCreditValue)}</div>
+            <div className="text-xl font-bold">
+              {formatCurrency(totalCreditValue)}
+              {totalFaceCreditValue !== totalCreditValue && (
+                <span
+                  className={cn(
+                    "ml-1.5 text-xs font-normal",
+                    isLightBanner ? "text-zinc-700" : "text-white/75"
+                  )}
+                >
+                  ({formatCurrency(totalFaceCreditValue)} face)
+                </span>
+              )}
+            </div>
           </div>
           <div>
             <div className={cn("text-xs", isLightBanner ? "text-zinc-700" : "text-white/75")}>
@@ -601,7 +656,14 @@ function CardDetailContent() {
               <div className="flex flex-wrap items-center gap-4">
                 <div>
                   <span className="text-muted-foreground">Total Annual Credits: </span>
-                  <span className="font-semibold text-foreground">{formatCurrency(totalCreditValue)}</span>
+                  <span className="font-semibold text-foreground">
+                    {formatCurrency(totalCreditValue)}
+                  </span>
+                  {totalFaceCreditValue !== totalCreditValue && (
+                    <span className="ml-1 text-muted-foreground">
+                      ({formatCurrency(totalFaceCreditValue)} face)
+                    </span>
+                  )}
                 </div>
                 <div>
                   <span className="text-muted-foreground">Used: </span>
@@ -846,17 +908,25 @@ function CardDetailContent() {
                   today,
                   userCard?.renewalDate
                 );
-                const pct = b.annualValue > 0
-                  ? Math.min(100, Math.round((b.usedValue / b.annualValue) * 100))
-                  : (b.usedValue > 0 ? 100 : 0);
+                const perceivedMax = getBenefitPerceivedValue(b);
+                const displayedUsed = calculateBenefitUsedValue(b, currentYear);
+                const customPerceived = hasCustomPerceivedValue(b);
+                const pct =
+                  perceivedMax > 0
+                    ? Math.min(100, Math.round((displayedUsed / perceivedMax) * 100))
+                    : displayedUsed > 0 || b.usedValue > 0
+                      ? 100
+                      : 0;
                 const isBenefitComplete =
                   b.resetPeriod === "monthly"
                     ? isBenefitMonthCompleted(b, currentYear, currentMonth)
                     : b.resetPeriod === "quarterly"
                       ? isBenefitQuarterCompleted(b, currentYear, currentQuarter)
-                      : b.annualValue > 0
-                        ? b.usedValue >= b.annualValue
-                        : b.usedValue > 0;
+                      : perceivedMax > 0
+                        ? displayedUsed >= perceivedMax
+                        : b.annualValue > 0
+                          ? b.usedValue >= b.annualValue
+                          : b.usedValue > 0;
                 const detailsText = cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b);
 
                 const getBadge = () => {
@@ -942,9 +1012,14 @@ function CardDetailContent() {
 
                       <div className="text-xs text-muted-foreground">
                         {card.name} • Resets {formatDate(termResetDate)}
-                        {b.annualValue > 0 && (
+                        {(perceivedMax > 0 || customPerceived) && (
                           <span className="ml-2 inline-flex items-center gap-1 rounded bg-muted/60 px-1.5 py-0.5 text-[11px] font-medium text-foreground">
-                            ~{formatCurrency(b.annualValue)} est. value
+                            ~{formatCurrency(perceivedMax)} est. value
+                            {customPerceived && (
+                              <span className="text-muted-foreground">
+                                ({formatCurrency(b.annualValue)} face)
+                              </span>
+                            )}
                           </span>
                         )}
                       </div>
@@ -957,11 +1032,15 @@ function CardDetailContent() {
                             : detailsText}
                       </div>
 
-                      {b.annualValue > 0 && (
+                      {(perceivedMax > 0 || b.annualValue > 0) && (
                         <div className="flex items-center gap-3">
-                          <Progress value={b.usedValue} max={b.annualValue} className="flex-1" />
+                          <Progress
+                            value={displayedUsed}
+                            max={Math.max(1, perceivedMax)}
+                            className="flex-1"
+                          />
                           <span className="shrink-0 text-xs font-medium">
-                            {formatCurrency(b.usedValue)} / {formatCurrency(b.annualValue)} ({pct}%)
+                            {formatCurrency(displayedUsed)} / {formatCurrency(perceivedMax)} ({pct}%)
                           </span>
                         </div>
                       )}
@@ -986,7 +1065,12 @@ function CardDetailContent() {
                             } else if (b.resetPeriod === "quarterly") {
                               void setBenefitQuarterCompletion(b.id, currentYear, currentQuarter, true);
                             } else {
-                              void updateBenefitUsage(b.id, b.annualValue > 0 ? b.annualValue : 1);
+                              void updateBenefitUsage(
+                                b.id,
+                                b.annualValue > 0 ? b.annualValue : 1,
+                                undefined,
+                                currentYear
+                              );
                             }
                           }}
                           title={
@@ -1002,7 +1086,7 @@ function CardDetailContent() {
                         </Button>
                       )}
 
-                      {b.usedValue > 0 && (
+                      {(displayedUsed > 0 || b.usedValue > 0) && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -1194,51 +1278,15 @@ function CardDetailContent() {
         </TabsContent>
       </Tabs>
 
-      {/* Edit Benefit Usage Dialog */}
-      <Dialog
-        open={usageEditing !== null}
-        onOpenChange={(open) => !open && setUsageEditing(null)}
-      >
-        <DialogContent className="relative">
-          <DialogClose onClose={() => setUsageEditing(null)} />
-          <DialogHeader>
-            <DialogTitle>Update Benefit Usage</DialogTitle>
-            <DialogDescription>
-              {usageEditing?.name} ({usageEditing ? getBenefitAnnualLabel(usageEditing) : ""})
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSaveUsage} className="space-y-4">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Used Value ($)
-              </label>
-              <Input
-                type="number"
-                min="0"
-                step="1"
-                value={usageValue}
-                onChange={(e) => setUsageValue(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Next Reset / Expiration Date
-              </label>
-              <Input
-                type="date"
-                value={usageDate}
-                onChange={(e) => setUsageDate(e.target.value)}
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setUsageEditing(null)}>
-                Cancel
-              </Button>
-              <Button type="submit">Save</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <SunsetNoticesCard
+        items={cardEndingItems}
+        endedSummary={
+          endedBenefitsCount > 0
+            ? `${endedBenefitsCount} ended ${endedBenefitsCount === 1 ? "credit/benefit is" : "credits/benefits are"} hidden (past scheduled end date).`
+            : null
+        }
+        showCardName={false}
+      />
 
       {/* Add Benefit / Credit Dialog */}
       <Dialog open={benefitDialogOpen} onOpenChange={setBenefitDialogOpen}>
@@ -1316,6 +1364,19 @@ function CardDetailContent() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Perceived Value ($ optional)
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder={bValue ? `${bValue} (face value)` : "Same as face value"}
+                  value={bPerceivedValue}
+                  onChange={(e) => setBPerceivedValue(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Reset Period
                 </label>
                 <Select
@@ -1350,6 +1411,26 @@ function CardDetailContent() {
                   type="date"
                   value={bResetDate}
                   onChange={(e) => setBResetDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  End Date (optional)
+                </label>
+                <Input
+                  type="date"
+                  value={bEndDate}
+                  onChange={(e) => setBEndDate(e.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  End / Sunset Note (optional)
+                </label>
+                <Input
+                  placeholder="e.g., Ends Dec 31, 2027 (partner promo)"
+                  value={bEndNote}
+                  onChange={(e) => setBEndNote(e.target.value)}
                 />
               </div>
             </div>
@@ -1611,12 +1692,16 @@ function CardDetailContent() {
                 <div className="font-semibold text-foreground">{benefitToDelete.name}</div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span>{getResetPeriodLabel(benefitToDelete.resetPeriod)}</span>
-                  {benefitToDelete.annualValue > 0 && (
-                    <span>• {formatCurrency(benefitToDelete.annualValue)} annual value</span>
+                  {getBenefitPerceivedValue(benefitToDelete) > 0 && (
+                    <span>
+                      • {formatCurrency(getBenefitPerceivedValue(benefitToDelete))} annual value
+                      {hasCustomPerceivedValue(benefitToDelete) &&
+                        ` (${formatCurrency(benefitToDelete.annualValue)} face)`}
+                    </span>
                   )}
-                  {benefitToDelete.usedValue > 0 && (
+                  {calculateBenefitUsedValue(benefitToDelete, currentYear) > 0 && (
                     <span className="font-medium text-amber-600 dark:text-amber-400">
-                      • {formatCurrency(benefitToDelete.usedValue)} used
+                      • {formatCurrency(calculateBenefitUsedValue(benefitToDelete, currentYear))} used
                     </span>
                   )}
                 </div>
