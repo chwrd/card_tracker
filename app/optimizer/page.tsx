@@ -512,13 +512,13 @@ export default function OptimizerPage() {
                                       {topCard.card.name}
                                     </div>
                                     <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                                      <span className="font-mono font-medium">{topCard.multiplier}x</span>
+                                      <span className="tabular-nums font-medium">{topCard.multiplier}x</span>
                                       <span>•</span>
                                       <span className="truncate">{topCard.rate?.categoryLabel ?? "Base Earn"}</span>
                                     </div>
                                   </div>
                                   <div className="ml-auto text-right pl-2 shrink-0">
-                                    <span className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                                    <span className="tabular-nums text-sm font-bold text-emerald-600 dark:text-emerald-400">
                                       {topCard.effectiveReturnPct.toFixed(2)}%
                                     </span>
                                   </div>
@@ -538,13 +538,13 @@ export default function OptimizerPage() {
                                       {altCard.card.name}
                                     </div>
                                     <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                                      <span className="font-mono font-medium">{altCard.multiplier}x</span>
+                                      <span className="tabular-nums font-medium">{altCard.multiplier}x</span>
                                       <span>•</span>
                                       <span className="truncate">{altCard.rate?.categoryLabel ?? "Base Earn"}</span>
                                     </div>
                                   </div>
                                   <div className="ml-auto text-right pl-2 shrink-0">
-                                    <span className="font-mono text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                    <span className="tabular-nums text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                                       {altCard.effectiveReturnPct.toFixed(2)}%
                                     </span>
                                   </div>
@@ -559,12 +559,12 @@ export default function OptimizerPage() {
                               {altCard && spread > 0 ? (
                                 <Badge
                                   variant="secondary"
-                                  className="font-mono text-[11px] font-semibold text-emerald-700 bg-emerald-100/70 dark:text-emerald-300 dark:bg-emerald-950/60"
+                                  className="tabular-nums text-[11px] font-semibold text-emerald-700 bg-emerald-100/70 dark:text-emerald-300 dark:bg-emerald-950/60"
                                 >
                                   +{spread.toFixed(2)}%
                                 </Badge>
                               ) : (
-                                <span className="text-xs text-muted-foreground font-mono">—</span>
+                                <span className="text-xs text-muted-foreground tabular-nums">—</span>
                               )}
                             </td>
 
@@ -635,7 +635,7 @@ export default function OptimizerPage() {
                             </div>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                            <div className="tabular-nums text-sm font-bold text-emerald-600 dark:text-emerald-400">
                               {topCard.effectiveReturnPct.toFixed(2)}%
                             </div>
                           </div>
@@ -660,11 +660,11 @@ export default function OptimizerPage() {
                             </div>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="font-mono text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                            <div className="tabular-nums text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                               {altCard.effectiveReturnPct.toFixed(2)}%
                             </div>
                             {spread > 0 && (
-                              <div className="text-[10px] text-muted-foreground font-mono">
+                              <div className="text-[10px] text-muted-foreground tabular-nums">
                                 -{spread.toFixed(2)}%
                               </div>
                             )}
@@ -928,11 +928,11 @@ export default function OptimizerPage() {
                     <div className="flex items-center gap-4 shrink-0 text-right">
                       <div>
                         <div className="text-xs text-muted-foreground">Multiplier</div>
-                        <div className="font-mono text-sm font-bold">{item.multiplier}x</div>
+                        <div className="tabular-nums text-sm font-bold">{item.multiplier}x</div>
                       </div>
                       <div>
                         <div className="text-xs text-muted-foreground">Eff. Return</div>
-                        <div className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                        <div className="tabular-nums text-sm font-bold text-emerald-600 dark:text-emerald-400">
                           {item.effectiveReturnPct.toFixed(2)}%
                         </div>
                       </div>
@@ -940,7 +940,7 @@ export default function OptimizerPage() {
                         <div className="text-xs text-muted-foreground">
                           Value / {formatCurrency(spendNum)}
                         </div>
-                        <div className="font-mono text-sm font-semibold">
+                        <div className="tabular-nums text-sm font-semibold">
                           ${(spendNum * (item.effectiveReturnPct / 100)).toFixed(2)}
                         </div>
                       </div>
@@ -1099,10 +1099,10 @@ export default function OptimizerPage() {
                               "—"
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono font-semibold">
+                          <td className="py-2.5 px-3 text-right tabular-nums font-semibold">
                             {winner ? `${winner.multiplier}x` : "—"}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400">
+                          <td className="py-2.5 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
                             {winner ? `${winner.effectiveReturnPct.toFixed(2)}%` : "—"}
                           </td>
                           <td className="py-2.5 pl-3 text-right font-semibold">
@@ -1217,7 +1217,7 @@ export default function OptimizerPage() {
                         <ValuationNumberInput
                           value={val.centsPerPoint}
                           ariaLabel={`${val.label} valuation in cents per point`}
-                          className="h-8 w-20 text-right font-mono text-sm"
+                          className="h-8 w-20 text-right tabular-nums text-sm"
                           onValueChange={(nextValue) =>
                             void updateCardValuation(val, nextValue)
                           }

@@ -342,7 +342,7 @@ export default function BrowseCardsPage() {
                       )}
                     >
                       <span className="truncate">{card.pointsCurrencyName}</span>
-                      <span className="font-mono font-semibold shrink-0">
+                      <span className="tabular-nums font-semibold shrink-0">
                         {card.annualFee === 0 ? "No AF ($0)" : `${formatCurrency(card.annualFee)}/yr`}
                       </span>
                     </div>

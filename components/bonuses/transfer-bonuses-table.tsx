@@ -154,7 +154,7 @@ export function TransferBonusesTable({
                   </Badge>
                 </td>
 
-                <td className="px-3 py-3 text-center font-mono text-xs font-semibold">
+                <td className="px-3 py-3 text-center tabular-nums text-xs font-semibold">
                   {formatRatio(baseRatio)} → {formatRatio(baseRatio, bonus.bonusPercent)}
                 </td>
 

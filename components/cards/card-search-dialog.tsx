@@ -187,7 +187,7 @@ export function CardSearchDialog({
 
                       {/* Earn Rates & Credits summary */}
                       <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                        <span className="font-mono font-medium text-foreground">
+                        <span className="tabular-nums font-medium text-foreground">
                           {card.annualFee === 0 ? "No AF ($0)" : `${formatCurrency(card.annualFee)}/yr`}
                         </span>
 

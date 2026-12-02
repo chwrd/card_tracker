@@ -123,7 +123,7 @@ export function CreditCardTile({
           <CardArtwork
             card={card}
             size="sm"
-            className="w-56 sm:w-60 transition-transform duration-300 group-hover:scale-[1.03]"
+            className="w-56 sm:w-60 max-w-full transition-transform duration-300 group-hover:scale-[1.03]"
           />
         </div>
 
@@ -143,7 +143,7 @@ export function CreditCardTile({
             )}
           >
             <span className="truncate">{card.pointsCurrencyName}</span>
-            <span className="font-mono font-semibold shrink-0">
+            <span className="tabular-nums font-semibold shrink-0">
               {card.annualFee === 0 ? "No AF" : `${formatCurrency(card.annualFee)}/yr`}
             </span>
           </div>

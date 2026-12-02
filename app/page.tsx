@@ -391,7 +391,7 @@ export default function DashboardPage() {
                 {card && <CardArtwork card={card} size="2xs" />}
                 <span className="truncate">
                   {card?.pointsCurrencyName ?? card?.name ?? "Points"} →{" "}
-                  <span className="font-mono font-semibold text-foreground">
+                  <span className="tabular-nums font-semibold text-foreground">
                     {formatRatio(baseRatio, bonus.bonusPercent)}
                   </span>
                 </span>
@@ -499,7 +499,7 @@ export default function DashboardPage() {
                   </Button>
                 </Link>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {starterCards.map((card) => (
                   <CreditCardTile
                     key={card.id}
@@ -668,7 +668,12 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
             ) : cardsView === "grid" ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div
+                className={cn(
+                  "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
+                  activeWalletCards.length >= 6 && "xl:grid-cols-4"
+                )}
+              >
                 {activeWalletCards.map(({ userCard, card }) => (
                   <CreditCardTile
                     key={userCard.id}

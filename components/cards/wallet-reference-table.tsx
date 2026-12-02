@@ -268,7 +268,7 @@ export function WalletReferenceTable({
                       </div>
                     </td>
 
-                    <td className="px-3 py-3 text-right font-mono font-semibold whitespace-nowrap">
+                    <td className="px-3 py-3 text-right tabular-nums font-semibold whitespace-nowrap">
                       {card.annualFee === 0 ? "$0" : formatCurrency(card.annualFee)}
                     </td>
 
@@ -353,7 +353,7 @@ export function WalletReferenceTable({
                             key={rate.id}
                             className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px]"
                           >
-                            <span className="font-mono font-semibold">{rate.multiplier}x</span>
+                            <span className="tabular-nums font-semibold">{rate.multiplier}x</span>
                             <span className="text-muted-foreground">{rate.categoryLabel}</span>
                           </span>
                         ))}
@@ -391,7 +391,7 @@ export function WalletReferenceTable({
                 <td className="px-4 py-3">
                   Total ({walletCards.length} card{walletCards.length === 1 ? "" : "s"})
                 </td>
-                <td className="px-3 py-3 text-right font-mono">
+                <td className="px-3 py-3 text-right tabular-nums">
                   {formatCurrency(totals.annualFees)}/yr
                 </td>
                 <td className="px-4 py-3 text-xs text-muted-foreground font-normal">

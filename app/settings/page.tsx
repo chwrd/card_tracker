@@ -414,7 +414,7 @@ export default function SettingsPage() {
                   <ValuationNumberInput
                     value={v.centsPerPoint}
                     ariaLabel={`${v.label} valuation in cents per point`}
-                    className="h-8 w-20 text-right font-mono text-xs"
+                    className="h-8 w-20 text-right tabular-nums text-xs"
                     onValueChange={(nextValue) => void updateCardValuation(v, nextValue)}
                   />
                   <span className="text-xs text-muted-foreground">¢</span>

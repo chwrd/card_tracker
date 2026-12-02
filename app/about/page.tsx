@@ -226,7 +226,7 @@ export default function AboutPage() {
             >
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold text-muted-foreground">
+                  <span className="tabular-nums text-xs font-bold text-muted-foreground">
                     STEP {item.step}
                   </span>
                   <div className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-zinc-900 group-hover:text-zinc-50 dark:group-hover:bg-zinc-100 dark:group-hover:text-zinc-900">

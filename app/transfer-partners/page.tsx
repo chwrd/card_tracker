@@ -105,7 +105,7 @@ function ColumnTogglePill({ column, selected, onToggle, mode }: ColumnTogglePill
       )}
       <span>{column.shortTitle ?? column.title}</span>
       {column.tpgValuationCpp != null && (
-        <span className="font-mono text-[10px] text-muted-foreground">
+        <span className="tabular-nums text-[10px] text-muted-foreground">
           {column.tpgValuationCpp}¢
         </span>
       )}
@@ -373,7 +373,7 @@ function TransferPartnersContent() {
             {/* Effective Transfer Ratio */}
             <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-xs">
               <span className="text-muted-foreground">Effective Ratio</span>
-              <span className="font-mono font-medium text-foreground">
+              <span className="tabular-nums font-medium text-foreground">
                 {formatRatio(baseRatio)} → {formatRatio(baseRatio, bonus.bonusPercent)}
               </span>
             </div>
@@ -1386,7 +1386,7 @@ function TransferPartnersContent() {
                             {col.shortTitle ?? col.title}
                           </span>
                           {col.tpgValuationCpp != null && (
-                            <span className="font-mono text-[10px] text-muted-foreground font-normal">
+                            <span className="tabular-nums text-[10px] text-muted-foreground font-normal">
                               {col.tpgValuationCpp}¢ TPG
                             </span>
                           )}
@@ -1471,7 +1471,7 @@ function TransferPartnersContent() {
                                   {partner.tpgValuationCpp != null && (
                                     <Badge
                                       variant="secondary"
-                                      className="px-1.5 py-0 text-[10px] font-mono"
+                                      className="px-1.5 py-0 text-[10px] tabular-nums"
                                     >
                                       {partner.tpgValuationCpp}¢ TPG
                                     </Badge>
@@ -1531,7 +1531,7 @@ function TransferPartnersContent() {
                                   {cell.isLinked ? (
                                     cell.bonus ? (
                                       <>
-                                        <span className="inline-flex items-center gap-1 font-mono font-medium">
+                                        <span className="inline-flex items-center gap-1 tabular-nums font-medium">
                                           <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                                           {formatRatio(cell.ratio, cell.bonus.bonusPercent)}
                                         </span>
@@ -1543,12 +1543,12 @@ function TransferPartnersContent() {
                                             +{cell.bonus.bonusPercent}%
                                           </span>
                                           <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                                            <span className="font-mono">{cell.ratioDisplay}</span>
+                                            <span className="tabular-nums">{cell.ratioDisplay}</span>
                                           </span>
                                         </span>
                                       </>
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 font-mono font-medium">
+                                      <span className="inline-flex items-center gap-1 tabular-nums font-medium">
                                         <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                                         {cell.ratioDisplay}
                                       </span>
@@ -1674,7 +1674,7 @@ function TransferPartnersContent() {
 
             <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs flex items-center justify-between">
               <span className="text-muted-foreground">Preview (1,000 points transferred):</span>
-              <span className="font-mono font-semibold">
+              <span className="tabular-nums font-semibold">
                 {Math.round(
                   1000 * baseRatioForBonusSelection * (1 + (Number(bonusPercent) || 0) / 100)
                 ).toLocaleString()}{" "}
@@ -1735,7 +1735,7 @@ function TransferPartnersContent() {
             <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-muted-foreground">Transfer Ratio</span>
-                <span className="font-mono font-bold text-base">
+                <span className="tabular-nums font-bold text-base">
                   {detailCell?.bonus
                     ? `${formatRatio(detailCell.ratio, detailCell.bonus.bonusPercent)} (Effective)`
                     : detailCell?.ratioDisplay || "—"}
@@ -1752,7 +1752,7 @@ function TransferPartnersContent() {
               {detailCell?.minTransfer && (
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Minimum Transfer</span>
-                  <span className="font-mono">{detailCell.minTransfer.toLocaleString()} points</span>
+                  <span className="tabular-nums">{detailCell.minTransfer.toLocaleString()} points</span>
                 </div>
               )}
             </div>
@@ -1782,7 +1782,7 @@ function TransferPartnersContent() {
               </div>
               <div className="rounded border border-border p-2">
                 <div className="text-muted-foreground">TPG Valuation</div>
-                <div className="font-mono font-medium">
+                <div className="tabular-nums font-medium">
                   {detailCell?.partner.tpgValuationCpp != null
                     ? `${detailCell.partner.tpgValuationCpp}¢ / point`
                     : "Not valued"}
