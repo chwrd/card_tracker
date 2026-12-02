@@ -383,6 +383,10 @@ export async function seedMissingDefaults(
         updated.imageUrl = def.imageUrl;
         needsUpdate = true;
       }
+      if (!existing.isCustom && def.color && existing.color !== def.color) {
+        updated.color = def.color;
+        needsUpdate = true;
+      }
       if (def.annualFee !== undefined && existing.annualFee !== def.annualFee) {
         updated.annualFee = def.annualFee;
         needsUpdate = true;
@@ -854,7 +858,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             const partnerById = new Map(existingPartners.map((p) => [p.id, p]));
             const needsCardVisualSync = existingCards.some((c) => {
               const def = defaultCardMap.get(c.id);
-              return Boolean(def?.imageUrl && c.imageUrl !== def.imageUrl);
+              return Boolean(
+                (def?.imageUrl && c.imageUrl !== def.imageUrl) ||
+                  (!c.isCustom && def?.color && c.color !== def.color)
+              );
             });
             const needsEcosystemSync =
               ecoCount === 0 ||

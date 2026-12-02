@@ -159,11 +159,17 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
   // ─── Discover (3 cards) ────────────────────────────────────────────────────
   "discover-it-cash-back": "card-discover-it-cash-back",
   "discover-it-cash-back-card": "card-discover-it-cash-back",
+  "discover-it-cash-back-credit-card": "card-discover-it-cash-back",
   "discover-it": "card-discover-it-cash-back",
+  "nhl-discover-it-credit-card": "card-discover-it-cash-back",
+  "discover-it-student-cash-back-card": "card-discover-it-cash-back",
   "discover-it-miles": "card-discover-it-miles",
   "discover-it-miles-card": "card-discover-it-miles",
   "discover-it-chrome": "card-discover-it-chrome",
   "discover-it-chrome-card": "card-discover-it-chrome",
+  "discover-it-chrome-gas-restaurant-credit-card": "card-discover-it-chrome",
+  "discover-it-student-chrome-credit-card": "card-discover-it-chrome",
+  "discover-it-secured-credit-card": "card-discover-it-chrome",
 };
 
 /**
