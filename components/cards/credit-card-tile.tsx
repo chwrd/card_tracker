@@ -87,7 +87,7 @@ export function CreditCardTile({
         )}
         style={{
           background: getCardSurfaceGradient(card.color),
-          minHeight: compact ? "116px" : "136px",
+          minHeight: "116px",
         }}
       >
         <div className="flex items-start justify-between gap-2">
@@ -119,14 +119,11 @@ export function CreditCardTile({
           </div>
         </div>
 
-        <div className={cn("flex items-center justify-center", compact ? "my-3.5" : "my-4")}>
+        <div className="my-3.5 flex items-center justify-center">
           <CardArtwork
             card={card}
             size="sm"
-            className={cn(
-              "transition-transform duration-300 group-hover:scale-[1.03]",
-              compact ? "w-56 sm:w-60" : "w-64 sm:w-72"
-            )}
+            className="w-56 sm:w-60 transition-transform duration-300 group-hover:scale-[1.03]"
           />
         </div>
 

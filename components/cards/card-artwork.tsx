@@ -51,8 +51,10 @@ export const DEFAULT_CARD_IMAGE_URLS: Record<string, string> = {
   "card-amex-delta-gold": "/cards/amex-delta-gold.png",
   "card-amex-delta-platinum": "/cards/delta-platinum.png",
   "card-amex-delta-reserve": "/cards/amex-delta-reserve.png",
+  "card-amex-hilton-honors": "/cards/amex-hilton-honors.png",
   "card-amex-hilton-surpass": "/cards/hilton-surpass.png",
   "card-amex-hilton-aspire": "/cards/amex-hilton-aspire.png",
+  "card-amex-hilton-business": "/cards/amex-hilton-business.png",
   "card-amex-marriott-brilliant": "/cards/amex-marriott-brilliant.png",
 
   // Capital One
@@ -77,8 +79,8 @@ export const DEFAULT_CARD_IMAGE_URLS: Record<string, string> = {
   // Discover
   "card-discover-it": "/cards/discover-it.png",
   "card-discover-it-cash-back": "/cards/discover-it.png",
-  "card-discover-it-miles": "/cards/discover-it.png",
-  "card-discover-it-chrome": "/cards/discover-it.png",
+  "card-discover-it-miles": "/cards/discover-it-miles.png",
+  "card-discover-it-chrome": "/cards/discover-it-chrome.png",
 
   // Other Issuers
   "card-bilt-mastercard": "/cards/bilt-mastercard.png",
@@ -91,9 +93,13 @@ export const DEFAULT_CARD_IMAGE_URLS: Record<string, string> = {
   "card-wf-active-cash": "/cards/wf-active-cash.png",
   "card-wf-attune": "/cards/wf-attune.png",
   "card-boa-alaska-airlines": "/cards/boa-alaska-airlines.png",
+  "card-boa-atmos-summit": "/cards/boa-atmos-summit.png",
+  "card-boa-atmos-business": "/cards/boa-atmos-business.png",
   "card-boa-customized-cash": "/cards/boa-customized-cash.png",
   "card-boa-premium-rewards": "/cards/boa-premium-rewards.png",
   "card-barclays-aviator-red": "/cards/barclays-aviator-red.png",
+  "card-barclays-hawaiian-airlines": "/cards/barclays-hawaiian-airlines.png",
+  "card-barclays-hawaiian-business": "/cards/barclays-hawaiian-business.png",
 };
 
 export const SIZE_CLASSES: Record<CardArtworkSize, string> = {

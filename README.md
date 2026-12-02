@@ -129,14 +129,14 @@ For users looking to explore the app with a realistic multi-issuer wallet:
 | **United Explorer** | $150 | $100 United Hotels, $120 Instacart+ ($10/mo), $120 DoorDash ($10/mo), $100 JSX, $60 Rideshare, $50 Avis/Budget, $120 Global Entry | 5x United Hotels, 2x United & Dining, 1x Other | Free checked bags, priority boarding, United Club passes |
 
 ### Pre-Seeded Catalog Data
-The local database seeds curated, high-accuracy data (`SEED_VERSION = 261201`):
+The local database seeds curated, high-accuracy data (`SEED_VERSION = 261204`):
 - **65 US Credit Cards** across 10 major issuers (**262** earn rates, **293** credits & benefits — 121 statement credits, 172 perks/access/insurance; **38** with scheduled `endDate`/`endNote` tracking).
 - **59 Transfer Partners** (49 airlines, 9 hotels, 1 rail).
 - **12 Transfer Ecosystems** (**205** ecosystem links + **3** card-level overrides).
 - **12 Point Valuations** with November 17, 2026 TPG valuation benchmarks (covering 54 valued currencies and loyalty programs, plus Best Western).
 - **19 Pre-Loaded Transfer Bonuses** (13 active, 6 historical) with countdown badges and ratio previews.
 - **99 Credit Card Policy & Fee Updates** spanning 2024 through 2027 (**99/99** with verified direct source article URLs).
-- **57 Standardized Retina Card PNGs** ($1000 \times 630\text{px}$, 32-bit RGBA) with procedural CSS canvas fallback.
+- **65 Standardized Retina Card PNGs** ($1000 \times 630\text{px}$, 32-bit RGBA) with procedural CSS canvas fallback.
 - **Theme-Aware Partner Logos** (48 airlines, 9 hotels, 1 rail with light/dark variants).
 
 ---
@@ -292,14 +292,14 @@ lib/
   ics-export.ts           # Universal .ics iCalendar generator for credits, renewals & bonuses
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
-  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261201)
+  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261204)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 205 links, Nov 2026 TPG valuations
   types.ts                # TypeScript interfaces and type definitions
   utils.ts                # Date parsing, reset intervals, contrast calculations, currency formatters
   valuations.ts           # Per-program/per-currency valuation resolver & presets
 public/
   airlines/               # Theme-aware airline partner logos (48 light & 48 dark PNGs)
-  cards/                  # Standardized retina card artwork (57 transparent 1000x630 PNGs)
+  cards/                  # Standardized retina card artwork (65 transparent 1000x630 PNGs)
   hotels/                 # Theme-aware hotel partner logos (9 light & 9 dark PNGs)
   rail/                   # Theme-aware rail partner logos (1 light & 1 dark PNG)
   apple-touch-icon.png    # Apple touch icon (180x180)
