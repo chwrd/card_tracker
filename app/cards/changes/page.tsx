@@ -41,6 +41,7 @@ const ISSUER_OPTIONS = [
   { value: "wells_fargo", label: "Wells Fargo" },
   { value: "bank_of_america", label: "Bank of America" },
   { value: "barclays", label: "Barclays" },
+  { value: "discover", label: "Discover" },
   { value: "custom", label: "Industry & Program Shifts" },
 ];
 

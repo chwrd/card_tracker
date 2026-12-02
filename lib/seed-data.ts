@@ -40,7 +40,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 261128;
+export const SEED_VERSION = 261201;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -75,8 +75,10 @@ const CARD_IDS = {
   DELTA_GOLD: 'card-amex-delta-gold',
   DELTA_PLAT: 'card-amex-delta-platinum',
   DELTA_RESERVE: 'card-amex-delta-reserve',
+  HILTON_HONORS: 'card-amex-hilton-honors',
   HILTON_SURPASS: 'card-amex-hilton-surpass',
   HILTON_ASPIRE: 'card-amex-hilton-aspire',
+  HILTON_BUSINESS: 'card-amex-hilton-business',
   MARRIOTT_BRILLIANT: 'card-amex-marriott-brilliant',
 
   // Citi
@@ -112,9 +114,18 @@ const CARD_IDS = {
 
   // Bank of America & Barclays
   BOA_ALASKA: 'card-boa-alaska-airlines',
+  BOA_ATMOS_SUMMIT: 'card-boa-atmos-summit',
+  BOA_ATMOS_BIZ: 'card-boa-atmos-business',
   BOA_CCR: 'card-boa-customized-cash',
   BOA_PREMIUM: 'card-boa-premium-rewards',
   BARCLAYS_AA_RED: 'card-barclays-aviator-red',
+  BARCLAYS_HAWAIIAN: 'card-barclays-hawaiian-airlines',
+  BARCLAYS_HAWAIIAN_BIZ: 'card-barclays-hawaiian-business',
+
+  // Discover
+  DISCOVER_IT_CB: 'card-discover-it-cash-back',
+  DISCOVER_IT_MILES: 'card-discover-it-miles',
+  DISCOVER_IT_CHROME: 'card-discover-it-chrome',
 } as const;
 
 export const TARGET_CARD_IDS = [
@@ -153,7 +164,7 @@ const CARD_ECOSYSTEM_BINDINGS: Record<string, { ecosystemId: string; transferRat
   [CARD_IDS.USB_ALTITUDE_RESERVE]: { ecosystemId: ECOSYSTEM_IDS.US_BANK },
 };
 
-// ─── Cards (56 Popular Cards) ────────────────────────────────────────────────
+// ─── Cards (65 Popular Cards) ────────────────────────────────────────────────
 export function getDefaultCards(): CreditCard[] {
   const cards: CreditCard[] = [
     // Chase Ultimate Rewards & Co-Branded
@@ -685,6 +696,26 @@ export function getDefaultCards(): CreditCard[] {
       applicationRules: 'Once-per-lifetime welcome bonus per card; max 5 Amex credit cards; 2/90 velocity rule',
     },
     {
+      id: CARD_IDS.HILTON_HONORS,
+      name: 'Hilton Honors',
+      fullName: 'Hilton Honors American Express Card',
+      issuer: 'amex',
+      network: 'amex',
+      pointsCurrency: 'hotel_points',
+      pointsCurrencyName: 'Hilton Honors',
+      annualFee: 0,
+      isCustom: false,
+      color: '#2A5C8A',
+      iconEmoji: '🏨',
+      externalSlug: 'hilton-honors-american-express-card',
+      cardType: 'personal',
+      signupBonus: '70,000 Hilton Honors points + Free Night Reward after $2,000 spend in 6 months (offer expires 2027-01-13)',
+      signupBonusPoints: 70000,
+      signupMinSpend: 2000,
+      signupMinSpendMonths: 6,
+      applicationRules: 'Once-per-lifetime welcome bonus per card; max 5 Amex credit cards; 2/90 velocity rule',
+    },
+    {
       id: CARD_IDS.HILTON_SURPASS,
       name: 'Hilton Honors Surpass',
       fullName: 'Hilton Honors American Express Surpass Card',
@@ -723,6 +754,26 @@ export function getDefaultCards(): CreditCard[] {
       signupBonus: '200,000 Hilton Honors points after $6,000 spend in 6 months',
       signupBonusPoints: 200000,
       signupMinSpend: 6000,
+      signupMinSpendMonths: 6,
+      applicationRules: 'Once-per-lifetime welcome bonus per card; max 5 Amex credit cards; 2/90 velocity rule',
+    },
+    {
+      id: CARD_IDS.HILTON_BUSINESS,
+      name: 'Hilton Honors Business',
+      fullName: 'Hilton Honors American Express Business Card',
+      issuer: 'amex',
+      network: 'amex',
+      pointsCurrency: 'hotel_points',
+      pointsCurrencyName: 'Hilton Honors',
+      annualFee: 195,
+      isCustom: false,
+      color: '#142942',
+      iconEmoji: '💼',
+      externalSlug: 'hilton-honors-business-card',
+      cardType: 'business',
+      signupBonus: '150,000 Hilton Honors points + Free Night Reward after $8,000 spend in 6 months (offer expires 2027-01-13)',
+      signupBonusPoints: 150000,
+      signupMinSpend: 8000,
       signupMinSpendMonths: 6,
       applicationRules: 'Once-per-lifetime welcome bonus per card; max 5 Amex credit cards; 2/90 velocity rule',
     },
@@ -1249,6 +1300,151 @@ export function getDefaultCards(): CreditCard[] {
       signupMinSpendMonths: null,
       applicationRules: 'Closed to new applications; Barclays accounts migrated to Citi / AAdvantage Platinum Select on 2026-04-24',
     },
+    {
+      id: CARD_IDS.BOA_ATMOS_SUMMIT,
+      name: 'Atmos Rewards Summit Visa Infinite',
+      fullName: 'Atmos™ Rewards Summit Visa Infinite® Credit Card',
+      issuer: 'bank_of_america',
+      network: 'visa',
+      pointsCurrency: 'airline_miles',
+      pointsCurrencyName: 'Atmos Rewards Points',
+      annualFee: 395,
+      isCustom: false,
+      color: '#0A2540',
+      iconEmoji: '🏔️',
+      externalSlug: 'atmos-rewards-summit-visa-infinite-credit-card',
+      cardType: 'personal',
+      signupBonus: '80,000 points + 25,000-point Global Companion Award after $4,000 spend in 90 days',
+      signupBonusPoints: 80000,
+      signupMinSpend: 4000,
+      signupMinSpendMonths: 3,
+      applicationRules: 'BofA 2/3/4 rule; 24-month bonus rule',
+    },
+    {
+      id: CARD_IDS.BOA_ATMOS_BIZ,
+      name: 'Atmos Rewards Visa Business',
+      fullName: 'Atmos™ Rewards Visa Signature® Business Card',
+      issuer: 'bank_of_america',
+      network: 'visa',
+      pointsCurrency: 'airline_miles',
+      pointsCurrencyName: 'Atmos Rewards Points',
+      annualFee: 195,
+      isCustom: false,
+      color: '#003B5C',
+      iconEmoji: '💼',
+      externalSlug: 'atmos-rewards-visa-signature-business-card',
+      cardType: 'business',
+      signupBonus: '90,000 points after $6,000 spend in 90 days',
+      signupBonusPoints: 90000,
+      signupMinSpend: 6000,
+      signupMinSpendMonths: 3,
+      applicationRules: 'BofA 2/3/4 rule (business cards excluded from 5/24); 24-month bonus rule',
+    },
+    {
+      id: CARD_IDS.BARCLAYS_HAWAIIAN,
+      name: 'Hawaiian Airlines World Elite Mastercard',
+      fullName: 'Hawaiian Airlines® World Elite Mastercard®',
+      issuer: 'barclays',
+      network: 'mastercard',
+      pointsCurrency: 'airline_miles',
+      pointsCurrencyName: 'Atmos Rewards Points',
+      annualFee: 99,
+      isCustom: false,
+      color: '#4B1D6B',
+      iconEmoji: '🌺',
+      externalSlug: 'hawaiian-airlines-world-elite-mastercard',
+      cardType: 'personal',
+      signupBonus: '70,000 Atmos Rewards points (60k after $1,000 in 90 days + 10k after $2,000 in 180 days) via Bank of Hawaii / inflight',
+      signupBonusPoints: 70000,
+      signupMinSpend: 2000,
+      signupMinSpendMonths: 6,
+      applicationRules: 'Direct Barclays public links closed; available via Bank of Hawaii / inflight; Barclays 6/24 rule',
+    },
+    {
+      id: CARD_IDS.BARCLAYS_HAWAIIAN_BIZ,
+      name: 'Hawaiian Airlines Business Mastercard',
+      fullName: 'Hawaiian Airlines® World Elite Business Mastercard®',
+      issuer: 'barclays',
+      network: 'mastercard',
+      pointsCurrency: 'airline_miles',
+      pointsCurrencyName: 'Atmos Rewards Points',
+      annualFee: 99,
+      isCustom: false,
+      color: '#3B1557',
+      iconEmoji: '🌺',
+      externalSlug: 'hawaiian-airlines-business-mastercard',
+      cardType: 'business',
+      signupBonus: '50,000–60,000 Atmos Rewards points after $4,000 spend in 90 days (via Bank of Hawaii / targeted)',
+      signupBonusPoints: 50000,
+      signupMinSpend: 4000,
+      signupMinSpendMonths: 3,
+      applicationRules: 'Direct Barclays public links closed; available via Bank of Hawaii / targeted channels; Barclays business rules',
+    },
+
+    // Discover
+    {
+      id: CARD_IDS.DISCOVER_IT_CB,
+      name: 'Discover it Cash Back',
+      fullName: 'Discover it® Cash Back',
+      issuer: 'discover',
+      network: 'discover',
+      pointsCurrency: 'cash_back',
+      pointsCurrencyName: 'Cash Back',
+      annualFee: 0,
+      isCustom: false,
+      color: '#FF6000',
+      iconEmoji: '💳',
+      imageUrl: '/cards/discover-it.png',
+      externalSlug: 'discover-it-cash-back',
+      cardType: 'personal',
+      signupBonus: 'Unlimited Cashback Match at the end of your first year (dollar-for-dollar match on all cash back earned)',
+      signupBonusPoints: null,
+      signupMinSpend: null,
+      signupMinSpendMonths: null,
+      applicationRules: 'Max 2 Discover credit cards total; must wait 12 months after opening first Discover card before applying for a second',
+    },
+    {
+      id: CARD_IDS.DISCOVER_IT_MILES,
+      name: 'Discover it Miles',
+      fullName: 'Discover it® Miles',
+      issuer: 'discover',
+      network: 'discover',
+      pointsCurrency: 'cash_back',
+      pointsCurrencyName: 'Discover Miles',
+      annualFee: 0,
+      isCustom: false,
+      color: '#0B2D5B',
+      iconEmoji: '✈️',
+      imageUrl: '/cards/discover-it.png',
+      externalSlug: 'discover-it-miles',
+      cardType: 'personal',
+      signupBonus: 'Unlimited Miles Match at the end of your first year (matches all miles earned in year 1)',
+      signupBonusPoints: null,
+      signupMinSpend: null,
+      signupMinSpendMonths: null,
+      applicationRules: 'Max 2 Discover credit cards total; must wait 12 months after opening first Discover card before applying for a second',
+    },
+    {
+      id: CARD_IDS.DISCOVER_IT_CHROME,
+      name: 'Discover it Chrome',
+      fullName: 'Discover it® Chrome',
+      issuer: 'discover',
+      network: 'discover',
+      pointsCurrency: 'cash_back',
+      pointsCurrencyName: 'Cash Back',
+      annualFee: 0,
+      isCustom: false,
+      color: '#3A4656',
+      iconEmoji: '⛽',
+      imageUrl: '/cards/discover-it.png',
+      externalSlug: 'discover-it-chrome',
+      cardType: 'personal',
+      signupBonus: 'Unlimited Cashback Match at the end of your first year (dollar-for-dollar match on all cash back earned)',
+      signupBonusPoints: null,
+      signupMinSpend: null,
+      signupMinSpendMonths: null,
+      applicationRules: 'Max 2 Discover credit cards total; must wait 12 months after opening first Discover card before applying for a second',
+    },
   ];
 
   return cards.map((card) => {
@@ -1427,6 +1623,12 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-dres-other', cardId: CARD_IDS.DELTA_RESERVE, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
 
     // Hilton & Marriott Amex
+    { id: 'earn-hhon-hotels', cardId: CARD_IDS.HILTON_HONORS, category: 'hotels', categoryLabel: 'Hilton Hotels & Resorts', multiplier: 7 },
+    { id: 'earn-hhon-dining', cardId: CARD_IDS.HILTON_HONORS, category: 'dining', categoryLabel: 'U.S. Restaurants', multiplier: 5 },
+    { id: 'earn-hhon-groceries', cardId: CARD_IDS.HILTON_HONORS, category: 'groceries', categoryLabel: 'U.S. Supermarkets', multiplier: 5 },
+    { id: 'earn-hhon-gas', cardId: CARD_IDS.HILTON_HONORS, category: 'gas', categoryLabel: 'U.S. Gas Stations', multiplier: 5 },
+    { id: 'earn-hhon-other', cardId: CARD_IDS.HILTON_HONORS, category: 'other', categoryLabel: 'Everything Else', multiplier: 3 },
+
     { id: 'earn-hsurp-hotels', cardId: CARD_IDS.HILTON_SURPASS, category: 'hotels', categoryLabel: 'Hilton Hotels & Resorts', multiplier: 12 },
     { id: 'earn-hsurp-dining', cardId: CARD_IDS.HILTON_SURPASS, category: 'dining', categoryLabel: 'U.S. Restaurants', multiplier: 6 },
     { id: 'earn-hsurp-groceries', cardId: CARD_IDS.HILTON_SURPASS, category: 'groceries', categoryLabel: 'U.S. Supermarkets', multiplier: 6 },
@@ -1438,6 +1640,10 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-hasp-airfare', cardId: CARD_IDS.HILTON_ASPIRE, category: 'airfare', categoryLabel: 'Flights Direct / Amex Travel', multiplier: 7 },
     { id: 'earn-hasp-dining', cardId: CARD_IDS.HILTON_ASPIRE, category: 'dining', categoryLabel: 'U.S. Restaurants', multiplier: 7 },
     { id: 'earn-hasp-other', cardId: CARD_IDS.HILTON_ASPIRE, category: 'other', categoryLabel: 'Everything Else', multiplier: 3 },
+
+    { id: 'earn-hbiz-hotels', cardId: CARD_IDS.HILTON_BUSINESS, category: 'hotels', categoryLabel: 'Hilton Hotels & Resorts', multiplier: 12 },
+    { id: 'earn-hbiz-5x', cardId: CARD_IDS.HILTON_BUSINESS, category: 'other', categoryLabel: 'All Other Eligible Purchases (Up to $100K/yr)', multiplier: 5, capAmount: 100000, capPeriod: 'annual' },
+    { id: 'earn-hbiz-other', cardId: CARD_IDS.HILTON_BUSINESS, category: 'other', categoryLabel: 'Everything Else (Above $100K/yr)', multiplier: 3 },
 
     { id: 'earn-mbril-hotels', cardId: CARD_IDS.MARRIOTT_BRILLIANT, category: 'hotels', categoryLabel: 'Marriott Bonvoy Hotels', multiplier: 6 },
     { id: 'earn-mbril-dining', cardId: CARD_IDS.MARRIOTT_BRILLIANT, category: 'dining', categoryLabel: 'Restaurants Worldwide', multiplier: 3 },
@@ -1570,6 +1776,40 @@ export function getDefaultEarnRates(): EarnRate[] {
 
     { id: 'earn-barcaa-airfare', cardId: CARD_IDS.BARCLAYS_AA_RED, category: 'airfare', categoryLabel: 'American Airlines Purchases', multiplier: 2 },
     { id: 'earn-barcaa-other', cardId: CARD_IDS.BARCLAYS_AA_RED, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
+
+    // BofA Atmos Rewards Summit & Business
+    { id: 'earn-boasum-airfare', cardId: CARD_IDS.BOA_ATMOS_SUMMIT, category: 'airfare', categoryLabel: 'Alaska & Hawaiian Airlines Purchases', multiplier: 3 },
+    { id: 'earn-boasum-dining', cardId: CARD_IDS.BOA_ATMOS_SUMMIT, category: 'dining', categoryLabel: 'Dining Worldwide', multiplier: 3 },
+    { id: 'earn-boasum-intl', cardId: CARD_IDS.BOA_ATMOS_SUMMIT, category: 'travel', categoryLabel: 'Foreign / International Purchases', multiplier: 3 },
+    { id: 'earn-boasum-other', cardId: CARD_IDS.BOA_ATMOS_SUMMIT, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
+
+    { id: 'earn-boabiz-portal', cardId: CARD_IDS.BOA_ATMOS_BIZ, category: 'airfare', categoryLabel: 'Atmos for Business Portal Flights (with min. annual spend)', multiplier: 10 },
+    { id: 'earn-boabiz-airfare', cardId: CARD_IDS.BOA_ATMOS_BIZ, category: 'airfare', categoryLabel: 'Alaska & Hawaiian Airlines Purchases', multiplier: 3 },
+    { id: 'earn-boabiz-dining', cardId: CARD_IDS.BOA_ATMOS_BIZ, category: 'dining', categoryLabel: 'Dining', multiplier: 2 },
+    { id: 'earn-boabiz-other', cardId: CARD_IDS.BOA_ATMOS_BIZ, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
+
+    // Barclays Hawaiian Airlines
+    { id: 'earn-barc-hi-airfare', cardId: CARD_IDS.BARCLAYS_HAWAIIAN, category: 'airfare', categoryLabel: 'Hawaiian & Alaska Airlines Purchases', multiplier: 3 },
+    { id: 'earn-barc-hi-dining', cardId: CARD_IDS.BARCLAYS_HAWAIIAN, category: 'dining', categoryLabel: 'Dining', multiplier: 2 },
+    { id: 'earn-barc-hi-groceries', cardId: CARD_IDS.BARCLAYS_HAWAIIAN, category: 'groceries', categoryLabel: 'Grocery Stores', multiplier: 2 },
+    { id: 'earn-barc-hi-gas', cardId: CARD_IDS.BARCLAYS_HAWAIIAN, category: 'gas', categoryLabel: 'Gas Stations', multiplier: 2 },
+    { id: 'earn-barc-hi-other', cardId: CARD_IDS.BARCLAYS_HAWAIIAN, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
+
+    { id: 'earn-barc-hibiz-airfare', cardId: CARD_IDS.BARCLAYS_HAWAIIAN_BIZ, category: 'airfare', categoryLabel: 'Hawaiian & Alaska Airlines Purchases', multiplier: 3 },
+    { id: 'earn-barc-hibiz-gas', cardId: CARD_IDS.BARCLAYS_HAWAIIAN_BIZ, category: 'gas', categoryLabel: 'Gas Stations', multiplier: 2 },
+    { id: 'earn-barc-hibiz-dining', cardId: CARD_IDS.BARCLAYS_HAWAIIAN_BIZ, category: 'dining', categoryLabel: 'Dining', multiplier: 2 },
+    { id: 'earn-barc-hibiz-office', cardId: CARD_IDS.BARCLAYS_HAWAIIAN_BIZ, category: 'other', categoryLabel: 'Office Supply Stores', multiplier: 2 },
+    { id: 'earn-barc-hibiz-other', cardId: CARD_IDS.BARCLAYS_HAWAIIAN_BIZ, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
+
+    // Discover
+    { id: 'earn-disc-cb-5pct', cardId: CARD_IDS.DISCOVER_IT_CB, category: 'other', categoryLabel: 'Rotating 5% Quarterly Categories (Activation Required)', multiplier: 5, capAmount: 1500, capPeriod: 'quarterly' },
+    { id: 'earn-disc-cb-other', cardId: CARD_IDS.DISCOVER_IT_CB, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
+
+    { id: 'earn-disc-miles-other', cardId: CARD_IDS.DISCOVER_IT_MILES, category: 'other', categoryLabel: 'Everything Else', multiplier: 1.5 },
+
+    { id: 'earn-disc-chrome-gas', cardId: CARD_IDS.DISCOVER_IT_CHROME, category: 'gas', categoryLabel: 'Gas Stations ($1,000/qtr combined w/ Restaurants)', multiplier: 2, capAmount: 1000, capPeriod: 'quarterly' },
+    { id: 'earn-disc-chrome-dining', cardId: CARD_IDS.DISCOVER_IT_CHROME, category: 'dining', categoryLabel: 'Restaurants ($1,000/qtr combined w/ Gas)', multiplier: 2, capAmount: 1000, capPeriod: 'quarterly' },
+    { id: 'earn-disc-chrome-other', cardId: CARD_IDS.DISCOVER_IT_CHROME, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
   ];
 }
 
@@ -1809,6 +2049,9 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-dres-takeoff15', CARD_IDS.DELTA_RESERVE, 'TakeOff 15 Award Discount', '15% discount on Delta SkyMiles award flights booked on delta.com or Fly Delta app', 'perk', 0, 'annual'),
     makeBenefit('benefit-dres-bag', CARD_IDS.DELTA_RESERVE, 'First & Second Checked Bag Free & Zone 1 Boarding', 'First and second checked bag free on domestic Delta flights plus Zone 1 priority boarding', 'perk', 70, 'annual'),
     makeBenefit('benefit-dres-mqd', CARD_IDS.DELTA_RESERVE, '$2,500 MQD Headstart & MQD Boost', 'Automatic $2,500 MQDs each Medallion qualification year plus $1 MQD per $10 spent', 'perk', 0, 'calendar_year'),
+    makeBenefit('benefit-hhon-silver', CARD_IDS.HILTON_HONORS, 'Complimentary Hilton Honors Silver Status', 'Automatic Silver elite status: 20% bonus points and 5th Night Free on standard award stays', 'perk', 0, 'annual'),
+    makeBenefit('benefit-hhon-gold', CARD_IDS.HILTON_HONORS, 'Hilton Honors Gold Status ($20K Spend)', 'Upgrade to Gold status after spending $20,000 in a calendar year', 'perk', 0, 'calendar_year'),
+    makeBenefit('benefit-hhon-insurance', CARD_IDS.HILTON_HONORS, 'Purchase Protection & Extended Warranty', 'Purchase protection and extended warranty on eligible purchases; no foreign transaction fees', 'insurance', 0, 'annual'),
     makeBenefit('benefit-hsurp-credit', CARD_IDS.HILTON_SURPASS, '$50 Quarterly Hilton Credit', '$200 total annual, Up to $50/quarter in statement credits for eligible Hilton portfolio purchases', 'credit', 200, 'quarterly'),
     makeBenefit('benefit-hsurp-gold', CARD_IDS.HILTON_SURPASS, 'Complimentary Hilton Honors Gold Status', 'Automatic Gold elite status: 80% bonus points, room upgrades, and daily F&B credit', 'perk', 0, 'annual'),
     makeBenefit('benefit-hsurp-fna', CARD_IDS.HILTON_SURPASS, 'Free Night Reward ($15K Spend)', 'Earn a Hilton Free Night Reward after spending $15,000 in a calendar year', 'perk', 0, 'calendar_year'),
@@ -1821,6 +2064,11 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-hasp-diamond', CARD_IDS.HILTON_ASPIRE, 'Complimentary Hilton Honors Diamond Status', 'Automatic top-tier Hilton Honors Diamond elite status', 'perk', 0, 'annual'),
     makeBenefit('benefit-hasp-national', CARD_IDS.HILTON_ASPIRE, 'National Car Rental Emerald Club Executive', 'Complimentary Emerald Club Executive status (enrollment required)', 'perk', 0, 'annual'),
     makeBenefit('benefit-hasp-insurance', CARD_IDS.HILTON_ASPIRE, 'Cell Phone Protection & Travel Insurance', 'Cell phone protection and travel protections on eligible purchases', 'insurance', 0, 'annual'),
+    makeBenefit('benefit-hbiz-credit', CARD_IDS.HILTON_BUSINESS, '$60 Quarterly Hilton Credit', '$240 total annual, Up to $60/quarter in statement credits for eligible Hilton portfolio purchases', 'credit', 240, 'quarterly'),
+    makeBenefit('benefit-hbiz-gold', CARD_IDS.HILTON_BUSINESS, 'Complimentary Hilton Honors Gold Status', 'Automatic Gold elite status: 80% bonus points, room upgrades, and daily F&B credit', 'perk', 0, 'annual'),
+    makeBenefit('benefit-hbiz-diamond', CARD_IDS.HILTON_BUSINESS, 'Hilton Honors Diamond Status ($40K Spend)', 'Upgrade to Diamond status after spending $40,000 in a calendar year', 'perk', 0, 'calendar_year'),
+    makeBenefit('benefit-hbiz-national', CARD_IDS.HILTON_BUSINESS, 'National Car Rental Emerald Club Executive', 'Complimentary Emerald Club Executive status (enrollment required)', 'perk', 0, 'annual'),
+    makeBenefit('benefit-hbiz-insurance', CARD_IDS.HILTON_BUSINESS, 'Car Rental, Baggage & Purchase Protection', 'Secondary car rental loss/damage insurance, baggage insurance ($1,250 carry-on / $500 checked), and purchase protections', 'insurance', 0, 'annual'),
     makeBenefit('benefit-mbril-dining', CARD_IDS.MARRIOTT_BRILLIANT, '$25 Monthly Brilliant Dining Credit', '$300 total annual, Up to $25/month in statement credits at restaurants worldwide', 'credit', 300, 'monthly'),
     makeBenefit('benefit-mbril-fna', CARD_IDS.MARRIOTT_BRILLIANT, '85K Free Night Award', 'Annual Free Night Award up to 85,000 Bonvoy points', 'perk', 450, 'cardmember_year'),
     makeBenefit('benefit-mbril-ge', CARD_IDS.MARRIOTT_BRILLIANT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
@@ -1888,6 +2136,52 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-boaal-boarding', CARD_IDS.BOA_ALASKA, 'Preferred Boarding', 'Priority boarding on Alaska Airlines and Hawaiian Airlines flights', 'perk', 0, 'annual'),
     makeBenefit('benefit-boaal-inflight', CARD_IDS.BOA_ALASKA, '20% Inflight Rebate', '20% back on inflight food, beverage, and Wi-Fi purchases', 'perk', 0, 'annual'),
     makeBenefit('benefit-boaal-lounge', CARD_IDS.BOA_ALASKA, '$100 Off Alaska Lounge+ Membership', '$100 discount on annual Alaska Lounge+ membership', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boaal-status', CARD_IDS.BOA_ALASKA, '1 Status Point per $3 Spent', 'Earn 1 Status Point for every $3 spent on purchases (uncapped)', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boaal-bofa-bonus', CARD_IDS.BOA_ALASKA, '10% BofA Relationship Bonus', '10% rewards bonus on card points with an eligible Bank of America checking/savings account', 'perk', 0, 'annual'),
+
+    // BofA Atmos Rewards Summit Visa Infinite
+    makeBenefit('benefit-boasum-ge', CARD_IDS.BOA_ATMOS_SUMMIT, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck application fee', 'credit', 120, 'four_years'),
+    makeBenefit('benefit-boasum-companion-25k', CARD_IDS.BOA_ATMOS_SUMMIT, '25,000-Point Global Companion Award', 'Annual 25,000-point Global Companion Award on account anniversary for award travel', 'perk', 375, 'cardmember_year'),
+    makeBenefit('benefit-boasum-companion-100k', CARD_IDS.BOA_ATMOS_SUMMIT, '100,000-Point Global Companion Award ($60k Spend)', 'Additional 100,000-point Global Companion Award after $60,000+ annual card spend', 'perk', 0, 'cardmember_year'),
+    makeBenefit('benefit-boasum-lounge', CARD_IDS.BOA_ATMOS_SUMMIT, 'Alaska Lounge Passes (8/yr)', '8 Alaska Lounge passes per year (2 passes per calendar quarter)', 'access', 0, 'quarterly'),
+    makeBenefit('benefit-boasum-wifi', CARD_IDS.BOA_ATMOS_SUMMIT, 'Inflight Wi-Fi Passes (8/yr)', '8 inflight Wi-Fi passes per year (2 passes per calendar quarter)', 'perk', 0, 'quarterly'),
+    makeBenefit('benefit-boasum-status', CARD_IDS.BOA_ATMOS_SUMMIT, '10,000 Annual Status Points + 1 per $2 Spent', '10,000 Status Points every account anniversary plus 1 Status Point per $2 spent', 'perk', 0, 'cardmember_year'),
+    makeBenefit('benefit-boasum-delay', CARD_IDS.BOA_ATMOS_SUMMIT, '$50 Instant Travel Delay Voucher', 'Automatic $50 travel voucher if an eligible AlaskaAir.com flight is delayed 2+ hours or canceled within 24h', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boasum-partner-fee', CARD_IDS.BOA_ATMOS_SUMMIT, 'Waived Partner Award Booking Fee', '$20 per-person partner award booking fee waived when paying taxes/fees with Summit card', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boasum-bag', CARD_IDS.BOA_ATMOS_SUMMIT, 'Free First Checked Bag & Preferred Boarding', 'First checked bag free and preferred boarding for cardholder and up to 6 guests', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boasum-sameday', CARD_IDS.BOA_ATMOS_SUMMIT, 'Waived Same-Day Confirmed Change Fees', 'Same-day confirmed flight change fees waived (excludes Saver fares)', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boasum-bofa-bonus', CARD_IDS.BOA_ATMOS_SUMMIT, '10% BofA Relationship Bonus', '10% rewards bonus on card points with an eligible Bank of America checking/savings account', 'perk', 0, 'annual'),
+
+    // BofA Atmos Rewards Visa Business
+    makeBenefit('benefit-boabiz-ge', CARD_IDS.BOA_ATMOS_BIZ, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck application fee', 'credit', 120, 'four_years'),
+    makeBenefit('benefit-boabiz-lounge', CARD_IDS.BOA_ATMOS_BIZ, 'Alaska Lounge Passes (4/yr)', '4 Alaska Lounge passes per year (1 pass per calendar quarter)', 'access', 0, 'quarterly'),
+    makeBenefit('benefit-boabiz-delay', CARD_IDS.BOA_ATMOS_BIZ, '$50 Instant Travel Delay Voucher', 'Automatic $50 airport food/drink voucher if an eligible flight is delayed 2+ hours or canceled', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boabiz-bag', CARD_IDS.BOA_ATMOS_BIZ, 'Free First Checked Bag & Preferred Boarding', 'First checked bag free and preferred boarding for cardholder and up to 6 guests', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boabiz-inflight', CARD_IDS.BOA_ATMOS_BIZ, '20% Inflight Rebate', '20% back on inflight food, beverage, and Wi-Fi purchases', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boabiz-sameday', CARD_IDS.BOA_ATMOS_BIZ, 'Waived Same-Day Confirmed Change Fees', 'Same-day confirmed flight change fees waived (excludes Saver fares)', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boabiz-milestone', CARD_IDS.BOA_ATMOS_BIZ, '50% Off Flight & 10k Status Points ($100k/$200k Spend)', '50% off flight discount code and 10,000 Status Points at $100k and $200k annual spend', 'perk', 0, 'cardmember_year'),
+    makeBenefit('benefit-boabiz-status', CARD_IDS.BOA_ATMOS_BIZ, '1 Status Point per $3 Spent', 'Earn 1 Status Point for every $3 spent on purchases (uncapped)', 'perk', 0, 'annual'),
+    makeBenefit('benefit-boabiz-bofa-bonus', CARD_IDS.BOA_ATMOS_BIZ, '10% BofA Business Relationship Bonus', '10% rewards bonus on card points with an eligible Bank of America small business deposit account', 'perk', 0, 'annual'),
+
+    // Barclays Hawaiian Airlines World Elite & Business
+    makeBenefit('benefit-barc-hi-bags', CARD_IDS.BARCLAYS_HAWAIIAN, 'Two Free Checked Bags', 'Two free checked bags for primary cardholder on eligible Hawaiian & Alaska Airlines flights', 'perk', 0, 'annual'),
+    makeBenefit('benefit-barc-hi-companion-annual', CARD_IDS.BARCLAYS_HAWAIIAN, 'Annual $100 Companion Discount', '$100 off one round-trip coach companion ticket between Hawaii and North America each anniversary', 'perk', 100, 'cardmember_year'),
+    makeBenefit('benefit-barc-hi-companion-onetime', CARD_IDS.BARCLAYS_HAWAIIAN, 'One-Time 50% Off Companion Discount', '50% off one round-trip coach companion ticket between Hawaii and North America (first 13 months)', 'perk', 0, 'one_time'),
+    makeBenefit('benefit-barc-hi-share', CARD_IDS.BARCLAYS_HAWAIIAN, 'Free Atmos Points Sharing', 'Complimentary point sharing with up to 10 Atmos Rewards members', 'perk', 0, 'annual'),
+
+    makeBenefit('benefit-barc-hibiz-companion', CARD_IDS.BARCLAYS_HAWAIIAN_BIZ, 'One-Time 50% Off Companion Discount', '50% off one round-trip coach companion ticket between Hawaii and North America (first 13 months)', 'perk', 0, 'one_time'),
+    makeBenefit('benefit-barc-hibiz-anniv-bonus', CARD_IDS.BARCLAYS_HAWAIIAN_BIZ, 'Annual Spend Bonus Points', '20,000 bonus Atmos Rewards points at $50k–$99,999 annual spend, or 40,000 points at $100k+ spend', 'perk', 0, 'cardmember_year'),
+    makeBenefit('benefit-barc-hibiz-share', CARD_IDS.BARCLAYS_HAWAIIAN_BIZ, 'Free Atmos Points Sharing', 'Complimentary point sharing with up to 10 Atmos Rewards members', 'perk', 0, 'annual'),
+
+    // Discover
+    makeBenefit('benefit-disc-cb-match', CARD_IDS.DISCOVER_IT_CB, 'Unlimited Cashback Match (Year 1)', 'Discover automatically matches all cash back earned at the end of your first 12 months dollar-for-dollar', 'perk', 0, 'one_time'),
+    makeBenefit('benefit-disc-cb-perks', CARD_IDS.DISCOVER_IT_CB, 'No Foreign Transaction Fees & Free FICO Score', '$0 foreign transaction fees, free monthly FICO Score, and SSN dark web alerts', 'perk', 0, 'annual'),
+
+    makeBenefit('benefit-disc-miles-match', CARD_IDS.DISCOVER_IT_MILES, 'Unlimited Miles Match (Year 1)', 'Discover automatically matches all miles earned at the end of your first 12 months', 'perk', 0, 'one_time'),
+    makeBenefit('benefit-disc-miles-perks', CARD_IDS.DISCOVER_IT_MILES, 'No Foreign Transaction Fees & Free FICO Score', '$0 foreign transaction fees, flexible travel/cash redemptions at 1¢/mile, and free FICO Score', 'perk', 0, 'annual'),
+
+    makeBenefit('benefit-disc-chrome-match', CARD_IDS.DISCOVER_IT_CHROME, 'Unlimited Cashback Match (Year 1)', 'Discover automatically matches all cash back earned at the end of your first 12 months dollar-for-dollar', 'perk', 0, 'one_time'),
+    makeBenefit('benefit-disc-chrome-perks', CARD_IDS.DISCOVER_IT_CHROME, 'No Foreign Transaction Fees & Free FICO Score', '$0 foreign transaction fees, free monthly FICO Score, and SSN dark web alerts', 'perk', 0, 'annual'),
   ];
 }
 

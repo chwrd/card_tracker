@@ -37,7 +37,7 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
   "chase-aeroplan-card": "card-chase-aeroplan",
   "marriott-bonvoy-boundless-credit-card": "card-chase-marriott-boundless",
 
-  // ─── American Express (14 cards) ───────────────────────────────────────────
+  // ─── American Express (16 cards) ───────────────────────────────────────────
   "american-express-gold-card": "card-amex-gold",
   "amex-gold-card": "card-amex-gold",
   "american-express-platinum-card": "card-amex-platinum",
@@ -63,10 +63,16 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
   "amex-delta-skymiles-platinum": "card-amex-delta-platinum",
   "delta-skymiles-reserve-card": "card-amex-delta-reserve",
   "amex-delta-skymiles-reserve": "card-amex-delta-reserve",
+  "hilton-honors-american-express-card": "card-amex-hilton-honors",
+  "hilton-honors-card": "card-amex-hilton-honors",
+  "amex-hilton-honors": "card-amex-hilton-honors",
   "hilton-honors-surpass-card": "card-amex-hilton-surpass",
   "amex-hilton-honors-surpass": "card-amex-hilton-surpass",
   "hilton-honors-aspire-card": "card-amex-hilton-aspire",
   "amex-hilton-honors-aspire": "card-amex-hilton-aspire",
+  "hilton-honors-business-card": "card-amex-hilton-business",
+  "hilton-honors-american-express-business-card": "card-amex-hilton-business",
+  "amex-hilton-honors-business": "card-amex-hilton-business",
   "marriott-bonvoy-brilliant-card": "card-amex-marriott-brilliant",
   "amex-marriott-bonvoy-brilliant": "card-amex-marriott-brilliant",
 
@@ -127,18 +133,37 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
   "wells-fargo-attune-card": "card-wf-attune",
   "wells-fargo-attune": "card-wf-attune",
 
-  // ─── Bank of America (3 cards) ─────────────────────────────────────────────
+  // ─── Bank of America (5 cards) ─────────────────────────────────────────────
   "alaska-airlines-visa-signature-credit-card": "card-boa-alaska-airlines",
   "atmos-rewards-ascent-visa-signature": "card-boa-alaska-airlines",
   "bank-of-america-alaska-airlines": "card-boa-alaska-airlines",
+  "atmos-rewards-summit-visa-infinite-credit-card": "card-boa-atmos-summit",
+  "atmos-rewards-summit-visa-infinite": "card-boa-atmos-summit",
+  "atmos-rewards-summit": "card-boa-atmos-summit",
+  "atmos-rewards-visa-signature-business-card": "card-boa-atmos-business",
+  "atmos-rewards-visa-business": "card-boa-atmos-business",
+  "alaska-airlines-visa-business-credit-card": "card-boa-atmos-business",
   "bank-of-america-customized-cash-rewards-credit-card": "card-boa-customized-cash",
   "bank-of-america-customized-cash": "card-boa-customized-cash",
   "bank-of-america-premium-rewards-credit-card": "card-boa-premium-rewards",
   "bank-of-america-premium-rewards": "card-boa-premium-rewards",
 
-  // ─── Barclays (1 card) ─────────────────────────────────────────────────────
+  // ─── Barclays (3 cards) ────────────────────────────────────────────────────
   "aadvantage-aviator-red-world-elite-mastercard": "card-barclays-aviator-red",
   "barclays-aadvantage-aviator-red": "card-barclays-aviator-red",
+  "hawaiian-airlines-world-elite-mastercard": "card-barclays-hawaiian-airlines",
+  "barclays-hawaiian-airlines-world-elite-mastercard": "card-barclays-hawaiian-airlines",
+  "hawaiian-airlines-business-mastercard": "card-barclays-hawaiian-business",
+  "hawaiian-airlines-world-elite-business-mastercard": "card-barclays-hawaiian-business",
+
+  // ─── Discover (3 cards) ────────────────────────────────────────────────────
+  "discover-it-cash-back": "card-discover-it-cash-back",
+  "discover-it-cash-back-card": "card-discover-it-cash-back",
+  "discover-it": "card-discover-it-cash-back",
+  "discover-it-miles": "card-discover-it-miles",
+  "discover-it-miles-card": "card-discover-it-miles",
+  "discover-it-chrome": "card-discover-it-chrome",
+  "discover-it-chrome-card": "card-discover-it-chrome",
 };
 
 /**
@@ -176,8 +201,10 @@ export const CANONICAL_CARD_ID_TO_SLUG: Record<string, string> = {
   "card-amex-delta-gold": "delta-skymiles-gold-card",
   "card-amex-delta-platinum": "delta-skymiles-platinum-card",
   "card-amex-delta-reserve": "delta-skymiles-reserve-card",
+  "card-amex-hilton-honors": "hilton-honors-american-express-card",
   "card-amex-hilton-surpass": "hilton-honors-surpass-card",
   "card-amex-hilton-aspire": "hilton-honors-aspire-card",
+  "card-amex-hilton-business": "hilton-honors-business-card",
   "card-amex-marriott-brilliant": "marriott-bonvoy-brilliant-card",
 
   // Citi
@@ -213,11 +240,20 @@ export const CANONICAL_CARD_ID_TO_SLUG: Record<string, string> = {
 
   // Bank of America
   "card-boa-alaska-airlines": "alaska-airlines-visa-signature-credit-card",
+  "card-boa-atmos-summit": "atmos-rewards-summit-visa-infinite-credit-card",
+  "card-boa-atmos-business": "atmos-rewards-visa-signature-business-card",
   "card-boa-customized-cash": "bank-of-america-customized-cash-rewards-credit-card",
   "card-boa-premium-rewards": "bank-of-america-premium-rewards-credit-card",
 
   // Barclays
   "card-barclays-aviator-red": "aadvantage-aviator-red-world-elite-mastercard",
+  "card-barclays-hawaiian-airlines": "hawaiian-airlines-world-elite-mastercard",
+  "card-barclays-hawaiian-business": "hawaiian-airlines-business-mastercard",
+
+  // Discover
+  "card-discover-it-cash-back": "discover-it-cash-back",
+  "card-discover-it-miles": "discover-it-miles",
+  "card-discover-it-chrome": "discover-it-chrome",
 };
 
 /**
