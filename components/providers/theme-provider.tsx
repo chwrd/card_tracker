@@ -78,7 +78,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     theme === "dark" || (theme === "system" && systemDark) ? "dark" : "light";
 
   React.useEffect(() => {
-    document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
+    const isDark = resolvedTheme === "dark";
+    document.documentElement.classList.toggle("dark", isDark);
+    document.documentElement.style.colorScheme = resolvedTheme;
+
+    const existingLock = document.querySelector('meta[name="darkreader-lock"]');
+    if (isDark) {
+      if (!existingLock) {
+        const meta = document.createElement("meta");
+        meta.name = "darkreader-lock";
+        document.head.appendChild(meta);
+      }
+    } else if (existingLock) {
+      existingLock.remove();
+    }
   }, [resolvedTheme]);
 
   const setTheme = React.useCallback((next: ThemeMode) => {
