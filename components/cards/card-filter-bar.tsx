@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Search, X, RotateCcw, Filter } from "lucide-react";
+import { Search, X, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { cn, getIssuerLabel } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/types";
@@ -211,59 +212,26 @@ export function CardFilterBar({
         </div>
       </div>
 
-      {/* Issuer Filter Chips */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Filter className="h-3 w-3" />
-          <span>Issuer:</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {ISSUER_FILTER_CHIPS.map((chip) => {
-            const isSelected = issuer === chip.id;
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                onClick={() => onIssuerChange(chip.id)}
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                  isSelected
-                    ? "bg-zinc-200 text-zinc-900 font-semibold shadow-xs border border-zinc-300 dark:bg-zinc-100 dark:text-zinc-900 dark:border-transparent"
-                    : "bg-zinc-100/80 text-muted-foreground hover:bg-zinc-100 hover:text-foreground border border-border/60 dark:bg-muted/70 dark:border-border/40"
-                )}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Fee Tier Filter Chips */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <span>Annual Fee:</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {FEE_TIER_FILTER_CHIPS.map((chip) => {
-            const isSelected = feeTier === chip.id;
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                onClick={() => onFeeTierChange(chip.id)}
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                  isSelected
-                    ? "bg-zinc-200 text-zinc-900 font-semibold shadow-xs border border-zinc-300 dark:bg-zinc-100 dark:text-zinc-900 dark:border-transparent"
-                    : "bg-zinc-100/80 text-muted-foreground hover:bg-zinc-100 hover:text-foreground border border-border/60 dark:bg-muted/70 dark:border-border/40"
-                )}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
-        </div>
+      {/* Issuer & Fee Tier Dropdown Filters */}
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <Select
+          aria-label="Filter by issuer"
+          options={ISSUER_FILTER_CHIPS.map((chip) => ({
+            value: chip.id,
+            label: chip.label,
+          }))}
+          value={issuer}
+          onChange={(e) => onIssuerChange(e.target.value)}
+        />
+        <Select
+          aria-label="Filter by annual fee"
+          options={FEE_TIER_FILTER_CHIPS.map((chip) => ({
+            value: chip.id,
+            label: chip.label,
+          }))}
+          value={feeTier}
+          onChange={(e) => onFeeTierChange(e.target.value)}
+        />
       </div>
     </div>
   );
