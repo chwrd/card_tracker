@@ -10,7 +10,6 @@ import {
   CreditCard,
   Home,
   ArrowRightLeft,
-  Sparkles,
   Calendar,
   Zap,
   BookOpen,
@@ -261,18 +260,6 @@ export function Sidebar() {
         </Link>
 
         <div className="flex items-center gap-1.5">
-          <Link
-            href="/transfer-partners"
-            className={cn(
-              "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
-              isActiveRoute(pathname, "/transfer-partners")
-                ? "bg-zinc-200 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-zinc-100"
-                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
-            )}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Bonuses</span>
-          </Link>
           <button
             type="button"
             onClick={cycleTheme}

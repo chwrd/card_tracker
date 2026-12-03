@@ -67,8 +67,8 @@ Explore our pre-loaded library or configure custom cards:
 A unified command center for airline, hotel, and rail loyalty transfers:
 - **3-Way View Switcher:**
   - **Transfer Bonuses (Default):** Real-time tracker for Active, Upcoming, and Historical transfer bonus promotions with countdown badges, effective ratio previews, and add/edit/delete management.
-  - **Wallet Cards:** Scoped matrix comparing transfer options across the ecosystems in your wallet (dynamically scoped to the highest annual fee card per ecosystem to prevent table clutter).
-  - **All Ecosystems:** Comprehensive matrix across all 12 ecosystems and 59 partners.
+  - **Transfer Partners:** Scoped matrix comparing transfer options across the ecosystems in your wallet (dynamically scoped to the highest annual fee card per ecosystem to prevent table clutter).
+  - **All Ecosystems:** Comprehensive matrix across all 12 ecosystems and 59 partners with a multi-select checkbox dropdown (defaulting to Major US Banks) and official issuer logos.
 - **Dynamic Partner Matrix:**
   - **Bonus Expiry Sorting:** Partners with active transfer bonuses automatically float to the top of the matrix.
   - **Ratio Badges:** Displays base ratios alongside boosted promotional ratios (e.g., `1:1.3`).
@@ -276,7 +276,7 @@ components/
   bonuses/                # Transfer bonuses table & bonus dialogs
   cards/                  # Retina card artwork, tracker cards, description editor, sunset notices & dialogs
   layout/                 # Responsive sidebar & mobile navigation
-  partners/               # Theme-aware airline & hotel partner logos
+  partners/               # Theme-aware airline, hotel, rail & issuer logos
   providers/              # Database, Theme, and PWA providers
   referral/               # Affiliate disclosure banners, referral buttons & links manager
   ui/                     # Accessible UI primitives (buttons, dialogs, badges, inputs)
@@ -301,6 +301,7 @@ public/
   airlines/               # Theme-aware airline partner logos (48 light & 48 dark PNGs)
   cards/                  # Standardized retina card artwork (65 transparent 1000x630 PNGs)
   hotels/                 # Theme-aware hotel partner logos (9 light & 9 dark PNGs)
+  issuers/                # Official bank/issuer logos for transfer ecosystems (11 PNGs)
   rail/                   # Theme-aware rail partner logos (1 light & 1 dark PNG)
   apple-touch-icon.png    # Apple touch icon (180x180)
   icon-192.png            # PWA / app icon (192x192)

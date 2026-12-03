@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { BenefitTrackerCard } from "@/components/cards/benefit-tracker-card";
 import { BenefitActionDialog } from "@/components/cards/benefit-action-dialog";
+import { CardArtwork } from "@/components/cards/card-artwork";
 import {
   collectBenefitSunsetNotices,
   SunsetNoticesCard,
@@ -537,7 +538,8 @@ export default function CalendarPage() {
             { value: "all", label: "All Wallet Cards" },
             ...activeWalletCards.map(({ card }) => ({
               value: card.id,
-              label: `${card.iconEmoji} ${card.name}`,
+              label: card.name,
+              icon: <CardArtwork card={card} size="2xs" />,
             })),
           ]}
           value={cardFilter}

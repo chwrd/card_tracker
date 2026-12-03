@@ -23,6 +23,7 @@ import {
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
+import { IssuerLogo } from "@/components/partners/issuer-logo";
 import {
   CURRENCY_TO_DEFAULT_ECOSYSTEM_ID,
   ECOSYSTEM_META,
@@ -46,6 +47,7 @@ import {
   AlertTriangle,
   Calendar,
   Check,
+  ChevronDown,
   Coins,
   CreditCard as CreditCardIcon,
   Globe,
@@ -101,7 +103,7 @@ function ColumnTogglePill({ column, selected, onToggle, mode }: ColumnTogglePill
       {mode === "wallet_cards" && column.card ? (
         <CardArtwork card={column.card} size="2xs" />
       ) : (
-        <Coins className="h-3 w-3 text-muted-foreground" />
+        <IssuerLogo ecosystemId={column.ecosystemId} issuer={column.issuer} size="sm" />
       )}
       <span>{column.shortTitle ?? column.title}</span>
       {column.tpgValuationCpp != null && (
@@ -111,6 +113,134 @@ function ColumnTogglePill({ column, selected, onToggle, mode }: ColumnTogglePill
       )}
       {selected && <Check className="h-3 w-3 text-zinc-900 dark:text-zinc-100" />}
     </button>
+  );
+}
+
+function EcosystemMultiSelect({
+  columns,
+  deselectedIds,
+  onToggle,
+  onSelectAll,
+  onUnselectAll,
+  onSelectMajor,
+}: {
+  columns: MatrixColumn[];
+  deselectedIds: Set<string>;
+  onToggle: (colId: string) => void;
+  onSelectAll: () => void;
+  onUnselectAll: () => void;
+  onSelectMajor: () => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  const selectedCols = columns.filter((c) => !deselectedIds.has(c.id));
+  const allSelected = columns.length > 0 && selectedCols.length === columns.length;
+  const majorSet = new Set(MAJOR_ECOSYSTEM_IDS as readonly string[]);
+  const majorCols = columns.filter((c) => c.ecosystemId && majorSet.has(c.ecosystemId));
+  const isMajorOnly =
+    majorCols.length > 0 &&
+    selectedCols.length === majorCols.length &&
+    selectedCols.every((c) => c.ecosystemId && majorSet.has(c.ecosystemId));
+
+  let buttonLabel = `${selectedCols.length} Ecosystems`;
+  if (allSelected) {
+    buttonLabel = `All Ecosystems (${columns.length})`;
+  } else if (isMajorOnly) {
+    buttonLabel = `Major US Banks (${majorCols.length})`;
+  } else if (selectedCols.length === 1) {
+    buttonLabel = selectedCols[0].shortTitle ?? selectedCols[0].title;
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Filter ecosystems"
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-foreground ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-950 dark:ring-offset-zinc-950"
+      >
+        <span className="truncate">{buttonLabel}</span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-zinc-500 transition-transform", open && "rotate-180")} />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[260px] rounded-xl border border-border bg-card p-1.5 shadow-lg">
+          <div className="space-y-0.5">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-muted/60">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={() => (allSelected ? onUnselectAll() : onSelectAll())}
+                className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900 dark:border-zinc-600 dark:accent-zinc-100"
+              />
+              <span>All Ecosystems</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-muted/60">
+              <input
+                type="checkbox"
+                checked={isMajorOnly}
+                onChange={() => (isMajorOnly ? onUnselectAll() : onSelectMajor())}
+                className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900 dark:border-zinc-600 dark:accent-zinc-100"
+              />
+              <span>Major US Banks</span>
+            </label>
+          </div>
+
+          <div className="my-1 border-t border-border" />
+
+          <div className="max-h-64 space-y-0.5 overflow-y-auto">
+            {columns.map((col) => {
+              const checked = !deselectedIds.has(col.id);
+              return (
+                <label
+                  key={col.id}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-muted/60"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => onToggle(col.id)}
+                      className="h-3.5 w-3.5 shrink-0 rounded border-zinc-300 accent-zinc-900 dark:border-zinc-600 dark:accent-zinc-100"
+                    />
+                    <IssuerLogo ecosystemId={col.ecosystemId} issuer={col.issuer} size="sm" />
+                    <span className="truncate font-medium text-foreground">
+                      {col.shortTitle ?? col.title}
+                    </span>
+                  </span>
+                  {col.tpgValuationCpp != null && (
+                    <span className="shrink-0 tabular-nums text-[10px] text-muted-foreground">
+                      {col.tpgValuationCpp}¢
+                    </span>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -457,7 +587,16 @@ function TransferPartnersContent() {
   const [sharedOnly, setSharedOnly] = React.useState(false);
   const [search, setSearch] = React.useState("");
 
-  const [deselectedEcosystemIds, setDeselectedEcosystemIds] = React.useState<Set<string>>(() => new Set());
+  const [deselectedEcosystemIds, setDeselectedEcosystemIds] = React.useState<Set<string>>(() => {
+    const majorSet = new Set(MAJOR_ECOSYSTEM_IDS as readonly string[]);
+    const initial = new Set<string>();
+    for (const eco of getDefaultTransferEcosystems()) {
+      if (!majorSet.has(eco.id)) {
+        initial.add(`eco:${eco.id}`);
+      }
+    }
+    return initial;
+  });
   const [deselectedCardIds, setDeselectedCardIds] = React.useState<Set<string>>(() => new Set());
 
   // Add custom partner modal
@@ -638,7 +777,18 @@ function TransferPartnersContent() {
       ownedCurrencies.add(card.pointsCurrency);
     }
 
-    return ecosystems.map((eco): MatrixColumn => {
+    const ecosystemIdsWithPartners = new Set<string>();
+    for (const et of transferByEcoAndPartner.values()) {
+      const partner = partnerMap.get(et.partnerId);
+      if (!partner) continue;
+      if (typeFilter !== "all" && partner.type !== typeFilter) continue;
+      if (allianceFilter !== "all" && partner.alliance !== allianceFilter) continue;
+      ecosystemIdsWithPartners.add(et.ecosystemId);
+    }
+
+    return ecosystems
+      .filter((eco) => ecosystemIdsWithPartners.has(eco.id))
+      .map((eco): MatrixColumn => {
       const isOwned =
         ownedEcoIds.has(eco.id) ||
         (CURRENCY_TO_DEFAULT_ECOSYSTEM_ID[eco.pointsCurrency] === eco.id &&
@@ -658,32 +808,14 @@ function TransferPartnersContent() {
         inWallet: isOwned,
       };
     });
-  }, [transferEcosystems, activeWalletCards]);
+  }, [transferEcosystems, activeWalletCards, transferByEcoAndPartner, partnerMap, typeFilter, allianceFilter]);
 
-  const currentColumns = React.useMemo<MatrixColumn[]>(() => {
-    switch (viewMode) {
-      case "all_ecosystems":
-        return allEcosystemColumns;
-      case "wallet_cards":
-      default:
-        return walletCardColumns;
+  const selectedColumns = React.useMemo(() => {
+    if (viewMode === "all_ecosystems") {
+      return allEcosystemColumns.filter((col) => !deselectedEcosystemIds.has(col.id));
     }
-  }, [allEcosystemColumns, viewMode, walletCardColumns]);
-
-  const deselectedIds = React.useMemo(() => {
-    switch (viewMode) {
-      case "all_ecosystems":
-        return deselectedEcosystemIds;
-      case "wallet_cards":
-      default:
-        return deselectedCardIds;
-    }
-  }, [deselectedCardIds, deselectedEcosystemIds, viewMode]);
-
-  const selectedColumns = React.useMemo(
-    () => currentColumns.filter((col) => !deselectedIds.has(col.id)),
-    [currentColumns, deselectedIds]
-  );
+    return walletCardColumns.filter((col) => !deselectedCardIds.has(col.id));
+  }, [allEcosystemColumns, deselectedCardIds, deselectedEcosystemIds, viewMode, walletCardColumns]);
 
   const showAllPartners = selectedColumns.length === 0;
 
@@ -692,7 +824,6 @@ function TransferPartnersContent() {
       viewMode === "all_ecosystems"
         ? setDeselectedEcosystemIds
         : setDeselectedCardIds;
-
     setter((prev) => {
       const next = new Set(prev);
       if (next.has(colId)) next.delete(colId);
@@ -701,7 +832,18 @@ function TransferPartnersContent() {
     });
   };
 
-  const isAllSelected = currentColumns.length > 0 && selectedColumns.length === currentColumns.length;
+  const selectMajorEcosystems = () => {
+    const majorSet = new Set(MAJOR_ECOSYSTEM_IDS as readonly string[]);
+    const toDeselect = new Set<string>();
+    for (const col of allEcosystemColumns) {
+      if (col.ecosystemId && !majorSet.has(col.ecosystemId)) {
+        toDeselect.add(col.id);
+      }
+    }
+    setDeselectedEcosystemIds(toDeselect);
+  };
+
+  const isAllSelected = walletCardColumns.length > 0 && selectedColumns.length === walletCardColumns.length;
 
   const selectAllColumns = () => {
     if (viewMode === "all_ecosystems") setDeselectedEcosystemIds(new Set());
@@ -1104,7 +1246,7 @@ function TransferPartnersContent() {
             )}
           >
             <CreditCardIcon className="h-3.5 w-3.5" />
-            <span>Wallet Cards</span>
+            <span>Transfer Partners</span>
             <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
               {walletCardColumns.length}
             </Badge>
@@ -1235,91 +1377,83 @@ function TransferPartnersContent() {
           {/* Controls */}
           <Card>
             <CardContent className="p-4 space-y-4">
-              {/* Column Selection Filter Pills */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                {currentColumns.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Selected {viewMode === "wallet_cards" ? "cards" : "ecosystems"} ({selectedColumns.length}/{currentColumns.length}):
-                    </span>
-                    {currentColumns.map((col) => (
-                      <ColumnTogglePill
-                        key={col.id}
-                        column={col}
-                        selected={!deselectedIds.has(col.id)}
-                        onToggle={toggleColumnSelection}
-                        mode={viewMode}
-                      />
-                    ))}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={toggleSelectAll}
-                    >
-                      {isAllSelected ? "Unselect All" : "Select All"}
-                    </Button>
-                    {!isAllSelected && selectedColumns.length > 0 && (
+              {/* Column Selection Filter Pills (Wallet Cards only) */}
+              {viewMode === "wallet_cards" && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  {walletCardColumns.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        Selected cards ({selectedColumns.length}/{walletCardColumns.length}):
+                      </span>
+                      {walletCardColumns.map((col) => (
+                        <ColumnTogglePill
+                          key={col.id}
+                          column={col}
+                          selected={!deselectedCardIds.has(col.id)}
+                          onToggle={toggleColumnSelection}
+                          mode={viewMode}
+                        />
+                      ))}
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                        onClick={unselectAllColumns}
+                        className="h-7 px-2 text-xs"
+                        onClick={toggleSelectAll}
                       >
-                        Unselect All
+                        {isAllSelected ? "Unselect All" : "Select All"}
                       </Button>
-                    )}
-                    {viewMode === "all_ecosystems" && (
+                      {!isAllSelected && selectedColumns.length > 0 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                          onClick={unselectAllColumns}
+                        >
+                          Unselect All
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+                      <span>
+                        {transferPartners.length === 0
+                          ? "Local data cleared — no cards or transfer partners loaded"
+                          : "No cards in wallet — view all supported ecosystems above"}
+                      </span>
+                      <Link href="/cards">
+                        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+                          My Cards
+                        </Button>
+                      </Link>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         className="h-7 px-2.5 text-xs"
-                        onClick={() => {
-                          const majorSet = new Set(MAJOR_ECOSYSTEM_IDS as readonly string[]);
-                          const toDeselect = new Set<string>();
-                          for (const col of allEcosystemColumns) {
-                            if (col.ecosystemId && !majorSet.has(col.ecosystemId)) {
-                              toDeselect.add(col.id);
-                            }
-                          }
-                          setDeselectedEcosystemIds(toDeselect);
-                        }}
+                        onClick={() => void restoreDefaultWalletCards()}
                       >
-                        Major Banks Only
+                        Load Sample 5 Cards
                       </Button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-                    <span>
-                      {transferPartners.length === 0
-                        ? "Local data cleared — no cards or transfer partners loaded"
-                        : "No cards in wallet — view all supported ecosystems above"}
-                    </span>
-                    <Link href="/cards">
-                      <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs">
-                        My Cards
-                      </Button>
-                    </Link>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-7 px-2.5 text-xs"
-                      onClick={() => void restoreDefaultWalletCards()}
-                    >
-                      Load Sample 5 Cards
-                    </Button>
-                  </div>
-                )}
-              </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Search and Filters */}
-              <div className="grid gap-3 sm:grid-cols-4">
-                <div className="relative sm:col-span-2">
+              <div
+                className={cn(
+                  "grid gap-3",
+                  viewMode === "all_ecosystems" ? "sm:grid-cols-2 lg:grid-cols-5" : "sm:grid-cols-4"
+                )}
+              >
+                <div
+                  className={cn(
+                    "relative",
+                    viewMode === "all_ecosystems" ? "sm:col-span-2 lg:col-span-2" : "sm:col-span-2"
+                  )}
+                >
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     placeholder="Search partner, loyalty program, or alliance..."
@@ -1328,6 +1462,16 @@ function TransferPartnersContent() {
                     className="pl-9"
                   />
                 </div>
+                {viewMode === "all_ecosystems" && (
+                  <EcosystemMultiSelect
+                    columns={allEcosystemColumns}
+                    deselectedIds={deselectedEcosystemIds}
+                    onToggle={toggleColumnSelection}
+                    onSelectAll={selectAllColumns}
+                    onUnselectAll={unselectAllColumns}
+                    onSelectMajor={selectMajorEcosystems}
+                  />
+                )}
                 <Select
                   options={typeOptions}
                   value={typeFilter}
@@ -1368,9 +1512,11 @@ function TransferPartnersContent() {
                     <th className="sticky left-0 z-20 bg-muted px-4 py-3 min-w-[220px] font-medium text-xs text-muted-foreground">
                       Transfer Partner
                     </th>
-                    <th className="px-3 py-3 text-center min-w-[120px] font-medium text-xs text-muted-foreground">
-                      Bonus Expiry
-                    </th>
+                    {viewMode !== "all_ecosystems" && (
+                      <th className="px-3 py-3 text-center min-w-[120px] font-medium text-xs text-muted-foreground">
+                        Bonus Expiry
+                      </th>
+                    )}
                     {selectedColumns.map((col) => (
                       <th
                         key={col.id}
@@ -1380,7 +1526,7 @@ function TransferPartnersContent() {
                           {viewMode === "wallet_cards" && col.card ? (
                             <CardArtwork card={col.card} size="xs" />
                           ) : (
-                            <Coins className="h-4 w-4 text-muted-foreground" />
+                            <IssuerLogo ecosystemId={col.ecosystemId} issuer={col.issuer} size="md" />
                           )}
                           <span className="font-normal normal-case text-foreground text-xs leading-tight">
                             {col.shortTitle ?? col.title}
@@ -1400,7 +1546,7 @@ function TransferPartnersContent() {
                   {rows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={2 + selectedColumns.length}
+                        colSpan={(viewMode === "all_ecosystems" ? 1 : 2) + selectedColumns.length}
                         className="px-4 py-12 text-center text-sm text-muted-foreground"
                       >
                         {availablePartnerRows.length === 0 ? (
@@ -1487,30 +1633,32 @@ function TransferPartnersContent() {
                           </td>
 
                           {/* Bonus Expiry */}
-                          <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                            {earliestBonusEndDate ? (
-                              <div className="inline-flex flex-col items-center gap-0.5">
-                                <Badge
-                                  variant={
-                                    bonusDaysLeft !== null && bonusDaysLeft <= 7
-                                      ? "destructive"
-                                      : "warning"
-                                  }
-                                  className="font-medium text-[11px]"
-                                >
-                                  <Calendar className="mr-1 h-3 w-3" />
-                                  {formatDate(earliestBonusEndDate)}
-                                </Badge>
-                                {bonusDaysLeft !== null && (
-                                  <span className="text-[10px] text-muted-foreground">
-                                    {bonusDaysLeft === 0 ? "Ends today" : `${bonusDaysLeft}d left`}
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-xs text-muted-foreground/50">—</span>
-                            )}
-                          </td>
+                          {viewMode !== "all_ecosystems" && (
+                            <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                              {earliestBonusEndDate ? (
+                                <div className="inline-flex flex-col items-center gap-0.5">
+                                  <Badge
+                                    variant={
+                                      bonusDaysLeft !== null && bonusDaysLeft <= 7
+                                        ? "destructive"
+                                        : "warning"
+                                    }
+                                    className="font-medium text-[11px]"
+                                  >
+                                    <Calendar className="mr-1 h-3 w-3" />
+                                    {formatDate(earliestBonusEndDate)}
+                                  </Badge>
+                                  {bonusDaysLeft !== null && (
+                                    <span className="text-[10px] text-muted-foreground">
+                                      {bonusDaysLeft === 0 ? "Ends today" : `${bonusDaysLeft}d left`}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-muted-foreground/50">—</span>
+                              )}
+                            </td>
+                          )}
 
                           {/* Dynamic Columns */}
                           {selectedColumns.map((col) => {

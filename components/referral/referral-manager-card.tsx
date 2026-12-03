@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
   Coffee,
@@ -157,17 +158,15 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">Select Card</label>
-                <select
+                <Select
                   value={selectedCardId}
                   onChange={(e) => handleCardChange(e.target.value)}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground shadow-xs focus:outline-hidden focus:ring-1 focus:ring-ring"
-                >
-                  {cards.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.issuer.toUpperCase()})
-                    </option>
-                  ))}
-                </select>
+                  options={cards.map((c) => ({
+                    value: c.id,
+                    label: `${c.name} (${c.issuer.toUpperCase()})`,
+                  }))}
+                  className="text-xs"
+                />
               </div>
 
               <div className="space-y-1">
