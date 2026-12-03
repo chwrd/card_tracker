@@ -450,7 +450,7 @@ export default function SettingsPage() {
                   <ValuationNumberInput
                     value={v.centsPerPoint}
                     ariaLabel={`${v.label} valuation in cents per point`}
-                    className="h-8 w-20 text-right text-xs"
+                    className="h-9 sm:h-8 w-24 text-right text-sm"
                     onValueChange={(nextValue) => void updateCardValuation(v, nextValue)}
                   />
                 </div>
@@ -462,8 +462,8 @@ export default function SettingsPage() {
 
       {/* Hidden: Card Database Maintenance & Custom Cards (non-target cards hidden) */}
 
-      {/* Personal Referral Links & Creator Support */}
-      <ReferralManagerCard cards={allCardsWithDetails} />
+      {/* Creator Support */}
+      <ReferralManagerCard />
 
       {/* Danger Zone */}
       <Card className="border-crimson/30">

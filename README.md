@@ -35,10 +35,10 @@ Most credit card portfolio apps either require linking sensitive bank credential
 ### 📊 Dashboard (`/`)
 The centralized command center for your credit card wallet:
 - **Financial KPIs:** Uniform 4-up KPI grid covering Active Wallet Cards & Total Annual Fees, Credits Used (with emerald progress bar, utilization percentage, remaining balance, and custom perceived value totals), Break-Even Net Value (with max potential), and Active Transfer Bonuses.
-- **Upcoming Expirations & Renewals:** Responsive 3-column grid (`Soonest`, `Card`, `Value`) highlighting up to 15 upcoming statement credit expirations (with optimistic one-click `Mark Used` / `Undo` actions + Undo toast feedback, including H1/H2 `semi_annual` installment tracking) and annual fee renewals, automatically omitting credits past their scheduled `endDate`.
+- **Upcoming Expirations & Renewals:** Responsive grid (`Soonest`, `Value`) highlighting up to 15 upcoming statement credit expirations (with optimistic one-click `Mark Used` / `Undo` actions + Undo toast feedback, including H1/H2 `semi_annual` installment tracking) and annual fee renewals (`Soonest` includes renewals and multi-year credits; `Value` focuses on highest-value recurring/annual statement credits), automatically omitting credits past their scheduled `endDate`.
 - **Wallet Cards Grid & Reference Table:** Toggle between unified dark-graphite `DashboardCardTile` cards (with miniature artwork, perceived credit utilization, and uniform progress tracks) and a decluttered, sticky-column `WalletReferenceTable` (`All`, `Credits Only`, `Benefits Only`, showing scheduled sunset badges).
 - **Scheduled End / Sunset Notices:** Collapsible accordion summary (`SunsetNoticesCard`, collapsed by default) surfacing upcoming partner credit end dates and sunset notes across your active wallet.
-- **Active & Past Transfer Bonuses:** Segmented `Active | Past` tabs showing filtered transfer bonuses for wallet cards with live bonus ratio badges and expiration countdowns.
+- **Active & Past Transfer Bonuses:** Shown when you have active wallet cards, with segmented `Active | Past` tabs displaying filtered transfer bonuses, live bonus ratio badges, and expiration countdowns.
 - **Empty-Wallet Onboarding:** Clean-slate welcome state offering quick catalog search, custom card creation, or instant loading of the 5-card starter wallet.
 
 ### 💳 My Cards & Card Details (`/cards` & `/cards/[id]`)
@@ -106,7 +106,7 @@ Industry-leading tracking directory for credit card policy, fee, and benefit upd
 - **Dark-First Theme Controls:** Instant dark-first, light (`[data-theme="light"]`), and system appearance switching.
 - **Point Valuations:** Includes Amex Membership Rewards alongside wallet currencies in a balanced 6-card grid with `ValuationNumberInput`.
 - **PWA Capabilities:** Installable web app with full offline support via service worker.
-- **Referral & Support Manager:** Configure personal credit card referral links and voluntary support URLs (when configured via environment variables) with built-in FTC affiliate disclosures.
+- **Creator Support & Transparency:** Voluntary creator support URLs (when configured via environment variables) with built-in FTC affiliate disclosures.
 - **JSON Backup & Restore:** Export complete database backups (`howcard-backup-YYYY-MM-DD.json`) and restore via non-destructive `Merge` or full `Replace`.
 - **Pre-Loaded Starter Pack:** One-click button to load the 5-card starter wallet.
 - **Local Data Reset:** Wipe local data back to clean defaults anytime via confirmation dialog.
@@ -228,7 +228,7 @@ NEXT_PUBLIC_REF_VX=https://capital.one/...
 NEXT_PUBLIC_REF_AMEX_PLAT=https://americanexpress.com/refer/...
 ```
 
-> **Note on Privacy & Security:** `CARD_API` is read exclusively on the server in `lib/server/cardapi.ts` and is never sent to the browser. Card referral links can also be configured directly in your browser without editing code via the **Referral & Support Links** section in **Settings** (`/settings`).
+> **Note on Privacy & Security:** `CARD_API` is read exclusively on the server in `lib/server/cardapi.ts` and is never sent to the browser.
 
 ### Development & Build Commands
 ```bash
@@ -282,7 +282,7 @@ components/
   layout/                 # Responsive sidebar, mobile navigation & global Cmd/Ctrl+K search
   partners/               # Contrast-plated airline, hotel, rail & issuer logos
   providers/              # Database (with Undo toast support), Theme (data-theme + .dark), and PWA providers
-  referral/               # Affiliate disclosure banners, referral buttons & links manager
+  referral/               # Affiliate disclosure banners, referral buttons & creator support card
   ui/                     # Accessible UI primitives (buttons, tabs, selects, multi-selects, emerald progress bars, badges, inputs)
   valuations/             # Decimal-safe cents-per-point inputs with embedded ¢/$ adornments
 lib/

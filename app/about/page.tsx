@@ -394,7 +394,7 @@ export default function AboutPage() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-default bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-hover transition-colors"
               >
                 <Settings className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>Manage Referral Links &amp; Preferences in Settings</span>
+                <span>Manage Support &amp; Preferences in Settings</span>
                 <ArrowRight className="h-3 w-3 opacity-60" />
               </Link>
             </div>
