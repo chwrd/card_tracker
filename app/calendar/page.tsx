@@ -50,6 +50,7 @@ import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
+  CreditCard,
   Download,
   Lightbulb,
   RotateCcw,
@@ -116,11 +117,8 @@ export default function CalendarPage() {
     resetBenefitsUsage,
     restoreDefaultWalletCards,
     setBenefitMonthCompletion,
-    setAllBenefitMonthsCompletion,
     setBenefitQuarterCompletion,
-    setAllBenefitQuartersCompletion,
     updateBenefitUsage,
-    updateBenefit,
     transferBonuses,
     transferPartners,
   } = useTrackerData();
@@ -136,6 +134,15 @@ export default function CalendarPage() {
   const [cardFilter, setCardFilter] = React.useState("all");
   const [kindFilter, setKindFilter] = React.useState<"credits" | "benefits" | "all">("credits");
   const [statusFilter, setStatusFilter] = React.useState<"all" | "remaining" | "completed">("all");
+  const [pinnedStatuses, setPinnedStatuses] = React.useState<Record<string, boolean>>({});
+  const filterScopeKey = `${selectedYear}-${selectedMonth}-${cardFilter}-${kindFilter}-${statusFilter}`;
+  const [prevFilterScopeKey, setPrevFilterScopeKey] = React.useState(filterScopeKey);
+  if (filterScopeKey !== prevFilterScopeKey) {
+    setPrevFilterScopeKey(filterScopeKey);
+    if (Object.keys(pinnedStatuses).length > 0) {
+      setPinnedStatuses({});
+    }
+  }
   const [resetConfirmOpen, setResetConfirmOpen] = React.useState(false);
   const [isResetting, setIsResetting] = React.useState(false);
 
@@ -222,8 +229,19 @@ export default function CalendarPage() {
     []
   );
 
+  const pinStatusBeforeMutation = React.useCallback(
+    (benefit: Benefit) => {
+      const wasComplete = isCalendarBenefitComplete(benefit, selectedYear, selectedMonth);
+      setPinnedStatuses((prev) =>
+        benefit.id in prev ? prev : { ...prev, [benefit.id]: wasComplete }
+      );
+    },
+    [selectedMonth, selectedYear]
+  );
+
   const handleQuickComplete = React.useCallback(
     async (benefit: Benefit, userCard?: UserCard) => {
+      pinStatusBeforeMutation(benefit);
       if (benefit.resetPeriod === "monthly") {
         const prevCompleted = isBenefitMonthCompleted(benefit, selectedYear, selectedMonth);
         await setBenefitMonthCompletion(benefit.id, selectedYear, selectedMonth, true);
@@ -296,6 +314,7 @@ export default function CalendarPage() {
       });
     },
     [
+      pinStatusBeforeMutation,
       selectedMonth,
       selectedYear,
       setBenefitMonthCompletion,
@@ -306,22 +325,24 @@ export default function CalendarPage() {
   );
 
   const handleQuickClear = React.useCallback(
-    async (benefit: Benefit) => {
-      const prevUsedValue = benefit.usedValue;
+    async (benefit: Benefit, userCard?: UserCard) => {
+      pinStatusBeforeMutation(benefit);
       if (benefit.resetPeriod === "monthly") {
-        const prevMonthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
-        await setAllBenefitMonthsCompletion(benefit.id, selectedYear, false);
+        const prevCompleted = isBenefitMonthCompleted(benefit, selectedYear, selectedMonth);
+        await setBenefitMonthCompletion(benefit.id, selectedYear, selectedMonth, false);
         showToast({
           type: "success",
           title: "Credit Usage Cleared",
-          message: `Cleared ${selectedYear} usage for ${benefit.name}.`,
+          message: `Cleared ${MONTH_NAMES[selectedMonth]} ${selectedYear} usage for ${benefit.name}.`,
           action: {
             label: "Undo",
             onClick: async () => {
-              await updateBenefit(benefit.id, {
-                monthlyCompletion: prevMonthlyCompletion,
-                usedValue: prevUsedValue,
-              });
+              await setBenefitMonthCompletion(
+                benefit.id,
+                selectedYear,
+                selectedMonth,
+                prevCompleted
+              );
             },
           },
         });
@@ -329,49 +350,61 @@ export default function CalendarPage() {
       }
 
       if (benefit.resetPeriod === "quarterly") {
-        const prevQuarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
-        await setAllBenefitQuartersCompletion(benefit.id, selectedYear, false);
+        const quarterIdx = getQuarterIndexFromMonth(selectedMonth);
+        const prevCompleted = isBenefitQuarterCompleted(benefit, selectedYear, quarterIdx);
+        await setBenefitQuarterCompletion(benefit.id, selectedYear, quarterIdx, false);
         showToast({
           type: "success",
           title: "Credit Usage Cleared",
-          message: `Cleared ${selectedYear} usage for ${benefit.name}.`,
+          message: `Cleared Q${quarterIdx + 1} ${selectedYear} usage for ${benefit.name}.`,
           action: {
             label: "Undo",
             onClick: async () => {
-              await updateBenefit(benefit.id, {
-                quarterlyCompletion: prevQuarterlyCompletion,
-                usedValue: prevUsedValue,
-              });
+              await setBenefitQuarterCompletion(
+                benefit.id,
+                selectedYear,
+                quarterIdx,
+                prevCompleted
+              );
             },
           },
         });
         return;
       }
 
-      const prevAnnualCompletion = benefit.annualCompletion
-        ? { ...benefit.annualCompletion }
-        : undefined;
-      await updateBenefitUsage(benefit.id, 0, undefined, selectedYear, "face");
+      const prevRawUsed = isAnnualCredit(benefit)
+        ? getBenefitRawAnnualValueUsed(benefit, selectedYear, userCard?.renewalDate, today ?? undefined)
+        : benefit.usedValue;
+      const nextRawUsed =
+        benefit.resetPeriod === "semi_annual"
+          ? selectedMonth >= 6
+            ? Math.min(prevRawUsed, Math.round(benefit.annualValue / 2))
+            : 0
+          : 0;
+      const periodSuffix =
+        benefit.resetPeriod === "semi_annual"
+          ? `${selectedMonth < 6 ? "H1" : "H2"} ${selectedYear}`
+          : String(selectedYear);
+      await updateBenefitUsage(benefit.id, nextRawUsed, undefined, selectedYear, "face");
       showToast({
         type: "success",
         title: "Credit Usage Cleared",
-        message: `Cleared ${selectedYear} usage for ${benefit.name}.`,
+        message: `Cleared ${periodSuffix} usage for ${benefit.name}.`,
         action: {
           label: "Undo",
           onClick: async () => {
-            await updateBenefit(benefit.id, {
-              usedValue: prevUsedValue,
-              ...(prevAnnualCompletion ? { annualCompletion: prevAnnualCompletion } : {}),
-            });
+            await updateBenefitUsage(benefit.id, prevRawUsed, undefined, selectedYear, "face");
           },
         },
       });
     },
     [
+      pinStatusBeforeMutation,
+      selectedMonth,
       selectedYear,
-      setAllBenefitMonthsCompletion,
-      setAllBenefitQuartersCompletion,
-      updateBenefit,
+      setBenefitMonthCompletion,
+      setBenefitQuarterCompletion,
+      today,
       updateBenefitUsage,
     ]
   );
@@ -443,7 +476,10 @@ export default function CalendarPage() {
         if (kindFilter === "benefits" && b.type === "credit") continue;
         if (kindFilter === "credits" && perceivedMax <= 0 && b.annualValue <= 0) continue;
 
-        const isFull = isCalendarBenefitComplete(b, selectedYear, selectedMonth);
+        const isFull =
+          b.id in pinnedStatuses
+            ? pinnedStatuses[b.id]
+            : isCalendarBenefitComplete(b, selectedYear, selectedMonth);
         if (statusFilter === "remaining" && isFull) continue;
         if (statusFilter === "completed" && !isFull) continue;
 
@@ -468,7 +504,7 @@ export default function CalendarPage() {
         utilizationPct,
       },
     };
-  }, [activeWalletCards, cardFilter, kindFilter, selectedYear, selectedMonth, statusFilter, today]);
+  }, [activeWalletCards, cardFilter, kindFilter, pinnedStatuses, selectedYear, selectedMonth, statusFilter, today]);
 
   // Group credits by frequency: monthly, quarterly, semi-annual (if any), annual
   // and sort items complete-for-the-term to the bottom of each section
@@ -485,8 +521,14 @@ export default function CalendarPage() {
         benefit: Benefit;
       }
     ) => {
-      const aDone = isCalendarBenefitComplete(a.benefit, selectedYear, selectedMonth);
-      const bDone = isCalendarBenefitComplete(b.benefit, selectedYear, selectedMonth);
+      const aDone =
+        a.benefit.id in pinnedStatuses
+          ? pinnedStatuses[a.benefit.id]
+          : isCalendarBenefitComplete(a.benefit, selectedYear, selectedMonth);
+      const bDone =
+        b.benefit.id in pinnedStatuses
+          ? pinnedStatuses[b.benefit.id]
+          : isCalendarBenefitComplete(b.benefit, selectedYear, selectedMonth);
       if (aDone !== bDone) {
         return aDone ? 1 : -1; // incomplete first, completed to the bottom
       }
@@ -566,7 +608,7 @@ export default function CalendarPage() {
         items: other,
       },
     ];
-  }, [allCredits, selectedMonth, selectedYear, today]);
+  }, [allCredits, pinnedStatuses, selectedMonth, selectedYear, today]);
 
   const navigateMonth = (delta: number) => {
     const d = new Date(selectedYear, selectedMonth + delta, 1);
@@ -627,7 +669,7 @@ export default function CalendarPage() {
             size="sm"
             onClick={handleToggleTip}
             className={cn(
-              "h-9 gap-1.5 px-3 text-xs font-medium rounded-lg transition-colors",
+              "min-h-10 sm:min-h-9 gap-1.5 px-3 text-xs font-medium rounded-lg transition-colors",
               !tipDismissed
                 ? "border-amber/35 bg-amber/12 text-amber-800 hover:bg-amber/20 dark:text-amber-300"
                 : "border-default bg-elevated text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -652,7 +694,7 @@ export default function CalendarPage() {
             variant="outline"
             size="sm"
             onClick={handleExportCalendar}
-            className="h-9 gap-1.5 px-3 text-xs font-medium"
+            className="min-h-10 sm:min-h-9 gap-1.5 px-3 text-xs font-medium"
             title="Export credit expirations, card renewals, and transfer bonus deadlines to .ics"
           >
             <Download className="h-3.5 w-3.5" />
@@ -664,7 +706,7 @@ export default function CalendarPage() {
             variant="outline"
             size="sm"
             onClick={() => setResetConfirmOpen(true)}
-            className="h-9 gap-1.5 px-3 text-xs font-medium"
+            className="min-h-10 sm:min-h-9 gap-1.5 px-3 text-xs font-medium"
             title="Reset benefits to default of 0 used"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -702,10 +744,19 @@ export default function CalendarPage() {
       )}
 
       {/* Filters */}
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         <Select
+          wrapperClassName="w-full"
           options={[
-            { value: "all", label: "All Wallet Cards" },
+            {
+              value: "all",
+              label: "All Wallet Cards",
+              icon: (
+                <span className="inline-flex w-5 items-center justify-center text-muted-foreground">
+                  <CreditCard className="h-3.5 w-3.5" />
+                </span>
+              ),
+            },
             ...activeWalletCards.map(({ card }) => ({
               value: card.id,
               label: card.name,
@@ -716,6 +767,7 @@ export default function CalendarPage() {
           onChange={(e) => setCardFilter(e.target.value)}
         />
         <Select
+          wrapperClassName="w-full"
           options={[
             { value: "credits", label: "Credits Only (Statement Credits)" },
             { value: "benefits", label: "Benefits & Perks Only" },
@@ -727,6 +779,7 @@ export default function CalendarPage() {
           }
         />
         <Select
+          wrapperClassName="w-full"
           options={[
             { value: "all", label: "All Statuses" },
             { value: "remaining", label: "Unused / Available Only" },
@@ -737,8 +790,8 @@ export default function CalendarPage() {
             setStatusFilter(e.target.value as "all" | "remaining" | "completed")
           }
         />
-        <div className="flex items-center justify-between sm:justify-end gap-2">
-          <div className="flex items-center gap-1 rounded-lg border border-default bg-surface p-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3 xl:col-span-1 xl:justify-end">
+          <div className="flex min-w-0 items-center gap-1 rounded-lg border border-default bg-surface p-0.5">
             <Button
               variant="ghost"
               size="icon"
@@ -748,7 +801,7 @@ export default function CalendarPage() {
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="min-w-[120px] text-center text-xs font-semibold text-foreground">
+            <span className="min-w-[112px] text-center text-xs font-semibold text-foreground">
               {MONTH_NAMES[selectedMonth]} {selectedYear}
             </span>
             <Button
@@ -764,7 +817,7 @@ export default function CalendarPage() {
           <Button
             variant="outline"
             size="sm"
-            className="h-9 text-xs"
+            className="min-h-10 sm:min-h-9 text-xs"
             onClick={() => {
               setSelectedYearOverride(null);
               setSelectedMonthOverride(null);
@@ -786,7 +839,7 @@ export default function CalendarPage() {
               </CardDescription>
             </div>
             {kindFilter !== "benefits" && (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-default bg-elevated px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-default bg-elevated px-3 py-2.5 text-xs">
                 <div>
                   <span className="text-muted-foreground">Active Credits ({selectedYear}): </span>
                   <span className="font-semibold text-foreground">
@@ -871,7 +924,7 @@ export default function CalendarPage() {
                         linkCard
                         onEdit={() => handleEditCredit(card, benefit, userCard)}
                         onComplete={(b) => void handleQuickComplete(b, userCard)}
-                        onClear={(b) => void handleQuickClear(b)}
+                        onClear={(b) => void handleQuickClear(b, userCard)}
                       />
                     ))}
                   </div>
@@ -944,6 +997,7 @@ export default function CalendarPage() {
             <Button
               type="button"
               variant="outline"
+              className="w-full sm:w-auto min-h-10 sm:min-h-9"
               disabled={isResetting}
               onClick={() => setResetConfirmOpen(false)}
             >
@@ -953,6 +1007,7 @@ export default function CalendarPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="w-full sm:w-auto min-h-10 sm:min-h-9"
                 disabled={isResetting}
                 onClick={async () => {
                   setIsResetting(true);
@@ -970,6 +1025,7 @@ export default function CalendarPage() {
             <Button
               type="button"
               variant="destructive"
+              className="w-full sm:w-auto min-h-10 sm:min-h-9"
               disabled={isResetting}
               onClick={async () => {
                 setIsResetting(true);

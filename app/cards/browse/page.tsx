@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { CardFilterBar, filterCards } from "@/components/cards/card-filter-bar";
-import { CardSearchDialog } from "@/components/cards/card-search-dialog";
+import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
 import { AffiliateDisclosure } from "@/components/referral/affiliate-disclosure";
 import { useReferralLinks } from "@/lib/referral-links";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
@@ -32,18 +32,26 @@ import {
   formatCurrency,
   getIssuerLabel,
   getCardSurfaceGradient,
+  isBenefitEnded,
+  parseLocalDate,
 } from "@/lib/utils";
 
 const PAGE_SIZE = 24;
 
 export default function BrowseCardsPage() {
   const {
+    todayStr,
     allCardsWithDetails,
     walletCards,
     walletByCardId,
     addCardToWallet,
     loading,
   } = useTrackerData();
+
+  const today = React.useMemo(
+    () => (todayStr ? parseLocalDate(todayStr) : null),
+    [todayStr]
+  );
 
   const isHydrated = useHydrated();
   const { getCardReferralUrl } = useReferralLinks();
@@ -54,7 +62,6 @@ export default function BrowseCardsPage() {
   const [feeTier, setFeeTier] = React.useState("all");
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
   const [viewMode, setViewMode] = React.useState<"grid" | "list">("grid");
-  const [modalSearchOpen, setModalSearchOpen] = React.useState(false);
   const [addingCardId, setAddingCardId] = React.useState<string | null>(null);
 
   // Filtered & paginated cards
@@ -92,7 +99,7 @@ export default function BrowseCardsPage() {
     for (const card of allCardsWithDetails) {
       if (card.issuer) issuers.add(card.issuer);
       if (card.annualFee === 0) zeroFeeCount++;
-      if (card.benefits.some((b) => b.type === "credit")) creditsCount++;
+      if (card.benefits.some((b) => b.type === "credit" && (!today || !isBenefitEnded(b, today)))) creditsCount++;
     }
 
     return {
@@ -102,7 +109,7 @@ export default function BrowseCardsPage() {
       creditsCount,
       uniqueIssuers: issuers.size,
     };
-  }, [allCardsWithDetails, walletByCardId]);
+  }, [allCardsWithDetails, walletByCardId, today]);
 
   const handleAddCard = async (cardId: string) => {
     if (addingCardId || walletByCardId.has(cardId)) return;
@@ -171,7 +178,7 @@ export default function BrowseCardsPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => setModalSearchOpen(true)}
+            onClick={() => openCardSearchDialog()}
             className="gap-1.5 text-xs font-medium"
           >
             <Search className="h-3.5 w-3.5" />
@@ -187,7 +194,7 @@ export default function BrowseCardsPage() {
       </div>
 
       {/* KPI Stats Overview */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Total Catalog</span>
@@ -335,12 +342,17 @@ export default function BrowseCardsPage() {
                 const referralUrl = getCardReferralUrl(card.id);
                 const isAdding = addingCardId === card.id;
 
-                const credits = card.benefits.filter((b) => b.type === "credit");
-                const perks = card.benefits.filter((b) => b.type !== "credit");
+                const activeBenefits = today
+                  ? card.benefits.filter((b) => !isBenefitEnded(b, today))
+                  : card.benefits;
+                const credits = activeBenefits.filter((b) => b.type === "credit");
+                const perks = activeBenefits.filter((b) => b.type !== "credit");
                 const totalCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
 
                 const topEarnRates = card.earnRates
                   .filter((r) => r.multiplier > 1)
+                  .slice()
+                  .sort((a, b) => b.multiplier - a.multiplier)
                   .slice(0, 3);
 
                 return (
@@ -541,10 +553,15 @@ export default function BrowseCardsPage() {
                 const isInWallet = walletByCardId.has(card.id);
                 const referralUrl = getCardReferralUrl(card.id);
                 const isAdding = addingCardId === card.id;
-                const credits = card.benefits.filter((b) => b.type === "credit");
+                const activeBenefits = today
+                  ? card.benefits.filter((b) => !isBenefitEnded(b, today))
+                  : card.benefits;
+                const credits = activeBenefits.filter((b) => b.type === "credit");
                 const totalCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
                 const topEarnRates = card.earnRates
                   .filter((r) => r.multiplier > 1)
+                  .slice()
+                  .sort((a, b) => b.multiplier - a.multiplier)
                   .slice(0, 3);
 
                 return (
@@ -590,7 +607,7 @@ export default function BrowseCardsPage() {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                    <div className="flex flex-wrap shrink-0 items-center justify-between gap-2 self-stretch sm:self-center sm:justify-end">
                       {referralUrl && (
                         <a
                           href={referralUrl}
@@ -650,7 +667,7 @@ export default function BrowseCardsPage() {
                 type="button"
                 variant="outline"
                 onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="min-w-[220px]"
+                className="w-full sm:w-auto sm:min-w-[220px]"
               >
                 Load More ({remainingCount} remaining)
               </Button>
@@ -661,12 +678,6 @@ export default function BrowseCardsPage() {
 
       {/* FTC Affiliate Disclosure */}
       <AffiliateDisclosure className="mt-8" />
-
-      {/* Reusable Card Search Dialog Modal */}
-      <CardSearchDialog
-        open={modalSearchOpen}
-        onOpenChange={setModalSearchOpen}
-      />
     </div>
   );
 }

@@ -37,6 +37,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fafafa" },
@@ -60,7 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           <PwaProvider>
             <DatabaseProvider>
-              <div className="flex min-h-screen">
+              <div className="flex min-h-[100dvh]">
                 <React.Suspense
                   fallback={
                     <aside
@@ -71,7 +74,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 >
                   <Sidebar />
                 </React.Suspense>
-                <main className="min-w-0 flex-1 pt-14 pb-20 lg:pt-0 lg:pb-0">
+                <main className="min-w-0 flex-1 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pt-0 lg:pb-0">
                   <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
                     {children}
                   </div>

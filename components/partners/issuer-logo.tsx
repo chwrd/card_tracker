@@ -3,7 +3,6 @@
 import * as React from "react";
 import Image from "next/image";
 import { Coins, CreditCard } from "lucide-react";
-import { useTheme } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils";
 
 interface IssuerLogoProps {
@@ -13,27 +12,28 @@ interface IssuerLogoProps {
   className?: string;
 }
 
-const ISSUER_LOGO_MAP: Record<string, { light: string; dark?: string }> = {
-  "chase-ur": { light: "/issuers/chase.png" },
-  "amex-mr": { light: "/issuers/amex.png" },
-  "citi-ty": { light: "/issuers/citi.png" },
-  "capital-one": { light: "/issuers/capital-one.png" },
-  bilt: { light: "/issuers/bilt.png" },
-  "wells-fargo": { light: "/issuers/wells-fargo.png" },
-  "us-bank": { light: "/issuers/us-bank.png" },
-  "bank-of-america": { light: "/issuers/bank-of-america.png" },
-  barclays: { light: "/issuers/barclays.png" },
-  discover: { light: "/issuers/discover.png" },
-  "marriott-bonvoy": { light: "/hotels/marriott.png", dark: "/hotels/dark/marriott.png" },
-  rove: { light: "/issuers/rove.png" },
-  brex: { light: "/issuers/brex.png" },
-  ramp: { light: "/issuers/ramp.png" },
-  "hsbc-us": { light: "/issuers/hsbc.png" },
+const ISSUER_LOGO_MAP: Record<string, string> = {
+  "chase-ur": "/issuers/chase.png",
+  "amex-mr": "/issuers/amex.png",
+  "citi-ty": "/issuers/citi.png",
+  "capital-one": "/issuers/capital-one.png",
+  bilt: "/issuers/bilt.png",
+  "wells-fargo": "/issuers/wells-fargo.png",
+  "us-bank": "/issuers/us-bank.png",
+  "bank-of-america": "/issuers/bank-of-america.png",
+  barclays: "/issuers/barclays.png",
+  discover: "/issuers/discover.png",
+  "marriott-bonvoy": "/hotels/marriott.png",
+  rove: "/issuers/rove.png",
+  brex: "/issuers/brex.png",
+  ramp: "/issuers/ramp.png",
+  "hsbc-us": "/issuers/hsbc.png",
 };
 
 function resolveKey(ecosystemId?: string, issuer?: string): string {
-  if (ecosystemId && ISSUER_LOGO_MAP[ecosystemId.toLowerCase()]) {
-    return ecosystemId.toLowerCase();
+  if (ecosystemId) {
+    const lower = ecosystemId.toLowerCase();
+    if (ISSUER_LOGO_MAP[lower]) return lower;
   }
   const norm = (issuer ?? "").toLowerCase();
   if (norm.includes("chase")) return "chase-ur";
@@ -55,18 +55,16 @@ function resolveKey(ecosystemId?: string, issuer?: string): string {
 }
 
 export function IssuerLogo({ ecosystemId, issuer, size = "sm", className }: IssuerLogoProps) {
-  useTheme();
-  const [failed, setFailed] = React.useState(false);
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
 
   const key = resolveKey(ecosystemId, issuer);
-  const entry = key ? ISSUER_LOGO_MAP[key] : undefined;
-  const src = entry?.light;
+  const src = key ? ISSUER_LOGO_MAP[key] : undefined;
 
   const px = size === "md" ? 28 : 16;
   const containerClass =
     size === "md" ? "h-8 w-8 rounded-lg p-1" : "h-5 w-5 rounded-md p-0.5";
 
-  if (src && !failed) {
+  if (src && failedSrc !== src) {
     return (
       <span
         className={cn(
@@ -82,7 +80,7 @@ export function IssuerLogo({ ecosystemId, issuer, size = "sm", className }: Issu
           width={px}
           height={px}
           unoptimized
-          onError={() => setFailed(true)}
+          onError={() => setFailedSrc(src)}
           className="h-full w-full object-contain"
         />
       </span>

@@ -29,7 +29,7 @@ function Dialog({ open, onOpenChange, children, className }: DialogProps) {
     <dialog
       ref={dialogRef}
       className={cn(
-        "fixed inset-0 z-50 m-auto max-h-[88vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-default bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/55",
+        "fixed inset-0 z-50 m-auto max-h-[88dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-default bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/55",
         className
       )}
       onClose={() => onOpenChange(false)}
@@ -51,7 +51,7 @@ function DialogContent({ className, children, ...props }: React.HTMLAttributes<H
 }
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col space-y-2 mb-4", className)} {...props} />;
+  return <div className={cn("mb-4 flex flex-col space-y-2", className)} {...props} />;
 }
 
 function DialogTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
@@ -63,7 +63,7 @@ function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLPar
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex justify-end gap-2 mt-6", className)} {...props} />;
+  return <div className={cn("mt-6 flex justify-end gap-2", className)} {...props} />;
 }
 
 function DialogClose({
@@ -82,7 +82,7 @@ function DialogClose({
       disabled={disabled}
       onClick={onClose}
       className={cn(
-        "absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40",
+        "absolute right-2.5 top-2.5 flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-lg text-muted-foreground opacity-80 ring-offset-background transition-colors hover:bg-hover hover:text-foreground hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40",
         className
       )}
     >

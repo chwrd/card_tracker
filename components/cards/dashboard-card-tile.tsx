@@ -10,6 +10,7 @@ import {
   cn,
   formatCurrency,
   getBenefitPerceivedValue,
+  getCardSurfaceGradient,
   getIssuerLabel,
   isBenefitEnded,
 } from "@/lib/utils";
@@ -65,22 +66,33 @@ export function DashboardCardTile({
   return (
     <div
       data-user-card-id={userCard?.id}
-      className="group flex h-full flex-col justify-between gap-3.5 rounded-xl border border-default bg-surface p-4 shadow-sm transition-colors hover:border-border-strong"
+      className="group flex h-full flex-col overflow-hidden rounded-xl border border-default bg-surface shadow-sm transition-all hover:border-border-strong hover:shadow-md"
     >
-      {/* Top Header: Artwork + Title + Issuer/Fee + Break-Even Badge */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link
-            href={`/cards/${card.id}`}
-            className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            aria-label={`View ${card.name} details`}
-          >
-            <CardArtwork
-              card={card}
-              size="sm"
-              className="transition-transform duration-200 group-hover:scale-[1.03]"
-            />
-          </Link>
+      {/* Card Visual Header (My Cards gradient + scrim, artwork only) */}
+      <Link
+        href={`/cards/${card.id}`}
+        className="relative flex items-center justify-center p-4 transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        style={{
+          background: getCardSurfaceGradient(card.color),
+        }}
+        aria-label={`View ${card.name} details`}
+      >
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/70"
+          aria-hidden="true"
+        />
+        <div className="relative z-10 flex items-center justify-center py-1">
+          <CardArtwork
+            card={card}
+            size="lg"
+            className="w-56 sm:w-60 max-w-full transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        </div>
+      </Link>
+
+      {/* Card Body: Title + Issuer/Fee + Break-Even Badge + Credits Used */}
+      <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <Link
               href={`/cards/${card.id}`}
@@ -96,60 +108,60 @@ export function DashboardCardTile({
                 : `${formatCurrency(card.annualFee)}/yr`}
             </p>
           </div>
+
+          <Badge
+            variant={breakEvenVariant}
+            className="shrink-0 text-[11px]"
+            title={
+              card.annualFee === 0 && totalCreditValue === 0
+                ? "No annual fee"
+                : `Break-even net value (credits used minus annual fee): ${breakEvenLabel}`
+            }
+          >
+            {breakEvenLabel}
+          </Badge>
         </div>
 
-        <Badge
-          variant={breakEvenVariant}
-          className="shrink-0 text-[11px]"
-          title={
-            card.annualFee === 0 && totalCreditValue === 0
-              ? "No annual fee"
-              : `Break-even net value (credits used minus annual fee): ${breakEvenLabel}`
-          }
-        >
-          {breakEvenLabel}
-        </Badge>
-      </div>
-
-      {/* Bottom Footer: Uniform-height Credits Used + Progress Bar */}
-      <div className="mt-auto space-y-1.5 pt-1">
-        <div
-          className="flex items-center justify-between gap-2 text-xs"
-          title={
-            hasCustomPerceived
-              ? `Perceived credit value: ${formatCurrency(totalCreditValue)} (Face value: ${formatCurrency(faceCreditValue)})`
-              : undefined
-          }
-        >
-          <span
-            className={cn(
-              hasCredits ? "text-muted-foreground" : "text-muted-foreground/80"
-            )}
+        {/* Bottom Footer: Uniform-height Credits Used + Progress Bar */}
+        <div className="mt-auto space-y-1.5 pt-1">
+          <div
+            className="flex items-center justify-between gap-2 text-xs"
+            title={
+              hasCustomPerceived
+                ? `Perceived credit value: ${formatCurrency(totalCreditValue)} (Face value: ${formatCurrency(faceCreditValue)})`
+                : undefined
+            }
           >
-            {hasCredits ? "Credits Used" : "$0 statement credits"}
-          </span>
-          <span
-            className={cn(
-              "font-medium",
-              hasCredits ? "text-foreground" : "text-muted-foreground/80"
-            )}
-          >
-            {hasCredits ? (
-              <>
-                {formatCurrency(totalUsedValue)} /{" "}
-                {formatCurrency(totalCreditValue)}{" "}
-                <span className="text-muted-foreground">({utilization}%)</span>
-              </>
-            ) : (
-              "0%"
-            )}
-          </span>
+            <span
+              className={cn(
+                hasCredits ? "text-muted-foreground" : "text-muted-foreground/80"
+              )}
+            >
+              {hasCredits ? "Credits Used" : "$0 statement credits"}
+            </span>
+            <span
+              className={cn(
+                "font-medium",
+                hasCredits ? "text-foreground" : "text-muted-foreground/80"
+              )}
+            >
+              {hasCredits ? (
+                <>
+                  {formatCurrency(totalUsedValue)} /{" "}
+                  {formatCurrency(totalCreditValue)}{" "}
+                  <span className="text-muted-foreground">({utilization}%)</span>
+                </>
+              ) : (
+                "0%"
+              )}
+            </span>
+          </div>
+          <Progress
+            value={hasCredits ? totalUsedValue : 0}
+            max={hasCredits ? Math.max(1, totalCreditValue) : 1}
+            className={hasCredits ? undefined : "opacity-45"}
+          />
         </div>
-        <Progress
-          value={hasCredits ? totalUsedValue : 0}
-          max={hasCredits ? Math.max(1, totalCreditValue) : 1}
-          className={hasCredits ? undefined : "opacity-45"}
-        />
       </div>
     </div>
   );

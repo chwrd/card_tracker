@@ -136,7 +136,7 @@ export default function SettingsPage() {
     ) ?? {
       pointsCurrency: "membership_rewards" as const,
       pointsCurrencyName: "Membership Rewards",
-      ecosystemId: "eco-amex-mr",
+      ecosystemId: "amex-mr",
     };
 
     return getVisibleCardValuations([...cardsWithDetails, amexMrCard], {
@@ -366,7 +366,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <Button type="button" onClick={handleExport}>
+            <Button type="button" onClick={handleExport} className="w-full sm:w-auto">
               <Download className="h-4 w-4" />
               Export Backup JSON
             </Button>
@@ -378,7 +378,12 @@ export default function SettingsPage() {
               onChange={handleFileChange}
               className="hidden"
             />
-            <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full sm:w-auto"
+            >
               <Upload className="h-4 w-4" />
               Import Backup JSON
             </Button>
@@ -388,7 +393,7 @@ export default function SettingsPage() {
 
       {/* Default Point Valuations */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <CardHeader className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">Point Valuations</CardTitle>
             <CardDescription>
@@ -399,6 +404,7 @@ export default function SettingsPage() {
             type="button"
             size="sm"
             variant="outline"
+            className="w-full shrink-0 sm:w-auto"
             onClick={async () => {
               try {
                 await resetPointValuations();
@@ -476,7 +482,7 @@ export default function SettingsPage() {
             <Button
               type="button"
               variant="destructive"
-              className="bg-crimson/12 border-crimson/30 text-crimson hover:bg-crimson hover:text-white"
+              className="w-full sm:w-auto bg-crimson/12 border-crimson/30 text-crimson hover:bg-crimson hover:text-white"
               disabled={isResetting || isRestoringDefaults}
               onClick={() => {
                 setResetError(null);
@@ -490,6 +496,7 @@ export default function SettingsPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="w-full sm:w-auto"
                 disabled={isRestoringDefaults || isResetting}
                 onClick={async () => {
                   setIsRestoringDefaults(true);

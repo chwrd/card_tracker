@@ -6,7 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/providers/theme-provider";
-import { CardSearchDialog } from "@/components/cards/card-search-dialog";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { CardSearchDialog, OPEN_CARD_SEARCH_EVENT } from "@/components/cards/card-search-dialog";
 import {
   CreditCard,
   Home,
@@ -36,13 +37,13 @@ interface NavItem {
 const navItems: NavItem[] = [
   { label: "Dashboard", shortLabel: "Home", href: "/", icon: Home },
   { label: "My Cards", shortLabel: "Cards", href: "/cards", icon: CreditCard },
+  { label: "Benefit Calendar", shortLabel: "Calendar", href: "/calendar", icon: Calendar },
   {
     label: "Transfer Partners",
     shortLabel: "Partners",
     href: "/transfer-partners",
     icon: ArrowRightLeft,
   },
-  { label: "Benefit Calendar", shortLabel: "Calendar", href: "/calendar", icon: Calendar },
   { label: "Spend Optimizer", shortLabel: "Optimize", href: "/optimizer", icon: Zap },
   { label: "Card Changes", shortLabel: "Changes", href: "/cards/changes", icon: History },
 ];
@@ -61,9 +62,15 @@ function isActiveRoute(pathname: string, href: string): boolean {
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const isHydrated = useHydrated();
   const [collapsed, setCollapsed] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const { theme, setTheme } = useTheme();
+  const isWindows =
+    isHydrated &&
+    typeof navigator !== "undefined" &&
+    /win/i.test(navigator.platform || navigator.userAgent);
+  const searchShortcutLabel = isWindows ? "Ctrl K" : "⌘K";
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -72,8 +79,13 @@ export function Sidebar() {
         setSearchOpen((prev) => !prev);
       }
     };
+    const handleOpenEvent = () => setSearchOpen(true);
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener(OPEN_CARD_SEARCH_EVENT, handleOpenEvent);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener(OPEN_CARD_SEARCH_EVENT, handleOpenEvent);
+    };
   }, []);
 
   const cycleTheme = () => {
@@ -90,7 +102,7 @@ export function Sidebar() {
       {/* Desktop sticky sidebar */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 lg:flex flex-col border-r border-default bg-sidebar",
+          "sticky top-0 hidden h-[100dvh] shrink-0 lg:flex flex-col border-r border-default bg-sidebar",
           "transition-all duration-300 ease-in-out",
           collapsed ? "w-[72px]" : "w-64"
         )}
@@ -114,8 +126,11 @@ export function Sidebar() {
             priority
           />
           <div className={cn("min-w-0", collapsed && "sr-only")}>
-            <div className="text-base font-semibold tracking-tight text-foreground leading-tight">
-              howcard
+            <div className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-foreground leading-tight">
+              <span>howcard</span>
+              <span className="rounded-md border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                beta
+              </span>
             </div>
             <div className="text-[11px] text-muted-foreground leading-tight">
               card tracker
@@ -129,19 +144,19 @@ export function Sidebar() {
             type="button"
             onClick={() => setSearchOpen(true)}
             className={cn(
-              "mb-3 flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border border-default bg-elevated px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "group mb-3 flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border border-default bg-elevated px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               collapsed && "justify-center px-2"
             )}
-            title="Search cards (Cmd/Ctrl + K)"
-            aria-label="Search cards (Cmd/Ctrl + K)"
+            title={`Search cards (${searchShortcutLabel})`}
+            aria-label={`Search cards (${searchShortcutLabel})`}
           >
             <span className="flex items-center gap-2.5 min-w-0">
               <Search className="h-4 w-4 shrink-0" />
               <span className={cn("truncate", collapsed && "sr-only")}>Quick Search</span>
             </span>
             {!collapsed && (
-              <kbd className="rounded border border-default bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                ⌘K
+              <kbd className="rounded border border-default bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                {searchShortcutLabel}
               </kbd>
             )}
           </button>
@@ -272,7 +287,7 @@ export function Sidebar() {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-default bg-sidebar/95 px-4 backdrop-blur-md lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-default bg-sidebar/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden">
         <Link
           href="/"
           className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -288,8 +303,11 @@ export function Sidebar() {
             priority
           />
           <div className="min-w-0 leading-tight">
-            <div className="text-sm font-semibold tracking-tight text-foreground">
-              howcard
+            <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-foreground">
+              <span>howcard</span>
+              <span className="rounded-md border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                beta
+              </span>
             </div>
             <div className="text-[11px] text-muted-foreground">card tracker</div>
           </div>
@@ -345,7 +363,7 @@ export function Sidebar() {
 
       {/* Mobile bottom navigation bar */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 flex lg:hidden border-t border-default bg-sidebar/95 backdrop-blur-md supports-[backdrop-filter]:bg-sidebar/80"
+        className="fixed inset-x-0 bottom-0 z-40 flex lg:hidden border-t border-default bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md supports-[backdrop-filter]:bg-sidebar/80"
         role="navigation"
         aria-label="Mobile navigation"
       >
@@ -357,7 +375,7 @@ export function Sidebar() {
                 <Link
                   href={item.href}
                   className={cn(
-                    "flex flex-col items-center gap-1 rounded-lg px-1 py-2.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active
                       ? "text-foreground font-semibold"
                       : "text-muted-foreground hover:text-foreground"
@@ -378,16 +396,14 @@ export function Sidebar() {
         </ul>
       </nav>
 
-      {searchOpen && (
-        <CardSearchDialog
-          open={searchOpen}
-          onOpenChange={setSearchOpen}
-          onCardSelect={(card) => {
-            setSearchOpen(false);
-            router.push(`/cards/${card.id}`);
-          }}
-        />
-      )}
+      <CardSearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        onCardSelect={(card) => {
+          setSearchOpen(false);
+          router.push(`/cards/${card.id}`);
+        }}
+      />
     </>
   );
 }

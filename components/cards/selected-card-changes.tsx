@@ -35,7 +35,8 @@ export function SelectedCardChanges({
   cardNamesById,
   limit = 6,
 }: SelectedCardChangesProps) {
-  const [scope, setScope] = React.useState<"wallet" | "all">("wallet");
+  const [scopeOverride, setScopeOverride] = React.useState<"wallet" | "all" | null>(null);
+  const scope: "wallet" | "all" = scopeOverride ?? (walletCardIds.size > 0 ? "wallet" : "all");
   const [selectedCardId, setSelectedCardId] = React.useState<string>("all");
   const [categoryFilter, setCategoryFilter] = React.useState<string>("all");
 
@@ -86,8 +87,8 @@ export function SelectedCardChanges({
     <Card className="border-border">
       <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-elevated text-foreground">
               <History className="h-4 w-4" />
             </div>
             <div>
@@ -115,16 +116,16 @@ export function SelectedCardChanges({
         {/* Quick Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
           {/* Scope Selector */}
-          <div className="flex items-center gap-1.5 p-0.5 rounded-lg bg-muted text-xs font-medium">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-subtle p-0.5 text-xs font-medium">
             <button
               type="button"
               onClick={() => {
-                setScope("wallet");
+                setScopeOverride("wallet");
                 setSelectedCardId("all");
               }}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors ${
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 scope === "wallet"
-                  ? "bg-background text-foreground shadow-sm font-semibold"
+                  ? "bg-elevated text-foreground shadow-sm font-semibold"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -137,12 +138,12 @@ export function SelectedCardChanges({
             <button
               type="button"
               onClick={() => {
-                setScope("all");
+                setScopeOverride("all");
                 setSelectedCardId("all");
               }}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors ${
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 scope === "all"
-                  ? "bg-background text-foreground shadow-sm font-semibold"
+                  ? "bg-elevated text-foreground shadow-sm font-semibold"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -155,34 +156,32 @@ export function SelectedCardChanges({
           </div>
 
           {/* Dropdown Filters */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             {cardFilterOptions.length > 2 && (
-              <div className="w-48">
-                <Select
-                  options={cardFilterOptions}
-                  value={selectedCardId}
-                  onChange={(e) => setSelectedCardId(e.target.value)}
-                />
-              </div>
+              <Select
+                wrapperClassName="w-full sm:w-48"
+                options={cardFilterOptions}
+                value={selectedCardId}
+                onChange={(e) => setSelectedCardId(e.target.value)}
+              />
             )}
 
-            <div className="w-40">
-              <Select
-                options={[
-                  { value: "all", label: "All Categories" },
-                  { value: "refresh", label: "Card Overhaul" },
-                  { value: "annual_fee", label: "Annual Fee" },
-                  { value: "new_benefit", label: "New Benefits" },
-                  { value: "removed_benefit", label: "Removed Benefits" },
-                  { value: "transfer_partner", label: "Transfer Partners" },
-                  { value: "transfer_ratio", label: "Ratio Shifts" },
-                  { value: "earn_rate", label: "Earn Multiplier" },
-                  { value: "policy", label: "Policy Update" },
-                ]}
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-              />
-            </div>
+            <Select
+              wrapperClassName="w-full sm:w-44"
+              options={[
+                { value: "all", label: "All Categories" },
+                { value: "refresh", label: "Card Overhaul" },
+                { value: "annual_fee", label: "Annual Fee" },
+                { value: "new_benefit", label: "New Benefits" },
+                { value: "removed_benefit", label: "Removed Benefits" },
+                { value: "transfer_partner", label: "Transfer Partners" },
+                { value: "transfer_ratio", label: "Ratio Shifts" },
+                { value: "earn_rate", label: "Earn Multiplier" },
+                { value: "policy", label: "Policy Update" },
+              ]}
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            />
           </div>
         </div>
 
@@ -239,11 +238,10 @@ export function SelectedCardChanges({
                           href={change.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-0.5 block focus:outline-none"
+                          className="mt-0.5 block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <span className="absolute inset-0 rounded-xl" aria-hidden="true" />
-                          <h4 className="flex items-start justify-between gap-2 text-sm font-semibold tracking-tight text-foreground leading-snug transition-colors group-hover:text-primary">
-                            <span className="group-hover:underline decoration-primary/40 underline-offset-2">
+                          <h4 className="flex items-start justify-between gap-2 text-sm font-semibold tracking-tight text-foreground leading-snug transition-colors hover:text-primary">
+                            <span className="hover:underline decoration-primary/40 underline-offset-2">
                               {change.title}
                             </span>
                             <ExternalLink
@@ -296,15 +294,18 @@ export function SelectedCardChanges({
                     )}
 
                     {change.sourceUrl ? (
-                      <span
-                        className="inline-flex items-center gap-1 text-muted-foreground transition-colors group-hover:text-primary text-[11px] font-medium"
+                      <a
+                        href={change.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] font-medium"
                         title={change.source || "Read Article"}
                       >
                         <span className="truncate max-w-[140px]">
                           {change.source || "Read Article"}
                         </span>
                         <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                      </span>
+                      </a>
                     ) : change.source ? (
                       <span className="text-[11px] text-muted-foreground truncate max-w-[140px]">
                         {change.source}

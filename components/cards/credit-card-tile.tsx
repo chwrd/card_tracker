@@ -67,11 +67,13 @@ export function CreditCardTile({
       ? "text-amber-600 dark:text-amber-400"
       : "text-zinc-500"
   );
-  const nextRefreshDate = userCard ? getNextAnnualRefreshDate(userCard.renewalDate) : null;
-  const renewalDays = nextRefreshDate ? daysUntil(nextRefreshDate) : null;
+  const nextRefreshDate = userCard ? getNextAnnualRefreshDate(userCard.renewalDate, now) : null;
+  const renewalDays = nextRefreshDate ? daysUntil(nextRefreshDate, now) : null;
 
   const topEarnRates = card.earnRates
     .filter((r) => r.multiplier > 1)
+    .slice()
+    .sort((a, b) => b.multiplier - a.multiplier)
     .slice(0, 3);
 
   return (
@@ -100,7 +102,7 @@ export function CreditCardTile({
             <span className="rounded border border-white/15 bg-black/35 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white backdrop-blur-sm">
               {card.network}
             </span>
-            <ArrowUpRight className="h-4 w-4 text-white/85 opacity-0 transition-opacity group-hover:opacity-100" />
+            <ArrowUpRight className="h-4 w-4 text-white/85 opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100" />
           </div>
         </div>
 
@@ -212,7 +214,7 @@ export function CreditCardTile({
 
         {/* Renewal date & actions */}
         {(userCard || actions) && (
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
             {userCard && nextRefreshDate ? (
               <div
                 className="flex items-center gap-1.5 text-muted-foreground min-w-0"

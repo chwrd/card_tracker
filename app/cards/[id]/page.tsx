@@ -39,11 +39,13 @@ import {
   getNextAnnualRefreshDate,
   getNextResetDate,
   getResetPeriodLabel,
+  getSemiAnnualCompletionTargetRaw,
   hasCustomPerceivedValue,
   isBenefitEnded,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isOtherCredit,
+  isSemiAnnualPeriodCompleted,
   MONTH_NAMES,
   parseLocalDate,
   QUARTER_DEFINITIONS,
@@ -137,7 +139,7 @@ function CardDetailContent() {
 
   // Sub-filter selections for Credits and Benefits
   const [creditFrequencyFilter, setCreditFrequencyFilter] = React.useState<
-    "all" | "monthly" | "quarterly" | "annual" | "other"
+    "all" | "monthly" | "quarterly" | "semi_annual" | "annual" | "other"
   >("all");
   const [benefitTypeFilter, setBenefitTypeFilter] = React.useState<
     "all" | "perk" | "access" | "insurance"
@@ -192,9 +194,10 @@ function CardDetailContent() {
     if (creditFrequencyFilter === "all") return credits;
     if (creditFrequencyFilter === "monthly") return credits.filter((b) => b.resetPeriod === "monthly");
     if (creditFrequencyFilter === "quarterly") return credits.filter((b) => b.resetPeriod === "quarterly");
+    if (creditFrequencyFilter === "semi_annual") return credits.filter((b) => b.resetPeriod === "semi_annual");
     if (creditFrequencyFilter === "other") return credits.filter((b) => isOtherCredit(b));
     return credits.filter(
-      (b) => !["monthly", "quarterly"].includes(b.resetPeriod) && !isOtherCredit(b)
+      (b) => !["monthly", "quarterly", "semi_annual"].includes(b.resetPeriod) && !isOtherCredit(b)
     );
   }, [credits, creditFrequencyFilter]);
 
@@ -256,9 +259,10 @@ function CardDetailContent() {
 
   const monthlyCreditsCount = credits.filter((b) => b.resetPeriod === "monthly").length;
   const quarterlyCreditsCount = credits.filter((b) => b.resetPeriod === "quarterly").length;
+  const semiAnnualCreditsCount = credits.filter((b) => b.resetPeriod === "semi_annual").length;
   const otherCreditsCount = credits.filter((b) => isOtherCredit(b)).length;
   const annualCreditsCount = credits.filter(
-    (b) => !["monthly", "quarterly"].includes(b.resetPeriod) && !isOtherCredit(b)
+    (b) => !["monthly", "quarterly", "semi_annual"].includes(b.resetPeriod) && !isOtherCredit(b)
   ).length;
 
   const perksCount = benefits.filter((b) => b.type === "perk").length;
@@ -383,7 +387,7 @@ function CardDetailContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/cards"
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
@@ -563,7 +567,7 @@ function CardDetailContent() {
       {(card.signupBonus || card.applicationRules) && (
         <Card>
           <CardHeader className="pb-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-emerald-500" />
                 Live Welcome Offer &amp; Eligibility Details
@@ -595,7 +599,7 @@ function CardDetailContent() {
       )}
 
       {/* Detail Tabs */}
-      <Tabs defaultValue={credits.length > 0 ? "credits" : "benefits"}>
+      <Tabs key={card.id} defaultValue={credits.length > 0 ? "credits" : "benefits"}>
         <TabsList className="w-full justify-start overflow-x-auto">
           <TabsTrigger value="credits">Credits ({credits.length})</TabsTrigger>
           <TabsTrigger value="benefits">Benefits ({benefits.length})</TabsTrigger>
@@ -689,6 +693,20 @@ function CardDetailContent() {
                     )}
                   >
                     Quarterly ({quarterlyCreditsCount})
+                  </button>
+                )}
+                {semiAnnualCreditsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCreditFrequencyFilter("semi_annual")}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                      creditFrequencyFilter === "semi_annual"
+                        ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
+                        : "bg-muted text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Semi-Annual ({semiAnnualCreditsCount})
                   </button>
                 )}
                 {annualCreditsCount > 0 && (
@@ -883,11 +901,13 @@ function CardDetailContent() {
                     ? isBenefitMonthCompleted(b, currentYear, currentMonth)
                     : b.resetPeriod === "quarterly"
                       ? isBenefitQuarterCompleted(b, currentYear, currentQuarter)
-                      : perceivedMax > 0
-                        ? displayedUsed >= perceivedMax
-                        : b.annualValue > 0
-                          ? b.usedValue >= b.annualValue
-                          : b.usedValue > 0;
+                      : b.resetPeriod === "semi_annual"
+                        ? isSemiAnnualPeriodCompleted(b, currentMonth, currentYear)
+                        : perceivedMax > 0
+                          ? displayedUsed >= perceivedMax
+                          : b.annualValue > 0
+                            ? b.usedValue >= b.annualValue
+                            : b.usedValue > 0;
                 const detailsText = cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b);
 
                 const getBadge = () => {
@@ -954,7 +974,9 @@ function CardDetailContent() {
                                 ? `${MONTH_NAMES[currentMonth]} Used`
                                 : b.resetPeriod === "quarterly"
                                   ? `Q${currentQuarter + 1} Used`
-                                  : "Used"
+                                  : b.resetPeriod === "semi_annual"
+                                    ? `${currentMonth < 6 ? "H1" : "H2"} Used`
+                                    : "Used"
                               : dLeft < 0
                                 ? `Expired ${Math.abs(dLeft)}d ago`
                                 : dLeft === 0
@@ -1029,12 +1051,21 @@ function CardDetailContent() {
                               void setBenefitMonthCompletion(b.id, currentYear, currentMonth, true);
                             } else if (b.resetPeriod === "quarterly") {
                               void setBenefitQuarterCompletion(b.id, currentYear, currentQuarter, true);
+                            } else if (b.resetPeriod === "semi_annual") {
+                              void updateBenefitUsage(
+                                b.id,
+                                getSemiAnnualCompletionTargetRaw(b, currentMonth),
+                                undefined,
+                                currentYear,
+                                "face"
+                              );
                             } else {
                               void updateBenefitUsage(
                                 b.id,
                                 b.annualValue > 0 ? b.annualValue : 1,
                                 undefined,
-                                currentYear
+                                currentYear,
+                                "face"
                               );
                             }
                           }}
@@ -1061,7 +1092,7 @@ function CardDetailContent() {
                             } else if (b.resetPeriod === "quarterly") {
                               void setAllBenefitQuartersCompletion(b.id, currentYear, false);
                             } else {
-                              void updateBenefitUsage(b.id, 0);
+                              void updateBenefitUsage(b.id, 0, undefined, currentYear, "face");
                             }
                           }}
                         >
@@ -1299,10 +1330,11 @@ function CardDetailContent() {
                 onChange={(e) => setBDesc(e.target.value)}
               />
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">Type</label>
                 <Select
+                  wrapperClassName="w-full"
                   options={
                     dialogKind === "credit"
                       ? [
@@ -1349,6 +1381,7 @@ function CardDetailContent() {
                   Reset Period
                 </label>
                 <Select
+                  wrapperClassName="w-full"
                   options={[
                     { value: "monthly", label: "Monthly" },
                     { value: "quarterly", label: "Quarterly" },
@@ -1423,12 +1456,13 @@ function CardDetailContent() {
             <DialogTitle>Add Earn Rate</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAddEarnRate} className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Category
                 </label>
                 <Select
+                  wrapperClassName="w-full"
                   options={SPEND_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))}
                   value={eCategory}
                   onChange={(e) => {
@@ -1477,6 +1511,7 @@ function CardDetailContent() {
                   Cap Period
                 </label>
                 <Select
+                  wrapperClassName="w-full"
                   options={[
                     { value: "monthly", label: "Monthly" },
                     { value: "quarterly", label: "Quarterly" },
@@ -1513,18 +1548,20 @@ function CardDetailContent() {
                 Transfer Partner
               </label>
               <Select
+                wrapperClassName="w-full"
                 options={transferPartners
                   .slice()
                   .sort((a, b) => a.name.localeCompare(b.name))
                   .map((p) => ({
                     value: p.id,
-                    label: `${p.logoEmoji} ${p.name} (${p.program})`,
+                    label: `${p.name} (${p.program})`,
+                    icon: <PartnerLogo partner={p} size="sm" />,
                   }))}
                 value={pId}
                 onChange={(e) => setPId(e.target.value)}
               />
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Partner Ratio per 1 Point (e.g. 1 = 1:1, 2 = 1:2)

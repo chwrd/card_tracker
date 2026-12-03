@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Offline-first credit card benefits, transfer partners, transfer bonuses, and spend optimizer.",
     start_url: "/",
     display: "standalone",
-    background_color: "#09090b",
-    theme_color: "#18181b",
+    background_color: "#090a0c",
+    theme_color: "#090a0c",
     icons: [
       {
         src: "/icon-192.png",

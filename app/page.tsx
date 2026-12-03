@@ -14,7 +14,7 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
-import { QuickAddCardDialog } from "@/components/cards/quick-add-card-dialog";
+import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
 import { showToast } from "@/components/providers/database-provider";
 import {
   collectBenefitSunsetNotices,
@@ -52,6 +52,7 @@ import {
   Sparkles,
   CalendarClock,
   TrendingUp,
+  Check,
   CheckCircle2,
   ArrowRight,
   Zap,
@@ -71,13 +72,18 @@ const POPULAR_STARTER_IDS: readonly string[] = [
   "card-chase-united-explorer",
 ];
 
-type UpcomingSortMode = "date" | "card" | "value";
+type UpcomingSortMode = "date" | "value";
 
 type OptimisticBenefitOverride = {
   usedValue: number;
   monthlyCompletion?: Record<string, boolean>;
   quarterlyCompletion?: Record<string, boolean>;
   annualCompletion?: Record<string, number>;
+};
+
+type OptimisticEntry = {
+  patch: OptimisticBenefitOverride;
+  settled: boolean;
 };
 
 type UpcomingItem =
@@ -94,6 +100,7 @@ type UpcomingItem =
       cardColor: string;
       cardImageUrl?: string;
       remaining: number;
+      sortValue: number;
       termValue: number;
       isRecurring: boolean;
       isMarkedDone: boolean;
@@ -121,23 +128,20 @@ type UpcomingItem =
     };
 
 function getUpcomingItemValue(item: UpcomingItem): number {
-  return item.kind === "benefit" ? item.remaining : item.annualFee;
+  return item.kind === "benefit" ? item.sortValue : item.annualFee;
 }
 
 export default function DashboardPage() {
   const {
     loading,
     todayStr,
-    allCardsWithDetails,
     cardDetailsMap,
     partnerMap,
-    walletByCardId,
     walletCards,
     activeWalletCards,
     activeBonuses,
     expiredBonuses,
     addCardToWallet,
-    createCustomCard,
     restoreDefaultWalletCards,
     updateBenefitUsage,
     setBenefitMonthCompletion,
@@ -145,29 +149,44 @@ export default function DashboardPage() {
   } = useTrackerData();
 
   const [cardsView, setCardsView] = React.useState<"grid" | "table">("grid");
+  const [bonusesTab, setBonusesTab] = React.useState<"active" | "past">("active");
   const [bonusesView, setBonusesView] = React.useState<"grid" | "table">("grid");
-  const [upcomingSort, setUpcomingSort] = React.useState<UpcomingSortMode>("date");
-  const [quickAddOpen, setQuickAddOpen] = React.useState(false);
+  const [upcomingSort, setUpcomingSort] = React.useState<UpcomingSortMode>("value");
   const [optimisticBenefits, setOptimisticBenefits] = React.useState<
-    Record<string, OptimisticBenefitOverride>
+    Record<string, OptimisticEntry>
   >({});
+  const [prevActiveWalletCards, setPrevActiveWalletCards] = React.useState(activeWalletCards);
+  if (activeWalletCards !== prevActiveWalletCards) {
+    setPrevActiveWalletCards(activeWalletCards);
+    if (Object.values(optimisticBenefits).some((entry) => entry.settled)) {
+      setOptimisticBenefits((prev) => {
+        const next: Record<string, OptimisticEntry> = {};
+        for (const [id, entry] of Object.entries(prev)) {
+          if (!entry.settled) next[id] = entry;
+        }
+        return next;
+      });
+    }
+  }
   const [undoSnapshots, setUndoSnapshots] = React.useState<
     Record<string, OptimisticBenefitOverride>
   >({});
   const [sessionMarkedIds, setSessionMarkedIds] = React.useState<
     Record<string, boolean>
   >({});
+  const [sessionMarkedRemaining, setSessionMarkedRemaining] = React.useState<
+    Record<string, number>
+  >({});
 
   const effectiveActiveWalletCards = React.useMemo(() => {
-    const hasOverrides = Object.keys(optimisticBenefits).length > 0;
-    if (!hasOverrides) return activeWalletCards;
+    if (Object.keys(optimisticBenefits).length === 0) return activeWalletCards;
     return activeWalletCards.map((entry) => ({
       ...entry,
       card: {
         ...entry.card,
         benefits: entry.card.benefits.map((b) => {
           const override = optimisticBenefits[b.id];
-          return override ? { ...b, ...override } : b;
+          return override ? { ...b, ...override.patch } : b;
         }),
       },
     }));
@@ -334,7 +353,7 @@ export default function DashboardPage() {
 
         const isMarkedDone = remaining <= 0 && Boolean(sessionMarkedIds[benefit.id]);
         if (remaining <= 0 && !isMarkedDone) continue;
-        if (d >= -7 && d <= 60) {
+        if (d >= -7) {
           items.push({
             kind: "benefit",
             id: benefit.id,
@@ -348,6 +367,9 @@ export default function DashboardPage() {
             cardColor: card.color,
             cardImageUrl: card.imageUrl,
             remaining,
+            sortValue: isMarkedDone
+              ? (sessionMarkedRemaining[benefit.id] ?? termValue)
+              : remaining,
             termValue,
             isRecurring,
             isMarkedDone,
@@ -364,31 +386,25 @@ export default function DashboardPage() {
       }
     }
 
-    return items
-      .sort(
-        (a, b) =>
-          a.days - b.days ||
-          getUpcomingItemValue(b) - getUpcomingItemValue(a)
-      )
-      .slice(0, 15);
-  }, [effectiveActiveWalletCards, currentMonth, currentQuarter, currentYear, sessionMarkedIds, today]);
+    return items;
+  }, [effectiveActiveWalletCards, currentMonth, currentQuarter, currentYear, sessionMarkedIds, sessionMarkedRemaining, today]);
 
   const sortedUpcomingItems = React.useMemo(() => {
-    if (upcomingSort === "date") return upcomingItems;
-    return [...upcomingItems].sort((a, b) => {
-      if (upcomingSort === "card") {
+    return [...upcomingItems]
+      .sort((a, b) => {
+        if (upcomingSort === "date") {
+          return (
+            a.days - b.days ||
+            getUpcomingItemValue(b) - getUpcomingItemValue(a)
+          );
+        }
         return (
-          a.cardName.localeCompare(b.cardName) ||
+          getUpcomingItemValue(b) - getUpcomingItemValue(a) ||
           a.days - b.days ||
-          getUpcomingItemValue(b) - getUpcomingItemValue(a)
+          a.cardName.localeCompare(b.cardName)
         );
-      }
-      return (
-        getUpcomingItemValue(b) - getUpcomingItemValue(a) ||
-        a.days - b.days ||
-        a.cardName.localeCompare(b.cardName)
-      );
-    });
+      })
+      .slice(0, 15);
   }, [upcomingItems, upcomingSort]);
 
   const dashboardEndingItems = React.useMemo(() => {
@@ -402,46 +418,85 @@ export default function DashboardPage() {
     );
   }, [effectiveActiveWalletCards, today]);
 
+  const clearOptimisticOverride = React.useCallback((benefitId: string) => {
+    setOptimisticBenefits((prev) => {
+      if (!(benefitId in prev)) return prev;
+      const next = { ...prev };
+      delete next[benefitId];
+      return next;
+    });
+  }, []);
+
+  const markOptimisticSettled = React.useCallback((benefitId: string) => {
+    setOptimisticBenefits((prev) => {
+      const existing = prev[benefitId];
+      if (!existing || existing.settled) return prev;
+      return { ...prev, [benefitId]: { ...existing, settled: true } };
+    });
+  }, []);
+
   const handleUndoBenefit = React.useCallback(
     async (
       item: Extract<UpcomingItem, { kind: "benefit" }>,
       snapshotOverride?: OptimisticBenefitOverride
     ) => {
-      const snapshot = snapshotOverride ??
-        undoSnapshots[item.id] ?? {
-          usedValue: 0,
-        };
+      const snapshot = snapshotOverride ?? undoSnapshots[item.id] ?? { usedValue: 0 };
 
       setOptimisticBenefits((prev) => ({
         ...prev,
-        [item.id]: snapshot,
+        [item.id]: { patch: snapshot, settled: false },
       }));
       setSessionMarkedIds((prev) => {
         const next = { ...prev };
         delete next[item.id];
         return next;
       });
+      setSessionMarkedRemaining((prev) => {
+        if (!(item.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
 
-      if (item.resetPeriod === "monthly") {
-        await setBenefitMonthCompletion(item.id, currentYear, currentMonth, false);
-      } else if (item.resetPeriod === "quarterly") {
-        await setBenefitQuarterCompletion(
-          item.id,
-          currentYear,
-          currentQuarter,
-          false
-        );
-      } else {
-        const prevRawUsed = isAnnualCredit(item.benefit)
-          ? (snapshot.annualCompletion?.[String(currentYear)] ?? snapshot.usedValue)
-          : snapshot.usedValue;
-        await updateBenefitUsage(item.id, prevRawUsed, undefined, currentYear);
+      try {
+        if (item.resetPeriod === "monthly") {
+          await setBenefitMonthCompletion(item.id, currentYear, currentMonth, false);
+        } else if (item.resetPeriod === "quarterly") {
+          await setBenefitQuarterCompletion(
+            item.id,
+            currentYear,
+            currentQuarter,
+            false
+          );
+        } else {
+          const prevRawUsed = isAnnualCredit(item.benefit)
+            ? (snapshot.annualCompletion?.[String(currentYear)] ?? snapshot.usedValue)
+            : snapshot.usedValue;
+          await updateBenefitUsage(
+            item.id,
+            prevRawUsed,
+            undefined,
+            currentYear,
+            "face"
+          );
+        }
+        markOptimisticSettled(item.id);
+      } catch {
+        clearOptimisticOverride(item.id);
+        setSessionMarkedIds((prev) => ({ ...prev, [item.id]: true }));
+        showToast({
+          type: "warning",
+          title: "Undo failed",
+          message: `Could not revert ${item.title}.`,
+        });
       }
     },
     [
+      clearOptimisticOverride,
       currentMonth,
       currentQuarter,
       currentYear,
+      markOptimisticSettled,
       setBenefitMonthCompletion,
       setBenefitQuarterCompletion,
       undoSnapshots,
@@ -465,6 +520,11 @@ export default function DashboardPage() {
           : undefined,
       };
 
+      const targetRawUsed =
+        item.resetPeriod === "semi_annual"
+          ? getSemiAnnualCompletionTargetRaw(benefit, currentMonth)
+          : item.faceAnnualValue;
+
       let nextOverride: OptimisticBenefitOverride;
       if (item.resetPeriod === "monthly") {
         const monthKey = getBenefitMonthKey(currentYear, currentMonth);
@@ -472,27 +532,23 @@ export default function DashboardPage() {
           ...(benefit.monthlyCompletion || {}),
           [monthKey]: true,
         };
-        const usedValue = calculateBenefitUsedValue(
-          { ...benefit, monthlyCompletion },
-          currentYear
-        );
-        nextOverride = { ...prevSnapshot, monthlyCompletion, usedValue };
+        nextOverride = {
+          ...prevSnapshot,
+          monthlyCompletion,
+          usedValue: calculateBenefitUsedValue({ ...benefit, monthlyCompletion }, currentYear),
+        };
       } else if (item.resetPeriod === "quarterly") {
         const quarterKey = getBenefitQuarterKey(currentYear, currentQuarter);
         const quarterlyCompletion = {
           ...(benefit.quarterlyCompletion || {}),
           [quarterKey]: true,
         };
-        const usedValue = calculateBenefitUsedValue(
-          { ...benefit, quarterlyCompletion },
-          currentYear
-        );
-        nextOverride = { ...prevSnapshot, quarterlyCompletion, usedValue };
+        nextOverride = {
+          ...prevSnapshot,
+          quarterlyCompletion,
+          usedValue: calculateBenefitUsedValue({ ...benefit, quarterlyCompletion }, currentYear),
+        };
       } else {
-        const targetRawUsed =
-          item.resetPeriod === "semi_annual"
-            ? getSemiAnnualCompletionTargetRaw(benefit, currentMonth)
-            : item.faceAnnualValue;
         const annualCompletion = isAnnualCredit(benefit)
           ? {
               ...(benefit.annualCompletion || {}),
@@ -507,46 +563,70 @@ export default function DashboardPage() {
       }
 
       setUndoSnapshots((prev) => ({ ...prev, [item.id]: prevSnapshot }));
-      setOptimisticBenefits((prev) => ({ ...prev, [item.id]: nextOverride }));
+      setOptimisticBenefits((prev) => ({
+        ...prev,
+        [item.id]: { patch: nextOverride, settled: false },
+      }));
       setSessionMarkedIds((prev) => ({ ...prev, [item.id]: true }));
+      setSessionMarkedRemaining((prev) => ({ ...prev, [item.id]: item.remaining }));
 
-      showToast({
-        type: "success",
-        title: "Credit marked used",
-        message: `${item.title} (${item.cardName})`,
-        action: {
-          label: "Undo",
-          onClick: () => handleUndoBenefit(item, prevSnapshot),
-        },
-      });
+      try {
+        if (item.resetPeriod === "monthly") {
+          await setBenefitMonthCompletion(item.id, currentYear, currentMonth, true);
+        } else if (item.resetPeriod === "quarterly") {
+          await setBenefitQuarterCompletion(
+            item.id,
+            currentYear,
+            currentQuarter,
+            true
+          );
+        } else {
+          await updateBenefitUsage(
+            item.id,
+            targetRawUsed,
+            undefined,
+            currentYear,
+            "face"
+          );
+        }
 
-      if (item.resetPeriod === "monthly") {
-        await setBenefitMonthCompletion(item.id, currentYear, currentMonth, true);
-      } else if (item.resetPeriod === "quarterly") {
-        await setBenefitQuarterCompletion(
-          item.id,
-          currentYear,
-          currentQuarter,
-          true
-        );
-      } else {
-        const targetRawUsed =
-          item.resetPeriod === "semi_annual"
-            ? getSemiAnnualCompletionTargetRaw(benefit, currentMonth)
-            : item.faceAnnualValue;
-        await updateBenefitUsage(
-          item.id,
-          targetRawUsed,
-          undefined,
-          currentYear
-        );
+        markOptimisticSettled(item.id);
+        showToast({
+          type: "success",
+          title: "Credit marked used",
+          message: `${item.title} (${item.cardName})`,
+          action: {
+            label: "Undo",
+            onClick: () => handleUndoBenefit(item, prevSnapshot),
+          },
+        });
+      } catch {
+        clearOptimisticOverride(item.id);
+        setSessionMarkedIds((prev) => {
+          const next = { ...prev };
+          delete next[item.id];
+          return next;
+        });
+        setSessionMarkedRemaining((prev) => {
+          if (!(item.id in prev)) return prev;
+          const next = { ...prev };
+          delete next[item.id];
+          return next;
+        });
+        showToast({
+          type: "warning",
+          title: "Update failed",
+          message: `Could not mark ${item.title} as used.`,
+        });
       }
     },
     [
+      clearOptimisticOverride,
       currentMonth,
       currentQuarter,
       currentYear,
       handleUndoBenefit,
+      markOptimisticSettled,
       setBenefitMonthCompletion,
       setBenefitQuarterCompletion,
       updateBenefitUsage,
@@ -636,16 +716,20 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => setQuickAddOpen(true)} size="sm">
-            <Plus className="h-4 w-4" />
-            Quick Add Card
-          </Button>
           <Link href="/optimizer">
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
               <Zap className="h-4 w-4" />
               Spend Optimizer
             </Button>
           </Link>
+          <Button
+            onClick={() => openCardSearchDialog()}
+            size="sm"
+            className="min-h-10 sm:min-h-9"
+          >
+            <Plus className="h-4 w-4" />
+            Quick Add Card
+          </Button>
         </div>
       </div>
 
@@ -663,21 +747,31 @@ export default function DashboardPage() {
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 <Link href="/cards/browse">
-                  <Button>
+                  <Button className="min-h-10 sm:min-h-9">
                     <Search className="h-4 w-4" />
                     Browse Catalog
                   </Button>
                 </Link>
-                <Button variant="outline" onClick={() => setQuickAddOpen(true)}>
+                <Button
+                  variant="outline"
+                  className="min-h-10 sm:min-h-9"
+                  onClick={() => openCardSearchDialog()}
+                >
                   <Plus className="h-4 w-4" />
                   Quick Add
                 </Button>
-                <Button variant="outline" onClick={restoreDefaultWalletCards}>
+                <Button
+                  variant="outline"
+                  className="min-h-10 sm:min-h-9"
+                  onClick={restoreDefaultWalletCards}
+                >
                   <RotateCcw className="h-4 w-4" />
                   Load Sample 5 Cards
                 </Button>
                 <Link href="/cards">
-                  <Button variant="outline">Go to My Cards</Button>
+                  <Button variant="outline" className="min-h-10 sm:min-h-9">
+                    Go to My Cards
+                  </Button>
                 </Link>
               </div>
             </CardContent>
@@ -686,7 +780,7 @@ export default function DashboardPage() {
           {/* Popular Starter Cards Grid */}
           {starterCards.length > 0 && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-lg font-semibold tracking-tight">Popular Starter Cards</h2>
                   <p className="text-xs text-muted-foreground">
@@ -694,13 +788,13 @@ export default function DashboardPage() {
                   </p>
                 </div>
                 <Link href="/cards/browse">
-                  <Button variant="ghost" size="sm" className="text-xs">
+                  <Button variant="ghost" size="sm" className="min-h-10 text-xs sm:min-h-9">
                     Browse All Cards
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 </Link>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {starterCards.map((card) => (
                   <CreditCardTile
                     key={card.id}
@@ -713,7 +807,7 @@ export default function DashboardPage() {
                         size="sm"
                         variant="subtle"
                         onClick={() => addCardToWallet(card.id)}
-                        className="gap-1 text-xs"
+                        className="min-h-10 gap-1 text-xs sm:min-h-9"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         Add to Wallet
@@ -728,7 +822,7 @@ export default function DashboardPage() {
       ) : (
         <>
           {/* KPI Summary Grid — Uniform 3-row flex anatomy */}
-          <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="flex flex-col justify-between p-5">
               <div className="flex min-h-[20px] items-center justify-between gap-2">
                 <span className="text-sm font-medium text-muted-foreground">
@@ -736,12 +830,12 @@ export default function DashboardPage() {
                 </span>
                 <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
-              <div className="mt-2 flex min-h-[32px] items-baseline gap-1.5">
+              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
                 <span className="text-2xl font-bold tracking-tight text-foreground">
                   {activeWalletCards.length}
                 </span>
               </div>
-              <div className="mt-auto pt-3 text-xs text-muted-foreground">
+              <div className="mt-auto pt-1.5 text-xs text-muted-foreground">
                 Total Annual Fees:{" "}
                 <span className="font-semibold text-foreground">
                   {formatCurrency(stats.totalAnnualFees)}/yr
@@ -756,7 +850,7 @@ export default function DashboardPage() {
                 </span>
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
-              <div className="mt-2 flex min-h-[32px] items-baseline gap-1.5">
+              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
                 <span className="text-2xl font-bold tracking-tight text-foreground">
                   {formatCurrency(stats.totalUsedValue)}
                 </span>
@@ -764,22 +858,31 @@ export default function DashboardPage() {
                   / {formatCurrency(stats.totalCreditValue)}
                 </span>
               </div>
-              <div className="mt-auto space-y-1.5 pt-3">
-                <div className="flex items-center gap-2">
-                  <Progress
-                    value={stats.totalUsedValue}
-                    max={Math.max(1, stats.totalCreditValue)}
-                  />
-                  <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                    {stats.utilizationPct}%
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {formatCurrency(
-                    Math.max(0, stats.totalCreditValue - stats.totalUsedValue)
-                  )}{" "}
-                  remaining
-                </p>
+              <div className="mt-auto flex items-center gap-2 pt-1.5">
+                <Progress
+                  value={stats.totalUsedValue}
+                  max={Math.max(1, stats.totalCreditValue)}
+                />
+                <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                  {stats.utilizationPct}%
+                </span>
+              </div>
+            </Card>
+
+            <Card className="flex flex-col justify-between p-5">
+              <div className="flex min-h-[20px] items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Active Transfer Bonuses
+                </span>
+                <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+                <span className="text-2xl font-bold tracking-tight text-foreground">
+                  {walletActiveBonuses.length}
+                </span>
+              </div>
+              <div className="mt-auto pt-1.5 text-xs text-muted-foreground">
+                For wallet cards ({activeBonuses.length} total across issuers)
               </div>
             </Card>
 
@@ -790,7 +893,7 @@ export default function DashboardPage() {
                 </span>
                 <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
-              <div className="mt-2 flex min-h-[32px] items-baseline gap-1.5">
+              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
                 <span
                   className={cn(
                     "text-2xl font-bold tracking-tight",
@@ -804,7 +907,7 @@ export default function DashboardPage() {
                     : formatCurrency(stats.netUsed)}
                 </span>
               </div>
-              <div className="mt-auto pt-3 text-xs text-muted-foreground">
+              <div className="mt-auto pt-1.5 text-xs text-muted-foreground">
                 Max potential:{" "}
                 <span className="font-medium text-foreground">
                   {stats.netPotential >= 0
@@ -813,37 +916,20 @@ export default function DashboardPage() {
                 </span>
               </div>
             </Card>
-
-            <Card className="flex flex-col justify-between p-5">
-              <div className="flex min-h-[20px] items-center justify-between gap-2">
-                <span className="text-sm font-medium text-muted-foreground">
-                  Active Transfer Bonuses
-                </span>
-                <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </div>
-              <div className="mt-2 flex min-h-[32px] items-baseline gap-1.5">
-                <span className="text-2xl font-bold tracking-tight text-foreground">
-                  {walletActiveBonuses.length}
-                </span>
-              </div>
-              <div className="mt-auto pt-3 text-xs text-muted-foreground">
-                For wallet cards ({activeBonuses.length} total across issuers)
-              </div>
-            </Card>
           </div>
 
           {/* Wallet Cards Grid / Reference Table */}
           <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-lg font-semibold tracking-tight">Your Cards</h2>
-              <div className="flex items-center gap-3">
-                <div className="inline-flex rounded-lg border border-default bg-subtle p-0.5 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-default bg-subtle p-0.5 text-xs">
                   <button
                     type="button"
                     aria-pressed={cardsView === "grid"}
                     onClick={() => setCardsView("grid")}
                     className={cn(
-                      "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
                       cardsView === "grid"
                         ? "bg-elevated text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
@@ -856,7 +942,7 @@ export default function DashboardPage() {
                     aria-pressed={cardsView === "table"}
                     onClick={() => setCardsView("table")}
                     className={cn(
-                      "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
                       cardsView === "table"
                         ? "bg-elevated text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
@@ -867,7 +953,7 @@ export default function DashboardPage() {
                 </div>
                 <Link
                   href="/cards"
-                  className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
                 >
                   Manage all cards
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -920,7 +1006,7 @@ export default function DashboardPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div
-                  className="inline-flex items-center rounded-lg border border-default bg-subtle p-0.5 text-xs"
+                  className="inline-flex max-w-full flex-wrap items-center rounded-lg border border-default bg-subtle p-0.5 text-xs"
                   role="group"
                   aria-label="Sort upcoming expirations and renewals"
                 >
@@ -928,7 +1014,6 @@ export default function DashboardPage() {
                   {(
                     [
                       { value: "date", label: "Soonest" },
-                      { value: "card", label: "Card" },
                       { value: "value", label: "Value" },
                     ] as const
                   ).map((option) => (
@@ -938,7 +1023,7 @@ export default function DashboardPage() {
                       aria-pressed={upcomingSort === option.value}
                       onClick={() => setUpcomingSort(option.value)}
                       className={cn(
-                        "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
                         upcomingSort === option.value
                           ? "bg-elevated text-foreground shadow-sm"
                           : "text-muted-foreground hover:text-foreground"
@@ -949,9 +1034,9 @@ export default function DashboardPage() {
                   ))}
                 </div>
                 <Link href="/calendar">
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
                     <CalendarClock className="h-4 w-4" />
-                    Calendar
+                    View All
                   </Button>
                 </Link>
               </div>
@@ -959,7 +1044,7 @@ export default function DashboardPage() {
             <CardContent>
               {sortedUpcomingItems.length === 0 ? (
                 <div className="py-10 text-center text-sm text-muted-foreground">
-                  No expiring credits or renewals in the next 60 days!
+                  No upcoming expiring credits or renewals!
                 </div>
               ) : (
                 <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-3">
@@ -1005,7 +1090,7 @@ export default function DashboardPage() {
                         key={item.id}
                         className="flex h-full flex-col justify-between gap-3 rounded-xl border border-default bg-surface p-4"
                       >
-                        {/* Tier 1: Artwork + 1-line truncated title + urgency Badge */}
+                        {/* Top row: Artwork + 1-line truncated title + urgency Badge */}
                         <div className="flex items-center justify-between gap-2.5">
                           <div className="flex min-w-0 items-center gap-2.5">
                             <CardArtwork
@@ -1030,61 +1115,55 @@ export default function DashboardPage() {
                           {urgencyBadge}
                         </div>
 
-                        {/* Tier 2: Card name (left) + remaining value & date (right) */}
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span
-                            className="truncate text-muted-foreground"
-                            title={item.cardName}
-                          >
-                            {item.cardName}
-                          </span>
-                          {item.kind === "benefit" ? (
+                        {/* Bottom row: Grouped card name + remaining/cadence/date (left) aligned with Mark Used / Renewal (right) */}
+                        <div className="mt-auto flex items-center justify-between gap-2.5">
+                          <div className="min-w-0 flex-1 space-y-0.5">
                             <div
-                              className="flex shrink-0 items-center gap-1.5"
-                              title={benefitDetailsTitle}
+                              className="truncate text-xs leading-snug text-muted-foreground"
+                              title={item.cardName}
                             >
-                              <span
-                                className={cn(
-                                  "font-semibold",
-                                  item.isMarkedDone
-                                    ? "text-muted-foreground"
-                                    : "text-emerald-600 dark:text-emerald-400"
-                                )}
+                              {item.cardName}
+                            </div>
+                            {item.kind === "benefit" ? (
+                              <div
+                                className="truncate text-xs leading-snug"
+                                title={benefitDetailsTitle}
                               >
-                                {formatCurrency(item.remaining)} left
-                              </span>
-                              <span className="text-muted-foreground">
-                                &bull; {formatDate(item.date)}
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              <span className="font-semibold text-foreground">
-                                {item.annualFee > 0
-                                  ? `${formatCurrency(item.annualFee)}/yr`
-                                  : "No AF"}
-                              </span>
-                              <span className="text-muted-foreground">
-                                &bull; {formatDate(item.date)}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Tier 3: Cadence label + subtle Mark Used / Undo action */}
-                        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
-                          <span className="truncate text-xs text-muted-foreground">
-                            {item.kind === "benefit"
-                              ? item.resetPeriodLabel
-                              : item.annualFee > 0
-                                ? "Annual Renewal"
-                                : "Anniversary"}
-                          </span>
+                                <span
+                                  className={cn(
+                                    "font-semibold",
+                                    item.isMarkedDone
+                                      ? "text-muted-foreground"
+                                      : "text-emerald-600 dark:text-emerald-400"
+                                  )}
+                                >
+                                  {formatCurrency(item.remaining)}
+                                </span>{" "}
+                                <span className="font-medium text-foreground">
+                                  {item.resetPeriodLabel}
+                                </span>{" "}
+                                <span className="text-muted-foreground">
+                                  &bull; {formatDate(item.date)}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="truncate text-xs leading-snug">
+                                <span className="font-semibold text-foreground">
+                                  {item.annualFee > 0
+                                    ? `${formatCurrency(item.annualFee)}/yr`
+                                    : "No AF"}
+                                </span>{" "}
+                                <span className="text-muted-foreground">
+                                  &bull; {formatDate(item.date)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
                           {item.kind === "benefit" ? (
                             <Button
                               size="sm"
                               variant="subtle"
-                              className="h-8 shrink-0 px-3 text-xs"
+                              className="min-h-10 shrink-0 sm:min-h-9"
                               onClick={() => {
                                 if (item.isMarkedDone) {
                                   void handleUndoBenefit(item);
@@ -1095,10 +1174,17 @@ export default function DashboardPage() {
                               title={
                                 item.isMarkedDone
                                   ? "Undo mark used"
-                                  : "Mark benefit as used"
+                                  : "Mark benefit complete"
                               }
                             >
-                              {item.isMarkedDone ? "Undo" : "Mark Used"}
+                              {item.isMarkedDone ? (
+                                "Undo"
+                              ) : (
+                                <>
+                                  <Check className="h-3.5 w-3.5" />
+                                  Complete
+                                </>
+                              )}
                             </Button>
                           ) : (
                             <Badge variant="outline" className="shrink-0 text-[11px]">
@@ -1118,7 +1204,11 @@ export default function DashboardPage() {
 
       {/* Current Transfer Bonus Promotions — Active | Past Tabs */}
       <Card>
-        <Tabs defaultValue="active">
+        <Tabs
+          defaultValue="active"
+          value={bonusesTab}
+          onValueChange={(v) => setBonusesTab(v as "active" | "past")}
+        >
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-2">
               <div>
@@ -1127,7 +1217,7 @@ export default function DashboardPage() {
                   Active and past transfer bonuses for cards in your wallet.
                 </CardDescription>
               </div>
-              <TabsList>
+              <TabsList className="max-w-full overflow-x-auto">
                 <TabsTrigger value="active">
                   Active ({walletActiveBonuses.length})
                 </TabsTrigger>
@@ -1137,36 +1227,38 @@ export default function DashboardPage() {
               </TabsList>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-default bg-subtle p-0.5 text-xs">
-                <button
-                  type="button"
-                  aria-pressed={bonusesView === "grid"}
-                  onClick={() => setBonusesView("grid")}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    bonusesView === "grid"
-                      ? "bg-elevated text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Cards
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={bonusesView === "table"}
-                  onClick={() => setBonusesView("table")}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    bonusesView === "table"
-                      ? "bg-elevated text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Reference Table
-                </button>
-              </div>
+              {bonusesTab === "active" && (
+                <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-default bg-subtle p-0.5 text-xs">
+                  <button
+                    type="button"
+                    aria-pressed={bonusesView === "grid"}
+                    onClick={() => setBonusesView("grid")}
+                    className={cn(
+                      "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
+                      bonusesView === "grid"
+                        ? "bg-elevated text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Cards
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={bonusesView === "table"}
+                    onClick={() => setBonusesView("table")}
+                    className={cn(
+                      "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
+                      bonusesView === "table"
+                        ? "bg-elevated text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Reference Table
+                  </button>
+                </div>
+              )}
               <Link href="/transfer-partners">
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
                   Manage Bonuses
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
@@ -1215,16 +1307,6 @@ export default function DashboardPage() {
       </Card>
 
       <SunsetNoticesCard items={dashboardEndingItems} />
-
-      {/* Quick Add Card Dialog */}
-      <QuickAddCardDialog
-        open={quickAddOpen}
-        onOpenChange={setQuickAddOpen}
-        cards={allCardsWithDetails}
-        walletByCardId={walletByCardId}
-        onAddExistingCard={addCardToWallet}
-        onCreateCustomCard={createCustomCard}
-      />
     </div>
   );
 }

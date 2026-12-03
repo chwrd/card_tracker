@@ -75,9 +75,7 @@ export function BenefitTrackerCard({
 }: BenefitTrackerCardProps) {
   const {
     setBenefitMonthCompletion,
-    setAllBenefitMonthsCompletion,
     setBenefitQuarterCompletion,
-    setAllBenefitQuartersCompletion,
     updateBenefitUsage,
   } = useTrackerData();
 
@@ -171,12 +169,18 @@ export function BenefitTrackerCard({
     } else if (benefit.resetPeriod === "semi_annual") {
       void updateBenefitUsage(
         benefit.id,
-        getSemiAnnualCompletionTargetRaw(benefit, effectiveMonth)
+        getSemiAnnualCompletionTargetRaw(benefit, effectiveMonth),
+        undefined,
+        effectiveYear,
+        "face"
       );
     } else {
       void updateBenefitUsage(
         benefit.id,
-        benefit.annualValue > 0 ? benefit.annualValue : 1
+        benefit.annualValue > 0 ? benefit.annualValue : 1,
+        undefined,
+        effectiveYear,
+        "face"
       );
     }
   };
@@ -187,13 +191,33 @@ export function BenefitTrackerCard({
       return;
     }
     if (benefit.resetPeriod === "monthly") {
-      void setAllBenefitMonthsCompletion(benefit.id, effectiveYear, false);
+      void setBenefitMonthCompletion(benefit.id, effectiveYear, effectiveMonth, false);
     } else if (benefit.resetPeriod === "quarterly") {
-      void setAllBenefitQuartersCompletion(benefit.id, effectiveYear, false);
+      void setBenefitQuarterCompletion(benefit.id, effectiveYear, effectiveQuarter, false);
+    } else if (benefit.resetPeriod === "semi_annual") {
+      const halfFace = Math.round(benefit.annualValue / 2);
+      const nextRaw = effectiveMonth < 6 ? 0 : Math.min(rawUsed, halfFace);
+      void updateBenefitUsage(benefit.id, nextRaw, undefined, effectiveYear, "face");
     } else {
-      void updateBenefitUsage(benefit.id, 0);
+      void updateBenefitUsage(benefit.id, 0, undefined, effectiveYear, "face");
     }
   };
+
+  const showClearButton =
+    benefit.resetPeriod === "monthly" ||
+    benefit.resetPeriod === "quarterly" ||
+    benefit.resetPeriod === "semi_annual"
+      ? isBenefitComplete
+      : hasAnyUsage;
+
+  const clearButtonLabel =
+    benefit.resetPeriod === "monthly"
+      ? `Undo ${MONTH_NAMES[effectiveMonth].slice(0, 3)}`
+      : benefit.resetPeriod === "quarterly"
+        ? `Undo Q${effectiveQuarter + 1}`
+        : benefit.resetPeriod === "semi_annual"
+          ? `Undo ${effectiveMonth < 6 ? "H1" : "H2"}`
+          : "Clear $0";
 
   return (
     <div
@@ -259,13 +283,13 @@ export function BenefitTrackerCard({
                 : detailsText}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <Progress
             value={perceivedValue > 0 ? displayedUsedValue : isBenefitComplete ? 1 : 0}
             max={Math.max(1, perceivedValue)}
-            className="flex-1"
+            className="w-full sm:w-auto sm:flex-1"
           />
-          <span className="shrink-0 text-xs font-medium text-foreground">
+          <span className="text-xs font-medium text-foreground sm:shrink-0">
             {formatCurrency(displayedUsedValue)} / {formatCurrency(perceivedValue)} ({pct}%)
             {isCustomPerceived && (
               <span className="ml-1 text-[11px] font-normal text-muted-foreground">
@@ -281,6 +305,7 @@ export function BenefitTrackerCard({
           <Button
             size="sm"
             variant="secondary"
+            className="min-h-10 sm:min-h-9"
             onClick={() => onEdit(benefit)}
           >
             <Pencil className="mr-1 h-3.5 w-3.5" />
@@ -292,6 +317,7 @@ export function BenefitTrackerCard({
           <Button
             size="sm"
             variant="subtle"
+            className="min-h-10 sm:min-h-9"
             onClick={handleComplete}
             title={
               benefit.resetPeriod === "monthly"
@@ -306,13 +332,14 @@ export function BenefitTrackerCard({
           </Button>
         )}
 
-        {hasAnyUsage && (
+        {showClearButton && (
           <Button
             size="sm"
             variant="outline"
+            className="min-h-10 sm:min-h-9"
             onClick={handleClear}
           >
-            Clear $0
+            {clearButtonLabel}
           </Button>
         )}
       </div>

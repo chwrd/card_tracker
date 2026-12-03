@@ -25,7 +25,7 @@ import {
   SUPERSEDED_CARDAPI_IDS,
 } from "@/lib/cardapi-mapping";
 import type { Benefit, LiveCardCandidate, TransferBonus } from "@/lib/types";
-import { AlertTriangle, Info, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import {
   PARTNER_IDS,
   SEED_VERSION,
@@ -116,7 +116,7 @@ function ToastContainer() {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 flex flex-col gap-2 pointer-events-none sm:left-auto sm:right-5 sm:w-[380px] sm:max-w-[calc(100vw-2.5rem)] lg:bottom-5"
     >
       {toasts.map((toast) => {
         const isSuccess = toast.type === "success";
@@ -126,56 +126,67 @@ function ToastContainer() {
             key={toast.id}
             role="status"
             className={cn(
-              "pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg backdrop-blur-md transition-all animate-in fade-in slide-in-from-bottom-2",
+              "pointer-events-auto flex items-center gap-3 rounded-xl border bg-surface px-3.5 py-3 text-foreground shadow-xl transition-all",
               isSuccess
-                ? "border-emerald/30 bg-surface/95 text-foreground"
+                ? "border-emerald/35"
                 : isWarning
-                  ? "border-amber/30 bg-surface/95 text-foreground"
-                  : "border-default bg-surface/95 text-foreground"
+                  ? "border-amber/35"
+                  : "border-default"
             )}
           >
-            <div className="shrink-0 mt-0.5">
+            <div
+              className={cn(
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+                isSuccess
+                  ? "bg-emerald/12 text-emerald"
+                  : isWarning
+                    ? "bg-amber/12 text-amber"
+                    : "bg-elevated text-muted-foreground"
+              )}
+            >
               {isSuccess ? (
-                <Sparkles className="h-4 w-4 text-emerald" />
+                <CheckCircle2 className="h-4 w-4" />
               ) : isWarning ? (
-                <AlertTriangle className="h-4 w-4 text-amber" />
+                <AlertTriangle className="h-4 w-4" />
               ) : (
-                <Info className="h-4 w-4 text-muted-foreground" />
+                <Info className="h-4 w-4" />
               )}
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-0 flex-1 space-y-0.5">
               {toast.title && (
-                <p className="text-xs font-semibold leading-none mb-1 text-foreground">
+                <p className="text-xs font-semibold leading-snug text-foreground">
                   {toast.title}
                 </p>
               )}
-              <p className="text-xs text-muted-foreground leading-relaxed break-words">
+              <p className="text-xs leading-snug text-muted-foreground break-words">
                 {toast.message}
               </p>
             </div>
-            {toast.action && (
+            <div className="flex shrink-0 items-center gap-1">
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const action = toast.action;
+                    dismissToast(toast.id);
+                    if (action) {
+                      void action.onClick();
+                    }
+                  }}
+                  className="inline-flex min-h-8 items-center justify-center rounded-lg border border-default bg-elevated px-2.5 text-xs font-medium text-foreground transition-colors hover:border-emerald/40 hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {toast.action.label}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => {
-                  const action = toast.action;
-                  dismissToast(toast.id);
-                  if (action) {
-                    void action.onClick();
-                  }
-                }}
-                className="shrink-0 rounded-md border border-default bg-elevated px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-emerald/40 hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => dismissToast(toast.id)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:w-8"
+                aria-label="Dismiss toast"
               >
-                {toast.action.label}
+                <X className="h-3.5 w-3.5" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => dismissToast(toast.id)}
-              className="shrink-0 rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Dismiss toast"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            </div>
           </div>
         );
       })}

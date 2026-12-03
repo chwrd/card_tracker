@@ -131,7 +131,12 @@ export default function AboutPage() {
       {/* Clean Borderless Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">About howcard</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">About howcard</h1>
+            <Badge variant="default" className="px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              beta
+            </Badge>
+          </div>
           <p className="text-sm text-muted-foreground">
             Track statement credits, break even on annual fees, and optimize points — 100% locally in your browser.
           </p>
@@ -151,17 +156,17 @@ export default function AboutPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
           <Link
             href="/"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-10 sm:h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Open Dashboard
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
           <Link
             href="/cards"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-default bg-transparent px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-10 sm:h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-default bg-transparent px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <CreditCard className="h-3.5 w-3.5" />
             View My Cards
@@ -178,7 +183,7 @@ export default function AboutPage() {
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {quickSteps.map((item) => (
             <Card
               key={item.step}

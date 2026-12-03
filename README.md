@@ -130,7 +130,7 @@ For users looking to explore the app with a realistic multi-issuer wallet:
 | **United Explorer** | $150 | $100 United Hotels, $120 Instacart+ ($10/mo), $120 DoorDash ($10/mo), $100 JSX, $60 Rideshare, $50 Avis/Budget, $120 Global Entry | 5x United Hotels, 2x United & Dining, 1x Other | Free checked bags, priority boarding, United Club passes |
 
 ### Pre-Seeded Catalog Data
-The local database seeds curated, high-accuracy data (`SEED_VERSION = 261204`):
+The local database seeds curated, high-accuracy data (`SEED_VERSION = 261205`):
 - **65 US Credit Cards** across 10 major issuers (**262** earn rates, **293** credits & benefits — 121 statement credits, 172 perks/access/insurance; **38** with scheduled `endDate`/`endNote` tracking).
 - **59 Transfer Partners** (49 airlines, 9 hotels, 1 rail).
 - **12 Transfer Ecosystems** (**205** ecosystem links + **3** card-level overrides).
@@ -283,7 +283,7 @@ components/
   partners/               # Contrast-plated airline, hotel, rail & issuer logos
   providers/              # Database (with Undo toast support), Theme (data-theme + .dark), and PWA providers
   referral/               # Affiliate disclosure banners, referral buttons & links manager
-  ui/                     # Accessible UI primitives (buttons, tabs, emerald progress bars, badges, inputs)
+  ui/                     # Accessible UI primitives (buttons, tabs, selects, multi-selects, emerald progress bars, badges, inputs)
   valuations/             # Decimal-safe cents-per-point inputs with embedded ¢/$ adornments
 lib/
   hooks/                  # useHydrated, useTrackerData
@@ -297,7 +297,7 @@ lib/
   optimizer-rates.ts      # Category rate matching excluding rotating, entertainment, and portal/promo multipliers
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
-  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261204)
+  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261205)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 205 links, Nov 2026 TPG valuations
   types.ts                # TypeScript interfaces and type definitions
   utils.ts                # Date parsing, reset intervals, semi-annual/credit math, contrast calculations, formatters

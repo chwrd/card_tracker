@@ -87,7 +87,7 @@ export function WalletReferenceTable({
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-3">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3">
         <div>
           <CardTitle className="text-base">{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
@@ -98,15 +98,13 @@ export function WalletReferenceTable({
             aria-label="Filter benefits table"
             className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5 text-xs"
           >
-            {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
             <button
               type="button"
               role="tab"
               aria-selected={benefitSelection === "all"}
-              aria-pressed={benefitSelection === "all"}
               onClick={() => setBenefitSelection("all")}
               className={cn(
-                "rounded-md px-2.5 py-1 font-medium transition-colors",
+                "min-h-9 sm:min-h-8 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 benefitSelection === "all"
                   ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -114,15 +112,13 @@ export function WalletReferenceTable({
             >
               All
             </button>
-            {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
             <button
               type="button"
               role="tab"
               aria-selected={benefitSelection === "credits"}
-              aria-pressed={benefitSelection === "credits"}
               onClick={() => setBenefitSelection("credits")}
               className={cn(
-                "rounded-md px-2.5 py-1 font-medium transition-colors",
+                "min-h-9 sm:min-h-8 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 benefitSelection === "credits"
                   ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -130,15 +126,13 @@ export function WalletReferenceTable({
             >
               Credits Only
             </button>
-            {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
             <button
               type="button"
               role="tab"
               aria-selected={benefitSelection === "benefits"}
-              aria-pressed={benefitSelection === "benefits"}
               onClick={() => setBenefitSelection("benefits")}
               className={cn(
-                "rounded-md px-2.5 py-1 font-medium transition-colors",
+                "min-h-9 sm:min-h-8 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 benefitSelection === "benefits"
                   ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -152,11 +146,11 @@ export function WalletReferenceTable({
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="max-h-[640px] overflow-auto">
+        <div className="max-h-[min(640px,70dvh)] overflow-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-y border-border bg-surface text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <th className="sticky top-0 left-0 z-30 min-w-[210px] border-b border-border bg-surface px-4 py-3">
+                <th className="sticky top-0 left-0 z-30 min-w-[160px] sm:min-w-[210px] border-b border-border bg-surface px-4 py-3">
                   Card
                 </th>
                 <th className="sticky top-0 z-20 border-b border-border bg-surface px-3 py-3 text-right whitespace-nowrap">
@@ -254,7 +248,7 @@ export function WalletReferenceTable({
                       !userCard.isActive && "opacity-60"
                     )}
                   >
-                    <td className="sticky left-0 z-10 bg-surface px-4 py-3 transition-colors group-hover:bg-elevated">
+                    <td className="sticky left-0 z-10 min-w-[160px] sm:min-w-[210px] bg-surface px-4 py-3 transition-colors group-hover:bg-elevated">
                       <div className="flex items-start gap-2.5">
                         <CardArtwork card={card} size="sm" className="mt-0.5" />
                         <div className="min-w-0">
@@ -383,7 +377,7 @@ export function WalletReferenceTable({
                         className="mt-0.5 text-[11px] text-muted-foreground"
                         title={`Last Annual Payment / Card Open Date: ${formatDate(userCard.renewalDate)}`}
                       >
-                        Renews {formatDate(getNextAnnualRefreshDate(userCard.renewalDate))}
+                        Renews {formatDate(getNextAnnualRefreshDate(userCard.renewalDate, today))}
                       </div>
                     </td>
                   </tr>

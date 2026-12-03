@@ -6,11 +6,12 @@ import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { CreditCardTile } from "@/components/cards/credit-card-tile";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { SelectedCardChanges } from "@/components/cards/selected-card-changes";
-import { QuickAddCardDialog } from "@/components/cards/quick-add-card-dialog";
+import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -38,7 +39,6 @@ import {
 import type { UserCard } from "@/lib/types";
 import {
   CheckCircle2,
-  ChevronDown,
   CreditCard,
   DollarSign,
   Plus,
@@ -70,112 +70,6 @@ const FEE_FILTER_OPTIONS = [
   { value: "premium", label: "$200+" },
 ];
 
-function IssuerMultiSelect({
-  options,
-  deselectedIds,
-  onToggle,
-  onSelectAll,
-  onUnselectAll,
-}: {
-  options: { value: string; label: string }[];
-  deselectedIds: Set<string>;
-  onToggle: (value: string) => void;
-  onSelectAll: () => void;
-  onUnselectAll: () => void;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const containerRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (!open) return;
-    const handleMouseDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", handleMouseDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleMouseDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
-
-  const selected = options.filter((o) => !deselectedIds.has(o.value));
-  const allSelected = options.length > 0 && selected.length === options.length;
-
-  let buttonLabel = `${selected.length} Issuers`;
-  if (allSelected) {
-    buttonLabel = "All Issuers";
-  } else if (selected.length === 1) {
-    buttonLabel = selected[0].label;
-  }
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label="Filter by issuer"
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-default bg-surface px-3 py-2 font-sans text-sm text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      >
-        <span className="flex min-w-0 items-center gap-2 text-left">
-          <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">{buttonLabel}</span>
-        </span>
-        <ChevronDown
-          className={cn(
-            "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-180"
-          )}
-        />
-      </button>
-
-      {open && (
-        <div className="absolute left-0 top-full z-40 mt-1.5 w-full min-w-[220px] rounded-xl border border-default bg-surface p-1.5 font-sans shadow-lg">
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-muted/60">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={() => (allSelected ? onUnselectAll() : onSelectAll())}
-              className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900 dark:border-zinc-600 dark:accent-zinc-100"
-            />
-            <span>All Issuers</span>
-          </label>
-
-          <div className="my-1 border-t border-border" />
-
-          <div className="max-h-64 space-y-0.5 overflow-y-auto">
-            {options.map((opt) => {
-              const checked = !deselectedIds.has(opt.value);
-              return (
-                <label
-                  key={opt.value}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-muted/60"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => onToggle(opt.value)}
-                    className="h-3.5 w-3.5 shrink-0 rounded border-zinc-300 accent-zinc-900 dark:border-zinc-600 dark:accent-zinc-100"
-                  />
-                  <IssuerLogo issuer={opt.label} size="sm" />
-                  <span className="truncate font-medium text-foreground">{opt.label}</span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function CardsPage() {
   const {
     loading,
@@ -183,10 +77,8 @@ export default function CardsPage() {
     allCardsWithDetails,
     walletByCardId,
     walletCards,
-    addCardToWallet,
     removeCardFromWallet,
     updateUserCard,
-    createCustomCard,
     restoreDefaultWalletCards,
   } = useTrackerData();
 
@@ -208,7 +100,6 @@ export default function CardsPage() {
     return map;
   }, [allCardsWithDetails]);
 
-  const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const [deselectedIssuers, setDeselectedIssuers] = React.useState<Set<string>>(() => new Set());
   const [feeFilter, setFeeFilter] = React.useState("all");
@@ -308,6 +199,16 @@ export default function CardsPage() {
 
   const totalAnnualFees = walletSummary.totalAnnualFees;
 
+  const selectedIssuers = ISSUER_FILTER_OPTIONS.filter((o) => !deselectedIssuers.has(o.value));
+  const allIssuersSelected =
+    ISSUER_FILTER_OPTIONS.length > 0 && selectedIssuers.length === ISSUER_FILTER_OPTIONS.length;
+  let issuerButtonLabel = `${selectedIssuers.length} Issuers`;
+  if (allIssuersSelected) {
+    issuerButtonLabel = "All Issuers";
+  } else if (selectedIssuers.length === 1) {
+    issuerButtonLabel = selectedIssuers[0].label;
+  }
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -334,17 +235,116 @@ export default function CardsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/cards/browse">
-            <Button variant="outline">
+            <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
               <Search className="h-4 w-4" />
               Browse Catalog
             </Button>
           </Link>
-          <Button onClick={() => setQuickAddOpen(true)}>
+          <Button
+            onClick={() => openCardSearchDialog()}
+            size="sm"
+            className="min-h-10 sm:min-h-9"
+          >
             <Plus className="h-4 w-4" />
-            Quick Add
+            Quick Add Card
           </Button>
         </div>
       </div>
+
+      {walletCards.length > 0 && (
+        <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="flex flex-col justify-between p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <span className="text-sm font-medium text-muted-foreground">
+                Credits Available
+              </span>
+              <DollarSign className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+              <span className="text-2xl font-bold tracking-tight text-foreground">
+                {formatCurrency(walletSummary.totalCreditValue)}
+              </span>
+            </div>
+            <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
+              Active wallet statement credits
+            </p>
+          </Card>
+
+          <Card className="flex flex-col justify-between p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <span className="text-sm font-medium text-muted-foreground">
+                Credits Used
+              </span>
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+              <span className="text-2xl font-bold tracking-tight text-foreground">
+                {formatCurrency(walletSummary.totalUsedValue)}
+              </span>
+              <span className="text-sm font-normal text-muted-foreground">
+                / {formatCurrency(walletSummary.totalCreditValue)}
+              </span>
+            </div>
+            <div className="mt-auto flex items-center gap-2 pt-1.5">
+              <Progress
+                value={walletSummary.totalUsedValue}
+                max={Math.max(1, walletSummary.totalCreditValue)}
+              />
+              <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                {walletSummary.utilizationPct}%
+              </span>
+            </div>
+          </Card>
+
+          <Card className="flex flex-col justify-between p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <span className="text-sm font-medium text-muted-foreground">
+                Remaining Credits
+              </span>
+              <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+              <span className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(walletSummary.remainingValue)}
+              </span>
+            </div>
+            <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
+              Left to redeem this cycle
+            </p>
+          </Card>
+
+          <Card className="flex flex-col justify-between p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <span className="text-sm font-medium text-muted-foreground">
+                Break-Even Net Value
+              </span>
+              <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+              <span
+                className={cn(
+                  "text-2xl font-bold tracking-tight",
+                  walletSummary.netUsed >= 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-amber-600 dark:text-amber-400"
+                )}
+              >
+                {walletSummary.netUsed >= 0
+                  ? `+${formatCurrency(walletSummary.netUsed)}`
+                  : formatCurrency(walletSummary.netUsed)}
+              </span>
+            </div>
+            <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
+              Max potential:{" "}
+              <span className="font-medium text-foreground">
+                {walletSummary.netPotential >= 0
+                  ? `+${formatCurrency(walletSummary.netPotential)}`
+                  : formatCurrency(walletSummary.netPotential)}
+              </span>
+            </p>
+          </Card>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -357,8 +357,12 @@ export default function CardsPage() {
             className="pl-9"
           />
         </div>
-        <IssuerMultiSelect
-          options={ISSUER_FILTER_OPTIONS}
+        <MultiSelect
+          options={ISSUER_FILTER_OPTIONS.map((opt) => ({
+            value: opt.value,
+            label: opt.label,
+            icon: <IssuerLogo issuer={opt.label} size="sm" />,
+          }))}
           deselectedIds={deselectedIssuers}
           onToggle={(val) =>
             setDeselectedIssuers((prev) => {
@@ -368,105 +372,32 @@ export default function CardsPage() {
               return next;
             })
           }
-          onSelectAll={() => setDeselectedIssuers(new Set())}
-          onUnselectAll={() =>
-            setDeselectedIssuers(new Set(ISSUER_FILTER_OPTIONS.map((o) => o.value)))
-          }
+          presets={[
+            {
+              id: "all",
+              label: "All Issuers",
+              active: allIssuersSelected,
+              onSelect: () => setDeselectedIssuers(new Set()),
+            },
+            {
+              id: "clear",
+              label: "Clear",
+              active: selectedIssuers.length === 0,
+              onSelect: () =>
+                setDeselectedIssuers(new Set(ISSUER_FILTER_OPTIONS.map((o) => o.value))),
+            },
+          ]}
+          leadingIcon={<CreditCard className="h-4 w-4 text-muted-foreground" />}
+          buttonLabel={issuerButtonLabel}
+          ariaLabel="Filter by issuer"
         />
         <Select
           options={FEE_FILTER_OPTIONS}
           value={feeFilter}
           onChange={(e) => setFeeFilter(e.target.value)}
+          wrapperClassName="w-full"
         />
       </div>
-
-      {walletCards.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardDescription>Credits Available</CardDescription>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {formatCurrency(walletSummary.totalCreditValue)}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Active wallet statement credits
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardDescription>Credits Used</CardDescription>
-              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {formatCurrency(walletSummary.totalUsedValue)}
-                <span className="text-sm font-normal text-muted-foreground">
-                  {" "}
-                  / {formatCurrency(walletSummary.totalCreditValue)}
-                </span>
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <Progress
-                  value={walletSummary.totalUsedValue}
-                  max={Math.max(1, walletSummary.totalCreditValue)}
-                />
-                <span className="text-xs font-medium text-muted-foreground">
-                  {walletSummary.utilizationPct}%
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardDescription>Remaining Credits</CardDescription>
-              <CreditCard className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                {formatCurrency(walletSummary.remainingValue)}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Left to redeem this cycle
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardDescription>Break-Even Net Value</CardDescription>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div
-                className={cn(
-                  "text-2xl font-bold",
-                  walletSummary.netUsed >= 0
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-amber-600 dark:text-amber-400"
-                )}
-              >
-                {walletSummary.netUsed >= 0
-                  ? `+${formatCurrency(walletSummary.netUsed)}`
-                  : formatCurrency(walletSummary.netUsed)}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Max potential:{" "}
-                <span className="font-medium text-foreground">
-                  {walletSummary.netPotential >= 0
-                    ? `+${formatCurrency(walletSummary.netPotential)}`
-                    : formatCurrency(walletSummary.netPotential)}
-                </span>
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
 
       {filteredWallet.length === 0 ? (
         <EmptyState
@@ -481,12 +412,26 @@ export default function CardsPage() {
             walletCards.length === 0 ? (
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Link href="/cards/browse">
-                  <Button>Browse Catalog</Button>
+                  <Button size="sm" className="min-h-10 sm:min-h-9">
+                    <Search className="h-4 w-4" />
+                    Browse Catalog
+                  </Button>
                 </Link>
-                <Button variant="outline" onClick={() => setQuickAddOpen(true)}>
-                  Quick Add
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-10 sm:min-h-9"
+                  onClick={() => openCardSearchDialog()}
+                >
+                  <Plus className="h-4 w-4" />
+                  Quick Add Card
                 </Button>
-                <Button variant="outline" onClick={restoreDefaultWalletCards}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-10 sm:min-h-9"
+                  onClick={restoreDefaultWalletCards}
+                >
                   Load Sample 5 Cards
                 </Button>
               </div>
@@ -561,8 +506,6 @@ export default function CardsPage() {
         cardNamesById={cardNamesById}
       />
 
-      {/* Hidden: Card Database tab & QuickAddCardDialog for non-target cards */}
-
       {/* Edit Wallet Card Dialog */}
       <Dialog
         open={editingWallet !== null}
@@ -631,15 +574,6 @@ export default function CardsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Quick Add Card Dialog */}
-      <QuickAddCardDialog
-        open={quickAddOpen}
-        onOpenChange={setQuickAddOpen}
-        cards={allCardsWithDetails}
-        walletByCardId={walletByCardId}
-        onAddExistingCard={addCardToWallet}
-        onCreateCustomCard={createCustomCard}
-      />
     </div>
   );
 }

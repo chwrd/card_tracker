@@ -83,7 +83,7 @@ export default function CardChangesPage() {
   const [issuerFilter, setIssuerFilter] = React.useState("all");
   const [categoryFilter, setCategoryFilter] = React.useState("all");
   const [impactFilter, setImpactFilter] = React.useState("all");
-  const [walletOnly, setWalletOnly] = React.useState(true);
+  const [walletOnlyOverride, setWalletOnlyOverride] = React.useState<boolean | null>(null);
   const [sortBy, setSortBy] = React.useState("date_desc");
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
   const [expandedIds, setExpandedIds] = React.useState<Set<string>>(() => new Set());
@@ -103,6 +103,13 @@ export default function CardChangesPage() {
   const walletCardIds = React.useMemo(() => {
     return new Set(walletByCardId.keys());
   }, [walletByCardId]);
+
+  const walletOnly = walletOnlyOverride ?? walletCardIds.size > 0;
+
+  const toggleWalletOnly = () => {
+    setWalletOnlyOverride((prev) => !(prev ?? walletCardIds.size > 0));
+    setVisibleCount(PAGE_SIZE);
+  };
 
   // Overall KPI stats
   const stats = React.useMemo(() => {
@@ -165,7 +172,7 @@ export default function CardChangesPage() {
     issuerFilter !== "all" ||
     categoryFilter !== "all" ||
     impactFilter !== "all" ||
-    !walletOnly ||
+    walletOnly !== (walletCardIds.size > 0) ||
     sortBy !== "date_desc";
 
   const resetFilters = () => {
@@ -173,7 +180,7 @@ export default function CardChangesPage() {
     setIssuerFilter("all");
     setCategoryFilter("all");
     setImpactFilter("all");
-    setWalletOnly(true);
+    setWalletOnlyOverride(null);
     setSortBy("date_desc");
     setVisibleCount(PAGE_SIZE);
   };
@@ -250,15 +257,11 @@ export default function CardChangesPage() {
         <div
           role="button"
           tabIndex={0}
-          onClick={() => {
-            setWalletOnly((prev) => !prev);
-            setVisibleCount(PAGE_SIZE);
-          }}
+          onClick={toggleWalletOnly}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              setWalletOnly((prev) => !prev);
-              setVisibleCount(PAGE_SIZE);
+              toggleWalletOnly();
             }
           }}
           className={cn(
@@ -311,9 +314,9 @@ export default function CardChangesPage() {
       {/* Filter and Search Bar */}
       <Card className="border-default bg-surface">
         <CardContent className="p-4 space-y-3">
-          <div className="grid gap-3 sm:grid-cols-12">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-5">
+            <div className="relative sm:col-span-2 lg:col-span-5">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search by card name, credit, partner, or keyword..."
@@ -327,14 +330,11 @@ export default function CardChangesPage() {
             </div>
 
             {/* Scope Button */}
-            <div className="sm:col-span-2">
+            <div className="lg:col-span-2">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setWalletOnly((prev) => !prev);
-                  setVisibleCount(PAGE_SIZE);
-                }}
+                onClick={toggleWalletOnly}
                 className={cn(
                   "w-full gap-1.5 text-xs font-medium transition-colors",
                   walletOnly
@@ -353,8 +353,9 @@ export default function CardChangesPage() {
             </div>
 
             {/* Issuer Filter */}
-            <div className="sm:col-span-2">
+            <div className="lg:col-span-2">
               <Select
+                wrapperClassName="w-full"
                 options={ISSUER_OPTIONS}
                 value={issuerFilter}
                 onChange={(e) => {
@@ -365,8 +366,9 @@ export default function CardChangesPage() {
             </div>
 
             {/* Category Filter */}
-            <div className="sm:col-span-3">
+            <div className="lg:col-span-3">
               <Select
+                wrapperClassName="w-full"
                 options={CATEGORY_OPTIONS}
                 value={categoryFilter}
                 onChange={(e) => {
@@ -377,11 +379,12 @@ export default function CardChangesPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-default text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-muted-foreground">Impact:</span>
-              <div className="w-48">
+          <div className="flex flex-col gap-2 pt-2 border-t border-default text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="flex items-center gap-2">
+                <span className="shrink-0 text-muted-foreground">Impact:</span>
                 <Select
+                  wrapperClassName="min-w-0 flex-1 sm:w-48 sm:flex-none"
                   options={IMPACT_OPTIONS}
                   value={impactFilter}
                   onChange={(e) => {
@@ -391,9 +394,10 @@ export default function CardChangesPage() {
                 />
               </div>
 
-              <span className="text-muted-foreground ml-2">Sort:</span>
-              <div className="w-56">
+              <div className="flex items-center gap-2 sm:ml-2">
+                <span className="shrink-0 text-muted-foreground">Sort:</span>
                 <Select
+                  wrapperClassName="min-w-0 flex-1 sm:w-56 sm:flex-none"
                   options={SORT_OPTIONS}
                   value={sortBy}
                   onChange={(e) => {
@@ -493,11 +497,10 @@ export default function CardChangesPage() {
                           href={change.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-1 block focus:outline-none"
+                          className="mt-1 block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <span className="absolute inset-0 rounded-xl" aria-hidden="true" />
-                          <h3 className="flex items-start justify-between gap-2 text-base font-semibold tracking-tight text-foreground leading-snug transition-colors group-hover:text-primary">
-                            <span className="group-hover:underline decoration-primary/40 underline-offset-2">
+                          <h3 className="flex items-start justify-between gap-2 text-base font-semibold tracking-tight text-foreground leading-snug transition-colors hover:text-primary">
+                            <span className="hover:underline decoration-primary/40 underline-offset-2">
                               {change.title}
                             </span>
                             <ExternalLink
@@ -590,15 +593,18 @@ export default function CardChangesPage() {
                     )}
 
                     {change.sourceUrl ? (
-                      <span
-                        className="inline-flex items-center gap-1 text-muted-foreground transition-colors group-hover:text-primary text-[11px] font-medium"
+                      <a
+                        href={change.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] font-medium"
                         title={change.source || "Read Article"}
                       >
                         <span className="truncate max-w-[150px]">
                           {change.source || "Read Article"}
                         </span>
                         <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      </span>
+                      </a>
                     ) : change.source ? (
                       <span className="text-[11px] text-muted-foreground truncate max-w-[150px]">
                         {change.source}
@@ -615,6 +621,7 @@ export default function CardChangesPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="w-full sm:w-auto"
                 onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
               >
                 Load More ({remainingCount} remaining)

@@ -98,6 +98,18 @@ export const EVERYDAY_SPEND_CATEGORIES: EverydayCategory[] = [
   },
 ];
 
+function subscribeSmallScreen(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const mql = window.matchMedia("(max-width: 639px)");
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
+function getSmallScreenSnapshot() {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(max-width: 639px)").matches;
+}
+
 export default function OptimizerPage() {
   const {
     loading,
@@ -124,6 +136,11 @@ export default function OptimizerPage() {
   const [valuationScope, setValuationScope] = React.useState<"wallet" | "all">("wallet");
   const [valuationSearch, setValuationSearch] = React.useState("");
   const mounted = useHydrated();
+  const isSmallScreen = React.useSyncExternalStore(
+    subscribeSmallScreen,
+    getSmallScreenSnapshot,
+    () => false
+  );
 
   const candidateCards: CardWithDetails[] = React.useMemo(
     () => activeWalletCards.map((w) => w.card),
@@ -254,15 +271,16 @@ export default function OptimizerPage() {
   const spendNum = Math.max(0, Number(purchaseAmount) || 0);
 
   const chartData = React.useMemo(() => {
+    const maxLen = isSmallScreen ? 16 : 26;
     return rankedForSelected.slice(0, 7).map((item, idx) => ({
       name:
-        item.card.name.length > 26
-          ? `${item.card.name.slice(0, 24)}…`
+        item.card.name.length > maxLen
+          ? `${item.card.name.slice(0, maxLen - 2)}…`
           : item.card.name,
       "Effective Return %": Number(item.effectiveReturnPct.toFixed(2)),
       isTop: idx === 0,
     }));
-  }, [rankedForSelected]);
+  }, [rankedForSelected, isSmallScreen]);
 
   // Portfolio monthly planner (consolidates niche categories into 'other')
   const portfolioRows = React.useMemo(() => {
@@ -381,11 +399,19 @@ export default function OptimizerPage() {
       )}
 
       <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:w-auto">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="breakdown">Breakdown</TabsTrigger>
-          <TabsTrigger value="portfolio">Monthly Wallet Cheat Sheet</TabsTrigger>
-          <TabsTrigger value="valuations">Point Valuations (¢/pt)</TabsTrigger>
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4 lg:w-auto">
+          <TabsTrigger value="overview" className="whitespace-normal text-center leading-tight">
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="breakdown" className="whitespace-normal text-center leading-tight">
+            Breakdown
+          </TabsTrigger>
+          <TabsTrigger value="portfolio" className="whitespace-normal text-center leading-tight">
+            Monthly Budget
+          </TabsTrigger>
+          <TabsTrigger value="valuations" className="whitespace-normal text-center leading-tight">
+            Valuations (¢/pt)
+          </TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Overview */}
@@ -492,7 +518,7 @@ export default function OptimizerPage() {
                 </CardHeader>
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="w-full min-w-[680px] text-sm">
                       <thead>
                         <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
                           <th className="py-3 px-4 font-medium w-[24%]">Category</th>
@@ -788,7 +814,7 @@ export default function OptimizerPage() {
           {/* Top Pick Hero + Comparison Chart */}
           {topPick && (
             <div className="grid gap-6 lg:grid-cols-5">
-              <Card className="lg:col-span-2 relative overflow-hidden bg-surface border border-emerald/30 shadow-md">
+              <Card className="lg:col-span-2 min-w-0 relative overflow-hidden bg-surface border border-emerald/30 shadow-md">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -top-20 -right-20 h-44 w-44 rounded-full bg-emerald/10 blur-3xl"
@@ -853,7 +879,7 @@ export default function OptimizerPage() {
                 </CardContent>
               </Card>
 
-              <Card className="lg:col-span-3">
+              <Card className="lg:col-span-3 min-w-0">
                 <CardHeader>
                   <CardTitle className="text-base">
                     Effective Return Comparison ({selectedCatInfo?.label})
@@ -865,12 +891,12 @@ export default function OptimizerPage() {
                 </CardHeader>
                 <CardContent>
                   {mounted ? (
-                    <div className="h-[260px] w-full">
+                    <div className="h-[240px] sm:h-[260px] w-full min-w-0">
                       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                         <BarChart
                           data={chartData}
                           layout="vertical"
-                          margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
+                          margin={{ top: 4, right: isSmallScreen ? 12 : 24, left: 0, bottom: 4 }}
                         >
                           <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" />
                           <XAxis
@@ -883,7 +909,7 @@ export default function OptimizerPage() {
                           <YAxis
                             type="category"
                             dataKey="name"
-                            width={155}
+                            width={isSmallScreen ? 112 : 155}
                             tick={{ fontSize: 11, fill: "var(--foreground)" }}
                             axisLine={{ stroke: "var(--border-default)" }}
                             tickLine={false}
@@ -1113,82 +1139,134 @@ export default function OptimizerPage() {
                     </Button>
                   </div>
                 </CardHeader>
-                <CardContent className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                        <th className="py-2.5 pr-4">Category</th>
-                        <th className="py-2.5 px-3">Monthly Spend</th>
-                        <th className="py-2.5 px-3">Best Card</th>
-                        <th className="py-2.5 px-3 text-right">Multiplier</th>
-                        <th className="py-2.5 px-3 text-right">Eff. Return</th>
-                        <th className="py-2.5 pl-3 text-right">Annual Value</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {portfolioRows.map(({ category, spend, winner, annualValue }) => {
-                        const CategoryIcon = category.icon;
-                        return (
-                          <tr key={category.value}>
-                            <td className="py-2.5 pr-4 font-medium">
-                              <div className="flex items-center gap-2.5">
-                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-elevated border border-border-subtle text-muted-foreground">
-                                  <CategoryIcon className="h-3.5 w-3.5" />
-                                </span>
-                                <span>{category.label}</span>
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <div className="relative flex items-center w-28">
-                                <span
-                                  aria-hidden="true"
-                                  className="pointer-events-none absolute left-2.5 select-none text-xs font-medium text-muted-foreground"
-                                >
-                                  $
-                                </span>
-                                <Input
-                                  type="number"
-                                  min="0"
-                                  step="25"
-                                  aria-label={`${category.label} monthly spend`}
-                                  className="h-8 w-full pl-6 text-xs appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
+                <CardContent>
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full min-w-[620px] text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                          <th className="py-2.5 pr-4">Category</th>
+                          <th className="py-2.5 px-3">Monthly Spend</th>
+                          <th className="py-2.5 px-3">Best Card</th>
+                          <th className="py-2.5 px-3 text-right">Multiplier</th>
+                          <th className="py-2.5 px-3 text-right">Eff. Return</th>
+                          <th className="py-2.5 pl-3 text-right">Annual Value</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {portfolioRows.map(({ category, spend, winner, annualValue }) => {
+                          const CategoryIcon = category.icon;
+                          return (
+                            <tr key={category.value}>
+                              <td className="py-3 sm:py-2.5 pr-4 font-medium">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-elevated border border-border-subtle text-muted-foreground">
+                                    <CategoryIcon className="h-3.5 w-3.5" />
+                                  </span>
+                                  <span>{category.label}</span>
+                                </div>
+                              </td>
+                              <td className="py-3 sm:py-2.5 px-3">
+                                <ValuationNumberInput
                                   value={spend}
-                                  onChange={(e) =>
-                                    handleMonthlySpendChange(
-                                      category.value,
-                                      Number(e.target.value) || 0
-                                    )
+                                  adornment="dollar"
+                                  decimals={0}
+                                  min={0}
+                                  max={100000}
+                                  step={25}
+                                  ariaLabel={`${category.label} monthly spend`}
+                                  className="h-8 w-28 text-xs"
+                                  onValueChange={(nextVal) =>
+                                    handleMonthlySpendChange(category.value, Math.round(nextVal))
                                   }
                                 />
+                              </td>
+                              <td className="py-3 sm:py-2.5 px-3">
+                                {winner ? (
+                                  <Link
+                                    href={`/cards/${winner.card.id}`}
+                                    className="flex items-center gap-2.5 font-medium hover:underline min-w-0"
+                                  >
+                                    <CardArtwork card={winner.card} size="xs" />
+                                    <span className="flex-1 min-w-0 truncate">{winner.card.name}</span>
+                                  </Link>
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
+                              <td className="py-3 sm:py-2.5 px-3 text-right font-semibold">
+                                {winner ? `${winner.multiplier}x` : "—"}
+                              </td>
+                              <td className="py-3 sm:py-2.5 px-3 text-right font-semibold text-emerald">
+                                {winner ? `${winner.effectiveReturnPct.toFixed(2)}%` : "—"}
+                              </td>
+                              <td className="py-3 sm:py-2.5 pl-3 text-right font-semibold">
+                                {formatCurrency(Math.round(annualValue))}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Card View (< md) */}
+                  <div className="space-y-2.5 md:hidden">
+                    {portfolioRows.map(({ category, spend, winner, annualValue }) => {
+                      const CategoryIcon = category.icon;
+                      return (
+                        <div
+                          key={category.value}
+                          className="rounded-lg border border-border bg-surface p-3 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-elevated border border-border-subtle text-muted-foreground">
+                                <CategoryIcon className="h-3.5 w-3.5" />
+                              </span>
+                              <span className="font-semibold text-sm truncate">{category.label}</span>
+                            </div>
+                            <ValuationNumberInput
+                              value={spend}
+                              adornment="dollar"
+                              decimals={0}
+                              min={0}
+                              max={100000}
+                              step={25}
+                              ariaLabel={`${category.label} monthly spend`}
+                              className="h-8 w-28 text-xs"
+                              onValueChange={(nextVal) =>
+                                handleMonthlySpendChange(category.value, Math.round(nextVal))
+                              }
+                            />
+                          </div>
+
+                          {winner ? (
+                            <div className="flex items-center justify-between gap-2.5 rounded-md border border-border-subtle bg-elevated/60 px-2.5 py-2">
+                              <Link
+                                href={`/cards/${winner.card.id}`}
+                                className="flex items-center gap-2 min-w-0 flex-1 hover:underline"
+                              >
+                                <CardArtwork card={winner.card} size="xs" />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-xs font-semibold text-foreground">
+                                    {winner.card.name}
+                                  </div>
+                                  <div className="text-[11px] text-emerald font-medium">
+                                    {winner.multiplier}x · {winner.effectiveReturnPct.toFixed(2)}%
+                                  </div>
+                                </div>
+                              </Link>
+                              <div className="shrink-0 text-right text-xs font-semibold text-foreground">
+                                {formatCurrency(Math.round(annualValue))}/yr
                               </div>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              {winner ? (
-                                <Link
-                                  href={`/cards/${winner.card.id}`}
-                                  className="flex items-center gap-2.5 font-medium hover:underline min-w-0"
-                                >
-                                  <CardArtwork card={winner.card} size="xs" />
-                                  <span className="flex-1 min-w-0 truncate">{winner.card.name}</span>
-                                </Link>
-                              ) : (
-                                "—"
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-semibold">
-                              {winner ? `${winner.multiplier}x` : "—"}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-semibold text-emerald">
-                              {winner ? `${winner.effectiveReturnPct.toFixed(2)}%` : "—"}
-                            </td>
-                            <td className="py-2.5 pl-3 text-right font-semibold">
-                              {formatCurrency(Math.round(annualValue))}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                            </div>
+                          ) : (
+                            <div className="text-xs text-muted-foreground">—</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </CardContent>
               </Card>
             </>
@@ -1237,13 +1315,13 @@ export default function OptimizerPage() {
                 <div
                   role="group"
                   aria-label="Filter currencies by scope"
-                  className="inline-flex rounded-lg border border-border bg-elevated p-0.5 self-start"
+                  className="grid w-full grid-cols-2 rounded-lg border border-border bg-elevated p-0.5 sm:inline-flex sm:w-auto"
                 >
                   <button
                     type="button"
                     onClick={() => setValuationScope("wallet")}
                     className={cn(
-                      "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                      "rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors text-center",
                       valuationScope === "wallet"
                         ? "bg-surface text-foreground shadow-xs border border-border-subtle"
                         : "text-muted-foreground hover:text-foreground"
@@ -1255,7 +1333,7 @@ export default function OptimizerPage() {
                     type="button"
                     onClick={() => setValuationScope("all")}
                     className={cn(
-                      "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                      "rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors text-center",
                       valuationScope === "all"
                         ? "bg-surface text-foreground shadow-xs border border-border-subtle"
                         : "text-muted-foreground hover:text-foreground"
@@ -1271,7 +1349,7 @@ export default function OptimizerPage() {
                     type="search"
                     placeholder="Filter currencies..."
                     aria-label="Filter point currencies"
-                    className="h-8 pl-8 text-xs"
+                    className="h-9 sm:h-8 pl-8 text-xs"
                     value={valuationSearch}
                     onChange={(e) => setValuationSearch(e.target.value)}
                   />
@@ -1331,11 +1409,11 @@ export default function OptimizerPage() {
                   </Button>
                 </div>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredValuations.map((val) => (
                     <div
                       key={val.key}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 min-w-0"
                     >
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
@@ -1355,7 +1433,7 @@ export default function OptimizerPage() {
                         <ValuationNumberInput
                           value={val.centsPerPoint}
                           ariaLabel={`${val.label} valuation in cents per point`}
-                          className="h-8 w-24 text-right text-sm"
+                          className="h-9 sm:h-8 w-24 text-right text-sm"
                           onValueChange={(nextValue) =>
                             void updateCardValuation(val, nextValue)
                           }

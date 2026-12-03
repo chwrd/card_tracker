@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useReferralLinks } from "@/lib/referral-links";
 import { AffiliateDisclosure } from "@/components/referral/affiliate-disclosure";
+import { CardArtwork } from "@/components/cards/card-artwork";
 import type { CreditCard } from "@/lib/types";
 
 interface ReferralManagerCardProps {
@@ -37,6 +38,9 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
     removeCardReferralUrl,
     supportConfig,
   } = useReferralLinks();
+
+  const cardSelectId = React.useId();
+  const urlInputId = React.useId();
 
   const [selectedCardId, setSelectedCardId] = React.useState<string>(
     cards[0]?.id || "card-chase-sapphire-preferred"
@@ -115,7 +119,7 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
                   href={supportConfig.buyMeACoffeeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-xs hover:opacity-90 transition-opacity"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-amber px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-xs hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Coffee className="h-3.5 w-3.5" />
                   <span>Buy Me a Coffee</span>
@@ -128,7 +132,7 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
                   href={supportConfig.githubSponsorsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-default bg-surface px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs hover:bg-hover transition-colors"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-default bg-surface px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs hover:bg-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Heart className="h-3.5 w-3.5 text-amber fill-amber/20" />
                   <span>GitHub Sponsors</span>
@@ -151,21 +155,29 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
           <form onSubmit={handleSave} className="space-y-3">
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">Select Card</label>
+                <label htmlFor={cardSelectId} className="text-xs font-medium text-muted-foreground">
+                  Select Card
+                </label>
                 <Select
+                  id={cardSelectId}
+                  wrapperClassName="w-full"
                   value={selectedCardId}
                   onChange={(e) => handleCardChange(e.target.value)}
                   options={cards.map((c) => ({
                     value: c.id,
                     label: `${c.name} (${c.issuer.toUpperCase()})`,
+                    icon: <CardArtwork card={c} size="2xs" />,
                   }))}
                   className="text-xs"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">Referral URL</label>
+                <label htmlFor={urlInputId} className="text-xs font-medium text-muted-foreground">
+                  Referral URL
+                </label>
                 <Input
+                  id={urlInputId}
                   type="url"
                   placeholder="https://americanexpress.com/refer/..."
                   value={currentInputValue}
@@ -175,9 +187,9 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <div className="flex items-center gap-2">
-                <Button type="submit" size="sm" className="gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" size="sm" className="min-h-9 gap-1.5">
                   <Plus className="h-3.5 w-3.5" />
                   <span>Save Referral Link</span>
                 </Button>
@@ -198,7 +210,7 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
                     removeCardReferralUrl(selectedCardId);
                     setDraftUrl("");
                   }}
-                  className="text-crimson hover:bg-crimson/10 hover:text-crimson text-xs gap-1"
+                  className="min-h-9 text-crimson hover:bg-crimson/10 hover:text-crimson text-xs gap-1"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Remove Link</span>
@@ -217,7 +229,7 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
                 const card = cards.find((c) => c.id === cId);
                 return (
                   <div key={cId} className="flex items-center justify-between p-3 gap-2">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="font-semibold text-foreground truncate">
                         {card ? card.name : cId}
                       </div>
@@ -225,7 +237,7 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[11px] text-muted-foreground hover:text-foreground truncate block max-w-xs sm:max-w-md"
+                        className="block truncate rounded-sm text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {url}
                       </a>

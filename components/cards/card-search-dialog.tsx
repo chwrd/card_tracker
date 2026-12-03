@@ -2,28 +2,42 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, Plus, Loader2, ExternalLink } from "lucide-react";
+import { Check, Plus, Loader2, ExternalLink, Sparkles } from "lucide-react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogClose,
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CardArtwork } from "@/components/cards/card-artwork";
+import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
 import { CardFilterBar, filterCards } from "@/components/cards/card-filter-bar";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import {
   cn,
   formatCurrency,
   getIssuerLabel,
-  getCardSurfaceGradient,
 } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/types";
+
+export const OPEN_CARD_SEARCH_EVENT = "howcard:open-card-search";
+
+export function openCardSearchDialog() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(OPEN_CARD_SEARCH_EVENT));
+  }
+}
+
+function formatSearchEarnLabel(label: string): string {
+  return label
+    .replace(/\s*\([^)]*\)/g, "")
+    .replace(/\s+via\s+.+$/i, "")
+    .trim();
+}
 
 export interface CardSearchDialogProps {
   open: boolean;
@@ -40,18 +54,20 @@ export function CardSearchDialog({
   onCardAdded,
   onCardSelect,
   title = "Search Credit Cards Catalog",
-  description,
 }: CardSearchDialogProps) {
-  const { allCardsWithDetails, walletByCardId, addCardToWallet, loading } = useTrackerData();
-
-  const resolvedDescription =
-    description ??
-    `Search all ${allCardsWithDetails.length || 65} curated credit cards by name, issuer, or network and add them directly to your wallet.`;
+  const {
+    allCardsWithDetails,
+    walletByCardId,
+    addCardToWallet,
+    createCustomCard,
+    loading,
+  } = useTrackerData();
 
   const [search, setSearch] = React.useState("");
   const [issuer, setIssuer] = React.useState("all");
   const [feeTier, setFeeTier] = React.useState("all");
   const [addingCardId, setAddingCardId] = React.useState<string | null>(null);
+  const [customDialogOpen, setCustomDialogOpen] = React.useState(false);
 
   // Reset local search filters whenever modal opens or closes
   const handleResetFilters = React.useCallback(() => {
@@ -61,8 +77,9 @@ export function CardSearchDialog({
   }, []);
 
   const filteredCards = React.useMemo(() => {
+    if (!open) return [];
     return filterCards(allCardsWithDetails, { search, issuer, feeTier });
-  }, [allCardsWithDetails, search, issuer, feeTier]);
+  }, [allCardsWithDetails, feeTier, issuer, open, search]);
 
   const handleAddCard = async (card: CardWithDetails, e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -82,14 +99,24 @@ export function CardSearchDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} className="max-w-3xl">
-      <DialogContent className="relative flex max-h-[85vh] flex-col p-4 sm:p-6">
-        <DialogClose onClose={() => onOpenChange(false)} />
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange} className="max-w-3xl">
+        <DialogContent className="relative flex max-h-[85vh] flex-col p-4 sm:p-6">
+          <DialogClose onClose={() => onOpenChange(false)} />
 
-        <DialogHeader className="pr-6">
-          <DialogTitle className="text-xl font-bold tracking-tight">{title}</DialogTitle>
-          <DialogDescription className="text-xs sm:text-sm">{resolvedDescription}</DialogDescription>
-        </DialogHeader>
+          <DialogHeader className="pr-8 flex-col sm:flex-row sm:items-center sm:justify-between gap-3 space-y-0">
+            <DialogTitle className="text-xl font-bold tracking-tight">{title}</DialogTitle>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCustomDialogOpen(true)}
+              className="shrink-0 gap-1.5 border-dashed border-zinc-300 text-zinc-800 hover:bg-zinc-100 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 self-start sm:self-auto"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>+ Custom Card</span>
+            </Button>
+          </DialogHeader>
 
         {/* Embedded Filter Bar */}
         <div className="mt-2">
@@ -136,11 +163,11 @@ export function CardSearchDialog({
             filteredCards.map((card) => {
               const isInWallet = walletByCardId.has(card.id);
               const isAdding = addingCardId === card.id;
-              const credits = card.benefits.filter((b) => b.type === "credit");
-              const totalCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
 
               const topEarnRates = card.earnRates
                 .filter((r) => r.multiplier > 1)
+                .slice()
+                .sort((a, b) => b.multiplier - a.multiplier)
                 .slice(0, 3);
 
               return (
@@ -154,10 +181,7 @@ export function CardSearchDialog({
                 >
                   {/* Left: Card Identification */}
                   <div className="flex items-start sm:items-center gap-3 min-w-0">
-                    <div
-                      className="relative flex h-12 w-16 shrink-0 items-center justify-center rounded-lg shadow-inner overflow-hidden"
-                      style={{ background: getCardSurfaceGradient(card.color) }}
-                    >
+                    <div className="shrink-0">
                       <CardArtwork card={card} size="sm" />
                     </div>
 
@@ -171,50 +195,51 @@ export function CardSearchDialog({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Link
                           href={`/cards/${card.id}`}
-                          onClick={(e) => e.stopPropagation()}
+                          prefetch={false}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenChange(false);
+                          }}
                           className="truncate text-sm font-semibold text-foreground hover:underline"
                         >
                           {card.name}
                         </Link>
                         <Link
                           href={`/cards/${card.id}`}
-                          onClick={(e) => e.stopPropagation()}
+                          prefetch={false}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenChange(false);
+                          }}
                           className="text-muted-foreground hover:text-foreground shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-opacity"
                           title="View Card Details"
                           aria-label={`View ${card.name} details`}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </Link>
-                      </div>
-
-                      {/* Earn Rates & Credits summary */}
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">
-                          {card.annualFee === 0 ? "No AF ($0)" : `${formatCurrency(card.annualFee)}/yr`}
+                        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                          <span aria-hidden="true">&bull;</span>
+                          <span className="font-medium text-foreground">
+                            {card.annualFee === 0 ? "No AF" : `${formatCurrency(card.annualFee)}/yr`}
+                          </span>
                         </span>
-
-                        {topEarnRates.length > 0 && (
-                          <span className="truncate">
-                            •{" "}
-                            {topEarnRates.map((r, i) => (
-                              <span key={r.id}>
-                                {i > 0 && ", "}
-                                <span className="font-semibold text-foreground">{r.multiplier}x</span>{" "}
-                                {r.categoryLabel}
-                              </span>
-                            ))}
-                          </span>
-                        )}
-
-                        {credits.length > 0 && (
-                          <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                            • {credits.length} credit{credits.length === 1 ? "" : "s"} ({formatCurrency(totalCreditValue)}/yr)
-                          </span>
-                        )}
                       </div>
+
+                      {/* Top Earn Rates */}
+                      {topEarnRates.length > 0 && (
+                        <div className="mt-1 truncate text-xs text-muted-foreground">
+                          {topEarnRates.map((r, i) => (
+                            <span key={r.id}>
+                              {i > 0 && ", "}
+                              <span className="font-semibold text-foreground">{r.multiplier}x</span>{" "}
+                              {formatSearchEarnLabel(r.categoryLabel)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -269,5 +294,12 @@ export function CardSearchDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+      <CustomCardDialog
+        open={customDialogOpen}
+        onOpenChange={setCustomDialogOpen}
+        onCreateCustomCard={createCustomCard}
+      />
+    </>
   );
 }
