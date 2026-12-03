@@ -6,6 +6,7 @@ import { ensureDefaultStateCache } from "@/lib/default-cache";
 import {
   advanceResetDate,
   cn,
+  DEFAULT_CATALOG_CARD_COUNT,
   formatCurrency,
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/utils";
 import {
   mergeTransferDatabaseIntoDb,
-  mergeWeeklySnapshotIntoDb,
+  mergeDailySnapshotIntoDb,
   type TransferDatabasePayload,
 } from "@/lib/db-sync";
 import {
@@ -349,7 +350,21 @@ export interface SeedDefaultsOptions {
   includeValuations?: boolean;
 }
 
+let activeSeedPromise: Promise<void> | null = null;
+
 export async function seedMissingDefaults(
+  options: boolean | SeedDefaultsOptions = true
+) {
+  if (activeSeedPromise) {
+    return activeSeedPromise;
+  }
+  activeSeedPromise = runSeedMissingDefaults(options).finally(() => {
+    activeSeedPromise = null;
+  });
+  return activeSeedPromise;
+}
+
+async function runSeedMissingDefaults(
   options: boolean | SeedDefaultsOptions = true
 ) {
   const { includeWallet, includeBonuses, includeValuations } =
@@ -605,7 +620,7 @@ export async function seedMissingDefaults(
       db.appSettings,
     ],
     async () => {
-      if (missingCards.length > 0) await db.cards.bulkAdd(missingCards);
+      if (missingCards.length > 0) await db.cards.bulkPut(missingCards);
       if (cardsNeedingEcosystemSync.length > 0) {
         await db.cards.bulkPut(cardsNeedingEcosystemSync);
       }
@@ -673,18 +688,18 @@ export async function seedMissingDefaults(
       if (missingOrUpdatedBenefits.length > 0) {
         await db.benefits.bulkPut(missingOrUpdatedBenefits);
       }
-      if (missingPartners.length > 0) await db.transferPartners.bulkAdd(missingPartners);
+      if (missingPartners.length > 0) await db.transferPartners.bulkPut(missingPartners);
       if (refreshedPartners.length > 0) await db.transferPartners.bulkPut(refreshedPartners);
       await db.transferEcosystems.bulkPut(defaultEcosystems);
       await db.ecosystemTransfers.bulkPut(defaultEcosystemTransfers);
       if (obsoleteSeedTransferIds.length > 0) {
         await db.cardTransfers.bulkDelete(obsoleteSeedTransferIds);
       }
-      if (missingTransfers.length > 0) await db.cardTransfers.bulkAdd(missingTransfers);
+      if (missingTransfers.length > 0) await db.cardTransfers.bulkPut(missingTransfers);
       if (updatedDefaultTransfers.length > 0) {
         await db.cardTransfers.bulkPut(updatedDefaultTransfers);
       }
-      if (missingValuations.length > 0) await db.pointValuations.bulkAdd(missingValuations);
+      if (missingValuations.length > 0) await db.pointValuations.bulkPut(missingValuations);
       if (valuationsNeedingTpg.length > 0) {
         await db.pointValuations.bulkPut(valuationsNeedingTpg);
       }
@@ -757,9 +772,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     let cancelled = false;
 
-    async function syncFromWeeklyServerCache() {
+    async function syncFromDailyServerCache(options?: {
+      timeoutMs?: number;
+      skipRefresh?: boolean;
+    }) {
       try {
-        const res = await fetch("/api/catalog-snapshot");
+        const fetchInit: RequestInit | undefined =
+          options?.timeoutMs && typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+            ? { signal: AbortSignal.timeout(options.timeoutMs) }
+            : undefined;
+        const res = await fetch("/api/catalog-snapshot", fetchInit);
         if (!res.ok) return;
         const snapshot = (await res.json()) as {
           fetchedAt: string | null;
@@ -778,25 +800,36 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         const clearedSetting = await db.appSettings.get("localDataCleared");
         if (clearedSetting?.value === "true") return;
 
-        const [lastSync, lastTransferDb] = await Promise.all([
+        const [lastSync, legacyLastSync, lastTransferDb, currentCardCount] = await Promise.all([
+          db.appSettings.get("lastDailySyncAt"),
           db.appSettings.get("lastWeeklySyncAt"),
           db.appSettings.get("lastTransferDbUpdatedAt"),
+          db.cards.count(),
         ]);
-        const sameSnapshot = !snapshot.fetchedAt || lastSync?.value === snapshot.fetchedAt;
+        const lastSyncValue = lastSync?.value ?? legacyLastSync?.value;
+        const missingSnapshotCards =
+          snapshot.cards.length > 0 && currentCardCount < DEFAULT_CATALOG_CARD_COUNT;
+        const sameSnapshot =
+          !snapshot.fetchedAt ||
+          (lastSyncValue === snapshot.fetchedAt && !missingSnapshotCards);
         const sameTransferDb = !transferDbKey || lastTransferDb?.value === transferDbKey;
         if (sameSnapshot && sameTransferDb) return;
 
         if (!sameSnapshot) {
-          await mergeWeeklySnapshotIntoDb(snapshot);
+          await mergeDailySnapshotIntoDb(snapshot);
         }
         if (!sameTransferDb) {
-          const tdbRes = await fetch("/api/transfer-database");
+          const tdbFetchInit: RequestInit | undefined =
+            options?.timeoutMs && typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+              ? { signal: AbortSignal.timeout(options.timeoutMs) }
+              : undefined;
+          const tdbRes = await fetch("/api/transfer-database", tdbFetchInit);
           if (tdbRes.ok) {
             const tdb = (await tdbRes.json()) as TransferDatabasePayload;
             await mergeTransferDatabaseIntoDb(tdb);
           }
         }
-        if (!cancelled) {
+        if (!cancelled && !options?.skipRefresh) {
           refresh();
         }
       } catch {
@@ -872,7 +905,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               db.transferBonuses.toArray(),
             ]);
             if (valCount === 0) {
-              await db.pointValuations.bulkAdd(getDefaultPointValuations());
+              await db.pointValuations.bulkPut(getDefaultPointValuations());
             }
             const defaultCardMap = new Map(getDefaultCards().map((c) => [c.id, c]));
             const benefitById = new Map(existingBenefits.map((b) => [b.id, b]));
@@ -963,9 +996,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         ensureDefaultStateCache();
         // Benefit Auto-Reset Engine: check and reset expired credits on load
         await checkAndResetExpiredBenefits();
+
         if (!cancelled) {
           setIsReady(true);
-          void syncFromWeeklyServerCache();
+          void syncFromDailyServerCache();
         }
       } catch (error) {
         console.error("Failed to initialize database:", error);

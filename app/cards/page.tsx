@@ -33,6 +33,7 @@ import {
   getBenefitPerceivedValue,
   getIssuerLabel,
   getNextAnnualRefreshDate,
+  getTotalCatalogCardCount,
   isBenefitEnded,
   parseLocalDate,
 } from "@/lib/utils";
@@ -230,7 +231,7 @@ export default function CardsPage() {
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">My Cards</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {walletCards.length} in wallet ({formatCurrency(totalAnnualFees)}/yr total fees) •{" "}
-            {allCardsWithDetails.length} cards in local database
+            {getTotalCatalogCardCount(allCardsWithDetails)} cards in local database
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

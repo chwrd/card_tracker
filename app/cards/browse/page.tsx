@@ -32,6 +32,7 @@ import {
   formatCurrency,
   getIssuerLabel,
   getCardSurfaceGradient,
+  getTotalCatalogCardCount,
   isBenefitEnded,
   parseLocalDate,
 } from "@/lib/utils";
@@ -90,6 +91,8 @@ export default function BrowseCardsPage() {
     setVisibleCount(PAGE_SIZE);
   };
 
+  const totalCatalogCards = getTotalCatalogCardCount(allCardsWithDetails);
+
   // Catalog KPI statistics
   const catalogStats = React.useMemo(() => {
     let zeroFeeCount = 0;
@@ -103,13 +106,13 @@ export default function BrowseCardsPage() {
     }
 
     return {
-      total: allCardsWithDetails.length,
+      total: totalCatalogCards,
       inWallet: walletByCardId.size,
       zeroFeeCount,
       creditsCount,
       uniqueIssuers: issuers.size,
     };
-  }, [allCardsWithDetails, walletByCardId, today]);
+  }, [allCardsWithDetails, totalCatalogCards, walletByCardId, today]);
 
   const handleAddCard = async (cardId: string) => {
     if (addingCardId || walletByCardId.has(cardId)) return;
@@ -169,7 +172,7 @@ export default function BrowseCardsPage() {
             Card Catalog &amp; Discovery
           </h1>
           <p className="mt-1 text-sm text-muted-foreground max-w-2xl">
-            Browse all {allCardsWithDetails.length} curated credit cards across {catalogStats.uniqueIssuers} issuers.
+            Browse all {totalCatalogCards} credit cards across {catalogStats.uniqueIssuers} issuers.
             Compare annual fees, multipliers, and statement credits, and add cards to your wallet with one click.
           </p>
         </div>
@@ -271,7 +274,7 @@ export default function BrowseCardsPage() {
         onIssuerChange={handleIssuerChange}
         feeTier={feeTier}
         onFeeTierChange={handleFeeTierChange}
-        totalCards={allCardsWithDetails.length}
+        totalCards={totalCatalogCards}
         filteredCount={filteredCards.length}
         onReset={handleResetFilters}
       />

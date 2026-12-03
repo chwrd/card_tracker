@@ -67,7 +67,7 @@ export const EMPTY_MONTHLY_SPEND: Record<SpendCategory, number> = {
   other: 0,
 };
 
-export interface WeeklySnapshotInput {
+export interface DailySnapshotInput {
   fetchedAt: string | null;
   nextSyncAt: string | null;
   cards: LiveCardCandidate[];
@@ -78,7 +78,7 @@ export interface DefaultDeltaCache {
   version: number;
   cachedAt: string;
   snapshotFetchedAt: string | null;
-  nextWeeklySyncAt: string | null;
+  nextDailySyncAt: string | null;
   snapshotCards: LiveCardCandidate[];
   snapshotBonuses: TransferBonus[];
   optimizerMonthlySpend: Record<SpendCategory, number>;
@@ -88,7 +88,7 @@ export interface DefaultStateCache {
   version: number;
   cachedAt: string;
   snapshotFetchedAt: string | null;
-  nextWeeklySyncAt: string | null;
+  nextDailySyncAt: string | null;
   cards: CreditCard[];
   earnRates: EarnRate[];
   benefits: Benefit[];
@@ -103,22 +103,22 @@ export interface DefaultStateCache {
 }
 
 function isDeltaCache(
-  input: WeeklySnapshotInput | DefaultDeltaCache
+  input: DailySnapshotInput | DefaultDeltaCache
 ): input is DefaultDeltaCache {
   return "snapshotCards" in input;
 }
 
 /**
  * Builds a clean default baseline snapshot from curated seed data, optionally
- * overlaying clean server weekly snapshot delta without duplicating seed arrays in storage.
+ * overlaying clean server daily snapshot delta without duplicating seed arrays in storage.
  */
 export function buildDefaultStateCache(
-  input?: WeeklySnapshotInput | DefaultDeltaCache
+  input?: DailySnapshotInput | DefaultDeltaCache
 ): DefaultStateCache {
   const cards = getDefaultCards().map((c) => ({ ...c }));
   let transferBonuses = getDefaultTransferBonuses().map((b) => ({ ...b }));
   let snapshotFetchedAt: string | null = null;
-  let nextWeeklySyncAt: string | null = null;
+  let nextDailySyncAt: string | null = null;
   let snapshotCards: LiveCardCandidate[] = [];
   let snapshotBonuses: TransferBonus[] = [];
   let cachedAt = new Date().toISOString();
@@ -127,14 +127,14 @@ export function buildDefaultStateCache(
   if (input) {
     if (isDeltaCache(input)) {
       snapshotFetchedAt = input.snapshotFetchedAt;
-      nextWeeklySyncAt = input.nextWeeklySyncAt;
+      nextDailySyncAt = input.nextDailySyncAt;
       snapshotCards = input.snapshotCards ?? [];
       snapshotBonuses = input.snapshotBonuses ?? [];
       cachedAt = input.cachedAt || cachedAt;
       optimizerMonthlySpend = input.optimizerMonthlySpend ?? optimizerMonthlySpend;
     } else if (input.fetchedAt) {
       snapshotFetchedAt = input.fetchedAt;
-      nextWeeklySyncAt = input.nextSyncAt;
+      nextDailySyncAt = input.nextSyncAt;
       snapshotCards = input.cards ?? [];
       snapshotBonuses = input.bonuses ?? [];
     }
@@ -144,7 +144,12 @@ export function buildDefaultStateCache(
     for (const candidate of snapshotCards) {
       if (!candidate?.card?.id || !candidate.card.name) continue;
       const matched = matchCandidateToExistingCard(
-        { slug: candidate.slug, name: candidate.card.name, id: candidate.card.id },
+        {
+          slug: candidate.slug,
+          name: candidate.card.name,
+          id: candidate.card.id,
+          issuer: candidate.card.issuer,
+        },
         cards
       );
 
@@ -189,7 +194,7 @@ export function buildDefaultStateCache(
     version: SEED_VERSION,
     cachedAt,
     snapshotFetchedAt,
-    nextWeeklySyncAt,
+    nextDailySyncAt,
     cards,
     earnRates: getDefaultEarnRates().map((r) => ({ ...r })),
     benefits: getDefaultBenefits().map((b) => {
@@ -258,7 +263,7 @@ export function writeDefaultStateCache(cache: DefaultDeltaCache): void {
  * Ensures only slim server delta metadata is cached in localStorage, composing
  * full seed defaults dynamically on demand.
  */
-export function ensureDefaultStateCache(snapshot?: WeeklySnapshotInput): DefaultStateCache {
+export function ensureDefaultStateCache(snapshot?: DailySnapshotInput): DefaultStateCache {
   const existing = readDefaultStateCache();
   if (existing) {
     if (!snapshot?.fetchedAt || existing.snapshotFetchedAt === snapshot.fetchedAt) {
@@ -269,7 +274,7 @@ export function ensureDefaultStateCache(snapshot?: WeeklySnapshotInput): Default
     version: SEED_VERSION,
     cachedAt: new Date().toISOString(),
     snapshotFetchedAt: snapshot?.fetchedAt ?? null,
-    nextWeeklySyncAt: snapshot?.nextSyncAt ?? null,
+    nextDailySyncAt: snapshot?.nextSyncAt ?? null,
     snapshotCards: snapshot?.fetchedAt ? snapshot.cards : [],
     snapshotBonuses: snapshot?.fetchedAt ? snapshot.bonuses : [],
     optimizerMonthlySpend: existing?.optimizerMonthlySpend ?? { ...DEFAULT_MONTHLY_SPEND },
@@ -351,10 +356,10 @@ export async function restoreCachedDefaultStateToDb(): Promise<DefaultStateCache
           value: JSON.stringify(cached.optimizerMonthlySpend ?? DEFAULT_MONTHLY_SPEND),
         },
         ...(cached.snapshotFetchedAt
-          ? [{ key: "lastWeeklySyncAt", value: cached.snapshotFetchedAt }]
+          ? [{ key: "lastDailySyncAt", value: cached.snapshotFetchedAt }]
           : []),
-        ...(cached.nextWeeklySyncAt
-          ? [{ key: "nextWeeklySyncAt", value: cached.nextWeeklySyncAt }]
+        ...(cached.nextDailySyncAt
+          ? [{ key: "nextDailySyncAt", value: cached.nextDailySyncAt }]
           : []),
       ]),
     ]);

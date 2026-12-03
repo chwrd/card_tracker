@@ -1156,3 +1156,17 @@ export function getCardFullName(
   return card.name;
 }
 
+export const DEFAULT_CATALOG_CARD_COUNT = 217;
+
+/**
+ * Returns the total number of cards in the catalog, optionally falling back
+ * to a default count (e.g. before client database hydration).
+ */
+export function getTotalCatalogCardCount(
+  cards?: readonly { id: string }[] | null,
+  fallback = 0
+): number {
+  return cards && cards.length > 0 ? cards.length : fallback;
+}
+
+

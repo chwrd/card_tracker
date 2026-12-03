@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn, formatDateTime, toISODateString } from "@/lib/utils";
+import { cn, formatDateTime, getTotalCatalogCardCount, toISODateString } from "@/lib/utils";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import { getVisibleCardValuations } from "@/lib/valuations";
 import type { DatabaseBackup, ThemeMode } from "@/lib/types";
@@ -95,8 +95,8 @@ export default function SettingsPage() {
     resetAllData,
     restoreDefaultWalletCards,
     // seedSampleBonusesOnly,
-    lastWeeklySyncAt,
-    nextWeeklySyncAt,
+    lastDailySyncAt,
+    nextDailySyncAt,
   } = useTrackerData();
 
   const { theme, setTheme } = useTheme();
@@ -118,13 +118,13 @@ export default function SettingsPage() {
   );
 
   const visibleBenefitsCount = React.useMemo(
-    () => cardsWithDetails.reduce((sum, c) => sum + c.benefits.length, 0),
-    [cardsWithDetails]
+    () => allCardsWithDetails.reduce((sum, c) => sum + c.benefits.length, 0),
+    [allCardsWithDetails]
   );
 
   const visibleEarnRatesCount = React.useMemo(
-    () => cardsWithDetails.reduce((sum, c) => sum + c.earnRates.length, 0),
-    [cardsWithDetails]
+    () => allCardsWithDetails.reduce((sum, c) => sum + c.earnRates.length, 0),
+    [allCardsWithDetails]
   );
 
   const visibleBonusesCount = activeBonuses.length + expiredBonuses.length;
@@ -302,7 +302,7 @@ export default function SettingsPage() {
         </Card>
       </div>
 
-      {/* Automatic Weekly Server Sync */}
+      {/* Automatic Daily Server Sync */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -319,13 +319,13 @@ export default function SettingsPage() {
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Last Server Sync</div>
               <div className="mt-0.5 font-semibold">
-                {lastWeeklySyncAt ? formatDateTime(lastWeeklySyncAt) : "Pending initial server sync"}
+                {lastDailySyncAt ? formatDateTime(lastDailySyncAt) : "Pending initial server sync"}
               </div>
             </div>
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Next Scheduled Update</div>
               <div className="mt-0.5 font-semibold">
-                {nextWeeklySyncAt ? formatDateTime(nextWeeklySyncAt) : "Every 24 hours"}
+                {nextDailySyncAt ? formatDateTime(nextDailySyncAt) : "Every 24 hours"}
               </div>
             </div>
           </div>
@@ -345,7 +345,7 @@ export default function SettingsPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Catalog Cards</div>
-              <div className="text-xl font-bold">{allCardsWithDetails.length}</div>
+              <div className="text-xl font-bold">{getTotalCatalogCardCount(allCardsWithDetails)}</div>
             </div>
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">In Your Wallet</div>
@@ -421,7 +421,7 @@ export default function SettingsPage() {
         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {settingsCardValuations.length === 0 ? (
             <p className="col-span-full text-xs text-muted-foreground">
-              {cardsWithDetails.length === 0
+              {allCardsWithDetails.length === 0
                 ? "No cards in local database yet. Restore the default 5 cards below to view and customize point valuations."
                 : "Point valuations are currently cleared locally. Click Reset Defaults to restore."}
             </p>

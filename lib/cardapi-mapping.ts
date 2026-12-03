@@ -1,4 +1,4 @@
-import type { CreditCard } from "@/lib/types";
+import type { CardIssuer, CreditCard } from "@/lib/types";
 
 /**
  * Authoritative mapping from CardAPI slugs (and common alias variants)
@@ -291,6 +291,7 @@ export function normalizeCardNameForMatch(name: string): string {
     .replace(/\bcard\b/g, "")
     .replace(/\bmastercard\b/g, "")
     .replace(/\bvisa\b/g, "")
+    .replace(/\+/g, " plus ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
@@ -349,19 +350,30 @@ export function resolveCanonicalCardId(
  * externalSlug, ID, and multi-tier name normalizers.
  */
 export function matchCandidateToExistingCard(
-  candidate: { slug?: string; name: string; id?: string },
+  candidate: { slug?: string; name: string; id?: string; issuer?: CardIssuer },
   existingCards: CreditCard[]
 ): CreditCard | undefined {
   const bySlug = new Map(
     existingCards.filter((c) => c.externalSlug).map((c) => [c.externalSlug!, c])
   );
   const byId = new Map(existingCards.map((c) => [c.id, c]));
-  const byNormName = new Map(
-    existingCards.map((c) => [normalizeCardNameForMatch(c.name), c])
-  );
-  const byNormNoIssuer = new Map(
-    existingCards.map((c) => [normalizeCardNameWithoutIssuer(c.name), c])
-  );
+  const byNormName = new Map<string, CreditCard>();
+  for (const c of existingCards) {
+    const norm = normalizeCardNameForMatch(c.name);
+    if (norm && !byNormName.has(norm)) byNormName.set(norm, c);
+    if (c.fullName) {
+      const fullNorm = normalizeCardNameForMatch(c.fullName);
+      if (fullNorm && !byNormName.has(fullNorm)) byNormName.set(fullNorm, c);
+    }
+  }
+  const byNormNoIssuer = new Map<string, CreditCard[]>();
+  for (const c of existingCards) {
+    const key = normalizeCardNameWithoutIssuer(c.name);
+    if (!key) continue;
+    const list = byNormNoIssuer.get(key);
+    if (list) list.push(c);
+    else byNormNoIssuer.set(key, [c]);
+  }
 
   // 1. Direct explicit slug mapping
   if (candidate.slug) {
@@ -371,7 +383,14 @@ export function matchCandidateToExistingCard(
       if (matched) return matched;
     }
     const matchedBySlug = bySlug.get(candidate.slug);
-    if (matchedBySlug) return matchedBySlug;
+    if (
+      matchedBySlug &&
+      (!candidate.issuer ||
+        matchedBySlug.issuer === candidate.issuer ||
+        matchedBySlug.id.startsWith("cardapi-"))
+    ) {
+      return matchedBySlug;
+    }
   }
 
   // 2. Direct ID match
@@ -394,11 +413,16 @@ export function matchCandidateToExistingCard(
   const matchedByName = byNormName.get(normName);
   if (matchedByName) return matchedByName;
 
-  // 4. Normalized name without issuer prefix match
+  // 4. Normalized name without issuer prefix match (scoped to same issuer when known)
   const normNoIssuer = normalizeCardNameWithoutIssuer(candidate.name);
   if (normNoIssuer && normNoIssuer.length > 3) {
-    const matchedByNoIssuer = byNormNoIssuer.get(normNoIssuer);
-    if (matchedByNoIssuer) return matchedByNoIssuer;
+    const candidatesByNoIssuer = byNormNoIssuer.get(normNoIssuer);
+    if (candidatesByNoIssuer) {
+      const matchedByNoIssuer = candidate.issuer
+        ? candidatesByNoIssuer.find((c) => c.issuer === candidate.issuer)
+        : candidatesByNoIssuer[0];
+      if (matchedByNoIssuer) return matchedByNoIssuer;
+    }
   }
 
   return undefined;

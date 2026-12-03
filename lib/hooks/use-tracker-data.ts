@@ -86,8 +86,8 @@ export interface TrackerState {
   programValuations: Record<string, number>;
   optimizerMonthlySpend: Record<SpendCategory, number>;
   todayStr: string;
-  lastWeeklySyncAt: string | null;
-  nextWeeklySyncAt: string | null;
+  lastDailySyncAt: string | null;
+  nextDailySyncAt: string | null;
 }
 
 export type BonusStatus = "active" | "upcoming" | "expired";
@@ -120,8 +120,8 @@ export function useTrackerData() {
     programValuations: {},
     optimizerMonthlySpend: { ...EMPTY_MONTHLY_SPEND },
     todayStr: "",
-    lastWeeklySyncAt: null,
-    nextWeeklySyncAt: null,
+    lastDailySyncAt: null,
+    nextDailySyncAt: null,
   });
 
   React.useEffect(() => {
@@ -146,6 +146,8 @@ export function useTrackerData() {
           localClearedSetting,
           lastSyncSetting,
           nextSyncSetting,
+          legacyLastSyncSetting,
+          legacyNextSyncSetting,
         ] = await Promise.all([
           db.cards.toArray(),
           db.earnRates.toArray(),
@@ -160,6 +162,8 @@ export function useTrackerData() {
           db.appSettings.get(PROGRAM_VALUATIONS_SETTING_KEY),
           db.appSettings.get("optimizerMonthlySpend"),
           db.appSettings.get("localDataCleared"),
+          db.appSettings.get("lastDailySyncAt"),
+          db.appSettings.get("nextDailySyncAt"),
           db.appSettings.get("lastWeeklySyncAt"),
           db.appSettings.get("nextWeeklySyncAt"),
         ]);
@@ -258,8 +262,8 @@ export function useTrackerData() {
             programValuations,
             optimizerMonthlySpend,
             todayStr: toISODateString(new Date()),
-            lastWeeklySyncAt: lastSyncSetting?.value ?? null,
-            nextWeeklySyncAt: nextSyncSetting?.value ?? null,
+            lastDailySyncAt: lastSyncSetting?.value ?? legacyLastSyncSetting?.value ?? null,
+            nextDailySyncAt: nextSyncSetting?.value ?? legacyNextSyncSetting?.value ?? null,
           });
         }
       } catch (error) {
@@ -281,8 +285,8 @@ export function useTrackerData() {
             programValuations: {},
             optimizerMonthlySpend: fallback.optimizerMonthlySpend,
             todayStr: toISODateString(new Date()),
-            lastWeeklySyncAt: fallback.snapshotFetchedAt,
-            nextWeeklySyncAt: fallback.nextWeeklySyncAt,
+            lastDailySyncAt: fallback.snapshotFetchedAt,
+            nextDailySyncAt: fallback.nextDailySyncAt,
           });
         }
       } finally {
@@ -1275,7 +1279,7 @@ export function useTrackerData() {
   const resetPointValuations = React.useCallback(async () => {
     await db.transaction("rw", [db.pointValuations, db.appSettings], async () => {
       await db.pointValuations.clear();
-      await db.pointValuations.bulkAdd(getDefaultPointValuations());
+      await db.pointValuations.bulkPut(getDefaultPointValuations());
       await db.appSettings.delete(PROGRAM_VALUATIONS_SETTING_KEY);
     });
     refresh();

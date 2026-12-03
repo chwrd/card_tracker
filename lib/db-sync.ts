@@ -74,7 +74,7 @@ export async function mergeTransferDatabaseIntoDb(
   );
 }
 
-export async function mergeWeeklySnapshotIntoDb(payload: {
+export async function mergeDailySnapshotIntoDb(payload: {
   fetchedAt: string | null;
   nextSyncAt: string | null;
   cards: LiveCardCandidate[];
@@ -105,7 +105,12 @@ export async function mergeWeeklySnapshotIntoDb(payload: {
       if (payload.fetchedAt) {
         for (const candidate of payload.cards) {
           const matched = matchCandidateToExistingCard(
-            { slug: candidate.slug, name: candidate.card.name, id: candidate.card.id },
+            {
+              slug: candidate.slug,
+              name: candidate.card.name,
+              id: candidate.card.id,
+              issuer: candidate.card.issuer,
+            },
             allCards
           );
 
@@ -168,9 +173,9 @@ export async function mergeWeeklySnapshotIntoDb(payload: {
 
       if (payload.fetchedAt) {
         await db.appSettings.bulkPut([
-          { key: "lastWeeklySyncAt", value: payload.fetchedAt },
+          { key: "lastDailySyncAt", value: payload.fetchedAt },
           ...(payload.nextSyncAt
-            ? [{ key: "nextWeeklySyncAt", value: payload.nextSyncAt }]
+            ? [{ key: "nextDailySyncAt", value: payload.nextSyncAt }]
             : []),
         ]);
       }

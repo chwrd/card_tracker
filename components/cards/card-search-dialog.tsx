@@ -21,6 +21,7 @@ import {
   cn,
   formatCurrency,
   getIssuerLabel,
+  getTotalCatalogCardCount,
 } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/types";
 
@@ -76,6 +77,8 @@ export function CardSearchDialog({
     setFeeTier("all");
   }, []);
 
+  const totalCatalogCards = getTotalCatalogCardCount(allCardsWithDetails);
+
   const filteredCards = React.useMemo(() => {
     if (!open) return [];
     return filterCards(allCardsWithDetails, { search, issuer, feeTier });
@@ -127,7 +130,7 @@ export function CardSearchDialog({
             onIssuerChange={setIssuer}
             feeTier={feeTier}
             onFeeTierChange={setFeeTier}
-            totalCards={allCardsWithDetails.length}
+            totalCards={totalCatalogCards}
             filteredCount={filteredCards.length}
             onReset={handleResetFilters}
             compact
@@ -285,7 +288,7 @@ export function CardSearchDialog({
         {/* Dialog Footer */}
         <DialogFooter className="mt-4 flex flex-col-reverse sm:flex-row items-center justify-between border-t border-border pt-4">
           <div className="text-xs text-muted-foreground">
-            {allCardsWithDetails.length} cards in catalog •{" "}
+            {totalCatalogCards} cards in catalog •{" "}
             <span className="font-semibold text-foreground">{walletByCardId.size}</span> in your wallet
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>

@@ -7,7 +7,7 @@ export async function register() {
     if (isServerlessRuntime()) return;
 
     const { startDailyServerSyncScheduler } = await import(
-      "@/lib/server/weekly-sync"
+      "@/lib/server/daily-sync"
     );
     startDailyServerSyncScheduler();
   }

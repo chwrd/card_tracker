@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerTransferDatabase, getTransferDatabaseKey } from "@/lib/server/transfer-database";
-import { getWeeklyCatalogSnapshot, DAILY_INTERVAL_MS } from "@/lib/server/weekly-sync";
+import { getDailyCatalogSnapshot, DAILY_INTERVAL_MS } from "@/lib/server/daily-sync";
 
 const MAX_CDN_CACHE_SECONDS = 24 * 60 * 60; // 24 hours
 const DAILY_STALE_SECONDS = Math.floor(DAILY_INTERVAL_MS / 1000); // 86400 seconds
@@ -18,7 +18,7 @@ function buildSnapshotCacheControl(nextSyncAt?: string | null): string {
 
 export async function GET() {
   try {
-    const snapshot = await getWeeklyCatalogSnapshot();
+    const snapshot = await getDailyCatalogSnapshot();
     if (!snapshot) {
       await getServerTransferDatabase();
       return NextResponse.json(
