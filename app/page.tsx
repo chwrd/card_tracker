@@ -46,7 +46,12 @@ import {
   parseLocalDate,
   trackAnnualCreditRenewal,
 } from "@/lib/utils";
-import type { Benefit, BenefitResetPeriod, TransferBonus } from "@/lib/types";
+import type { Benefit, BenefitResetPeriod, CardWithDetails, TransferBonus } from "@/lib/types";
+import {
+  getDefaultBenefits,
+  getDefaultCards,
+  getDefaultEarnRates,
+} from "@/lib/seed-data";
 import {
   CreditCard,
   Plus,
@@ -194,9 +199,29 @@ export default function DashboardPage() {
   }, [activeWalletCards, optimisticBenefits]);
 
   const starterCards = React.useMemo(() => {
-    return POPULAR_STARTER_IDS.map((id) => cardDetailsMap.get(id)).filter(
-      (card): card is NonNullable<typeof card> => card !== undefined
+    const fromDb = POPULAR_STARTER_IDS.map((id) => cardDetailsMap.get(id)).filter(
+      (card): card is CardWithDetails => card !== undefined
     );
+    if (fromDb.length === POPULAR_STARTER_IDS.length) {
+      return fromDb;
+    }
+
+    const defaultCardsById = new Map(getDefaultCards().map((c) => [c.id, c]));
+    const defaultRates = getDefaultEarnRates();
+    const defaultBenefits = getDefaultBenefits();
+
+    return POPULAR_STARTER_IDS.map((id) => {
+      const existing = cardDetailsMap.get(id);
+      if (existing) return existing;
+      const base = defaultCardsById.get(id);
+      if (!base) return undefined;
+      return {
+        ...base,
+        earnRates: defaultRates.filter((r) => r.cardId === id),
+        benefits: defaultBenefits.filter((b) => b.cardId === id),
+        transfers: [],
+      } satisfies CardWithDetails;
+    }).filter((card): card is CardWithDetails => card !== undefined);
   }, [cardDetailsMap]);
 
   const activeWalletCardIds = React.useMemo(
@@ -1215,108 +1240,110 @@ export default function DashboardPage() {
       )}
 
       {/* Current Transfer Bonus Promotions — Active | Past Tabs */}
-      <Card>
-        <Tabs
-          defaultValue="active"
-          value={bonusesTab}
-          onValueChange={(v) => setBonusesTab(v as "active" | "past")}
-        >
-          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-2">
-              <div>
-                <CardTitle>Transfer Bonus Promotions</CardTitle>
-                <CardDescription>
-                  Active and past transfer bonuses for cards in your wallet.
-                </CardDescription>
+      {activeWalletCards.length > 0 && (
+        <Card>
+          <Tabs
+            defaultValue="active"
+            value={bonusesTab}
+            onValueChange={(v) => setBonusesTab(v as "active" | "past")}
+          >
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-2">
+                <div>
+                  <CardTitle>Transfer Bonus Promotions</CardTitle>
+                  <CardDescription>
+                    Active and past transfer bonuses for cards in your wallet.
+                  </CardDescription>
+                </div>
+                <TabsList className="max-w-full overflow-x-auto">
+                  <TabsTrigger value="active">
+                    Active ({walletActiveBonuses.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="past">
+                    Past ({walletExpiredBonuses.length})
+                  </TabsTrigger>
+                </TabsList>
               </div>
-              <TabsList className="max-w-full overflow-x-auto">
-                <TabsTrigger value="active">
-                  Active ({walletActiveBonuses.length})
-                </TabsTrigger>
-                <TabsTrigger value="past">
-                  Past ({walletExpiredBonuses.length})
-                </TabsTrigger>
-              </TabsList>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {bonusesTab === "active" && (
-                <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-default bg-subtle p-0.5 text-xs">
-                  <button
-                    type="button"
-                    aria-pressed={bonusesView === "grid"}
-                    onClick={() => setBonusesView("grid")}
-                    className={cn(
-                      "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
-                      bonusesView === "grid"
-                        ? "bg-elevated text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Cards
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={bonusesView === "table"}
-                    onClick={() => setBonusesView("table")}
-                    className={cn(
-                      "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
-                      bonusesView === "table"
-                        ? "bg-elevated text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Reference Table
-                  </button>
-                </div>
-              )}
-              <Link href="/transfer-partners">
-                <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
-                  Manage Bonuses
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <TabsContent value="active" className="mt-0">
-              {walletActiveBonuses.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  No active transfer bonuses logged for your wallet cards. Visit Transfer Bonuses to see all promotions.
-                </p>
-              ) : bonusesView === "table" ? (
-                <TransferBonusesTable
-                  bonuses={walletActiveBonuses}
-                  cardDetailsMap={cardDetailsMap}
-                  partnerMap={partnerMap}
-                  walletByCardId={activeWalletByCardId}
-                  embedded
-                  emptyMessage="No current transfer bonuses logged for your wallet cards."
-                />
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {walletActiveBonuses.map((bonus) => renderBonusPromotionCard(bonus))}
-                </div>
-              )}
-            </TabsContent>
+              <div className="flex flex-wrap items-center gap-2">
+                {bonusesTab === "active" && (
+                  <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-default bg-subtle p-0.5 text-xs">
+                    <button
+                      type="button"
+                      aria-pressed={bonusesView === "grid"}
+                      onClick={() => setBonusesView("grid")}
+                      className={cn(
+                        "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
+                        bonusesView === "grid"
+                          ? "bg-elevated text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      Cards
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={bonusesView === "table"}
+                      onClick={() => setBonusesView("table")}
+                      className={cn(
+                        "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
+                        bonusesView === "table"
+                          ? "bg-elevated text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      Reference Table
+                    </button>
+                  </div>
+                )}
+                <Link href="/transfer-partners">
+                  <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
+                    Manage Bonuses
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <TabsContent value="active" className="mt-0">
+                {walletActiveBonuses.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    No active transfer bonuses logged for your wallet cards. Visit Transfer Bonuses to see all promotions.
+                  </p>
+                ) : bonusesView === "table" ? (
+                  <TransferBonusesTable
+                    bonuses={walletActiveBonuses}
+                    cardDetailsMap={cardDetailsMap}
+                    partnerMap={partnerMap}
+                    walletByCardId={activeWalletByCardId}
+                    embedded
+                    emptyMessage="No current transfer bonuses logged for your wallet cards."
+                  />
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {walletActiveBonuses.map((bonus) => renderBonusPromotionCard(bonus))}
+                  </div>
+                )}
+              </TabsContent>
 
-            <TabsContent value="past" className="mt-0">
-              {walletExpiredBonuses.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  No past transfer bonuses recorded for your wallet cards.
-                </p>
-              ) : (
-                <TransferBonusesTable
-                  bonuses={walletExpiredBonuses}
-                  cardDetailsMap={cardDetailsMap}
-                  partnerMap={partnerMap}
-                  walletByCardId={activeWalletByCardId}
-                  embedded
-                />
-              )}
-            </TabsContent>
-          </CardContent>
-        </Tabs>
-      </Card>
+              <TabsContent value="past" className="mt-0">
+                {walletExpiredBonuses.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    No past transfer bonuses recorded for your wallet cards.
+                  </p>
+                ) : (
+                  <TransferBonusesTable
+                    bonuses={walletExpiredBonuses}
+                    cardDetailsMap={cardDetailsMap}
+                    partnerMap={partnerMap}
+                    walletByCardId={activeWalletByCardId}
+                    embedded
+                  />
+                )}
+              </TabsContent>
+            </CardContent>
+          </Tabs>
+        </Card>
+      )}
 
       <SunsetNoticesCard items={dashboardEndingItems} />
     </div>

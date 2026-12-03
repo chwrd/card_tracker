@@ -512,6 +512,13 @@ export function useTrackerData() {
 
   const addCardToWallet = React.useCallback(
     async (cardId: string, renewalDate?: string, notes = "") => {
+      const [cardCount, clearedSetting] = await Promise.all([
+        db.cards.count(),
+        db.appSettings.get("localDataCleared"),
+      ]);
+      if (clearedSetting?.value === "true" || cardCount === 0) {
+        await restoreCachedDefaultStateToDb();
+      }
       const existing = await db.userCards.where("cardId").equals(cardId).first();
       const now = new Date();
       const baseDate = renewalDate || toISODateString(now);
