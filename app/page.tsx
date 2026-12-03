@@ -202,7 +202,7 @@ export default function DashboardPage() {
     const fromDb = POPULAR_STARTER_IDS.map((id) => cardDetailsMap.get(id)).filter(
       (card): card is CardWithDetails => card !== undefined
     );
-    if (fromDb.length === POPULAR_STARTER_IDS.length) {
+    if (fromDb.length === POPULAR_STARTER_IDS.length || !todayStr) {
       return fromDb;
     }
 
@@ -222,7 +222,7 @@ export default function DashboardPage() {
         transfers: [],
       } satisfies CardWithDetails;
     }).filter((card): card is CardWithDetails => card !== undefined);
-  }, [cardDetailsMap]);
+  }, [cardDetailsMap, todayStr]);
 
   const activeWalletCardIds = React.useMemo(
     () => new Set(activeWalletCards.map((c) => c.card.id)),
