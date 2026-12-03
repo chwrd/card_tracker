@@ -1068,6 +1068,53 @@ export function countBenefitCompletedQuarters(benefit: Benefit, year: number = 2
 }
 
 /**
+ * Returns the single half-year perceived credit amount for a semi-annual benefit.
+ */
+export function getBenefitSemiAnnualHalfValue(
+  benefit: Pick<Benefit, 'annualValue' | 'perceivedValue'>
+): number {
+  const perceivedMax = getBenefitPerceivedValue(benefit);
+  return Math.round(perceivedMax / 2);
+}
+
+/**
+ * Returns true if a semi-annual benefit has met its target for the given half-year
+ * (`monthZeroIndexed < 6` for H1 Jan-Jun, `>= 6` for H2 Jul-Dec).
+ */
+export function isSemiAnnualPeriodCompleted(
+  benefit: Benefit,
+  monthZeroIndexed: number,
+  year: number = 2026
+): boolean {
+  const perceivedMax = getBenefitPerceivedValue(benefit);
+  const used = calculateBenefitUsedValue(benefit, year);
+  if (monthZeroIndexed < 6) {
+    const halfPerceived = getBenefitSemiAnnualHalfValue(benefit);
+    if (halfPerceived > 0) return used >= halfPerceived;
+    const halfFace = Math.round(benefit.annualValue / 2);
+    return halfFace > 0 ? benefit.usedValue >= halfFace : benefit.usedValue > 0;
+  }
+  if (perceivedMax > 0) return used >= perceivedMax;
+  return benefit.annualValue > 0 ? benefit.usedValue >= benefit.annualValue : benefit.usedValue > 0;
+}
+
+/**
+ * Returns the target raw face-relative `usedValue` when marking the current
+ * half-year of a semi-annual benefit complete (H1 targets half, H2 targets full year).
+ */
+export function getSemiAnnualCompletionTargetRaw(
+  benefit: Pick<Benefit, 'annualValue' | 'usedValue'>,
+  monthZeroIndexed: number
+): number {
+  if (benefit.annualValue <= 0) return Math.max(1, benefit.usedValue);
+  if (monthZeroIndexed < 6) {
+    const halfFace = Math.round(benefit.annualValue / 2);
+    return Math.min(benefit.annualValue, Math.max(benefit.usedValue, halfFace));
+  }
+  return benefit.annualValue;
+}
+
+/**
  * Calculates the total perceived used value for a benefit based on its completion state.
  * For monthly benefits, computes completed months * perceived monthly credit value, capped at perceived annual value.
  * For quarterly benefits, computes completed quarters * perceived quarterly credit value, capped at perceived annual value.

@@ -23,6 +23,7 @@ interface TransferBonusesTableProps {
   headerAction?: React.ReactNode;
   embedded?: boolean;
   emptyMessage?: string;
+  hideInWalletBadge?: boolean;
   onEdit?: (bonus: TransferBonus) => void;
   onToggleActive?: (bonus: TransferBonus, makeActive: boolean) => void;
   onDelete?: (bonusId: string) => void;
@@ -38,6 +39,7 @@ export function TransferBonusesTable({
   headerAction,
   embedded = false,
   emptyMessage,
+  hideInWalletBadge = false,
   onEdit,
   onToggleActive,
   onDelete,
@@ -116,8 +118,8 @@ export function TransferBonusesTable({
                         ) : (
                           <span className="font-semibold">Points Program</span>
                         )}
-                        {inWallet && (
-                          <Badge variant="secondary" className="text-[10px]">
+                        {inWallet && !hideInWalletBadge && (
+                          <Badge variant="secondary" className="text-[11px]">
                             In Wallet
                           </Badge>
                         )}
@@ -154,7 +156,7 @@ export function TransferBonusesTable({
                   </Badge>
                 </td>
 
-                <td className="px-3 py-3 text-center tabular-nums text-xs font-semibold">
+                <td className="px-3 py-3 text-center text-xs font-semibold">
                   {formatRatio(baseRatio)} → {formatRatio(baseRatio, bonus.bonusPercent)}
                 </td>
 
@@ -176,7 +178,15 @@ export function TransferBonusesTable({
                     </Badge>
                   )}
                   {status === "active" && (
-                    <Badge variant={daysLeft <= 7 ? "destructive" : "warning"}>
+                    <Badge
+                      variant={
+                        daysLeft === 0
+                          ? "destructive"
+                          : daysLeft <= 30
+                            ? "warning"
+                            : "success"
+                      }
+                    >
                       {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
                     </Badge>
                   )}
@@ -191,39 +201,42 @@ export function TransferBonusesTable({
                     <div className="inline-flex items-center gap-1">
                       {onEdit && (
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
                           onClick={() => onEdit(bonus)}
                           title="Edit bonus"
+                          aria-label="Edit bonus"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil className="h-4 w-4" />
                         </Button>
                       )}
                       {onToggleActive && (
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
                           onClick={() =>
                             onToggleActive(bonus, status !== "active")
                           }
                           title={status === "active" ? "End early" : "Reactivate"}
+                          aria-label={status === "active" ? "End bonus early" : "Reactivate bonus"}
                         >
                           {status === "active" ? (
-                            <Power className="h-3.5 w-3.5" />
+                            <Power className="h-4 w-4 text-amber-500" />
                           ) : (
-                            <RotateCcw className="h-3.5 w-3.5" />
+                            <RotateCcw className="h-4 w-4 text-emerald-500" />
                           )}
                         </Button>
                       )}
                       {onDelete && (
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
                           onClick={() => onDelete(bonus.id)}
-                          className="text-red-600 hover:text-red-700 dark:text-red-400"
+                          className="text-muted-foreground hover:bg-crimson/15 hover:text-red-600 dark:hover:text-red-400"
                           title="Delete bonus"
+                          aria-label="Delete bonus"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       )}
                     </div>

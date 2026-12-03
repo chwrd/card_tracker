@@ -240,11 +240,11 @@ export function MonthlyBenefitDialog({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="icon"
+              aria-label="Previous year"
               onClick={() => setSelectedYear((y) => y - 1)}
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="h-4 w-4" />
             </Button>
             <span className="min-w-[50px] text-center text-xs font-semibold">
               {selectedYear}
@@ -252,30 +252,30 @@ export function MonthlyBenefitDialog({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="icon"
+              aria-label="Next year"
               onClick={() => setSelectedYear((y) => y + 1)}
             >
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
 
           <div className="flex items-center gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="subtle"
               size="sm"
-              className="h-7 text-xs"
+              className="text-xs"
               onClick={() => onSetAllMonths(benefit.id, selectedYear, true)}
             >
-              <Check className="h-3 w-3 mr-1 text-emerald-600 dark:text-emerald-400" />
+              <Check className="h-3.5 w-3.5 mr-1 text-emerald" />
               Mark All 12 Used
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-7 text-xs text-muted-foreground hover:text-foreground"
+              className="text-xs text-muted-foreground hover:text-foreground"
               onClick={() => onSetAllMonths(benefit.id, selectedYear, false)}
             >
               <RotateCcw className="h-3 w-3 mr-1" />
@@ -313,12 +313,11 @@ export function MonthlyBenefitDialog({
                 <Button
                   type="button"
                   size="sm"
-                  variant={isCompleted ? "default" : "outline"}
+                  variant={isCompleted ? "outline" : "subtle"}
                   className={cn(
-                    "h-7 shrink-0 px-2.5 text-xs font-medium transition-colors",
-                    isCompleted
-                      ? "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-700"
-                      : "text-muted-foreground hover:text-foreground"
+                    "shrink-0 px-2.5 text-xs font-medium transition-colors",
+                    isCompleted &&
+                      "border-emerald/40 bg-emerald/15 text-emerald-700 hover:bg-emerald/25 dark:text-emerald-300"
                   )}
                   onClick={() =>
                     onToggleMonth(benefit.id, selectedYear, mIdx, !isCompleted)
@@ -327,7 +326,7 @@ export function MonthlyBenefitDialog({
                 >
                   {isCompleted ? (
                     <>
-                      <Check className="h-3 w-3 mr-1" />
+                      <Check className="h-3.5 w-3.5 mr-1" />
                       Used
                     </>
                   ) : (
@@ -348,7 +347,7 @@ export function MonthlyBenefitDialog({
                   Perceived Value ($)
                 </span>
                 {isCustomPerceived && (
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                  <Badge variant="secondary" className="text-[11px] px-2 py-0.5">
                     Customized (face {formatCurrency(benefit.annualValue)})
                   </Badge>
                 )}

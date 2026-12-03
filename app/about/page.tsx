@@ -1,12 +1,14 @@
-import type { Metadata } from "next";
-import Image from "next/image";
+"use client";
+
+import * as React from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { CREDIT_CARD_CHANGES } from "@/lib/card-changes-data";
 import {
   ArrowRight,
   ArrowRightLeft,
-  BookOpen,
   Calendar,
   CreditCard,
   History,
@@ -23,12 +25,6 @@ import {
 } from "lucide-react";
 import { AffiliateDisclosure } from "@/components/referral/affiliate-disclosure";
 
-export const metadata: Metadata = {
-  title: "About & How to Use — howcard",
-  description:
-    "Learn what howcard helps you do and how to track card credits, annual fee break-even, transfer partners, transfer bonuses, and everyday spend.",
-};
-
 interface QuickStep {
   step: string;
   title: string;
@@ -38,95 +34,12 @@ interface QuickStep {
   icon: React.ElementType;
 }
 
-const QUICK_STEPS: QuickStep[] = [
-  {
-    step: "01",
-    title: "Set up your cards",
-    description:
-      "Add cards from our 56+ card catalog, create custom cards, or load sample starter cards. Customize opening dates, annual fees, and personal notes to match your wallet.",
-    href: "/cards",
-    cta: "Manage Cards",
-    icon: CreditCard,
-  },
-  {
-    step: "02",
-    title: "Track credits & renewals",
-    description:
-      "Never miss a monthly, quarterly, or annual statement credit deadline. Mark credits used in one click and watch your fee break-even in real time.",
-    href: "/calendar",
-    cta: "Open Calendar",
-    icon: Calendar,
-  },
-  {
-    step: "03",
-    title: "Optimize spend & transfers",
-    description:
-      "Find the highest-earning card for any purchase category, compare 50+ airline and hotel transfer ratios, and spot active transfer bonuses before moving points.",
-    href: "/optimizer",
-    cta: "Spend Optimizer",
-    icon: Zap,
-  },
-];
-
 interface FeatureItem {
   title: string;
   href: string;
   icon: React.ElementType;
-  badge: string;
   description: string;
 }
-
-const FEATURE_ITEMS: FeatureItem[] = [
-  {
-    title: "Dashboard",
-    href: "/",
-    icon: Home,
-    badge: "Overview",
-    description: "Total annual fees, credit break-even chart, upcoming expirations, and active bonuses at a glance.",
-  },
-  {
-    title: "My Cards",
-    href: "/cards",
-    icon: CreditCard,
-    badge: "Wallet",
-    description: "Manage your card collection, edit renewal dates and notes, or customize perks and multipliers.",
-  },
-  {
-    title: "Benefit Calendar",
-    href: "/calendar",
-    icon: Calendar,
-    badge: "Schedule",
-    description: "Interactive monthly, quarterly, and annual credit deadlines with one-click usage tracking.",
-  },
-  {
-    title: "Card Changes",
-    href: "/cards/changes",
-    icon: History,
-    badge: "Updates",
-    description: "Curated directory of 95+ verified fee adjustments, perk additions, and program devaluations.",
-  },
-  {
-    title: "Spend Optimizer",
-    href: "/optimizer",
-    icon: Zap,
-    badge: "Best Card",
-    description: "Rank cards by category multiplier and cents-per-point valuation to pick the best card for every purchase.",
-  },
-  {
-    title: "Transfer Partners",
-    href: "/transfer-partners",
-    icon: ArrowRightLeft,
-    badge: "Compare & Bonuses",
-    description: "Promotional transfer bonus tracker and side-by-side comparison of 59 airline, hotel, and rail partners across cards and ecosystems.",
-  },
-  {
-    title: "Settings",
-    href: "/settings",
-    icon: Settings,
-    badge: "Preferences",
-    description: "Theme selection (Light/Dark/System), JSON backup & restore, valuation presets, and PWA setup.",
-  },
-];
 
 const STARTER_WALLET_CARDS = [
   "Hilton Honors Surpass",
@@ -137,99 +50,146 @@ const STARTER_WALLET_CARDS = [
 ];
 
 export default function AboutPage() {
+  const { allCardsWithDetails, transferPartners } = useTrackerData();
+  const catalogCount = allCardsWithDetails.length || 65;
+  const partnerCount = transferPartners.length || 59;
+  const changesCount = CREDIT_CARD_CHANGES.length;
+
+  const quickSteps: QuickStep[] = [
+    {
+      step: "01",
+      title: "Set up your cards",
+      description: `Add cards from our ${catalogCount}+ card catalog, create custom cards, or load the 5 sample starter cards. Customize opening dates, annual fees, and personal notes to match your wallet.`,
+      href: "/cards/browse",
+      cta: "Browse Catalog",
+      icon: CreditCard,
+    },
+    {
+      step: "02",
+      title: "Track credits & renewals",
+      description:
+        "Never miss a monthly, quarterly, or annual statement credit deadline. Mark credits used in one click and watch your fee break-even in real time.",
+      href: "/calendar",
+      cta: "Open Calendar",
+      icon: Calendar,
+    },
+    {
+      step: "03",
+      title: "Optimize spend & transfers",
+      description: `Find the highest-earning card for any purchase category, compare ${partnerCount}+ airline, hotel, and rail transfer ratios, and spot active transfer bonuses before moving points.`,
+      href: "/optimizer",
+      cta: "Spend Optimizer",
+      icon: Zap,
+    },
+  ];
+
+  const featureItems: FeatureItem[] = [
+    {
+      title: "Dashboard",
+      href: "/",
+      icon: Home,
+      description:
+        "Total annual fees, credit break-even chart, upcoming expirations, and active bonuses at a glance.",
+    },
+    {
+      title: "My Cards",
+      href: "/cards",
+      icon: CreditCard,
+      description:
+        "Manage your card collection, edit renewal dates and notes, or customize perks and multipliers.",
+    },
+    {
+      title: "Benefit Calendar",
+      href: "/calendar",
+      icon: Calendar,
+      description:
+        "Interactive monthly, quarterly, and annual credit deadlines with one-click usage tracking.",
+    },
+    {
+      title: "Card Changes",
+      href: "/cards/changes",
+      icon: History,
+      description: `Curated directory of ${changesCount} verified fee adjustments, perk additions, and program devaluations.`,
+    },
+    {
+      title: "Spend Optimizer",
+      href: "/optimizer",
+      icon: Zap,
+      description:
+        "Rank cards by category multiplier and cents-per-point valuation to pick the best card for every purchase.",
+    },
+    {
+      title: "Transfer Partners",
+      href: "/transfer-partners",
+      icon: ArrowRightLeft,
+      description: `Promotional transfer bonus tracker and side-by-side comparison of ${partnerCount} airline, hotel, and rail partners across cards and ecosystems.`,
+    },
+  ];
+
   return (
     <div className="space-y-8">
-      {/* Hero Card */}
-      <Card className="overflow-hidden border-border/80 bg-gradient-to-br from-card via-card to-muted/20 shadow-xs">
-        <CardContent className="p-5 sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-2.5 max-w-2xl">
-              <div className="flex items-center gap-3">
-                <Image
-                  src="/icon-192.png"
-                  alt="howcard"
-                  width={40}
-                  height={40}
-                  className="h-10 w-10 shrink-0 rounded-xl object-cover border border-border shadow-xs"
-                  priority
-                />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-xl font-bold tracking-tight sm:text-2xl">About howcard</h1>
-                    <Badge variant="secondary" className="text-xs">Card Tracker</Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground sm:text-sm">
-                    Track statement credits, break even on annual fees, and optimize points.
-                  </p>
-                </div>
-              </div>
-
-              {/* Guarantees / Privacy Micro-badges */}
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <Badge variant="outline" className="gap-1.5 py-0.5 text-xs font-normal">
-                  <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                  No Account Required
-                </Badge>
-                <Badge variant="outline" className="gap-1.5 py-0.5 text-xs font-normal">
-                  <WifiOff className="h-3 w-3 text-blue-600 dark:text-blue-400" />
-                  100% Offline
-                </Badge>
-                <Badge variant="outline" className="gap-1.5 py-0.5 text-xs font-normal">
-                  <Download className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                  Backup &amp; Restore
-                </Badge>
-              </div>
-            </div>
-
-            {/* Quick Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Link
-                href="/"
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
-              >
-                Open Dashboard
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href="/cards"
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-transparent px-3.5 text-xs font-medium transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:border-zinc-700 dark:hover:bg-zinc-800"
-              >
-                <CreditCard className="h-3.5 w-3.5" />
-                View My Cards
-              </Link>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 3-Step Quick Start */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
-              <BookOpen className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight sm:text-xl">Quick Start Guide</h2>
-              <p className="text-xs text-muted-foreground sm:text-sm">
-                Three simple steps to take full control of your credit card perks and rewards.
-              </p>
-            </div>
+      {/* Clean Borderless Page Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">About howcard</h1>
+          <p className="text-sm text-muted-foreground">
+            Track statement credits, break even on annual fees, and optimize points — 100% locally in your browser.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Badge variant="outline" className="gap-1.5 py-0.5 text-xs font-normal">
+              <ShieldCheck className="h-3 w-3 text-emerald" />
+              No Account Required
+            </Badge>
+            <Badge variant="outline" className="gap-1.5 py-0.5 text-xs font-normal">
+              <WifiOff className="h-3 w-3 text-emerald" />
+              100% Offline
+            </Badge>
+            <Badge variant="outline" className="gap-1.5 py-0.5 text-xs font-normal">
+              <Download className="h-3 w-3 text-amber" />
+              Backup &amp; Restore
+            </Badge>
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href="/"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Open Dashboard
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+          <Link
+            href="/cards"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-default bg-transparent px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            View My Cards
+          </Link>
+        </div>
+      </div>
+
+      {/* 3-Step Quick Start */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight sm:text-xl">Quick Start Guide</h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Three simple steps to take full control of your credit card perks and rewards.
+          </p>
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-          {QUICK_STEPS.map((item) => (
+          {quickSteps.map((item) => (
             <Card
               key={item.step}
-              className="group flex flex-col justify-between transition-all hover:border-zinc-300 dark:hover:border-zinc-700"
+              className="group flex flex-col justify-between transition-colors hover:border-border-strong"
             >
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <span className="tabular-nums text-xs font-bold text-muted-foreground">
-                    STEP {item.step}
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    Step {item.step}
                   </span>
-                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-zinc-900 group-hover:text-zinc-50 dark:group-hover:bg-zinc-100 dark:group-hover:text-zinc-900">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-elevated text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                     <item.icon className="h-3.5 w-3.5" />
                   </div>
                 </div>
@@ -241,7 +201,7 @@ export default function AboutPage() {
               <CardContent className="pt-0">
                 <Link
                   href={item.href}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground transition-colors hover:text-primary hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground transition-colors hover:text-emerald hover:underline"
                 >
                   {item.cta}
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -253,11 +213,11 @@ export default function AboutPage() {
       </section>
 
       {/* Starter Wallet Banner */}
-      <div className="rounded-xl border border-border bg-muted/30 p-4">
+      <div className="rounded-xl border border-default bg-surface p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="h-2 w-2 rounded-full bg-emerald" />
+            <span className="text-xs font-semibold text-foreground">
               Sample Starter Cards (5 Cards)
             </span>
           </div>
@@ -265,7 +225,7 @@ export default function AboutPage() {
             href="/cards"
             className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1"
           >
-            Load in My Cards or Settings
+            Load starter cards in My Cards
             <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
@@ -278,7 +238,7 @@ export default function AboutPage() {
         </div>
       </div>
 
-      {/* Feature Directory / Navigation Hub */}
+      {/* Feature Directory / Navigation Hub (Balanced 3x2 Grid) */}
       <section className="space-y-4">
         <div>
           <h2 className="text-lg font-semibold tracking-tight sm:text-xl">Feature Directory</h2>
@@ -287,24 +247,19 @@ export default function AboutPage() {
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURE_ITEMS.map((page) => (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {featureItems.map((page) => (
             <Link
               key={page.href}
               href={page.href}
-              className="group flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-all hover:border-zinc-300 hover:shadow-xs dark:hover:border-zinc-700"
+              className="group flex flex-col justify-between rounded-xl border border-default bg-surface p-4 transition-colors hover:border-border-strong"
             >
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground transition-colors group-hover:bg-zinc-900 group-hover:text-zinc-50 dark:group-hover:bg-zinc-100 dark:group-hover:text-zinc-900">
-                    <page.icon className="h-4 w-4" />
-                  </div>
-                  <Badge variant="outline" className="text-[10px] font-medium uppercase tracking-wider">
-                    {page.badge}
-                  </Badge>
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-elevated text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                  <page.icon className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-sm tracking-tight text-foreground group-hover:text-primary transition-colors">
+                  <h3 className="font-semibold text-sm tracking-tight text-foreground group-hover:text-emerald transition-colors">
                     {page.title}
                   </h3>
                   <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
@@ -335,7 +290,7 @@ export default function AboutPage() {
           <Card className="flex flex-col justify-between">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald/12 text-emerald">
                   <Lock className="h-3.5 w-3.5" />
                 </div>
                 <CardTitle className="text-sm font-semibold">100% Private on Your Device</CardTitle>
@@ -358,7 +313,7 @@ export default function AboutPage() {
           <Card className="flex flex-col justify-between">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-elevated text-foreground">
                   <RefreshCw className="h-3.5 w-3.5" />
                 </div>
                 <CardTitle className="text-sm font-semibold">Safe Background Updates</CardTitle>
@@ -381,7 +336,7 @@ export default function AboutPage() {
           <Card className="flex flex-col justify-between">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-amber/12 text-amber">
                   <Plane className="h-3.5 w-3.5" />
                 </div>
                 <CardTitle className="text-sm font-semibold">Confirm Award Space First</CardTitle>
@@ -414,11 +369,11 @@ export default function AboutPage() {
           </p>
         </div>
 
-        <Card className="border-border">
+        <Card className="border-default">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                <Heart className="h-3.5 w-3.5 fill-amber-500/20 text-amber-600 dark:text-amber-400" />
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-amber/12 text-amber">
+                <Heart className="h-3.5 w-3.5 fill-amber/20 text-amber" />
               </div>
               <CardTitle className="text-sm font-semibold">Honest Analytics &amp; Voluntary Support</CardTitle>
             </div>
@@ -431,10 +386,10 @@ export default function AboutPage() {
             <div className="flex flex-wrap gap-2 pt-1">
               <Link
                 href="/settings"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-default bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-hover transition-colors"
               >
                 <Settings className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>Configure Referral &amp; Support Links in Settings</span>
+                <span>Manage Referral Links &amp; Preferences in Settings</span>
                 <ArrowRight className="h-3 w-3 opacity-60" />
               </Link>
             </div>

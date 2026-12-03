@@ -130,7 +130,7 @@ export function SelectedCardChanges({
             >
               <CreditCardIcon className="h-3.5 w-3.5" />
               <span>My Wallet Cards</span>
-              <span className="rounded-full bg-muted-foreground/20 px-1.5 text-[10px]">
+              <span className="rounded-full bg-muted-foreground/20 px-1.5 text-[11px]">
                 {walletMatchesCount}
               </span>
             </button>
@@ -148,7 +148,7 @@ export function SelectedCardChanges({
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>All Selected</span>
-              <span className="rounded-full bg-muted-foreground/20 px-1.5 text-[10px]">
+              <span className="rounded-full bg-muted-foreground/20 px-1.5 text-[11px]">
                 {totalChangesCount}
               </span>
             </button>
@@ -229,7 +229,7 @@ export function SelectedCardChanges({
                         <span>•</span>
                         <span>{change.cardName}</span>
                         {isWalletCard && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-zinc-200/80 px-1 py-0.2 text-[10px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[11px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
                             In Wallet
                           </span>
                         )}
@@ -316,25 +316,6 @@ export function SelectedCardChanges({
             })}
           </div>
         )}
-
-        {/* Bottom Banner Call-to-Action to View All */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-dashed border-border bg-muted/30 p-4">
-          <div className="space-y-0.5">
-            <div className="text-xs font-semibold text-foreground">
-              Looking for full credit card policy changes &amp; history?
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Explore all {totalChangesCount} tracked fee shifts, partner additions, and devaluations across Chase, Amex, Capital One, Citi, Bilt, and more.
-            </p>
-          </div>
-
-          <Link href="/cards/changes" className="shrink-0">
-            <Button size="sm" className="w-full sm:w-auto gap-1.5 font-medium">
-              <span>View All Credit Card Changes</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </Link>
-        </div>
       </CardContent>
     </Card>
   );

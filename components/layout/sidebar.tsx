@@ -3,9 +3,10 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/providers/theme-provider";
+import { CardSearchDialog } from "@/components/cards/card-search-dialog";
 import {
   CreditCard,
   Home,
@@ -21,6 +22,7 @@ import {
   Monitor,
   History,
   Heart,
+  Search,
 } from "lucide-react";
 import { hasSupportLink, getPrimarySupportLink } from "@/lib/referral-links";
 
@@ -58,8 +60,21 @@ function isActiveRoute(pathname: string, href: string): boolean {
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = React.useState(false);
+  const [searchOpen, setSearchOpen] = React.useState(false);
   const { theme, setTheme } = useTheme();
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const cycleTheme = () => {
     const next = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
@@ -75,7 +90,7 @@ export function Sidebar() {
       {/* Desktop sticky sidebar */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 lg:flex flex-col border-r border-border bg-card",
+          "sticky top-0 hidden h-screen shrink-0 lg:flex flex-col border-r border-default bg-sidebar",
           "transition-all duration-300 ease-in-out",
           collapsed ? "w-[72px]" : "w-64"
         )}
@@ -84,7 +99,7 @@ export function Sidebar() {
         <Link
           href="/"
           className={cn(
-            "flex h-16 items-center border-b border-border px-4 transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex h-16 items-center border-b border-default px-4 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             collapsed ? "justify-center" : "gap-3"
           )}
           title="howcard Dashboard"
@@ -110,6 +125,27 @@ export function Sidebar() {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className={cn(
+              "mb-3 flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border border-default bg-elevated px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              collapsed && "justify-center px-2"
+            )}
+            title="Search cards (Cmd/Ctrl + K)"
+            aria-label="Search cards (Cmd/Ctrl + K)"
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Search className="h-4 w-4 shrink-0" />
+              <span className={cn("truncate", collapsed && "sr-only")}>Quick Search</span>
+            </span>
+            {!collapsed && (
+              <kbd className="rounded border border-default bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                ⌘K
+              </kbd>
+            )}
+          </button>
+
           <ul className="flex flex-col gap-1">
             {navItems.map((item) => {
               const active = isActiveRoute(pathname, item.href);
@@ -118,10 +154,10 @@ export function Sidebar() {
                   <Link
                     href={item.href}
                     className={cn(
-                      "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      "group flex min-h-9 items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       active
-                        ? "bg-zinc-200/90 text-zinc-900 font-semibold shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:shadow-none"
-                        : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
+                        ? "border-default bg-elevated text-foreground font-semibold shadow-xs"
+                        : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
                       collapsed && "justify-center px-2"
                     )}
                     title={collapsed ? item.label : undefined}
@@ -129,7 +165,7 @@ export function Sidebar() {
                     <item.icon
                       className={cn(
                         "h-5 w-5 shrink-0",
-                        active ? "text-zinc-900 dark:text-zinc-100" : "text-muted-foreground"
+                        active ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"
                       )}
                     />
                     <span
@@ -148,13 +184,13 @@ export function Sidebar() {
         </nav>
 
         {/* Footer controls */}
-        <div className="border-t border-border p-3 space-y-1">
+        <div className="border-t border-default p-3 space-y-1">
           <button
             type="button"
             onClick={() => setCollapsed((prev) => !prev)}
             className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-              "text-muted-foreground transition-colors hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
+              "flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+              "text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               collapsed && "justify-center px-2"
             )}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -173,8 +209,8 @@ export function Sidebar() {
             type="button"
             onClick={cycleTheme}
             className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-              "text-muted-foreground transition-colors hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
+              "flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+              "text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               collapsed && "justify-center px-2"
             )}
             title={themeLabel}
@@ -186,10 +222,10 @@ export function Sidebar() {
           <Link
             href="/about"
             className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              "flex min-h-9 w-full items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isActiveRoute(pathname, "/about")
-                ? "bg-zinc-200/90 text-zinc-900 font-semibold shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:shadow-none"
-                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
+                ? "border-default bg-elevated text-foreground font-semibold shadow-xs"
+                : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
               collapsed && "justify-center px-2"
             )}
             title={collapsed ? "How to Use" : undefined}
@@ -202,10 +238,10 @@ export function Sidebar() {
           <Link
             href="/settings"
             className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              "flex min-h-9 w-full items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isActiveRoute(pathname, "/settings")
-                ? "bg-zinc-200/90 text-zinc-900 font-semibold shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:shadow-none"
-                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
+                ? "border-default bg-elevated text-foreground font-semibold shadow-xs"
+                : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
               collapsed && "justify-center px-2"
             )}
             title={collapsed ? "Settings" : undefined}
@@ -221,7 +257,7 @@ export function Sidebar() {
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15",
+                "flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 collapsed && "justify-center px-2"
               )}
               title={getPrimarySupportLink()?.label || "Support howcard"}
@@ -236,10 +272,10 @@ export function Sidebar() {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur-md lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-default bg-sidebar/95 px-4 backdrop-blur-md lg:hidden">
         <Link
           href="/"
-          className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/60"
+          className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title="howcard Dashboard"
           aria-label="howcard Dashboard"
         >
@@ -255,15 +291,24 @@ export function Sidebar() {
             <div className="text-sm font-semibold tracking-tight text-foreground">
               howcard
             </div>
-            <div className="text-[10px] text-muted-foreground">card tracker</div>
+            <div className="text-[11px] text-muted-foreground">card tracker</div>
           </div>
         </Link>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title="Search cards"
+            aria-label="Search cards"
+          >
+            <Search className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={cycleTheme}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={themeLabel}
             aria-label={themeLabel}
           >
@@ -272,10 +317,10 @@ export function Sidebar() {
           <Link
             href="/about"
             className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+              "flex h-11 w-11 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isActiveRoute(pathname, "/about")
-                ? "bg-zinc-200 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-zinc-100"
-                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
+                ? "border-default bg-elevated text-foreground font-semibold"
+                : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
             title="How to Use"
             aria-label="How to Use"
@@ -285,10 +330,10 @@ export function Sidebar() {
           <Link
             href="/settings"
             className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+              "flex h-11 w-11 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isActiveRoute(pathname, "/settings")
-                ? "bg-zinc-200 text-zinc-900 font-semibold dark:bg-zinc-800 dark:text-zinc-100"
-                : "text-muted-foreground hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
+                ? "border-default bg-elevated text-foreground font-semibold"
+                : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
             title="Settings"
             aria-label="Settings"
@@ -300,7 +345,7 @@ export function Sidebar() {
 
       {/* Mobile bottom navigation bar */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 flex lg:hidden border-t border-border bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/80"
+        className="fixed inset-x-0 bottom-0 z-40 flex lg:hidden border-t border-default bg-sidebar/95 backdrop-blur-md supports-[backdrop-filter]:bg-sidebar/80"
         role="navigation"
         aria-label="Mobile navigation"
       >
@@ -312,7 +357,7 @@ export function Sidebar() {
                 <Link
                   href={item.href}
                   className={cn(
-                    "flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-medium transition-colors",
+                    "flex flex-col items-center gap-1 rounded-lg px-1 py-2.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active
                       ? "text-foreground font-semibold"
                       : "text-muted-foreground hover:text-foreground"
@@ -324,7 +369,7 @@ export function Sidebar() {
                   />
                   <span className="truncate">{item.shortLabel}</span>
                   {active && (
-                    <span className="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-zinc-500 dark:bg-zinc-400" />
+                    <span className="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-emerald" />
                   )}
                 </Link>
               </li>
@@ -332,6 +377,17 @@ export function Sidebar() {
           })}
         </ul>
       </nav>
+
+      {searchOpen && (
+        <CardSearchDialog
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          onCardSelect={(card) => {
+            setSearchOpen(false);
+            router.push(`/cards/${card.id}`);
+          }}
+        />
+      )}
     </>
   );
 }

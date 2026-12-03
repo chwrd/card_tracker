@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint --cache",
     "typecheck": "tsc --noEmit",
+    "test": "node scripts/run-tests.mjs",
     "check": "pnpm lint && pnpm typecheck"
   },
   "dependencies": {

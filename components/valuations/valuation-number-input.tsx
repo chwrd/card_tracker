@@ -2,58 +2,114 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 interface ValuationNumberInputProps {
   value: number;
   onValueChange: (nextValue: number) => void;
   className?: string;
   ariaLabel?: string;
+  prefix?: string;
+  suffix?: string;
+  adornment?: "cents" | "dollar" | "none";
+  decimals?: number;
+  min?: number;
+  max?: number;
+  step?: string | number;
 }
 
 /**
- * Numeric ¢/pt input that preserves intermediate typing states (e.g. "0." or "")
- * while committing valid positive valuations immediately and syncing external resets.
+ * Decimal-safe numeric input with embedded ¢ / $ adornments, hidden native spinners,
+ * and consistent fixed-decimal formatting on blur.
  */
 export function ValuationNumberInput({
   value,
   onValueChange,
   className,
   ariaLabel,
+  prefix,
+  suffix,
+  adornment,
+  decimals = 2,
+  min = 0.1,
+  max = 10,
+  step = "0.05",
 }: ValuationNumberInputProps) {
+  const formatFixed = React.useCallback(
+    (num: number) => (Number.isFinite(num) ? num.toFixed(decimals) : ""),
+    [decimals]
+  );
+
   const [focused, setFocused] = React.useState(false);
-  const [draft, setDraft] = React.useState(String(value));
+  const [draft, setDraft] = React.useState(() => formatFixed(value));
+
+  const resolvedPrefix =
+    prefix !== undefined
+      ? prefix
+      : adornment === "dollar"
+        ? "$"
+        : undefined;
+  const resolvedSuffix =
+    suffix !== undefined
+      ? suffix
+      : adornment === "cents" || (adornment === undefined && prefix === undefined)
+        ? "¢"
+        : undefined;
 
   return (
-    <Input
-      type="number"
-      step="0.05"
-      min="0.1"
-      max="10"
-      aria-label={ariaLabel}
-      className={className}
-      value={focused ? draft : String(value)}
-      onFocus={() => {
-        setDraft(String(value));
-        setFocused(true);
-      }}
-      onChange={(e) => {
-        const raw = e.target.value;
-        setDraft(raw);
-        const parsed = Number(raw);
-        if (raw.trim() !== "" && Number.isFinite(parsed) && parsed >= 0.1 && parsed <= 10) {
-          onValueChange(parsed);
-        }
-      }}
-      onBlur={() => {
-        setFocused(false);
-        const parsed = Number(draft);
-        if (draft.trim() !== "" && Number.isFinite(parsed)) {
-          const clamped = Math.max(0.1, Math.min(10, parsed));
-          if (Math.abs(clamped - value) > 1e-6) {
-            onValueChange(clamped);
+    <div className="relative flex items-center">
+      {resolvedPrefix && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 select-none font-sans text-xs font-medium text-muted-foreground"
+        >
+          {resolvedPrefix}
+        </span>
+      )}
+      <Input
+        type="number"
+        step={step}
+        min={min}
+        max={max}
+        aria-label={ariaLabel}
+        className={cn(
+          "font-sans text-sm appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]",
+          resolvedPrefix && "pl-7",
+          resolvedSuffix && "pr-7",
+          className
+        )}
+        value={focused ? draft : formatFixed(value)}
+        onFocus={() => {
+          setDraft(formatFixed(value));
+          setFocused(true);
+        }}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          const parsed = Number(raw);
+          if (raw.trim() !== "" && Number.isFinite(parsed) && parsed >= min && parsed <= max) {
+            onValueChange(parsed);
           }
-        }
-      }}
-    />
+        }}
+        onBlur={() => {
+          setFocused(false);
+          const parsed = Number(draft);
+          if (draft.trim() !== "" && Number.isFinite(parsed)) {
+            const clamped = Math.max(min, Math.min(max, parsed));
+            if (Math.abs(clamped - value) > 1e-6) {
+              onValueChange(clamped);
+            }
+          }
+        }}
+      />
+      {resolvedSuffix && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3 select-none font-sans text-xs font-medium text-muted-foreground"
+        >
+          {resolvedSuffix}
+        </span>
+      )}
+    </div>
   );
 }

@@ -80,6 +80,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     const isDark = resolvedTheme === "dark";
     document.documentElement.classList.toggle("dark", isDark);
+    document.documentElement.setAttribute("data-theme", resolvedTheme);
     document.documentElement.style.colorScheme = resolvedTheme;
 
     const existingLock = document.querySelector('meta[name="darkreader-lock"]');

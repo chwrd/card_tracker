@@ -161,8 +161,7 @@ export function PartnerLogo({
   fallbackEmoji = "✈️",
   className,
 }: PartnerLogoProps) {
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
+  useTheme();
   const [failedUrls, setFailedUrls] = React.useState<Record<string, boolean>>({});
   const markFailed = React.useCallback((url: string) => {
     setFailedUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
@@ -177,14 +176,10 @@ export function PartnerLogo({
 
   const showLight = Boolean(lightSrc) && !failedUrls[lightSrc!];
   const showDark = Boolean(darkSrc) && !failedUrls[darkSrc!];
-  const activeSrc =
-    isDark && showDark
-      ? darkSrc
-      : showLight
-        ? lightSrc
-        : showDark
-          ? darkSrc
-          : undefined;
+  // Prefer lightSrc on a uniform neutral backing plate so dark-ink logos
+  // (e.g. Air France-KLM, BA, Iberia, Accor) remain crisp in both themes.
+  const activeSrc = showLight ? lightSrc : showDark ? darkSrc : undefined;
+  const usingDarkOnlyFallback = !showLight && showDark;
   const dim = IMAGE_DIMENSIONS[size];
   const alt = partner?.name ?? "Transfer partner logo";
 
@@ -192,10 +187,10 @@ export function PartnerLogo({
     return (
       <span
         className={cn(
-          "inline-flex shrink-0 items-center justify-center overflow-hidden shadow-2xs select-none",
-          isDark
-            ? "bg-zinc-900 ring-1 ring-white/15"
-            : "bg-white dark:bg-zinc-900 ring-1 ring-black/10 dark:ring-white/15",
+          "inline-flex shrink-0 items-center justify-center overflow-hidden shadow-xs select-none",
+          usingDarkOnlyFallback
+            ? "border border-black/10 bg-zinc-900 dark:border-white/15 dark:bg-zinc-900"
+            : "border border-black/10 bg-white/95 dark:border-white/10 dark:bg-zinc-100/95",
           CONTAINER_CLASSES[size],
           className
         )}

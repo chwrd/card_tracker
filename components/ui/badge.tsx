@@ -7,12 +7,12 @@ interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
 
 function Badge({ className, variant = "default", ...props }: BadgeProps) {
   const variants = {
-    default: "bg-zinc-200/80 text-zinc-900 border border-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700",
-    secondary: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50",
-    outline: "border border-zinc-200 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50",
-    success: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
-    warning: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    destructive: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+    default: "border border-default bg-elevated text-foreground",
+    secondary: "border border-border-subtle bg-subtle text-foreground",
+    outline: "border border-default bg-transparent text-foreground",
+    success: "border border-emerald/25 bg-emerald/12 text-emerald-700 dark:text-emerald-300",
+    warning: "border border-amber/25 bg-amber/12 text-amber-800 dark:text-amber-300",
+    destructive: "border border-crimson/25 bg-crimson/12 text-red-700 dark:text-red-300",
   };
 
   return (

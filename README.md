@@ -34,54 +34,54 @@ Most credit card portfolio apps either require linking sensitive bank credential
 
 ### 📊 Dashboard (`/`)
 The centralized command center for your credit card wallet:
-- **Financial KPIs:** Active Wallet Cards & Total Annual Fees, Credits Used (with utilization percentage, remaining balance, and custom perceived value totals), Break-Even Net Value (with max potential), and Active Transfer Bonuses.
-- **Upcoming Expirations & Renewals:** Real-time sorted grid (`Soonest`, `Card`, `Value`) highlighting up to 15 upcoming statement credit expirations (with one-click `Mark Used` button) and annual fee renewals, automatically omitting credits past their scheduled `endDate`.
-- **Wallet Cards Grid & Reference Table:** Toggle between visual card tiles (with perceived credit utilization and break-even progress bars) and a multi-column `Wallet Reference Table` (`All`, `Credits Only`, `Benefits Only`, showing scheduled sunset badges).
-- **Scheduled End / Sunset Notices:** Bottom summary card (`SunsetNoticesCard`) surfacing upcoming partner credit end dates and sunset notes across your active wallet.
-- **Current & Past Transfer Bonuses:** Filtered transfer bonuses for wallet cards with live bonus ratio badges and expiration countdowns.
+- **Financial KPIs:** Uniform 4-up KPI grid covering Active Wallet Cards & Total Annual Fees, Credits Used (with emerald progress bar, utilization percentage, remaining balance, and custom perceived value totals), Break-Even Net Value (with max potential), and Active Transfer Bonuses.
+- **Upcoming Expirations & Renewals:** Responsive 3-column grid (`Soonest`, `Card`, `Value`) highlighting up to 15 upcoming statement credit expirations (with optimistic one-click `Mark Used` / `Undo` actions + Undo toast feedback, including H1/H2 `semi_annual` installment tracking) and annual fee renewals, automatically omitting credits past their scheduled `endDate`.
+- **Wallet Cards Grid & Reference Table:** Toggle between unified dark-graphite `DashboardCardTile` cards (with miniature artwork, perceived credit utilization, and uniform progress tracks) and a decluttered, sticky-column `WalletReferenceTable` (`All`, `Credits Only`, `Benefits Only`, showing scheduled sunset badges).
+- **Scheduled End / Sunset Notices:** Collapsible accordion summary (`SunsetNoticesCard`, collapsed by default) surfacing upcoming partner credit end dates and sunset notes across your active wallet.
+- **Active & Past Transfer Bonuses:** Segmented `Active | Past` tabs showing filtered transfer bonuses for wallet cards with live bonus ratio badges and expiration countdowns.
 - **Empty-Wallet Onboarding:** Clean-slate welcome state offering quick catalog search, custom card creation, or instant loading of the 5-card starter wallet.
 
 ### 💳 My Cards & Card Details (`/cards` & `/cards/[id]`)
 Manage your personal card portfolio with complete visibility:
-- **Portfolio Overview:** Filter wallet cards by issuer or annual fee, view an active-wallet statement credit summary bar (`Credits Available`, `Credits Used`, `Remaining`, `Net Value`), inspect renewal dates, and review personal notes.
-- **Card Detail View (`/cards/[id]`):** High-contrast hero banner styled with official card artwork and physical card color gradients.
-- **Segregated Benefits:** Dedicated sections for **Statement Credits** (monetary value) and **Card Benefits & Perks** (lounge passes, travel protections, status) with frequency and type filters, automatically hiding items past their scheduled `endDate` (with a bottom `SunsetNoticesCard` showing active end notices and hidden ended counts).
+- **Portfolio Overview:** Filter wallet cards by issuer or annual fee, view an active-wallet statement credit summary bar (`Credits Available`, `Credits Used`, `Remaining`, `Net Value`), inspect renewal dates, and review personal notes across dense full-artwork `CreditCardTile` cards with gradient scrims.
+- **Card Detail View (`/cards/[id]`):** High-contrast dark-graphite hero banner displaying official card artwork and deduplicated issuer/network badges.
+- **Segregated Benefits:** Dedicated sections for **Statement Credits** (monetary value) and **Card Benefits & Perks** (lounge passes, travel protections, status) with frequency and type filters, automatically hiding items past their scheduled `endDate` (with a collapsible `SunsetNoticesCard` showing active end notices and hidden ended counts).
 - **Interactive Tracking Dialogs:**
   - `MonthlyBenefitDialog`: 12-month interactive grid to mark monthly credits used month by month, edit benefit descriptions inline (`BenefitDescriptionEditor`), customize **Perceived Value ($)**, and inspect scheduled end-date notices.
   - `QuarterlyBenefitDialog`: 4-quarter interactive grid (Q1 Jan–Mar, Q2 Apr–Jun, Q3 Jul–Sep, Q4 Oct–Dec) with inline description editing, **Perceived Value ($)** customization, and sunset advisories.
   - `AnnualBenefitDialog`: Cardmember-year anniversary tracking based on Last Annual Payment or Card Open Date, with one-click full use, custom spend logging, quick presets, inline description editing, sunset banners, and **Perceived Value ($)** overrides.
 - **Custom Benefit Fields:** Add custom credits and benefits with optional **Perceived Value ($)**, **End Date**, and **End / Sunset Note** metadata on `/cards/[id]`.
 - **Selected Card Changes Widget:** Embedded feed showing recent policy, fee, and ratio updates affecting your active cards with direct article links.
-- **Referral Offer Integration:** High-contrast "Apply with Referral" button on the hero banner when a referral link is configured, with built-in FTC affiliate disclosure cards.
-- **Reset to Default:** One-click action to reset an edited card back to original catalog credits, benefits, and earn rates.
+- **Referral Offer Integration:** Elevated "Apply with Referral" CTA button on the hero banner when a referral link is configured, with built-in FTC affiliate disclosure cards.
+- **Reset to Default:** Single top-bar action to reset an edited card back to original catalog credits, benefits, and earn rates.
 
 ### 🔍 Card Catalog Discovery & Custom Cards (`/cards/browse`)
 Explore our pre-loaded library or configure custom cards:
-- **65 Pre-Loaded US Cards:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories.
+- **Curated US Card Catalog:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories across 65 seeded cards (and 213+ synced catalog entries), with 24-card chunked pagination (`Load More`) and a `Grid | Compact List` toggle.
 - **One-Click Quick Add:** Add any catalog card directly to your wallet with pre-populated earn rates, statement credits, and transfer ecosystems.
 - **Direct Application Links:** Displays "Apply" links on cards with configured referral links, paired with an FTC affiliate disclosure footer.
 - **Custom Card Creator (`CustomCardDialog`):** Build custom cards with custom fees, earn multipliers, statement credits (including optional **Perceived Value ($)**, **End Date**, and **End / Sunset Note**), and card styling.
-- **Quick Search Modal (`CardSearchDialog`):** Press `/` from anywhere in the app to open the global card search modal.
+- **Global Quick Search Modal (`CardSearchDialog`):** Press `Cmd/Ctrl + K` (or click Quick Search in the sidebar / mobile top bar) from anywhere in the app to search cards and jump straight to any card detail page.
 
 ### ✈️ Unified Transfer Partners & Bonuses Hub (`/transfer-partners`)
 A unified command center for airline, hotel, and rail loyalty transfers:
 - **3-Way View Switcher:**
-  - **Transfer Bonuses (Default):** Real-time tracker for Active, Upcoming, and Historical transfer bonus promotions with countdown badges, effective ratio previews, and add/edit/delete management.
-  - **Transfer Partners:** Scoped matrix comparing transfer options across the ecosystems in your wallet (dynamically scoped to the highest annual fee card per ecosystem to prevent table clutter).
-  - **All Ecosystems:** Comprehensive matrix across all 12 ecosystems and 59 partners with a multi-select checkbox dropdown (defaulting to Major US Banks) and official issuer logos.
+  - **Transfer Bonuses (Default):** Real-time tracker with `Active | Past` tabs and a `Cards | Table` view toggle for promotional transfer bonuses with countdown badges, effective ratio previews, and add/edit/delete management.
+  - **Transfer Partners:** Sticky-header, sticky-first-column matrix comparing transfer options across the ecosystems in your wallet (dynamically scoped to the highest annual fee card per ecosystem to prevent table clutter), with bonus expiry details folded into ratio badges/tooltips.
+  - **All Ecosystems:** Comprehensive sticky-scroll matrix across all 12 ecosystems and 59 partners with a multi-select checkbox dropdown (defaulting to Major US Banks) and neutral-backed official issuer logos.
 - **Dynamic Partner Matrix:**
   - **Bonus Expiry Sorting:** Partners with active transfer bonuses automatically float to the top of the matrix.
-  - **Ratio Badges:** Displays base ratios alongside boosted promotional ratios (e.g., `1:1.3`).
+  - **Ratio Badges:** Displays base ratios alongside boosted promotional ratios (e.g., `1:1.3`) and expiration countdowns.
   - **TPG Valuation Badges:** Live cents-per-point (`¢`) valuations based on November 17, 2026 benchmarks.
-  - **Card Toggle Pills:** Select or deselect individual cards to highlight overlapping transfer options (deselecting all shows all 59 partners).
-  - **High-Fidelity Partner Logos:** Theme-aware light and dark PNG logos for 48 airlines, 9 hotels, and Amtrak.
+  - **Card Toggle Pills:** Select or deselect individual cards to highlight overlapping transfer options continuously across all columns (deselecting all shows all 59 partners).
+  - **High-Fidelity Partner Logos:** Neutral-backed PNG logos for 48 airlines, 9 hotels, and Amtrak legible in both dark and light modes.
   - **Inline Editing:** Edit transfer ratios, adjust minimum transfer thresholds, or add custom partner connections.
 - *Note: `/transfer-bonuses` automatically redirects to `/transfer-partners`.*
 
 ### 📅 Benefit Calendar & Calendar Sync (`/calendar`)
 Never miss an expiring statement credit or annual fee renewal:
-- **Monthly & Yearly Timeline:** View credit expirations and card renewal dates month by month or in a 12-month bird's-eye view, with an `All Wallet Credits & Utilization` summary bar (`Active Credits`, `Used`, `Remaining`) scoped to perceived values.
-- **Post-End Automatic Hiding & Sunset Notices:** Benefits past their scheduled `endDate` (including future calendar months after `endDate`) are automatically excluded from totals and grids, with a bottom `SunsetNoticesCard` listing active sunset notices and excluded ended counts.
+- **Monthly & Yearly Timeline:** View credit expirations and card renewal dates in a 2-column tablet/desktop grid (`1`-column on mobile) or a 12-month bird's-eye view, with an `All Wallet Credits & Utilization` summary bar (`Active Credits`, `Used`, `Remaining`) scoped to perceived values, dimmed completed credits, and one-click `Complete` / `Undo` toast feedback (including H1/H2 `semi_annual` progress).
+- **Post-End Automatic Hiding & Sunset Notices:** Benefits past their scheduled `endDate` (including future calendar months after `endDate`) are automatically excluded from totals and grids, with a collapsible `SunsetNoticesCard` listing active sunset notices and excluded ended counts.
 - **Granular Progress:** Open `MonthlyBenefitDialog`, `QuarterlyBenefitDialog`, and `AnnualBenefitDialog` directly from calendar rows to log used credits, edit descriptions, or adjust perceived values.
 - **Term Countdowns:** Clear countdown badges for all reset frequencies (`Monthly`, `Quarterly`, `Semi-Annual`, `Calendar Year`, `Cardmember Year`, `Every 4 Years`, `One-Time`).
 - **Universal iCalendar (.ics) Export:** Click **Export to Calendar (.ics)** to generate a standard iCalendar file containing active statement credit deadlines (automatically omitting benefits past their scheduled end date, clamping deadlines to `endDate`, scaling amounts by perceived value, and including end notices), fee renewals, and transfer bonus expirations. Fully compatible with Google Calendar, Apple Calendar, and Outlook.
@@ -89,26 +89,27 @@ Never miss an expiring statement credit or annual fee renewal:
 
 ### ⚡ Spend Optimizer (`/optimizer`)
 Maximize your return on everyday spending:
-- **Best Card per Category:** Ranks wallet cards by effective return percentage for Dining, Groceries, Travel, Gas, Transit, Streaming, Rent, and Online Shopping.
+- **Best Card per Category:** Ranks wallet cards by effective return percentage for Dining, Groceries, Travel, Gas & EV, Transit, Streaming, and Everything Else—filtering out rotating quarterly, entertainment, online-only grocery, and (by default, via toggle) portal-only or single-merchant promo multipliers so general category winners stay accurate.
 - **Effective Return Formula:**
   $$\text{Effective Return } (\%) = \text{Earn Multiplier} \times \text{Point Valuation } (\text{cpp})$$
-- **Monthly Budget Calculator:** Enter your estimated monthly spend per category to see projected annual cash/point returns compared directly against a standard 2% cash-back baseline card.
-- **Customizable Point Valuations:** Toggle between presets (`TPG Defaults`, `Conservative`, `High Transfer Value`) or enter custom cents-per-point valuations with decimal-safe numeric inputs.
+- **Visual Breakdown & Monthly Budget Cheat Sheet:** High-contrast dark-graphite `#1 Best Card` hero, emerald vs. slate comparison chart, and monthly spend planner comparing projected annual returns directly against a standard 2% cash-back baseline card.
+- **Wallet-Scoped & Deduplicated Point Valuations:** Filter between `My Wallet Currencies` and `All Currencies` with search, toggle between presets (`TPG Defaults`, `Conservative`, `High Transfer Value`), or enter custom 2-decimal cents-per-point valuations via `ValuationNumberInput` with embedded `¢` adornments.
 
 ### 📰 Credit Card Changes & Policy Directory (`/cards/changes`)
 Industry-leading tracking directory for credit card policy, fee, and benefit updates:
 - **99 Curated Updates (2024–2027):** Tracks major industry shifts, including the Bilt World of Hyatt 4:3 devaluation (Jan 2027), Southwest Airlines assigned seating transition, Chase Lyft (Sept 2027) and DoorDash (Dec 2027 co-brand/Ink; Dec 2029 Sapphire/Freedom) benefit sunsets, and premium card fee refreshes.
-- **Smart Filtering:** Filter by your wallet cards, issuer, category (annual fee, new benefit, removed benefit, transfer partner, transfer ratio, earn rate, policy, refresh), impact (positive, negative, mixed, neutral), and full-text search.
+- **Smart Filtering & Pagination:** Filter by your wallet cards, issuer, category (annual fee, new benefit, removed benefit, transfer partner, transfer ratio, earn rate, policy, refresh), impact (positive, negative, mixed, neutral), and full-text search across flat paginated cards (`12` at a time + `Load More`) with collapsible bulleted details.
 - **Direct Article Linking & History:** Before-and-after values, effective dates, key breakdowns, and **99/99 verified direct source article URLs** — clicking any change card opens its source article in a new tab while keeping `View Card` / `Card Details` links as separate clickable controls on both `/cards/changes` and `SelectedCardChanges`.
 - *Note: `/card-changes` automatically redirects to `/cards/changes`.*
 
 ### ⚙️ Settings & Privacy (`/settings`)
-- **Theme Controls:** Instant light, dark, and system appearance switching.
+- **Dark-First Theme Controls:** Instant dark-first, light (`[data-theme="light"]`), and system appearance switching.
+- **Point Valuations:** Includes Amex Membership Rewards alongside wallet currencies in a balanced 6-card grid with `ValuationNumberInput`.
 - **PWA Capabilities:** Installable web app with full offline support via service worker.
-- **Referral & Support Manager:** Configure personal credit card referral links and creator donation URLs (Buy Me a Coffee, GitHub Sponsors) with built-in FTC affiliate disclosures.
+- **Referral & Support Manager:** Configure personal credit card referral links and voluntary support URLs (when configured via environment variables) with built-in FTC affiliate disclosures.
 - **JSON Backup & Restore:** Export complete database backups (`howcard-backup-YYYY-MM-DD.json`) and restore via non-destructive `Merge` or full `Replace`.
 - **Pre-Loaded Starter Pack:** One-click button to load the 5-card starter wallet.
-- **Local Data Reset:** Wipe local data back to clean defaults anytime.
+- **Local Data Reset:** Wipe local data back to clean defaults anytime via confirmation dialog.
 
 ---
 
@@ -240,6 +241,9 @@ pnpm typecheck
 # Run ESLint (React 19 rules with cache)
 pnpm lint
 
+# Run unit tests for dates, credits, valuations, and optimizer rates
+pnpm test
+
 # Full lint and type check verification
 pnpm check
 
@@ -274,13 +278,13 @@ app/
   page.tsx                # Dashboard with KPIs, expiration/renewal alerts & sunset notices
 components/
   bonuses/                # Transfer bonuses table & bonus dialogs
-  cards/                  # Retina card artwork, tracker cards, description editor, sunset notices & dialogs
-  layout/                 # Responsive sidebar & mobile navigation
-  partners/               # Theme-aware airline, hotel, rail & issuer logos
-  providers/              # Database, Theme, and PWA providers
+  cards/                  # Retina card artwork, dashboard/tracker tiles, description editor, sunset notices & dialogs
+  layout/                 # Responsive sidebar, mobile navigation & global Cmd/Ctrl+K search
+  partners/               # Contrast-plated airline, hotel, rail & issuer logos
+  providers/              # Database (with Undo toast support), Theme (data-theme + .dark), and PWA providers
   referral/               # Affiliate disclosure banners, referral buttons & links manager
-  ui/                     # Accessible UI primitives (buttons, dialogs, badges, inputs)
-  valuations/             # Decimal-friendly cents-per-point numeric inputs
+  ui/                     # Accessible UI primitives (buttons, tabs, emerald progress bars, badges, inputs)
+  valuations/             # Decimal-safe cents-per-point inputs with embedded ¢/$ adornments
 lib/
   hooks/                  # useHydrated, useTrackerData
   server/                 # Server-only CardAPI client, storage helpers, transfer DB, daily sync
@@ -290,23 +294,28 @@ lib/
   db-sync.ts              # Non-destructive snapshot & transfer DB merge logic
   default-cache.ts        # Default state caching & monthly spend defaults
   ics-export.ts           # Universal .ics iCalendar generator for credits, renewals & bonuses
+  optimizer-rates.ts      # Category rate matching excluding rotating, entertainment, and portal/promo multipliers
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
   seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261204)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 205 links, Nov 2026 TPG valuations
   types.ts                # TypeScript interfaces and type definitions
-  utils.ts                # Date parsing, reset intervals, contrast calculations, currency formatters
-  valuations.ts           # Per-program/per-currency valuation resolver & presets
+  utils.ts                # Date parsing, reset intervals, semi-annual/credit math, contrast calculations, formatters
+  valuations.ts           # Per-program/per-currency valuation resolver, deduplication & presets
 public/
   airlines/               # Theme-aware airline partner logos (48 light & 48 dark PNGs)
   cards/                  # Standardized retina card artwork (65 transparent 1000x630 PNGs)
   hotels/                 # Theme-aware hotel partner logos (9 light & 9 dark PNGs)
-  issuers/                # Official bank/issuer logos for transfer ecosystems (11 PNGs)
+  issuers/                # Official bank/issuer logos for transfer ecosystems (14 PNGs)
   rail/                   # Theme-aware rail partner logos (1 light & 1 dark PNG)
   apple-touch-icon.png    # Apple touch icon (180x180)
   icon-192.png            # PWA / app icon (192x192)
   icon-512.png            # PWA / app icon (512x512)
   sw.js                   # Offline service worker
+scripts/
+  run-tests.mjs           # Temp-compiled Node test runner for core invariants
+tests/
+  core-invariants.test.ts # Unit tests for dates, credits, valuations & optimizer matching
 instrumentation.ts        # Node server hook registering the daily server sync scheduler
 ```
 

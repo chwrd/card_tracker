@@ -86,7 +86,7 @@ export function BenefitDescriptionEditor({
               void saveDescription();
             }
           }}
-          className="w-full resize-y rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-foreground placeholder:text-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:placeholder:text-zinc-500 dark:focus-visible:ring-zinc-300"
+          className="w-full resize-y rounded-md border border-default bg-surface px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         />
         <div className="flex items-center justify-end gap-1.5">
           <Button

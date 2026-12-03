@@ -87,12 +87,20 @@ export function isProgramScopedCurrency(currency: PointsCurrency): boolean {
   return PROGRAM_SCOPED_CURRENCIES.has(currency);
 }
 
+/** Normalizes a loyalty program name by stripping trademark symbols and collapsing whitespace. */
+export function normalizeProgramLabel(programName: string): string {
+  return programName
+    .replace(/[®™℠]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** Builds a stable setting key for per-program valuation overrides. */
 export function getProgramValuationKey(
   currency: PointsCurrency,
   programName: string
 ): string {
-  return `program:${currency}:${programName.trim().toLowerCase()}`;
+  return `program:${currency}:${normalizeProgramLabel(programName).toLowerCase()}`;
 }
 
 function roundToNearestFiveHundredths(value: number): number {
@@ -104,7 +112,7 @@ function findPartnerForProgram(
   partnerById: Map<string, TransferPartner>,
   partnerByLabel: Map<string, TransferPartner>
 ): TransferPartner | undefined {
-  const normalized = programName.trim().toLowerCase();
+  const normalized = normalizeProgramLabel(programName).toLowerCase();
   if (!normalized) return undefined;
 
   const aliasId = PROGRAM_TO_PARTNER_ID[normalized];
@@ -140,8 +148,8 @@ export function createValuationResolver(ctx: ValuationResolverContext) {
   const partnerByLabel = new Map<string, TransferPartner>();
   for (const partner of ctx.transferPartners) {
     partnerById.set(partner.id, partner);
-    const progKey = partner.program.trim().toLowerCase();
-    const nameKey = partner.name.trim().toLowerCase();
+    const progKey = normalizeProgramLabel(partner.program).toLowerCase();
+    const nameKey = normalizeProgramLabel(partner.name).toLowerCase();
     if (progKey && !partnerByLabel.has(progKey)) {
       partnerByLabel.set(progKey, partner);
     }
@@ -186,13 +194,22 @@ export function createValuationResolver(ctx: ValuationResolverContext) {
       };
     }
 
-    const programName = card.pointsCurrencyName.trim() || "Custom Points";
+    const rawProgramName = card.pointsCurrencyName.trim();
+    const programName = normalizeProgramLabel(rawProgramName) || "Custom Points";
     const key = getProgramValuationKey(card.pointsCurrency, programName);
+    const legacyKey = `program:${card.pointsCurrency}:${rawProgramName.toLowerCase()}`;
     const partner = findPartnerForProgram(programName, partnerById, partnerByLabel);
     const tpgValuationCpp =
       partner?.tpgValuationCpp ?? pv?.tpgValuationCpp ?? defPv?.tpgValuationCpp ?? null;
     const hasOverride = Object.prototype.hasOwnProperty.call(ctx.programValuations, key);
-    const override = hasOverride ? ctx.programValuations[key] : undefined;
+    const hasLegacyOverride =
+      key !== legacyKey &&
+      Object.prototype.hasOwnProperty.call(ctx.programValuations, legacyKey);
+    const override = hasOverride
+      ? ctx.programValuations[key]
+      : hasLegacyOverride
+        ? ctx.programValuations[legacyKey]
+        : undefined;
 
     const centsPerPoint =
       override !== undefined
@@ -234,10 +251,13 @@ export function getVisibleCardValuations(
 
   const resolve = createValuationResolver(ctx);
   const byKey = new Map<string, CardValuationEntry>();
+  const seenLabels = new Set<string>();
   for (const card of cards) {
     const entry = resolve(card);
-    if (!byKey.has(entry.key)) {
+    const normalizedLabelKey = normalizeProgramLabel(entry.label).toLowerCase();
+    if (!byKey.has(entry.key) && !seenLabels.has(normalizedLabelKey)) {
       byKey.set(entry.key, entry);
+      seenLabels.add(normalizedLabelKey);
     }
   }
 

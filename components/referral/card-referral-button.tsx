@@ -33,11 +33,11 @@ export function CardReferralButton({
       target="_blank"
       rel="noopener noreferrer sponsored"
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-lg font-semibold shadow-xs transition-colors",
+        "inline-flex items-center gap-1.5 rounded-lg font-semibold shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isLightBanner
           ? "bg-zinc-950 text-white hover:bg-zinc-800"
-          : "bg-white text-zinc-950 hover:bg-zinc-100",
-        size === "sm" && "px-2.5 py-1 text-xs",
+          : "border border-default bg-elevated text-foreground hover:border-emerald/40 hover:text-emerald",
+        size === "sm" && "px-2.5 py-1.5 text-xs",
         size === "default" && "px-3.5 py-2 text-xs sm:text-sm",
         size === "lg" && "px-4 py-2.5 text-sm",
         className

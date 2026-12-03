@@ -29,15 +29,20 @@ import {
   cn,
   formatCurrency,
   getBenefitPerceivedValue,
+  getBenefitRawAnnualValueUsed,
   getBenefitTermResetInfo,
+  getQuarterIndexFromMonth,
+  getSemiAnnualCompletionTargetRaw,
+  isAnnualCredit,
   isBenefitEnded,
   isBenefitEndedForMonth,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isOtherCredit,
+  isSemiAnnualPeriodCompleted,
   parseLocalDate,
 } from "@/lib/utils";
-import type { Benefit } from "@/lib/types";
+import type { Benefit, UserCard } from "@/lib/types";
 import { exportCalendarToFile } from "@/lib/ics-export";
 import { showToast } from "@/components/providers/database-provider";
 import {
@@ -92,6 +97,9 @@ function isCalendarBenefitComplete(b: Benefit, year: number, month: number): boo
   if (b.resetPeriod === "quarterly") {
     return isBenefitQuarterCompleted(b, year, Math.floor(month / 3));
   }
+  if (b.resetPeriod === "semi_annual") {
+    return isSemiAnnualPeriodCompleted(b, month, year);
+  }
   const perceivedMax = getBenefitPerceivedValue(b);
   const used = calculateBenefitUsedValue(b, year);
   if (perceivedMax > 0) {
@@ -107,6 +115,12 @@ export default function CalendarPage() {
     activeWalletCards,
     resetBenefitsUsage,
     restoreDefaultWalletCards,
+    setBenefitMonthCompletion,
+    setAllBenefitMonthsCompletion,
+    setBenefitQuarterCompletion,
+    setAllBenefitQuartersCompletion,
+    updateBenefitUsage,
+    updateBenefit,
     transferBonuses,
     transferPartners,
   } = useTrackerData();
@@ -206,6 +220,160 @@ export default function CalendarPage() {
       setSelectedBenefitAction({ benefit, card, userCard });
     },
     []
+  );
+
+  const handleQuickComplete = React.useCallback(
+    async (benefit: Benefit, userCard?: UserCard) => {
+      if (benefit.resetPeriod === "monthly") {
+        const prevCompleted = isBenefitMonthCompleted(benefit, selectedYear, selectedMonth);
+        await setBenefitMonthCompletion(benefit.id, selectedYear, selectedMonth, true);
+        showToast({
+          type: "success",
+          title: "Credit Marked Complete",
+          message: `${benefit.name} (${MONTH_NAMES[selectedMonth]} ${selectedYear}) marked used.`,
+          action: {
+            label: "Undo",
+            onClick: async () => {
+              await setBenefitMonthCompletion(
+                benefit.id,
+                selectedYear,
+                selectedMonth,
+                prevCompleted
+              );
+            },
+          },
+        });
+        return;
+      }
+
+      if (benefit.resetPeriod === "quarterly") {
+        const quarterIdx = getQuarterIndexFromMonth(selectedMonth);
+        const prevCompleted = isBenefitQuarterCompleted(benefit, selectedYear, quarterIdx);
+        await setBenefitQuarterCompletion(benefit.id, selectedYear, quarterIdx, true);
+        showToast({
+          type: "success",
+          title: "Credit Marked Complete",
+          message: `${benefit.name} (Q${quarterIdx + 1} ${selectedYear}) marked used.`,
+          action: {
+            label: "Undo",
+            onClick: async () => {
+              await setBenefitQuarterCompletion(
+                benefit.id,
+                selectedYear,
+                quarterIdx,
+                prevCompleted
+              );
+            },
+          },
+        });
+        return;
+      }
+
+      const prevRawUsed = isAnnualCredit(benefit)
+        ? getBenefitRawAnnualValueUsed(benefit, selectedYear, userCard?.renewalDate, today ?? undefined)
+        : benefit.usedValue;
+      const targetUsed =
+        benefit.resetPeriod === "semi_annual"
+          ? getSemiAnnualCompletionTargetRaw(benefit, selectedMonth)
+          : benefit.annualValue > 0
+            ? benefit.annualValue
+            : 1;
+      const periodSuffix =
+        benefit.resetPeriod === "semi_annual"
+          ? `${selectedMonth < 6 ? "H1" : "H2"} ${selectedYear}`
+          : String(selectedYear);
+      await updateBenefitUsage(benefit.id, targetUsed, undefined, selectedYear, "face");
+      showToast({
+        type: "success",
+        title: "Credit Marked Complete",
+        message: `${benefit.name} (${periodSuffix}) marked used.`,
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            await updateBenefitUsage(benefit.id, prevRawUsed, undefined, selectedYear, "face");
+          },
+        },
+      });
+    },
+    [
+      selectedMonth,
+      selectedYear,
+      setBenefitMonthCompletion,
+      setBenefitQuarterCompletion,
+      today,
+      updateBenefitUsage,
+    ]
+  );
+
+  const handleQuickClear = React.useCallback(
+    async (benefit: Benefit) => {
+      const prevUsedValue = benefit.usedValue;
+      if (benefit.resetPeriod === "monthly") {
+        const prevMonthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
+        await setAllBenefitMonthsCompletion(benefit.id, selectedYear, false);
+        showToast({
+          type: "success",
+          title: "Credit Usage Cleared",
+          message: `Cleared ${selectedYear} usage for ${benefit.name}.`,
+          action: {
+            label: "Undo",
+            onClick: async () => {
+              await updateBenefit(benefit.id, {
+                monthlyCompletion: prevMonthlyCompletion,
+                usedValue: prevUsedValue,
+              });
+            },
+          },
+        });
+        return;
+      }
+
+      if (benefit.resetPeriod === "quarterly") {
+        const prevQuarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
+        await setAllBenefitQuartersCompletion(benefit.id, selectedYear, false);
+        showToast({
+          type: "success",
+          title: "Credit Usage Cleared",
+          message: `Cleared ${selectedYear} usage for ${benefit.name}.`,
+          action: {
+            label: "Undo",
+            onClick: async () => {
+              await updateBenefit(benefit.id, {
+                quarterlyCompletion: prevQuarterlyCompletion,
+                usedValue: prevUsedValue,
+              });
+            },
+          },
+        });
+        return;
+      }
+
+      const prevAnnualCompletion = benefit.annualCompletion
+        ? { ...benefit.annualCompletion }
+        : undefined;
+      await updateBenefitUsage(benefit.id, 0, undefined, selectedYear, "face");
+      showToast({
+        type: "success",
+        title: "Credit Usage Cleared",
+        message: `Cleared ${selectedYear} usage for ${benefit.name}.`,
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            await updateBenefit(benefit.id, {
+              usedValue: prevUsedValue,
+              ...(prevAnnualCompletion ? { annualCompletion: prevAnnualCompletion } : {}),
+            });
+          },
+        },
+      });
+    },
+    [
+      selectedYear,
+      setAllBenefitMonthsCompletion,
+      setAllBenefitQuartersCompletion,
+      updateBenefit,
+      updateBenefitUsage,
+    ]
   );
 
   // Keep live benefit state updated when toggling
@@ -459,10 +627,10 @@ export default function CalendarPage() {
             size="sm"
             onClick={handleToggleTip}
             className={cn(
-              "h-8 gap-1.5 px-2.5 text-xs font-medium rounded-lg transition-all",
+              "h-9 gap-1.5 px-3 text-xs font-medium rounded-lg transition-colors",
               !tipDismissed
-                ? "border-amber-300/80 bg-amber-50 text-amber-900 hover:bg-amber-100 hover:text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/70"
-                : "border-zinc-200 text-muted-foreground hover:border-zinc-300 hover:bg-zinc-100 hover:text-foreground dark:border-zinc-700 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+                ? "border-amber/35 bg-amber/12 text-amber-800 hover:bg-amber/20 dark:text-amber-300"
+                : "border-default bg-elevated text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
             title={tipDismissed ? "Show statement credit tip" : "Hide statement credit tip"}
             aria-label={tipDismissed ? "Show statement credit tip" : "Hide statement credit tip"}
@@ -472,7 +640,7 @@ export default function CalendarPage() {
               className={cn(
                 "h-3.5 w-3.5 shrink-0 transition-colors",
                 !tipDismissed
-                  ? "text-amber-500 fill-amber-400 dark:text-amber-400 dark:fill-amber-400"
+                  ? "text-amber fill-amber/30"
                   : "text-muted-foreground"
               )}
             />
@@ -484,7 +652,7 @@ export default function CalendarPage() {
             variant="outline"
             size="sm"
             onClick={handleExportCalendar}
-            className="h-8 gap-1.5 px-2.5 text-xs font-medium"
+            className="h-9 gap-1.5 px-3 text-xs font-medium"
             title="Export credit expirations, card renewals, and transfer bonus deadlines to .ics"
           >
             <Download className="h-3.5 w-3.5" />
@@ -496,7 +664,7 @@ export default function CalendarPage() {
             variant="outline"
             size="sm"
             onClick={() => setResetConfirmOpen(true)}
-            className="h-8 gap-1.5 px-2.5 text-xs"
+            className="h-9 gap-1.5 px-3 text-xs font-medium"
             title="Reset benefits to default of 0 used"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -508,26 +676,28 @@ export default function CalendarPage() {
       {/* Pro Tip Banner */}
       {!tipDismissed && (
         <div
-          className="relative flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 pr-10 text-xs text-sky-950 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-200 transition-all"
+          className="relative flex items-start gap-3 rounded-xl border border-amber/25 bg-amber/8 p-3.5 pr-12 text-xs text-foreground transition-colors"
         >
-          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 fill-amber-400/40 dark:text-amber-400 dark:fill-amber-400/30" />
+          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber fill-amber/25" />
           <div className="space-y-0.5 flex-1 min-w-0">
-            <p className="font-semibold text-sky-900 dark:text-sky-100">
+            <p className="font-semibold text-foreground">
               Pro Tip: Statement Credit Posting Cutoffs
             </p>
-            <p className="leading-relaxed text-sky-800/90 dark:text-sky-300/90">
-              Monthly, quarterly, and semi-annual credits expire on the final calendar day of their term (e.g. Nov 30 or Dec 31). However, purchases must <strong>post</strong> (settle) to your account before the cutoff—pending authorizations on the last day may post 1–2 days late and count toward the following cycle. Aim to use your credits a few days before the countdown hits 0.
+            <p className="leading-relaxed text-muted-foreground">
+              Monthly, quarterly, and semi-annual credits expire on the final calendar day of their term (e.g. Nov 30 or Dec 31). However, purchases must <strong className="text-foreground">post</strong> (settle) to your account before the cutoff—pending authorizations on the last day may post 1–2 days late and count toward the following cycle. Aim to use your credits a few days before the countdown hits 0.
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={handleDismissTip}
             aria-label="Dismiss tip"
             title="Dismiss tip"
-            className="absolute right-2.5 top-2.5 rounded-md p-1 text-sky-700/60 hover:bg-sky-100 hover:text-sky-900 dark:text-sky-400/60 dark:hover:bg-sky-900/50 dark:hover:text-sky-200"
+            className="absolute right-1.5 top-1.5 text-muted-foreground hover:text-foreground"
           >
-            <X className="h-3.5 w-3.5" />
-          </button>
+            <X className="h-4 w-4" />
+          </Button>
         </div>
       )}
 
@@ -568,25 +738,25 @@ export default function CalendarPage() {
           }
         />
         <div className="flex items-center justify-between sm:justify-end gap-2">
-          <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-0.5">
+          <div className="flex items-center gap-1 rounded-lg border border-default bg-surface p-0.5">
             <Button
               variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
+              size="icon"
               onClick={() => navigateMonth(-1)}
               title="Previous month"
+              aria-label="Previous month"
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="min-w-[120px] text-center text-xs font-semibold">
+            <span className="min-w-[120px] text-center text-xs font-semibold text-foreground">
               {MONTH_NAMES[selectedMonth]} {selectedYear}
             </span>
             <Button
               variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
+              size="icon"
               onClick={() => navigateMonth(1)}
               title="Next month"
+              aria-label="Next month"
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
@@ -616,7 +786,7 @@ export default function CalendarPage() {
               </CardDescription>
             </div>
             {kindFilter !== "benefits" && (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-default bg-elevated px-3 py-2 text-xs">
                 <div>
                   <span className="text-muted-foreground">Active Credits ({selectedYear}): </span>
                   <span className="font-semibold text-foreground">
@@ -631,7 +801,7 @@ export default function CalendarPage() {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Remaining: </span>
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">
                     {formatCurrency(calendarSummary.remainingCredits)}
                   </span>
                 </div>
@@ -688,7 +858,7 @@ export default function CalendarPage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch">
                     {section.items.map(({ card, userCard, benefit }) => (
                       <BenefitTrackerCard
                         key={benefit.id}
@@ -700,6 +870,8 @@ export default function CalendarPage() {
                         referenceDate={today ?? undefined}
                         linkCard
                         onEdit={() => handleEditCredit(card, benefit, userCard)}
+                        onComplete={(b) => void handleQuickComplete(b, userCard)}
+                        onClear={(b) => void handleQuickClear(b)}
                       />
                     ))}
                   </div>
@@ -747,7 +919,7 @@ export default function CalendarPage() {
           />
           <DialogHeader>
             <div className="flex items-center gap-3">
-              <div className="rounded-full bg-amber-100 p-2.5 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
+              <div className="rounded-full bg-amber/12 p-2.5 text-amber-700 dark:text-amber-300">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
@@ -759,7 +931,7 @@ export default function CalendarPage() {
             </div>
           </DialogHeader>
 
-          <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200 space-y-1">
+          <div className="rounded-lg border border-amber/25 bg-amber/10 p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1">
             <p className="font-semibold">Warning: This will clear your logged benefit usage.</p>
             <p className="text-muted-foreground">
               {selectedCard

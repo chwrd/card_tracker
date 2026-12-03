@@ -550,7 +550,7 @@ export function CustomCardDialog({
         <DialogClose onClose={() => onOpenChange(false)} />
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-elevated text-foreground">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
@@ -719,7 +719,7 @@ export function CustomCardDialog({
                         type="button"
                         onClick={() => setColor(preset.hex)}
                         title={preset.name}
-                        className={`h-7 w-7 rounded-full border-2 transition-transform ${
+                        className={`h-8 w-8 rounded-full border-2 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           color === preset.hex
                             ? "scale-110 border-foreground shadow-sm ring-2 ring-primary/40 ring-offset-2"
                             : "border-transparent hover:scale-105"
@@ -741,10 +741,10 @@ export function CustomCardDialog({
                         key={em}
                         type="button"
                         onClick={() => setIconEmoji(em)}
-                        className={`flex h-8 w-8 items-center justify-center rounded-md border text-sm transition-colors ${
+                        className={`flex h-9 w-9 items-center justify-center rounded-md border text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           iconEmoji === em
-                            ? "border-zinc-400 bg-zinc-200 text-zinc-950 font-bold shadow-xs dark:border-zinc-500 dark:bg-zinc-800 dark:text-zinc-50"
-                            : "border-border hover:bg-muted"
+                            ? "border-border-strong bg-elevated text-foreground font-bold shadow-xs"
+                            : "border-default hover:bg-hover"
                         }`}
                       >
                         {em}
@@ -765,7 +765,7 @@ export function CustomCardDialog({
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xl">{iconEmoji}</span>
-                    <Badge variant="outline" className="border-white/30 bg-black/20 text-[10px] text-white">
+                    <Badge variant="outline" className="border-white/30 bg-black/20 text-[11px] text-white">
                       {network.toUpperCase()}
                     </Badge>
                   </div>
@@ -773,7 +773,7 @@ export function CustomCardDialog({
                     <p className="truncate text-xs font-bold leading-tight">
                       {name.trim() || "Card Name"}
                     </p>
-                    <div className="mt-1 flex items-center justify-between text-[10px] text-white/80">
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-white/80">
                       <span>{issuer === "custom" && customIssuerName ? customIssuerName : getIssuerLabel(issuer)}</span>
                       <span>{Number(annualFee) === 0 ? "No AF" : `${formatCurrency(Number(annualFee) || 0)}/yr`}</span>
                     </div>
@@ -881,12 +881,12 @@ export function CustomCardDialog({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => handleRemoveEarnRate(rate.id)}
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
+                      className="text-muted-foreground hover:bg-crimson/15 hover:text-crimson"
                       aria-label="Remove earn rate"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -969,19 +969,19 @@ export function CustomCardDialog({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => handleRemoveCredit(cred.id)}
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
+                          className="text-muted-foreground hover:bg-crimson/15 hover:text-crimson"
                           aria-label="Remove credit"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-12 items-end gap-2 border-t border-border/50 pt-2">
                       <div className="col-span-6 sm:col-span-3">
-                        <label className="mb-0.5 block text-[10px] font-medium text-muted-foreground">
+                        <label className="mb-0.5 block text-[11px] font-medium text-muted-foreground">
                           Perceived Value ($ opt.)
                         </label>
                         <Input
@@ -993,12 +993,12 @@ export function CustomCardDialog({
                           onChange={(e) =>
                             handleUpdateCredit(cred.id, { perceivedValue: e.target.value })
                           }
-                          className="h-7 text-xs"
+                          className="h-8 text-xs"
                         />
                       </div>
 
                       <div className="col-span-6 sm:col-span-4">
-                        <label className="mb-0.5 block text-[10px] font-medium text-muted-foreground">
+                        <label className="mb-0.5 block text-[11px] font-medium text-muted-foreground">
                           End Date (optional)
                         </label>
                         <Input
@@ -1007,12 +1007,12 @@ export function CustomCardDialog({
                           onChange={(e) =>
                             handleUpdateCredit(cred.id, { endDate: e.target.value })
                           }
-                          className="h-7 text-xs"
+                          className="h-8 text-xs"
                         />
                       </div>
 
                       <div className="col-span-12 sm:col-span-5">
-                        <label className="mb-0.5 block text-[10px] font-medium text-muted-foreground">
+                        <label className="mb-0.5 block text-[11px] font-medium text-muted-foreground">
                           End / Sunset Note (optional)
                         </label>
                         <Input
@@ -1021,7 +1021,7 @@ export function CustomCardDialog({
                           onChange={(e) =>
                             handleUpdateCredit(cred.id, { endNote: e.target.value })
                           }
-                          className="h-7 text-xs"
+                          className="h-8 text-xs"
                         />
                       </div>
                     </div>

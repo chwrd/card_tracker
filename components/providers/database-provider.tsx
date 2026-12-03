@@ -42,12 +42,18 @@ import {
   getDefaultUserCards,
 } from "@/lib/seed-data";
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void | Promise<void>;
+}
+
 export interface ToastItem {
   id: string;
   title?: string;
   message: string;
   type?: "info" | "success" | "warning";
   duration?: number;
+  action?: ToastAction;
 }
 
 let activeToasts: ToastItem[] = [];
@@ -61,6 +67,7 @@ export function showToast(toast: Omit<ToastItem, "id"> & { id?: string }): strin
     message: toast.message,
     type: toast.type || "info",
     duration: toast.duration ?? 6000,
+    action: toast.action,
   };
   activeToasts = [...activeToasts, newToast];
   toastListeners.forEach((fn) => fn());
@@ -119,21 +126,21 @@ function ToastContainer() {
             key={toast.id}
             role="status"
             className={cn(
-              "pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg backdrop-blur transition-all animate-in fade-in slide-in-from-bottom-2",
+              "pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg backdrop-blur-md transition-all animate-in fade-in slide-in-from-bottom-2",
               isSuccess
-                ? "border-emerald-200 bg-white/95 text-emerald-950 dark:border-emerald-800/60 dark:bg-zinc-950/95 dark:text-emerald-100"
+                ? "border-emerald/30 bg-surface/95 text-foreground"
                 : isWarning
-                  ? "border-amber-200 bg-white/95 text-amber-950 dark:border-amber-800/60 dark:bg-zinc-950/95 dark:text-amber-100"
-                  : "border-border bg-white/95 text-foreground dark:bg-zinc-950/95"
+                  ? "border-amber/30 bg-surface/95 text-foreground"
+                  : "border-default bg-surface/95 text-foreground"
             )}
           >
             <div className="shrink-0 mt-0.5">
               {isSuccess ? (
-                <Sparkles className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
+                <Sparkles className="h-4 w-4 text-emerald" />
               ) : isWarning ? (
-                <AlertTriangle className="h-4 w-4 text-amber-500 dark:text-amber-400" />
+                <AlertTriangle className="h-4 w-4 text-amber" />
               ) : (
-                <Info className="h-4 w-4 text-sky-500 dark:text-sky-400" />
+                <Info className="h-4 w-4 text-muted-foreground" />
               )}
             </div>
             <div className="flex-1 min-w-0">
@@ -146,10 +153,25 @@ function ToastContainer() {
                 {toast.message}
               </p>
             </div>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  const action = toast.action;
+                  dismissToast(toast.id);
+                  if (action) {
+                    void action.onClick();
+                  }
+                }}
+                className="shrink-0 rounded-md border border-default bg-elevated px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-emerald/40 hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {toast.action.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              className="shrink-0 text-muted-foreground hover:text-foreground p-0.5 rounded-md hover:bg-muted/50 transition-colors"
+              className="shrink-0 rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Dismiss toast"
             >
               <X className="h-3.5 w-3.5" />

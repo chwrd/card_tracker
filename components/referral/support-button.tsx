@@ -18,8 +18,11 @@ export function SupportButton({
     SUPPORT_CONFIG.buyMeACoffeeUrl ||
     SUPPORT_CONFIG.githubSponsorsUrl ||
     SUPPORT_CONFIG.kofiUrl ||
-    SUPPORT_CONFIG.customSupportUrl ||
-    "https://buymeacoffee.com"; // Fallback demo target or documentation
+    SUPPORT_CONFIG.customSupportUrl;
+
+  if (!primaryUrl) {
+    return null;
+  }
 
   const label = SUPPORT_CONFIG.buyMeACoffeeUrl
     ? "Buy Me a Coffee"
@@ -54,7 +57,7 @@ export function SupportButton({
         target="_blank"
         rel="noopener noreferrer"
         className={cn(
-          "inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 shadow-xs hover:bg-amber-400 transition-colors",
+          "inline-flex items-center justify-center gap-2 rounded-lg border border-amber/35 bg-amber/12 px-3.5 py-2 text-xs font-semibold text-amber-800 shadow-xs transition-colors hover:bg-amber/20 dark:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           size === "sm" && "px-2.5 py-1 text-xs",
           className
         )}

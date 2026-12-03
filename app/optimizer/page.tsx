@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -22,28 +23,33 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
 import { getVisibleCardValuations } from "@/lib/valuations";
-import {
-  cn,
-  formatCurrency,
-  getCardSurfaceGradient,
-  isLightHexColor,
-} from "@/lib/utils";
+import { selectBestCategoryRate } from "@/lib/optimizer-rates";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { CardWithDetails, CreditCard, SpendCategory } from "@/lib/types";
 import {
   Award,
   ChevronRight,
+  CreditCard as CreditCardIcon,
+  Fuel,
+  Plane,
   RotateCcw,
+  Search,
   ShieldCheck,
+  ShoppingCart,
   Sparkles,
+  TrainFront,
   TrendingUp,
+  Tv,
+  Utensils,
   Wallet,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
 
 export interface EverydayCategory {
   value: SpendCategory;
   label: string;
-  emoji: string;
+  icon: LucideIcon;
   description: string;
 }
 
@@ -51,43 +57,43 @@ export const EVERYDAY_SPEND_CATEGORIES: EverydayCategory[] = [
   {
     value: "dining",
     label: "Dining",
-    emoji: "🍽️",
+    icon: Utensils,
     description: "Restaurants, cafes, takeout & delivery",
   },
   {
     value: "groceries",
     label: "Groceries",
-    emoji: "🛒",
+    icon: ShoppingCart,
     description: "Supermarkets & physical grocery stores",
   },
   {
     value: "gas",
     label: "Gas & EV",
-    emoji: "⛽",
+    icon: Fuel,
     description: "Gas stations & EV charging stations",
   },
   {
     value: "travel",
     label: "Travel",
-    emoji: "🧳",
+    icon: Plane,
     description: "Flights, hotels, car rentals & travel purchases",
   },
   {
     value: "transit",
     label: "Transit",
-    emoji: "🚇",
+    icon: TrainFront,
     description: "Subways, commuter trains, rideshare, taxis & tolls",
   },
   {
     value: "streaming",
     label: "Streaming",
-    emoji: "📺",
+    icon: Tv,
     description: "Select digital streaming & audio subscriptions",
   },
   {
     value: "other",
     label: "Everything Else",
-    emoji: "💳",
+    icon: CreditCardIcon,
     description: "Retail, pharmacy, bills, home & unbonused spend",
   },
 ];
@@ -114,6 +120,9 @@ export default function OptimizerPage() {
   const [activeTab, setActiveTab] = React.useState<string>("overview");
   const [selectedCategory, setSelectedCategory] = React.useState<SpendCategory>("dining");
   const [purchaseAmount, setPurchaseAmount] = React.useState("100");
+  const [includePortalRates, setIncludePortalRates] = React.useState(false);
+  const [valuationScope, setValuationScope] = React.useState<"wallet" | "all">("wallet");
+  const [valuationSearch, setValuationSearch] = React.useState("");
   const mounted = useHydrated();
 
   const candidateCards: CardWithDetails[] = React.useMemo(
@@ -129,6 +138,11 @@ export default function OptimizerPage() {
       transferEcosystems,
     }),
     [pointValuations, programValuations, transferPartners, transferEcosystems]
+  );
+
+  const walletCardValuations = React.useMemo(
+    () => getVisibleCardValuations(candidateCards, valuationCtx),
+    [candidateCards, valuationCtx]
   );
 
   const visibleCardValuations = React.useMemo(() => {
@@ -150,6 +164,16 @@ export default function OptimizerPage() {
     return getVisibleCardValuations(combinedCards, valuationCtx);
   }, [activeWalletCards, cards, valuationCtx]);
 
+  const scopedValuations = valuationScope === "wallet" ? walletCardValuations : visibleCardValuations;
+
+  const filteredValuations = React.useMemo(() => {
+    const query = valuationSearch.trim().toLowerCase();
+    if (!query) return scopedValuations;
+    return scopedValuations.filter((val) =>
+      val.label.toLowerCase().includes(query)
+    );
+  }, [scopedValuations, valuationSearch]);
+
   const hasCustomValuations = React.useMemo(
     () => visibleCardValuations.some((v) => v.isCustomized),
     [visibleCardValuations]
@@ -157,26 +181,9 @@ export default function OptimizerPage() {
 
   const getCardCategoryBest = React.useCallback(
     (card: CardWithDetails, category: SpendCategory) => {
-      let exactRates = card.earnRates.filter((r) => r.category === category);
-
-      // Invariant: Physical in-person groceries must only rank cards with genuine supermarket earn rates,
-      // NOT online-only grocery rates (such as CSP's 3x online-only grocery).
-      if (category === "groceries") {
-        exactRates = exactRates.filter((r) => {
-          const label = (r.categoryLabel || "").toLowerCase();
-          return !label.includes("online");
-        });
-      }
-
-      const fallbackRates = card.earnRates.filter((r) => r.category === "other");
-      const bestExact = exactRates.sort((a, b) => b.multiplier - a.multiplier)[0];
-      const bestFallback = fallbackRates.sort((a, b) => b.multiplier - a.multiplier)[0];
-
-      // Choose whichever gives the higher multiplier (for example, a flat 2x card beats 1x)
-      const chosen =
-        bestExact && (!bestFallback || bestExact.multiplier >= bestFallback.multiplier)
-          ? bestExact
-          : bestFallback;
+      const chosen = selectBestCategoryRate(card, category, {
+        includePortalAndPromoRates: includePortalRates,
+      });
 
       const multiplier = chosen?.multiplier ?? 1;
       const valuation = cardValuationsMap.get(card.id);
@@ -196,7 +203,7 @@ export default function OptimizerPage() {
         effectiveReturnPct,
       };
     },
-    [cardValuationsMap, visibleCardValuations.length]
+    [cardValuationsMap, includePortalRates, visibleCardValuations.length]
   );
 
   // Overview tab data: top card and runner-up alternative for each everyday spend category
@@ -247,12 +254,13 @@ export default function OptimizerPage() {
   const spendNum = Math.max(0, Number(purchaseAmount) || 0);
 
   const chartData = React.useMemo(() => {
-    return rankedForSelected.slice(0, 7).map((item) => ({
+    return rankedForSelected.slice(0, 7).map((item, idx) => ({
       name:
-        item.card.name.length > 18
-          ? `${item.card.name.slice(0, 16)}…`
+        item.card.name.length > 26
+          ? `${item.card.name.slice(0, 24)}…`
           : item.card.name,
       "Effective Return %": Number(item.effectiveReturnPct.toFixed(2)),
+      isTop: idx === 0,
     }));
   }, [rankedForSelected]);
 
@@ -339,13 +347,29 @@ export default function OptimizerPage() {
           </p>
         </div>
 
-        <div className="text-xs font-medium text-muted-foreground">
-          Comparing {candidateCards.length} saved wallet {candidateCards.length === 1 ? "card" : "cards"}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIncludePortalRates((prev) => !prev)}
+            aria-pressed={includePortalRates}
+            className={cn(
+              "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              includePortalRates
+                ? "border-emerald/40 bg-emerald/12 text-emerald-700 dark:text-emerald-300"
+                : "border-default bg-elevated text-muted-foreground hover:text-foreground"
+            )}
+            title="Toggle portal-only travel and single-merchant promo multipliers"
+          >
+            <span>{includePortalRates ? "Portals & Promos: Included" : "General Everyday Rates"}</span>
+          </button>
+          <div className="text-xs font-medium text-muted-foreground">
+            Comparing {candidateCards.length} saved wallet {candidateCards.length === 1 ? "card" : "cards"}
+          </div>
         </div>
       </div>
 
       {candidateCards.length > 0 && visibleCardValuations.length === 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber/40 bg-amber/10 px-4 py-3 text-xs text-foreground">
           <span>
             Point currency valuations are currently cleared, so effective returns calculate as
             0¢/pt until you restore or set valuations.
@@ -394,15 +418,15 @@ export default function OptimizerPage() {
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between">
                         <CardDescription className="text-xs font-medium">Top Category Return</CardDescription>
-                        <Sparkles className="h-4 w-4 text-amber-500" />
+                        <Sparkles className="h-4 w-4 text-amber" />
                       </div>
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                      <div className="text-2xl font-bold text-emerald">
                         {overviewHighlights.bestCategory?.topCard?.effectiveReturnPct.toFixed(2)}%
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                        {overviewHighlights.bestCategory?.category.emoji} {overviewHighlights.bestCategory?.category.label} via{" "}
+                        {overviewHighlights.bestCategory?.category.label} via{" "}
                         <span className="font-medium text-foreground">
                           {overviewHighlights.bestCategory?.topCard?.card.name}
                         </span>
@@ -414,7 +438,7 @@ export default function OptimizerPage() {
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between">
                         <CardDescription className="text-xs font-medium">Best Baseline Card</CardDescription>
-                        <Award className="h-4 w-4 text-primary" />
+                        <Award className="h-4 w-4 text-emerald" />
                       </div>
                     </CardHeader>
                     <CardContent>
@@ -435,7 +459,7 @@ export default function OptimizerPage() {
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between">
                         <CardDescription className="text-xs font-medium">Everyday Categories</CardDescription>
-                        <Wallet className="h-4 w-4 text-blue-500" />
+                        <Wallet className="h-4 w-4 text-muted-foreground" />
                       </div>
                     </CardHeader>
                     <CardContent>
@@ -461,7 +485,7 @@ export default function OptimizerPage() {
                       </CardDescription>
                     </div>
                     <div className="text-xs text-muted-foreground flex items-center gap-1.5">
-                      <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <ShieldCheck className="h-4 w-4 text-emerald" />
                       <span>Physical supermarket rates verified</span>
                     </div>
                   </div>
@@ -471,120 +495,125 @@ export default function OptimizerPage() {
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                          <th className="py-3 px-4 font-medium">Category</th>
-                          <th className="py-3 px-4 font-medium">Top Card (#1)</th>
-                          <th className="py-3 px-4 font-medium">Alternative Card (#2)</th>
-                          <th className="py-3 px-4 font-medium text-right">Spread</th>
-                          <th className="py-3 px-4 text-right font-medium">Deep Dive</th>
+                          <th className="py-3 px-4 font-medium w-[24%]">Category</th>
+                          <th className="py-3 px-4 font-medium w-[30%]">Top Card (#1)</th>
+                          <th className="py-3 px-4 font-medium w-[28%]">Alternative Card (#2)</th>
+                          <th className="py-3 px-4 font-medium text-right w-[9%]">Spread</th>
+                          <th className="py-3 px-4 text-right font-medium w-[9%]">Deep Dive</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
-                        {overviewData.map(({ category, topCard, altCard, spread }) => (
-                          <tr
-                            key={category.value}
-                            className="group hover:bg-muted/40 transition-colors cursor-pointer"
-                            onClick={() => {
-                              setSelectedCategory(category.value);
-                              setActiveTab("breakdown");
-                            }}
-                          >
-                            <td className="py-3.5 px-4">
-                              <div className="flex items-center gap-2.5">
-                                <span className="text-2xl shrink-0">{category.emoji}</span>
-                                <div>
-                                  <div className="font-semibold text-foreground group-hover:text-primary transition-colors">
-                                    {category.label}
-                                  </div>
-                                  <div className="text-[11px] text-muted-foreground">
-                                    {category.description}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-
-                            {/* Top Card */}
-                            <td className="py-3.5 px-4">
-                              {topCard ? (
+                        {overviewData.map(({ category, topCard, altCard, spread }) => {
+                          const CategoryIcon = category.icon;
+                          return (
+                            <tr
+                              key={category.value}
+                              className="group hover:bg-muted/40 transition-colors cursor-pointer"
+                              onClick={() => {
+                                setSelectedCategory(category.value);
+                                setActiveTab("breakdown");
+                              }}
+                            >
+                              <td className="py-3.5 px-4">
                                 <div className="flex items-center gap-3">
-                                  <CardArtwork card={topCard.card} size="xs" />
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-elevated border border-border-subtle text-muted-foreground group-hover:text-emerald group-hover:border-emerald/30 transition-colors">
+                                    <CategoryIcon className="h-4 w-4" />
+                                  </span>
                                   <div className="min-w-0">
-                                    <div className="font-semibold text-foreground truncate max-w-[170px] lg:max-w-[210px]">
-                                      {topCard.card.name}
+                                    <div className="font-semibold text-foreground group-hover:text-emerald transition-colors">
+                                      {category.label}
                                     </div>
-                                    <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                                      <span className="tabular-nums font-medium">{topCard.multiplier}x</span>
-                                      <span>•</span>
-                                      <span className="truncate">{topCard.rate?.categoryLabel ?? "Base Earn"}</span>
+                                    <div className="text-[11px] text-muted-foreground">
+                                      {category.description}
                                     </div>
-                                  </div>
-                                  <div className="ml-auto text-right pl-2 shrink-0">
-                                    <span className="tabular-nums text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                                      {topCard.effectiveReturnPct.toFixed(2)}%
-                                    </span>
                                   </div>
                                 </div>
-                              ) : (
-                                <span className="text-muted-foreground text-xs">—</span>
-                              )}
-                            </td>
+                              </td>
 
-                            {/* Alternative Card */}
-                            <td className="py-3.5 px-4">
-                              {altCard ? (
-                                <div className="flex items-center gap-3">
-                                  <CardArtwork card={altCard.card} size="xs" />
-                                  <div className="min-w-0">
-                                    <div className="font-medium text-foreground truncate max-w-[170px] lg:max-w-[210px]">
-                                      {altCard.card.name}
+                              {/* Top Card */}
+                              <td className="py-3.5 px-4">
+                                {topCard ? (
+                                  <div className="flex items-center gap-3">
+                                    <CardArtwork card={topCard.card} size="xs" />
+                                    <div className="flex-1 min-w-0">
+                                      <div className="font-semibold text-foreground truncate">
+                                        {topCard.card.name}
+                                      </div>
+                                      <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 min-w-0">
+                                        <span className="font-medium shrink-0">{topCard.multiplier}x</span>
+                                        <span className="shrink-0">•</span>
+                                        <span className="truncate">{topCard.rate?.categoryLabel ?? "Base Earn"}</span>
+                                      </div>
                                     </div>
-                                    <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                                      <span className="tabular-nums font-medium">{altCard.multiplier}x</span>
-                                      <span>•</span>
-                                      <span className="truncate">{altCard.rate?.categoryLabel ?? "Base Earn"}</span>
+                                    <div className="ml-auto text-right pl-2 shrink-0">
+                                      <span className="text-sm font-bold text-emerald">
+                                        {topCard.effectiveReturnPct.toFixed(2)}%
+                                      </span>
                                     </div>
                                   </div>
-                                  <div className="ml-auto text-right pl-2 shrink-0">
-                                    <span className="tabular-nums text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                      {altCard.effectiveReturnPct.toFixed(2)}%
-                                    </span>
-                                  </div>
-                                </div>
-                              ) : (
-                                <span className="text-xs text-muted-foreground italic">No alternative in wallet</span>
-                              )}
-                            </td>
+                                ) : (
+                                  <span className="text-muted-foreground text-xs">—</span>
+                                )}
+                              </td>
 
-                            {/* Spread */}
-                            <td className="py-3.5 px-4 text-right">
-                              {altCard && spread > 0 ? (
-                                <Badge
-                                  variant="secondary"
-                                  className="tabular-nums text-[11px] font-semibold text-emerald-700 bg-emerald-100/70 dark:text-emerald-300 dark:bg-emerald-950/60"
+                              {/* Alternative Card */}
+                              <td className="py-3.5 px-4">
+                                {altCard ? (
+                                  <div className="flex items-center gap-3">
+                                    <CardArtwork card={altCard.card} size="xs" />
+                                    <div className="flex-1 min-w-0">
+                                      <div className="font-medium text-foreground truncate">
+                                        {altCard.card.name}
+                                      </div>
+                                      <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 min-w-0">
+                                        <span className="font-medium shrink-0">{altCard.multiplier}x</span>
+                                        <span className="shrink-0">•</span>
+                                        <span className="truncate">{altCard.rate?.categoryLabel ?? "Base Earn"}</span>
+                                      </div>
+                                    </div>
+                                    <div className="ml-auto text-right pl-2 shrink-0">
+                                      <span className="text-sm font-semibold text-muted-foreground">
+                                        {altCard.effectiveReturnPct.toFixed(2)}%
+                                      </span>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground italic">No alternative in wallet</span>
+                                )}
+                              </td>
+
+                              {/* Spread */}
+                              <td className="py-3.5 px-4 text-right">
+                                {altCard && spread > 0 ? (
+                                  <Badge
+                                    variant="secondary"
+                                    className="text-[11px] font-semibold text-emerald bg-emerald/15 border border-emerald/25"
+                                  >
+                                    +{spread.toFixed(2)}%
+                                  </Badge>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                )}
+                              </td>
+
+                              {/* Action */}
+                              <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-8 px-2 text-xs text-muted-foreground group-hover:text-emerald"
+                                  onClick={() => {
+                                    setSelectedCategory(category.value);
+                                    setActiveTab("breakdown");
+                                  }}
                                 >
-                                  +{spread.toFixed(2)}%
-                                </Badge>
-                              ) : (
-                                <span className="text-xs text-muted-foreground tabular-nums">—</span>
-                              )}
-                            </td>
-
-                            {/* Action */}
-                            <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-8 px-2 text-xs text-muted-foreground group-hover:text-primary"
-                                onClick={() => {
-                                  setSelectedCategory(category.value);
-                                  setActiveTab("breakdown");
-                                }}
-                              >
-                                Details
-                                <ChevronRight className="h-3.5 w-3.5 ml-1" />
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
+                                  Details
+                                  <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -593,91 +622,96 @@ export default function OptimizerPage() {
 
               {/* Summary Cards: Mobile Grid (< md) */}
               <div className="space-y-3 md:hidden">
-                {overviewData.map(({ category, topCard, altCard, spread }) => (
-                  <Card key={category.value} className="overflow-hidden">
-                    <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3.5 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl">{category.emoji}</span>
-                        <div>
-                          <span className="font-semibold text-sm">{category.label}</span>
-                          <span className="block text-[10px] text-muted-foreground">{category.description}</span>
+                {overviewData.map(({ category, topCard, altCard, spread }) => {
+                  const CategoryIcon = category.icon;
+                  return (
+                    <Card key={category.value} className="overflow-hidden">
+                      <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3.5 py-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-elevated border border-border-subtle text-muted-foreground">
+                            <CategoryIcon className="h-3.5 w-3.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <span className="font-semibold text-sm block">{category.label}</span>
+                            <span className="block text-[11px] text-muted-foreground truncate">{category.description}</span>
+                          </div>
                         </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs shrink-0"
+                          onClick={() => {
+                            setSelectedCategory(category.value);
+                            setActiveTab("breakdown");
+                          }}
+                        >
+                          Details
+                          <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
+                        </Button>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-xs"
-                        onClick={() => {
-                          setSelectedCategory(category.value);
-                          setActiveTab("breakdown");
-                        }}
-                      >
-                        Details
-                        <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
-                      </Button>
-                    </div>
-                    <CardContent className="p-3 space-y-2">
-                      {/* Top Card */}
-                      {topCard && (
-                        <div className="flex items-center justify-between gap-2 rounded-md bg-emerald-500/10 border border-emerald-500/20 dark:bg-emerald-950/30 dark:border-emerald-800/40 p-2.5">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <CardArtwork card={topCard.card} size="xs" />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="rounded bg-emerald-600 text-white text-[9px] font-bold px-1 py-0.5 leading-none">
-                                  #1
-                                </span>
-                                <span className="font-semibold text-xs truncate">{topCard.card.name}</span>
+                      <CardContent className="p-3 space-y-2">
+                        {/* Top Card */}
+                        {topCard && (
+                          <div className="flex items-center justify-between gap-2 rounded-md bg-emerald/10 border border-emerald/25 p-2.5">
+                            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                              <CardArtwork card={topCard.card} size="xs" />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="rounded bg-emerald text-white text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0">
+                                    #1
+                                  </span>
+                                  <span className="font-semibold text-xs truncate">{topCard.card.name}</span>
+                                </div>
+                                <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                                  {topCard.multiplier}x • {topCard.rate?.categoryLabel ?? "Base Earn"}
+                                </div>
                               </div>
-                              <div className="text-[11px] text-muted-foreground mt-0.5">
-                                {topCard.multiplier}x • {topCard.rate?.categoryLabel ?? "Base Earn"}
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-sm font-bold text-emerald">
+                                {topCard.effectiveReturnPct.toFixed(2)}%
                               </div>
                             </div>
                           </div>
-                          <div className="text-right shrink-0">
-                            <div className="tabular-nums text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                              {topCard.effectiveReturnPct.toFixed(2)}%
-                            </div>
-                          </div>
-                        </div>
-                      )}
+                        )}
 
-                      {/* Alternative Card */}
-                      {altCard ? (
-                        <div className="flex items-center justify-between gap-2 rounded-md bg-muted/40 border border-border p-2.5">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <CardArtwork card={altCard.card} size="xs" />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="rounded bg-muted text-muted-foreground text-[9px] font-bold px-1 py-0.5 leading-none">
-                                  #2
-                                </span>
-                                <span className="font-medium text-xs truncate">{altCard.card.name}</span>
-                              </div>
-                              <div className="text-[11px] text-muted-foreground mt-0.5">
-                                {altCard.multiplier}x • {altCard.rate?.categoryLabel ?? "Base Earn"}
+                        {/* Alternative Card */}
+                        {altCard ? (
+                          <div className="flex items-center justify-between gap-2 rounded-md bg-muted/40 border border-border p-2.5">
+                            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                              <CardArtwork card={altCard.card} size="xs" />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="rounded bg-muted text-muted-foreground text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0">
+                                    #2
+                                  </span>
+                                  <span className="font-medium text-xs truncate">{altCard.card.name}</span>
+                                </div>
+                                <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                                  {altCard.multiplier}x • {altCard.rate?.categoryLabel ?? "Base Earn"}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <div className="tabular-nums text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                              {altCard.effectiveReturnPct.toFixed(2)}%
-                            </div>
-                            {spread > 0 && (
-                              <div className="text-[10px] text-muted-foreground tabular-nums">
-                                -{spread.toFixed(2)}%
+                            <div className="text-right shrink-0">
+                              <div className="text-xs font-semibold text-muted-foreground">
+                                {altCard.effectiveReturnPct.toFixed(2)}%
                               </div>
-                            )}
+                              {spread > 0 && (
+                                <div className="text-[11px] text-muted-foreground">
+                                  -{spread.toFixed(2)}%
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ) : (
-                        <div className="text-center py-1 text-xs text-muted-foreground italic">
-                          No alternative card in wallet
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))}
+                        ) : (
+                          <div className="text-center py-1 text-xs text-muted-foreground italic">
+                            No alternative card in wallet
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             </>
           )}
@@ -695,172 +729,194 @@ export default function OptimizerPage() {
                     Tap a category to rank your best card by effective return (%).
                   </CardDescription>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-muted-foreground">Spend $</span>
-                  <Input
-                    type="number"
-                    min="1"
-                    className="h-8 w-24 text-xs"
-                    value={purchaseAmount}
-                    onChange={(e) => setPurchaseAmount(e.target.value)}
-                  />
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">Spend</span>
+                  <div className="relative flex items-center w-28">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-2.5 select-none text-xs font-medium text-muted-foreground"
+                    >
+                      $
+                    </span>
+                    <Input
+                      type="number"
+                      min="1"
+                      aria-label="Purchase amount in dollars"
+                      className="h-8 w-full pl-6 text-xs appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
+                      value={purchaseAmount}
+                      onChange={(e) => setPurchaseAmount(e.target.value)}
+                    />
+                  </div>
                 </div>
               </div>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7">
-                {EVERYDAY_SPEND_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.value}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat.value)}
-                    className={cn(
-                      "flex flex-col items-center justify-center gap-1 rounded-lg border p-2.5 text-center transition-all",
-                      selectedCategory === cat.value
-                        ? "border-zinc-400 bg-zinc-100 text-zinc-950 font-semibold shadow-xs ring-1 ring-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-zinc-700"
-                        : "border-border hover:bg-muted/60"
-                    )}
-                  >
-                    <span className="text-lg">{cat.emoji}</span>
-                    <span className="text-xs font-medium leading-tight">{cat.label}</span>
-                  </button>
-                ))}
+                {EVERYDAY_SPEND_CATEGORIES.map((cat) => {
+                  const CategoryIcon = cat.icon;
+                  const isSelected = selectedCategory === cat.value;
+                  return (
+                    <button
+                      key={cat.value}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.value)}
+                      className={cn(
+                        "flex flex-col items-center justify-center gap-1.5 rounded-lg border p-2.5 text-center transition-all",
+                        isSelected
+                          ? "border-emerald/50 bg-emerald/10 text-foreground font-semibold shadow-xs ring-1 ring-emerald/30"
+                          : "border-border hover:bg-muted/60 text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "flex h-7 w-7 items-center justify-center rounded-md border",
+                          isSelected
+                            ? "bg-emerald/15 border-emerald/30 text-emerald"
+                            : "bg-elevated border-border-subtle text-muted-foreground"
+                        )}
+                      >
+                        <CategoryIcon className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="text-xs font-medium leading-tight">{cat.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </CardContent>
           </Card>
 
           {/* Top Pick Hero + Comparison Chart */}
-          {topPick && (() => {
-            const topPickIsLight = isLightHexColor(topPick.card.color);
-            return (
-              <div className="grid gap-6 lg:grid-cols-5">
-                <Card
-                  className={cn(
-                    "lg:col-span-2 border-0 shadow-md",
-                    topPickIsLight ? "text-zinc-950" : "text-white"
+          {topPick && (
+            <div className="grid gap-6 lg:grid-cols-5">
+              <Card className="lg:col-span-2 relative overflow-hidden bg-surface border border-emerald/30 shadow-md">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-20 -right-20 h-44 w-44 rounded-full bg-emerald/10 blur-3xl"
+                />
+                <CardHeader className="relative">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald/30 bg-emerald/15 px-2.5 py-0.5 text-xs font-semibold text-emerald">
+                      <Award className="h-3.5 w-3.5" />
+                      #1 Best Card for {selectedCatInfo?.label}
+                    </span>
+                  </div>
+                  <div className="my-3 flex justify-center">
+                    <CardArtwork card={topPick.card} size="hero" />
+                  </div>
+                  <CardTitle className="mt-1 text-2xl text-foreground">
+                    {topPick.card.name}
+                  </CardTitle>
+                  <CardDescription className="text-muted-foreground">
+                    {topPick.rate?.categoryLabel ?? "Base Earn"} • {topPick.card.pointsCurrencyName} (
+                    {topPick.cpp.toFixed(2)}¢/pt{topPick.isCustomized ? " custom" : " TPG"})
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="relative space-y-4">
+                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-border-subtle bg-elevated/80 p-3.5">
+                    <div>
+                      <div className="text-xs text-muted-foreground">
+                        Earn Multiplier
+                      </div>
+                      <div className="text-2xl font-bold text-foreground">{topPick.multiplier}x</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground">
+                        Effective Return
+                      </div>
+                      <div className="text-2xl font-bold text-emerald">
+                        {topPick.effectiveReturnPct.toFixed(2)}%
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      On a {formatCurrency(spendNum)} purchase:
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {Math.round(spendNum * topPick.multiplier).toLocaleString()} pts (≈ $
+                      {(spendNum * (topPick.effectiveReturnPct / 100)).toFixed(2)})
+                    </span>
+                  </div>
+
+                  {topPick.rate?.capAmount && (
+                    <div className="text-xs text-muted-foreground">
+                      Cap: {formatCurrency(topPick.rate.capAmount)} / {topPick.rate.capPeriod}
+                    </div>
                   )}
-                  style={{
-                    background: getCardSurfaceGradient(topPick.card.color),
-                  }}
-                >
-                  <CardHeader>
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                          topPickIsLight ? "bg-black/10 text-zinc-900" : "bg-white/20 text-white"
-                        )}
-                      >
-                        <Award className="h-3.5 w-3.5" />
-                        #1 Best Card for {selectedCatInfo?.label}
-                      </span>
-                    </div>
-                    <div className="my-3 flex justify-center">
-                      <CardArtwork card={topPick.card} size="hero" />
-                    </div>
-                    <CardTitle className={cn("mt-1 text-2xl", topPickIsLight ? "text-zinc-950" : "text-white")}>
-                      {topPick.card.name}
-                    </CardTitle>
-                    <CardDescription className={topPickIsLight ? "text-zinc-800" : "text-white/80"}>
-                      {topPick.rate?.categoryLabel ?? "Base Earn"} • {topPick.card.pointsCurrencyName} (
-                      {topPick.cpp.toFixed(2)}¢/pt{topPick.isCustomized ? " custom" : " TPG"})
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div
-                      className={cn(
-                        "grid grid-cols-2 gap-3 rounded-xl p-3.5",
-                        topPickIsLight ? "bg-white/45" : "bg-black/25"
-                      )}
-                    >
-                      <div>
-                        <div className={cn("text-xs", topPickIsLight ? "text-zinc-700" : "text-white/75")}>
-                          Earn Multiplier
-                        </div>
-                        <div className="text-2xl font-bold">{topPick.multiplier}x</div>
-                      </div>
-                      <div>
-                        <div className={cn("text-xs", topPickIsLight ? "text-zinc-700" : "text-white/75")}>
-                          Effective Return
-                        </div>
-                        <div className="text-2xl font-bold">
-                          {topPick.effectiveReturnPct.toFixed(2)}%
-                        </div>
-                      </div>
-                    </div>
 
-                    <div className="flex items-center justify-between text-sm">
-                      <span className={topPickIsLight ? "text-zinc-800" : "text-white/80"}>
-                        On a {formatCurrency(spendNum)} purchase:
-                      </span>
-                      <span className="font-semibold">
-                        {Math.round(spendNum * topPick.multiplier).toLocaleString()} pts (≈ $
-                        {(spendNum * (topPick.effectiveReturnPct / 100)).toFixed(2)})
-                      </span>
+                  <Link href={`/cards/${topPick.card.id}`} className="inline-block">
+                    <Button variant="outline" size="sm" className="btn-action-subtle">
+                      View Card Details
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+
+              <Card className="lg:col-span-3">
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    Effective Return Comparison ({selectedCatInfo?.label})
+                  </CardTitle>
+                  <CardDescription>
+                    Effective Return % = Earn Multiplier × TPG Value (¢/pt)
+                    {hasCustomValuations ? " (with custom valuation overrides)" : ""}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {mounted ? (
+                    <div className="h-[260px] w-full">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                        <BarChart
+                          data={chartData}
+                          layout="vertical"
+                          margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
+                        >
+                          <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" />
+                          <XAxis
+                            type="number"
+                            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                            axisLine={{ stroke: "var(--border-default)" }}
+                            tickLine={{ stroke: "var(--border-default)" }}
+                            tickFormatter={(v) => `${v}%`}
+                          />
+                          <YAxis
+                            type="category"
+                            dataKey="name"
+                            width={155}
+                            tick={{ fontSize: 11, fill: "var(--foreground)" }}
+                            axisLine={{ stroke: "var(--border-default)" }}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: "var(--bg-hover)", opacity: 0.4 }}
+                            contentStyle={{
+                              backgroundColor: "var(--bg-elevated)",
+                              borderColor: "var(--border-default)",
+                              borderRadius: "8px",
+                              color: "var(--foreground)",
+                              fontSize: "12px",
+                            }}
+                            formatter={(v) => [`${Number(v ?? 0).toFixed(2)}%`, "Effective Return"]}
+                          />
+                          <Bar dataKey="Effective Return %" radius={[0, 4, 4, 0]}>
+                            {chartData.map((entry, index) => (
+                              <Cell
+                                key={`cell-${index}`}
+                                fill={entry.isTop ? "#10b981" : "#71717a"}
+                              />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
                     </div>
-
-                    {topPick.rate?.capAmount && (
-                      <div className={cn("text-xs", topPickIsLight ? "text-zinc-800" : "text-white/80")}>
-                        Cap: {formatCurrency(topPick.rate.capAmount)} / {topPick.rate.capPeriod}
-                      </div>
-                    )}
-
-                    <Link href={`/cards/${topPick.card.id}`} className="inline-block">
-                      <Button variant="secondary" size="sm">
-                        View Card Details
-                      </Button>
-                    </Link>
-                  </CardContent>
-                </Card>
-
-                <Card className="lg:col-span-3">
-                  <CardHeader>
-                    <CardTitle className="text-base">
-                      Effective Return Comparison ({selectedCatInfo?.label})
-                    </CardTitle>
-                    <CardDescription>
-                      Effective Return % = Earn Multiplier × TPG Value (¢/pt)
-                      {hasCustomValuations ? " (with custom valuation overrides)" : ""}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {mounted ? (
-                      <div className="h-[260px] w-full">
-                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                          <BarChart
-                            data={chartData}
-                            layout="vertical"
-                            margin={{ top: 4, right: 20, left: 20, bottom: 4 }}
-                          >
-                            <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                            <XAxis
-                              type="number"
-                              tick={{ fontSize: 11 }}
-                              tickFormatter={(v) => `${v}%`}
-                            />
-                            <YAxis
-                              type="category"
-                              dataKey="name"
-                              width={125}
-                              tick={{ fontSize: 11 }}
-                            />
-                            <Tooltip formatter={(v) => `${Number(v ?? 0).toFixed(2)}%`} />
-                            <Bar
-                              dataKey="Effective Return %"
-                              fill="#6366f1"
-                              radius={[0, 4, 4, 0]}
-                            />
-                          </BarChart>
-                        </ResponsiveContainer>
-                      </div>
-                    ) : (
-                      <div className="h-[260px] w-full animate-pulse rounded-lg bg-muted" />
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
-            );
-          })()}
+                  ) : (
+                    <div className="h-[260px] w-full animate-pulse rounded-lg bg-muted" />
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
 
           {/* Full Ranked List / Empty Wallet State */}
           {candidateCards.length === 0 ? (
@@ -895,15 +951,20 @@ export default function OptimizerPage() {
                     key={item.card.id}
                     className={cn(
                       "flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3",
-                      idx === 0 ? "border-primary bg-accent/40" : "border-border"
+                      idx === 0 ? "border-emerald/40 bg-emerald/10" : "border-border"
                     )}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 text-center text-sm font-bold text-muted-foreground">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <span
+                        className={cn(
+                          "w-7 text-center text-xs font-bold shrink-0 rounded py-0.5",
+                          idx === 0 ? "bg-emerald text-white" : "text-muted-foreground"
+                        )}
+                      >
                         #{idx + 1}
                       </span>
                       <CardArtwork card={item.card} size="sm" />
-                      <div className="min-w-0">
+                      <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <Link
                             href={`/cards/${item.card.id}`}
@@ -912,7 +973,7 @@ export default function OptimizerPage() {
                             {item.card.name}
                           </Link>
                         </div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-xs text-muted-foreground truncate">
                           {item.rate?.categoryLabel ?? "Base rate"} •{" "}
                           {item.card.pointsCurrencyName} ({item.cpp.toFixed(2)}¢/pt
                           {item.isCustomized && item.tpgCpp != null
@@ -928,11 +989,11 @@ export default function OptimizerPage() {
                     <div className="flex items-center gap-4 shrink-0 text-right">
                       <div>
                         <div className="text-xs text-muted-foreground">Multiplier</div>
-                        <div className="tabular-nums text-sm font-bold">{item.multiplier}x</div>
+                        <div className="text-sm font-bold">{item.multiplier}x</div>
                       </div>
                       <div>
                         <div className="text-xs text-muted-foreground">Eff. Return</div>
-                        <div className="tabular-nums text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                        <div className="text-sm font-bold text-emerald">
                           {item.effectiveReturnPct.toFixed(2)}%
                         </div>
                       </div>
@@ -940,7 +1001,7 @@ export default function OptimizerPage() {
                         <div className="text-xs text-muted-foreground">
                           Value / {formatCurrency(spendNum)}
                         </div>
-                        <div className="tabular-nums text-sm font-semibold">
+                        <div className="text-sm font-semibold">
                           ${(spendNum * (item.effectiveReturnPct / 100)).toFixed(2)}
                         </div>
                       </div>
@@ -994,7 +1055,7 @@ export default function OptimizerPage() {
                     <CardDescription>Optimal Annual Rewards Value</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                    <div className="text-2xl font-bold text-emerald">
                       {formatCurrency(Math.round(portfolioTotals.annualValueSum))}
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -1011,7 +1072,7 @@ export default function OptimizerPage() {
                       const roundedExtra = Math.round(portfolioTotals.extraVsFlat);
                       return (
                         <div className="flex items-center gap-1.5 text-2xl font-bold">
-                          <TrendingUp className="h-5 w-5 text-emerald-500" />
+                          <TrendingUp className="h-5 w-5 text-emerald" />
                           <span>
                             {roundedExtra > 0 ? "+" : ""}
                             {formatCurrency(roundedExtra)}/yr
@@ -1065,51 +1126,67 @@ export default function OptimizerPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {portfolioRows.map(({ category, spend, winner, annualValue }) => (
-                        <tr key={category.value}>
-                          <td className="py-2.5 pr-4 font-medium">
-                            <span className="mr-2">{category.emoji}</span>
-                            {category.label}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <Input
-                              type="number"
-                              min="0"
-                              step="25"
-                              className="h-8 w-28 text-xs"
-                              value={spend}
-                              onChange={(e) =>
-                                handleMonthlySpendChange(
-                                  category.value,
-                                  Number(e.target.value) || 0
-                                )
-                              }
-                            />
-                          </td>
-                          <td className="py-2.5 px-3">
-                            {winner ? (
-                              <Link
-                                href={`/cards/${winner.card.id}`}
-                                className="inline-flex items-center gap-2 font-medium hover:underline"
-                              >
-                                <CardArtwork card={winner.card} size="xs" />
-                                <span>{winner.card.name}</span>
-                              </Link>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right tabular-nums font-semibold">
-                            {winner ? `${winner.multiplier}x` : "—"}
-                          </td>
-                          <td className="py-2.5 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
-                            {winner ? `${winner.effectiveReturnPct.toFixed(2)}%` : "—"}
-                          </td>
-                          <td className="py-2.5 pl-3 text-right font-semibold">
-                            {formatCurrency(Math.round(annualValue))}
-                          </td>
-                        </tr>
-                      ))}
+                      {portfolioRows.map(({ category, spend, winner, annualValue }) => {
+                        const CategoryIcon = category.icon;
+                        return (
+                          <tr key={category.value}>
+                            <td className="py-2.5 pr-4 font-medium">
+                              <div className="flex items-center gap-2.5">
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-elevated border border-border-subtle text-muted-foreground">
+                                  <CategoryIcon className="h-3.5 w-3.5" />
+                                </span>
+                                <span>{category.label}</span>
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="relative flex items-center w-28">
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute left-2.5 select-none text-xs font-medium text-muted-foreground"
+                                >
+                                  $
+                                </span>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="25"
+                                  aria-label={`${category.label} monthly spend`}
+                                  className="h-8 w-full pl-6 text-xs appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
+                                  value={spend}
+                                  onChange={(e) =>
+                                    handleMonthlySpendChange(
+                                      category.value,
+                                      Number(e.target.value) || 0
+                                    )
+                                  }
+                                />
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              {winner ? (
+                                <Link
+                                  href={`/cards/${winner.card.id}`}
+                                  className="flex items-center gap-2.5 font-medium hover:underline min-w-0"
+                                >
+                                  <CardArtwork card={winner.card} size="xs" />
+                                  <span className="flex-1 min-w-0 truncate">{winner.card.name}</span>
+                                </Link>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-semibold">
+                              {winner ? `${winner.multiplier}x` : "—"}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-semibold text-emerald">
+                              {winner ? `${winner.effectiveReturnPct.toFixed(2)}%` : "—"}
+                            </td>
+                            <td className="py-2.5 pl-3 text-right font-semibold">
+                              {formatCurrency(Math.round(annualValue))}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </CardContent>
@@ -1121,53 +1198,100 @@ export default function OptimizerPage() {
         {/* Tab 4: Point Valuations */}
         <TabsContent value="valuations" className="mt-4 space-y-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle className="text-base">Point Valuations (¢ per point)</CardTitle>
-                <CardDescription>
-                  Defaults to each program&apos;s TPG value. Customize any valuation below to override effective return calculations.
-                </CardDescription>
+            <CardHeader className="space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle className="text-base">Point Valuations (¢ per point)</CardTitle>
+                  <CardDescription>
+                    Defaults to each program&apos;s TPG value. Customize any valuation below to override effective return calculations.
+                  </CardDescription>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void applyValuationPreset("conservative")}
+                  >
+                    Conservative
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void applyValuationPreset("balanced")}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    TPG Defaults
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void applyValuationPreset("aspirational")}
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    High Transfer Value
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void applyValuationPreset("conservative")}
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                  role="group"
+                  aria-label="Filter currencies by scope"
+                  className="inline-flex rounded-lg border border-border bg-elevated p-0.5 self-start"
                 >
-                  Conservative
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void applyValuationPreset("balanced")}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  TPG Defaults
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void applyValuationPreset("aspirational")}
-                >
-                  <Zap className="h-3.5 w-3.5" />
-                  High Transfer Value
-                </Button>
+                  <button
+                    type="button"
+                    onClick={() => setValuationScope("wallet")}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                      valuationScope === "wallet"
+                        ? "bg-surface text-foreground shadow-xs border border-border-subtle"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    My Wallet Currencies ({walletCardValuations.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setValuationScope("all")}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                      valuationScope === "all"
+                        ? "bg-surface text-foreground shadow-xs border border-border-subtle"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    All Currencies ({visibleCardValuations.length})
+                  </button>
+                </div>
+
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Filter currencies..."
+                    aria-label="Filter point currencies"
+                    className="h-8 pl-8 text-xs"
+                    value={valuationSearch}
+                    onChange={(e) => setValuationSearch(e.target.value)}
+                  />
+                </div>
               </div>
             </CardHeader>
 
             <CardContent>
-              {candidateCards.length === 0 ? (
+              {valuationScope === "wallet" && candidateCards.length === 0 ? (
                 <EmptyState
                   icon={Wallet}
                   title="No active cards in your wallet"
-                  description="Add cards to customize your program valuations or load sample starter cards."
+                  description="Add cards to customize your wallet currency valuations, or switch to All Currencies."
                   action={
                     <div className="flex flex-wrap justify-center gap-2">
+                      <Button variant="outline" onClick={() => setValuationScope("all")}>
+                        View All Currencies
+                      </Button>
                       <Link href="/cards/browse">
                         <Button>Browse Catalog</Button>
-                      </Link>
-                      <Link href="/cards">
-                        <Button variant="outline">Go to My Cards</Button>
                       </Link>
                       <Button variant="outline" onClick={() => void restoreDefaultWalletCards()}>
                         Load Sample 5 Cards
@@ -1192,18 +1316,32 @@ export default function OptimizerPage() {
                     Load TPG Defaults
                   </Button>
                 </div>
+              ) : filteredValuations.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-8 text-center">
+                  <p className="text-sm font-medium text-foreground">
+                    No currencies match &ldquo;{valuationSearch}&rdquo;.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="mt-2 text-xs"
+                    onClick={() => setValuationSearch("")}
+                  >
+                    Clear search
+                  </Button>
+                </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {visibleCardValuations.map((val) => (
+                  {filteredValuations.map((val) => (
                     <div
                       key={val.key}
                       className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
                     >
-                      <div className="min-w-0">
+                      <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 truncate text-sm font-semibold">
                           <span className="truncate">{val.label}</span>
                           {val.isCustomized && (
-                            <span className="shrink-0 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[10px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+                            <span className="shrink-0 rounded bg-emerald/15 border border-emerald/25 px-1.5 py-0.5 text-[11px] font-medium text-emerald">
                               Custom
                             </span>
                           )}
@@ -1213,16 +1351,15 @@ export default function OptimizerPage() {
                           {val.tpgValuationCpp != null && ` • TPG: ${val.tpgValuationCpp}¢`}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="shrink-0">
                         <ValuationNumberInput
                           value={val.centsPerPoint}
                           ariaLabel={`${val.label} valuation in cents per point`}
-                          className="h-8 w-20 text-right tabular-nums text-sm"
+                          className="h-8 w-24 text-right text-sm"
                           onValueChange={(nextValue) =>
                             void updateCardValuation(val, nextValue)
                           }
                         />
-                        <span className="text-xs text-muted-foreground">¢</span>
                       </div>
                     </div>
                   ))}

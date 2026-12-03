@@ -35,7 +35,6 @@ import {
   getBenefitPerceivedValue,
   getBenefitTermResetInfo,
   getCardFullName,
-  getCardSurfaceGradient,
   getIssuerLabel,
   getNextAnnualRefreshDate,
   getNextResetDate,
@@ -44,7 +43,6 @@ import {
   isBenefitEnded,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
-  isLightHexColor,
   isOtherCredit,
   MONTH_NAMES,
   parseLocalDate,
@@ -304,7 +302,12 @@ function CardDetailContent() {
   };
 
   const cardBonuses = activeBonuses.filter((b) => b.cardId === card.id);
-  const isLightBanner = isLightHexColor(card.color);
+  const issuerLabel = getIssuerLabel(card.issuer);
+  const showNetworkBadge =
+    issuerLabel.toLowerCase() !== card.network.toLowerCase() &&
+    card.issuer.toLowerCase() !== card.network.toLowerCase();
+  const formatNetCurrency = (val: number) =>
+    val > 0 ? `+${formatCurrency(val)}` : val === 0 ? "$0" : formatCurrency(val);
 
   const handleAddBenefit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -412,48 +415,32 @@ function CardDetailContent() {
       </div>
 
       {/* Hero Card Banner */}
-      <div
-        className={cn("rounded-2xl p-6 shadow-md", isLightBanner ? "text-zinc-950" : "text-white")}
-        style={{
-          background: getCardSurfaceGradient(card.color),
-        }}
-      >
+      <div className="rounded-2xl border border-default bg-gradient-to-br from-zinc-900 via-zinc-950 to-black p-6 text-zinc-50 shadow-md">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
             <CardArtwork card={card} size="hero" className="shrink-0" />
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    "rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wider",
-                    isLightBanner ? "bg-black/10 text-zinc-900" : "bg-white/15 text-white"
-                  )}
-                >
-                  {getIssuerLabel(card.issuer)}
+                <span className="rounded border border-white/15 bg-white/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-zinc-100">
+                  {issuerLabel}
                 </span>
-                <span
-                  className={cn(
-                    "rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wider",
-                    isLightBanner ? "bg-black/10 text-zinc-900" : "bg-white/15 text-white"
-                  )}
-                >
-                  {card.network}
-                </span>
+                {showNetworkBadge && (
+                  <span className="rounded border border-white/15 bg-white/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-zinc-100">
+                    {card.network}
+                  </span>
+                )}
                 {card.isCustom && (
-                  <span
-                    className={cn(
-                      "rounded px-2 py-0.5 text-xs font-semibold",
-                      isLightBanner ? "bg-black/15 text-zinc-950" : "bg-white/20 text-white"
-                    )}
-                  >
+                  <span className="rounded border border-white/15 bg-white/15 px-2 py-0.5 text-xs font-semibold text-zinc-50">
                     Custom Card
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{getCardFullName(card)}</h1>
-              <p className={cn("text-sm", isLightBanner ? "text-zinc-800" : "text-white/85")}>
-                Earns <span className="font-semibold">{card.pointsCurrencyName}</span> • Annual Fee:{" "}
-                <span className="font-semibold">
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
+                {getCardFullName(card)}
+              </h1>
+              <p className="text-sm text-zinc-300">
+                Earns <span className="font-semibold text-zinc-100">{card.pointsCurrencyName}</span> • Annual Fee:{" "}
+                <span className="font-semibold text-zinc-100">
                   {card.annualFee === 0 ? "$0" : formatCurrency(card.annualFee)}
                 </span>
               </p>
@@ -463,7 +450,7 @@ function CardDetailContent() {
           <div className="flex flex-wrap items-center gap-2">
             <CardReferralButton
               cardId={card.id}
-              isLightBanner={isLightBanner}
+              isLightBanner={false}
               size="sm"
             />
             {userCard ? (
@@ -477,6 +464,7 @@ function CardDetailContent() {
                     setWalletEditOpen(true);
                   }}
                   title={`Last Annual Payment / Card Open Date: ${formatDate(userCard.renewalDate)}`}
+                  className="border-white/15 bg-white/10 text-zinc-100 hover:bg-white/20 hover:text-white"
                 >
                   <Calendar className="h-4 w-4" />
                   Renews {formatDate(getNextAnnualRefreshDate(userCard.renewalDate, today))}
@@ -494,7 +482,11 @@ function CardDetailContent() {
                 </Button>
               </>
             ) : (
-              <Button variant="secondary" onClick={() => addCardToWallet(card.id)}>
+              <Button
+                variant="secondary"
+                onClick={() => addCardToWallet(card.id)}
+                className="border-white/15 bg-white/10 text-zinc-100 hover:bg-white/20 hover:text-white"
+              >
                 <Plus className="h-4 w-4" />
                 Add to My Wallet
               </Button>
@@ -503,64 +495,55 @@ function CardDetailContent() {
         </div>
 
         {/* Break-even Quick Bar */}
-        <div
-          className={cn(
-            "mt-6 grid gap-3 border-t pt-4 sm:grid-cols-3",
-            isLightBanner ? "border-black/15" : "border-white/15"
-          )}
-        >
+        <div className="mt-6 grid gap-3 border-t border-white/15 pt-4 sm:grid-cols-3">
           <div>
-            <div className={cn("text-xs", isLightBanner ? "text-zinc-700" : "text-white/75")}>
+            <div className="text-xs text-zinc-400">
               Annual Statement Credits
             </div>
-            <div className="text-xl font-bold">
+            <div className="text-xl font-bold text-zinc-50">
               {formatCurrency(totalCreditValue)}
               {totalFaceCreditValue !== totalCreditValue && (
-                <span
-                  className={cn(
-                    "ml-1.5 text-xs font-normal",
-                    isLightBanner ? "text-zinc-700" : "text-white/75"
-                  )}
-                >
+                <span className="ml-1.5 text-xs font-normal text-zinc-300">
                   ({formatCurrency(totalFaceCreditValue)} face)
                 </span>
               )}
             </div>
           </div>
           <div>
-            <div className={cn("text-xs", isLightBanner ? "text-zinc-700" : "text-white/75")}>
+            <div className="text-xs text-zinc-400">
               Credits Used So Far
             </div>
-            <div className="text-xl font-bold">{formatCurrency(totalCreditUsed)}</div>
+            <div className="text-xl font-bold text-zinc-50">{formatCurrency(totalCreditUsed)}</div>
           </div>
           <div>
-            <div className={cn("text-xs", isLightBanner ? "text-zinc-700" : "text-white/75")}>
+            <div className="text-xs text-zinc-400">
               Break-Even (Used Credits - Annual Fee)
             </div>
-            <div className="text-xl font-bold">
-              {netCreditUsed >= 0 ? `+${formatCurrency(netCreditUsed)}` : formatCurrency(netCreditUsed)}
-              <span
-                className={cn(
-                  "ml-1.5 text-xs font-normal",
-                  isLightBanner ? "text-zinc-700" : "text-white/75"
-                )}
-              >
-                (max {netCreditMax >= 0 ? `+${formatCurrency(netCreditMax)}` : formatCurrency(netCreditMax)})
-              </span>
+            <div
+              className={cn(
+                "text-xl font-bold",
+                netCreditUsed > 0
+                  ? "text-emerald-400"
+                  : netCreditUsed < 0
+                    ? "text-amber-400"
+                    : "text-zinc-50"
+              )}
+            >
+              {formatNetCurrency(netCreditUsed)}
+              {!(netCreditUsed === 0 && netCreditMax === 0) && (
+                <span className="ml-1.5 text-xs font-normal text-zinc-300">
+                  (max {formatNetCurrency(netCreditMax)})
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {benefits.length > 0 && (
-          <div
-            className={cn(
-              "mt-3 flex items-center gap-1.5 text-xs",
-              isLightBanner ? "text-zinc-800" : "text-white/80"
-            )}
-          >
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+          <div className="mt-3 flex items-center gap-1.5 text-xs text-zinc-300">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
             <span>
-              Plus {benefits.length} card benefits &amp; perks (lounge access, elite status, protections)
+              Plus {benefits.length} card {benefits.length === 1 ? "benefit & perk" : "benefits & perks"} (lounge access, elite status, protections)
             </span>
           </div>
         )}
@@ -583,7 +566,7 @@ function CardDetailContent() {
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-emerald-500" />
-                Live CardAPI Offer &amp; Eligibility Details
+                Live Welcome Offer &amp; Eligibility Details
               </CardTitle>
               {card.lastSyncedAt && (
                 <span className="text-xs text-muted-foreground">
@@ -632,17 +615,6 @@ function CardDetailContent() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {!card.isCustom && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setResetCardConfirmOpen(true)}
-                  title="Restore default statement credits, benefits, and earn rates"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Card to Default
-                </Button>
-              )}
               <Button size="sm" onClick={openAddCredit}>
                 <Plus className="h-4 w-4" />
                 Add Credit
@@ -800,17 +772,6 @@ function CardDetailContent() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {!card.isCustom && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setResetCardConfirmOpen(true)}
-                  title="Restore default statement credits, benefits, and earn rates"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Card to Default
-                </Button>
-              )}
               <Button size="sm" onClick={openAddBenefit}>
                 <Plus className="h-4 w-4" />
                 Add Benefit
@@ -933,8 +894,8 @@ function CardDetailContent() {
                   if (b.type === "access") {
                     return (
                       <Badge
-                        variant="outline"
-                        className="border-indigo-500/40 text-indigo-700 dark:text-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/20 text-[11px]"
+                        variant="secondary"
+                        className="text-[11px]"
                       >
                         Lounge / Access
                       </Badge>
@@ -944,7 +905,7 @@ function CardDetailContent() {
                     return (
                       <Badge
                         variant="outline"
-                        className="border-sky-500/40 text-sky-700 dark:text-sky-300 bg-sky-50/50 dark:bg-sky-950/20 text-[11px]"
+                        className="border-sky-500/40 text-sky-700 dark:text-sky-300 bg-sky-500/10 text-[11px]"
                       >
                         Insurance
                       </Badge>
@@ -952,8 +913,8 @@ function CardDetailContent() {
                   }
                   return (
                     <Badge
-                      variant="outline"
-                      className="border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-50/50 dark:bg-amber-950/20 text-[11px]"
+                      variant="warning"
+                      className="text-[11px]"
                     >
                       Perk / Status
                     </Badge>
@@ -966,8 +927,8 @@ function CardDetailContent() {
                     className={cn(
                       "flex flex-col justify-between gap-3 rounded-lg border p-3.5 transition-colors",
                       isBenefitComplete
-                        ? "border-emerald-200 bg-emerald-50/30 dark:border-emerald-900/30 dark:bg-emerald-950/10"
-                        : "border-border"
+                        ? "border-emerald/30 bg-emerald/5"
+                        : "border-default bg-surface"
                     )}
                   >
                     <div className="min-w-0 flex-1 space-y-1.5">
@@ -981,9 +942,11 @@ function CardDetailContent() {
                             variant={
                               isBenefitComplete
                                 ? "success"
-                                : dLeft <= 14
+                                : dLeft <= 0
                                   ? "destructive"
-                                  : "secondary"
+                                  : dLeft <= 30
+                                    ? "warning"
+                                    : "secondary"
                             }
                           >
                             {isBenefitComplete
@@ -1001,12 +964,13 @@ function CardDetailContent() {
                         </div>
                         <Button
                           variant="ghost"
-                          size="sm"
+                          size="icon"
                           onClick={() => setBenefitToDelete(b)}
-                          className="h-7 w-7 p-0 text-muted-foreground hover:text-red-600"
+                          className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-crimson/15 hover:text-crimson dark:hover:bg-crimson/25 dark:hover:text-red-200 focus-visible:ring-crimson/60"
                           title="Delete benefit"
+                          aria-label={`Delete ${b.name}`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
 
@@ -1059,6 +1023,7 @@ function CardDetailContent() {
                       {!isBenefitComplete && (
                         <Button
                           size="sm"
+                          variant="subtle"
                           onClick={() => {
                             if (b.resetPeriod === "monthly") {
                               void setBenefitMonthCompletion(b.id, currentYear, currentMonth, true);
@@ -1163,17 +1128,18 @@ function CardDetailContent() {
                       </div>
                     </div>
                     <Button
-                      size="sm"
+                      size="icon"
                       variant="ghost"
                       onClick={() => {
                         if (window.confirm(`Delete earn rate for ${rate.categoryLabel}?`)) {
                           deleteEarnRate(rate.id);
                         }
                       }}
-                      className="text-muted-foreground hover:text-red-600"
+                      className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-crimson/15 hover:text-crimson dark:hover:bg-crimson/25 dark:hover:text-red-200 focus-visible:ring-crimson/60"
                       title="Delete earn rate"
+                      aria-label={`Delete earn rate for ${rate.categoryLabel}`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </CardContent>
                 </Card>
@@ -1224,16 +1190,16 @@ function CardDetailContent() {
                         <div className="min-w-0">
                           <div className="truncate text-sm font-semibold">{tr.partner.name}</div>
                           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                            <span className="tabular-nums font-semibold text-foreground">
+                            <span className="font-semibold text-foreground">
                               {formatRatio(tr.ratio, bonus?.bonusPercent ?? 0)}
                             </span>
                             {bonus && (
                               <>
-                                <Badge variant="success" className="text-[10px]">
+                                <Badge variant="success" className="text-[11px]">
                                   +{bonus.bonusPercent}% bonus
                                 </Badge>
                                 <span className="text-[11px] text-muted-foreground">
-                                  (base <span className="tabular-nums">{formatRatio(tr.ratio)}</span>)
+                                  (base <span>{formatRatio(tr.ratio)}</span>)
                                 </span>
                               </>
                             )}
@@ -1243,7 +1209,7 @@ function CardDetailContent() {
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
                           onClick={() => {
                             setPId(tr.partnerId);
@@ -1251,22 +1217,25 @@ function CardDetailContent() {
                             setPMin(tr.minTransfer ? String(tr.minTransfer) : "");
                             setPartnerDialogOpen(true);
                           }}
+                          className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground"
                           title="Edit ratio"
+                          aria-label={`Edit ${tr.partner.name} ratio`}
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil className="h-4 w-4" />
                         </Button>
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
                           onClick={() => {
                             if (window.confirm(`Remove transfer partner ${tr.partner.name}?`)) {
                               deleteCardTransfer(tr.id);
                             }
                           }}
-                          className="text-muted-foreground hover:text-red-600"
+                          className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-crimson/15 hover:text-crimson dark:hover:bg-crimson/25 dark:hover:text-red-200 focus-visible:ring-crimson/60"
                           title="Remove partner"
+                          aria-label={`Remove ${tr.partner.name}`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                     </CardContent>

@@ -42,8 +42,9 @@ function Tabs({ defaultValue, value, onValueChange, className, children, ...prop
 function TabsList({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
+      role="tablist"
       className={cn(
-        "inline-flex h-10 items-center justify-center rounded-lg bg-zinc-100 p-1 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400",
+        "inline-flex h-10 items-center justify-center rounded-lg border border-default bg-subtle p-1 text-muted-foreground",
         className
       )}
       {...props}
@@ -55,17 +56,20 @@ interface TabsTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement>
   value: string;
 }
 
-function TabsTrigger({ value, className, ...props }: TabsTriggerProps) {
+function TabsTrigger({ value, className, type = "button", ...props }: TabsTriggerProps) {
   const { activeTab, setActiveTab } = useTabs();
   const isActive = activeTab === value;
 
   return (
     <button
+      type={type}
+      role="tab"
+      aria-selected={isActive}
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ring-offset-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 dark:focus-visible:ring-zinc-500",
+        "inline-flex items-center justify-center whitespace-nowrap rounded-md border px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
         isActive
-          ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-950 dark:text-zinc-50"
-          : "hover:text-zinc-950 dark:hover:text-zinc-50",
+          ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+          : "border-transparent text-muted-foreground hover:text-foreground",
         className
       )}
       onClick={() => setActiveTab(value)}
@@ -84,7 +88,8 @@ function TabsContent({ value, className, ...props }: TabsContentProps) {
 
   return (
     <div
-      className={cn("mt-2 ring-offset-white focus-visible:outline-none", className)}
+      role="tabpanel"
+      className={cn("mt-2 focus-visible:outline-none", className)}
       {...props}
     />
   );

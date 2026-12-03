@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { Coins } from "lucide-react";
+import { Coins, CreditCard } from "lucide-react";
 import { useTheme } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,9 @@ const ISSUER_LOGO_MAP: Record<string, { light: string; dark?: string }> = {
   bilt: { light: "/issuers/bilt.png" },
   "wells-fargo": { light: "/issuers/wells-fargo.png" },
   "us-bank": { light: "/issuers/us-bank.png" },
+  "bank-of-america": { light: "/issuers/bank-of-america.png" },
+  barclays: { light: "/issuers/barclays.png" },
+  discover: { light: "/issuers/discover.png" },
   "marriott-bonvoy": { light: "/hotels/marriott.png", dark: "/hotels/dark/marriott.png" },
   rove: { light: "/issuers/rove.png" },
   brex: { light: "/issuers/brex.png" },
@@ -40,6 +43,9 @@ function resolveKey(ecosystemId?: string, issuer?: string): string {
   if (norm.includes("bilt")) return "bilt";
   if (norm.includes("wells fargo")) return "wells-fargo";
   if (norm.includes("u.s. bank") || norm.includes("us bank")) return "us-bank";
+  if (norm.includes("bank of america") || norm === "bofa") return "bank-of-america";
+  if (norm.includes("barclays")) return "barclays";
+  if (norm.includes("discover")) return "discover";
   if (norm.includes("marriott")) return "marriott-bonvoy";
   if (norm.includes("rove")) return "rove";
   if (norm.includes("brex")) return "brex";
@@ -49,22 +55,22 @@ function resolveKey(ecosystemId?: string, issuer?: string): string {
 }
 
 export function IssuerLogo({ ecosystemId, issuer, size = "sm", className }: IssuerLogoProps) {
-  const { resolvedTheme } = useTheme();
+  useTheme();
   const [failed, setFailed] = React.useState(false);
 
   const key = resolveKey(ecosystemId, issuer);
   const entry = key ? ISSUER_LOGO_MAP[key] : undefined;
-  const src = resolvedTheme === "dark" && entry?.dark ? entry.dark : entry?.light;
+  const src = entry?.light;
 
   const px = size === "md" ? 28 : 16;
-  const containerClass = size === "md" ? "h-7 w-7 rounded-lg" : "h-4 w-4 rounded";
+  const containerClass =
+    size === "md" ? "h-8 w-8 rounded-lg p-1" : "h-5 w-5 rounded-md p-0.5";
 
   if (src && !failed) {
     return (
       <span
         className={cn(
-          "inline-flex shrink-0 items-center justify-center overflow-hidden bg-white ring-1 ring-black/10 dark:ring-white/15 select-none",
-          key === "marriott-bonvoy" && resolvedTheme === "dark" && "bg-zinc-900",
+          "inline-flex shrink-0 items-center justify-center overflow-hidden border border-black/10 bg-white/95 shadow-xs dark:border-white/10 dark:bg-zinc-100/95 select-none",
           containerClass,
           className
         )}
@@ -83,6 +89,8 @@ export function IssuerLogo({ ecosystemId, issuer, size = "sm", className }: Issu
     );
   }
 
+  const FallbackIcon = (issuer ?? "").toLowerCase() === "custom" ? CreditCard : Coins;
+
   return (
     <span
       className={cn(
@@ -92,7 +100,7 @@ export function IssuerLogo({ ecosystemId, issuer, size = "sm", className }: Issu
       )}
       aria-hidden="true"
     >
-      <Coins className={size === "md" ? "h-4 w-4" : "h-3 w-3"} />
+      <FallbackIcon className={size === "md" ? "h-4 w-4" : "h-3 w-3"} />
     </span>
   );
 }

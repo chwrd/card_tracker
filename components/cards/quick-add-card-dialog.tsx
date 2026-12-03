@@ -300,7 +300,7 @@ export function QuickAddCardDialog({
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-sm truncate">{card.name}</span>
                           {card.isCustom && (
-                            <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                            <Badge variant="outline" className="text-[11px] px-1.5 py-0">
                               Custom
                             </Badge>
                           )}
@@ -345,6 +345,7 @@ export function QuickAddCardDialog({
                       ) : (
                         <Button
                           size="sm"
+                          variant="subtle"
                           onClick={() => handleAddCard(card.id)}
                           disabled={isAdding}
                           className="gap-1.5"

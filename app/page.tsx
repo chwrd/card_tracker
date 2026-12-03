@@ -7,12 +7,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CreditCardTile } from "@/components/cards/credit-card-tile";
+import { DashboardCardTile } from "@/components/cards/dashboard-card-tile";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 import { QuickAddCardDialog } from "@/components/cards/quick-add-card-dialog";
+import { showToast } from "@/components/providers/database-provider";
 import {
   collectBenefitSunsetNotices,
   SunsetNoticesCard,
@@ -25,12 +28,15 @@ import {
   formatDate,
   formatRatio,
   getBenefitAnnualLabel,
+  getBenefitMonthKey,
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
+  getBenefitQuarterKey,
   getBenefitQuarterlyValue,
   getBenefitTermResetInfo,
   getNextAnnualRefreshDate,
   getResetPeriodLabel,
+  getSemiAnnualCompletionTargetRaw,
   hasCustomPerceivedValue,
   isAnnualCredit,
   isBenefitEnded,
@@ -39,7 +45,7 @@ import {
   parseLocalDate,
   trackAnnualCreditRenewal,
 } from "@/lib/utils";
-import type { BenefitResetPeriod, TransferBonus } from "@/lib/types";
+import type { Benefit, BenefitResetPeriod, TransferBonus } from "@/lib/types";
 import {
   CreditCard,
   Plus,
@@ -67,10 +73,18 @@ const POPULAR_STARTER_IDS: readonly string[] = [
 
 type UpcomingSortMode = "date" | "card" | "value";
 
+type OptimisticBenefitOverride = {
+  usedValue: number;
+  monthlyCompletion?: Record<string, boolean>;
+  quarterlyCompletion?: Record<string, boolean>;
+  annualCompletion?: Record<string, number>;
+};
+
 type UpcomingItem =
   | {
       kind: "benefit";
       id: string;
+      benefit: Benefit;
       date: string;
       days: number;
       title: string;
@@ -82,6 +96,7 @@ type UpcomingItem =
       remaining: number;
       termValue: number;
       isRecurring: boolean;
+      isMarkedDone: boolean;
       resetPeriod: BenefitResetPeriod;
       annualValue: number;
       faceAnnualValue: number;
@@ -133,6 +148,30 @@ export default function DashboardPage() {
   const [bonusesView, setBonusesView] = React.useState<"grid" | "table">("grid");
   const [upcomingSort, setUpcomingSort] = React.useState<UpcomingSortMode>("date");
   const [quickAddOpen, setQuickAddOpen] = React.useState(false);
+  const [optimisticBenefits, setOptimisticBenefits] = React.useState<
+    Record<string, OptimisticBenefitOverride>
+  >({});
+  const [undoSnapshots, setUndoSnapshots] = React.useState<
+    Record<string, OptimisticBenefitOverride>
+  >({});
+  const [sessionMarkedIds, setSessionMarkedIds] = React.useState<
+    Record<string, boolean>
+  >({});
+
+  const effectiveActiveWalletCards = React.useMemo(() => {
+    const hasOverrides = Object.keys(optimisticBenefits).length > 0;
+    if (!hasOverrides) return activeWalletCards;
+    return activeWalletCards.map((entry) => ({
+      ...entry,
+      card: {
+        ...entry.card,
+        benefits: entry.card.benefits.map((b) => {
+          const override = optimisticBenefits[b.id];
+          return override ? { ...b, ...override } : b;
+        }),
+      },
+    }));
+  }, [activeWalletCards, optimisticBenefits]);
 
   const starterCards = React.useMemo(() => {
     return POPULAR_STARTER_IDS.map((id) => cardDetailsMap.get(id)).filter(
@@ -176,7 +215,7 @@ export default function DashboardPage() {
     let totalCreditValue = 0;
     let totalUsedValue = 0;
 
-    for (const { card } of activeWalletCards) {
+    for (const { card } of effectiveActiveWalletCards) {
       totalAnnualFees += card.annualFee;
       for (const benefit of card.benefits) {
         if (benefit.type !== "credit") continue;
@@ -203,7 +242,7 @@ export default function DashboardPage() {
       netUsed,
       netPotential,
     };
-  }, [activeWalletCards, currentYear, today]);
+  }, [effectiveActiveWalletCards, currentYear, today]);
 
   // Upcoming expiring credits + upcoming renewals (up to closest 15)
   const upcomingItems = React.useMemo(() => {
@@ -211,7 +250,7 @@ export default function DashboardPage() {
 
     const items: UpcomingItem[] = [];
 
-    for (const { userCard, card } of activeWalletCards) {
+    for (const { userCard, card } of effectiveActiveWalletCards) {
       const nextRenewalDate = getNextAnnualRefreshDate(userCard.renewalDate, today);
       const renewalDays = daysUntil(nextRenewalDate, today);
       if (renewalDays <= 90) {
@@ -293,11 +332,13 @@ export default function DashboardPage() {
           d = daysUntil(normalizedEndDate, today);
         }
 
-        if (remaining <= 0) continue;
+        const isMarkedDone = remaining <= 0 && Boolean(sessionMarkedIds[benefit.id]);
+        if (remaining <= 0 && !isMarkedDone) continue;
         if (d >= -7 && d <= 60) {
           items.push({
             kind: "benefit",
             id: benefit.id,
+            benefit,
             date: termDate,
             days: d,
             title: benefit.name,
@@ -309,6 +350,7 @@ export default function DashboardPage() {
             remaining,
             termValue,
             isRecurring,
+            isMarkedDone,
             resetPeriod: benefit.resetPeriod,
             annualValue: benefit.annualValue,
             faceAnnualValue: benefit.annualValue,
@@ -329,7 +371,7 @@ export default function DashboardPage() {
           getUpcomingItemValue(b) - getUpcomingItemValue(a)
       )
       .slice(0, 15);
-  }, [activeWalletCards, currentMonth, currentQuarter, currentYear, today]);
+  }, [effectiveActiveWalletCards, currentMonth, currentQuarter, currentYear, sessionMarkedIds, today]);
 
   const sortedUpcomingItems = React.useMemo(() => {
     if (upcomingSort === "date") return upcomingItems;
@@ -352,13 +394,164 @@ export default function DashboardPage() {
   const dashboardEndingItems = React.useMemo(() => {
     if (!today) return [];
     return collectBenefitSunsetNotices(
-      activeWalletCards.flatMap(({ card }) =>
+      effectiveActiveWalletCards.flatMap(({ card }) =>
         card.benefits
           .filter((benefit) => !isBenefitEnded(benefit, today))
           .map((benefit) => ({ card, benefit }))
       )
     );
-  }, [activeWalletCards, today]);
+  }, [effectiveActiveWalletCards, today]);
+
+  const handleUndoBenefit = React.useCallback(
+    async (
+      item: Extract<UpcomingItem, { kind: "benefit" }>,
+      snapshotOverride?: OptimisticBenefitOverride
+    ) => {
+      const snapshot = snapshotOverride ??
+        undoSnapshots[item.id] ?? {
+          usedValue: 0,
+        };
+
+      setOptimisticBenefits((prev) => ({
+        ...prev,
+        [item.id]: snapshot,
+      }));
+      setSessionMarkedIds((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+
+      if (item.resetPeriod === "monthly") {
+        await setBenefitMonthCompletion(item.id, currentYear, currentMonth, false);
+      } else if (item.resetPeriod === "quarterly") {
+        await setBenefitQuarterCompletion(
+          item.id,
+          currentYear,
+          currentQuarter,
+          false
+        );
+      } else {
+        const prevRawUsed = isAnnualCredit(item.benefit)
+          ? (snapshot.annualCompletion?.[String(currentYear)] ?? snapshot.usedValue)
+          : snapshot.usedValue;
+        await updateBenefitUsage(item.id, prevRawUsed, undefined, currentYear);
+      }
+    },
+    [
+      currentMonth,
+      currentQuarter,
+      currentYear,
+      setBenefitMonthCompletion,
+      setBenefitQuarterCompletion,
+      undoSnapshots,
+      updateBenefitUsage,
+    ]
+  );
+
+  const handleMarkBenefitUsed = React.useCallback(
+    async (item: Extract<UpcomingItem, { kind: "benefit" }>) => {
+      const { benefit } = item;
+      const prevSnapshot: OptimisticBenefitOverride = {
+        usedValue: benefit.usedValue,
+        monthlyCompletion: benefit.monthlyCompletion
+          ? { ...benefit.monthlyCompletion }
+          : undefined,
+        quarterlyCompletion: benefit.quarterlyCompletion
+          ? { ...benefit.quarterlyCompletion }
+          : undefined,
+        annualCompletion: benefit.annualCompletion
+          ? { ...benefit.annualCompletion }
+          : undefined,
+      };
+
+      let nextOverride: OptimisticBenefitOverride;
+      if (item.resetPeriod === "monthly") {
+        const monthKey = getBenefitMonthKey(currentYear, currentMonth);
+        const monthlyCompletion = {
+          ...(benefit.monthlyCompletion || {}),
+          [monthKey]: true,
+        };
+        const usedValue = calculateBenefitUsedValue(
+          { ...benefit, monthlyCompletion },
+          currentYear
+        );
+        nextOverride = { ...prevSnapshot, monthlyCompletion, usedValue };
+      } else if (item.resetPeriod === "quarterly") {
+        const quarterKey = getBenefitQuarterKey(currentYear, currentQuarter);
+        const quarterlyCompletion = {
+          ...(benefit.quarterlyCompletion || {}),
+          [quarterKey]: true,
+        };
+        const usedValue = calculateBenefitUsedValue(
+          { ...benefit, quarterlyCompletion },
+          currentYear
+        );
+        nextOverride = { ...prevSnapshot, quarterlyCompletion, usedValue };
+      } else {
+        const targetRawUsed =
+          item.resetPeriod === "semi_annual"
+            ? getSemiAnnualCompletionTargetRaw(benefit, currentMonth)
+            : item.faceAnnualValue;
+        const annualCompletion = isAnnualCredit(benefit)
+          ? {
+              ...(benefit.annualCompletion || {}),
+              [String(currentYear)]: targetRawUsed,
+            }
+          : prevSnapshot.annualCompletion;
+        nextOverride = {
+          ...prevSnapshot,
+          usedValue: targetRawUsed,
+          annualCompletion,
+        };
+      }
+
+      setUndoSnapshots((prev) => ({ ...prev, [item.id]: prevSnapshot }));
+      setOptimisticBenefits((prev) => ({ ...prev, [item.id]: nextOverride }));
+      setSessionMarkedIds((prev) => ({ ...prev, [item.id]: true }));
+
+      showToast({
+        type: "success",
+        title: "Credit marked used",
+        message: `${item.title} (${item.cardName})`,
+        action: {
+          label: "Undo",
+          onClick: () => handleUndoBenefit(item, prevSnapshot),
+        },
+      });
+
+      if (item.resetPeriod === "monthly") {
+        await setBenefitMonthCompletion(item.id, currentYear, currentMonth, true);
+      } else if (item.resetPeriod === "quarterly") {
+        await setBenefitQuarterCompletion(
+          item.id,
+          currentYear,
+          currentQuarter,
+          true
+        );
+      } else {
+        const targetRawUsed =
+          item.resetPeriod === "semi_annual"
+            ? getSemiAnnualCompletionTargetRaw(benefit, currentMonth)
+            : item.faceAnnualValue;
+        await updateBenefitUsage(
+          item.id,
+          targetRawUsed,
+          undefined,
+          currentYear
+        );
+      }
+    },
+    [
+      currentMonth,
+      currentQuarter,
+      currentYear,
+      handleUndoBenefit,
+      setBenefitMonthCompletion,
+      setBenefitQuarterCompletion,
+      updateBenefitUsage,
+    ]
+  );
 
   const renderBonusPromotionCard = (bonus: TransferBonus) => {
     const card = cardDetailsMap.get(bonus.cardId);
@@ -370,14 +563,22 @@ export default function DashboardPage() {
     return (
       <div
         key={bonus.id}
-        className="flex flex-col justify-between rounded-lg border border-border p-3.5"
+        className="flex flex-col justify-between rounded-lg border border-default bg-surface p-3.5"
       >
         <div>
           <div className="flex items-center justify-between gap-2">
             <Badge variant="success" className="text-xs font-bold">
               +{bonus.bonusPercent}% Bonus
             </Badge>
-            <Badge variant={daysLeft <= 7 ? "destructive" : "outline"}>
+            <Badge
+              variant={
+                daysLeft <= 0
+                  ? "destructive"
+                  : daysLeft <= 30
+                    ? "warning"
+                    : "outline"
+              }
+            >
               {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
             </Badge>
           </div>
@@ -390,8 +591,8 @@ export default function DashboardPage() {
               <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                 {card && <CardArtwork card={card} size="2xs" />}
                 <span className="truncate">
-                  {card?.pointsCurrencyName ?? card?.name ?? "Points"} →{" "}
-                  <span className="tabular-nums font-semibold text-foreground">
+                  {card?.pointsCurrencyName ?? card?.name ?? "Points"} &rarr;{" "}
+                  <span className="font-semibold text-foreground">
                     {formatRatio(baseRatio, bonus.bonusPercent)}
                   </span>
                 </span>
@@ -404,7 +605,7 @@ export default function DashboardPage() {
             </p>
           )}
         </div>
-        <div className="mt-3 flex items-center justify-between border-t border-border pt-2 text-[11px] text-muted-foreground">
+        <div className="mt-3 flex items-center justify-between border-t border-border-subtle pt-2 text-[11px] text-muted-foreground">
           <span>Ends {formatDate(bonus.endDate)}</span>
         </div>
       </div>
@@ -510,6 +711,7 @@ export default function DashboardPage() {
                     actions={
                       <Button
                         size="sm"
+                        variant="subtle"
                         onClick={() => addCardToWallet(card.id)}
                         className="gap-1 text-xs"
                       >
@@ -525,58 +727,73 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
-          {/* KPI Summary Grid */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription>Active Wallet Cards</CardDescription>
-                <CreditCard className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{activeWalletCards.length}</div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Total Annual Fees:{" "}
-                  <span className="font-semibold text-foreground">
-                    {formatCurrency(stats.totalAnnualFees)}/yr
-                  </span>
-                </p>
-              </CardContent>
+          {/* KPI Summary Grid — Uniform 3-row flex anatomy */}
+          <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card className="flex flex-col justify-between p-5">
+              <div className="flex min-h-[20px] items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Active Wallet Cards
+                </span>
+                <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="mt-2 flex min-h-[32px] items-baseline gap-1.5">
+                <span className="text-2xl font-bold tracking-tight text-foreground">
+                  {activeWalletCards.length}
+                </span>
+              </div>
+              <div className="mt-auto pt-3 text-xs text-muted-foreground">
+                Total Annual Fees:{" "}
+                <span className="font-semibold text-foreground">
+                  {formatCurrency(stats.totalAnnualFees)}/yr
+                </span>
+              </div>
             </Card>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription>Credits Used</CardDescription>
-                <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
+            <Card className="flex flex-col justify-between p-5">
+              <div className="flex min-h-[20px] items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Credits Used
+                </span>
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="mt-2 flex min-h-[32px] items-baseline gap-1.5">
+                <span className="text-2xl font-bold tracking-tight text-foreground">
                   {formatCurrency(stats.totalUsedValue)}
-                  <span className="text-sm font-normal text-muted-foreground">
-                    {" "}
-                    / {formatCurrency(stats.totalCreditValue)}
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <Progress value={stats.totalUsedValue} max={Math.max(1, stats.totalCreditValue)} />
-                  <span className="text-xs font-medium text-muted-foreground">
+                </span>
+                <span className="text-sm font-normal text-muted-foreground">
+                  / {formatCurrency(stats.totalCreditValue)}
+                </span>
+              </div>
+              <div className="mt-auto space-y-1.5 pt-3">
+                <div className="flex items-center gap-2">
+                  <Progress
+                    value={stats.totalUsedValue}
+                    max={Math.max(1, stats.totalCreditValue)}
+                  />
+                  <span className="shrink-0 text-xs font-medium text-muted-foreground">
                     {stats.utilizationPct}%
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {formatCurrency(Math.max(0, stats.totalCreditValue - stats.totalUsedValue))} remaining
+                <p className="text-xs text-muted-foreground">
+                  {formatCurrency(
+                    Math.max(0, stats.totalCreditValue - stats.totalUsedValue)
+                  )}{" "}
+                  remaining
                 </p>
-              </CardContent>
+              </div>
             </Card>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription>Break-Even Net Value</CardDescription>
-                <TrendingUp className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div
+            <Card className="flex flex-col justify-between p-5">
+              <div className="flex min-h-[20px] items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Break-Even Net Value
+                </span>
+                <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="mt-2 flex min-h-[32px] items-baseline gap-1.5">
+                <span
                   className={cn(
-                    "text-2xl font-bold",
+                    "text-2xl font-bold tracking-tight",
                     stats.netUsed >= 0
                       ? "text-emerald-600 dark:text-emerald-400"
                       : "text-amber-600 dark:text-amber-400"
@@ -585,29 +802,33 @@ export default function DashboardPage() {
                   {stats.netUsed >= 0
                     ? `+${formatCurrency(stats.netUsed)}`
                     : formatCurrency(stats.netUsed)}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Max potential:{" "}
-                  <span className="font-medium text-foreground">
-                    {stats.netPotential >= 0
-                      ? `+${formatCurrency(stats.netPotential)}`
-                      : formatCurrency(stats.netPotential)}
-                  </span>
-                </p>
-              </CardContent>
+                </span>
+              </div>
+              <div className="mt-auto pt-3 text-xs text-muted-foreground">
+                Max potential:{" "}
+                <span className="font-medium text-foreground">
+                  {stats.netPotential >= 0
+                    ? `+${formatCurrency(stats.netPotential)}`
+                    : formatCurrency(stats.netPotential)}
+                </span>
+              </div>
             </Card>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription>Active Transfer Bonuses</CardDescription>
-                <Sparkles className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{walletActiveBonuses.length}</div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  For cards in your wallet ({activeBonuses.length} total across all issuers)
-                </p>
-              </CardContent>
+            <Card className="flex flex-col justify-between p-5">
+              <div className="flex min-h-[20px] items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Active Transfer Bonuses
+                </span>
+                <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="mt-2 flex min-h-[32px] items-baseline gap-1.5">
+                <span className="text-2xl font-bold tracking-tight text-foreground">
+                  {walletActiveBonuses.length}
+                </span>
+              </div>
+              <div className="mt-auto pt-3 text-xs text-muted-foreground">
+                For wallet cards ({activeBonuses.length} total across issuers)
+              </div>
             </Card>
           </div>
 
@@ -616,15 +837,15 @@ export default function DashboardPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold tracking-tight">Your Cards</h2>
               <div className="flex items-center gap-3">
-                <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs">
+                <div className="inline-flex rounded-lg border border-default bg-subtle p-0.5 text-xs">
                   <button
                     type="button"
                     aria-pressed={cardsView === "grid"}
                     onClick={() => setCardsView("grid")}
                     className={cn(
-                      "rounded-md px-2.5 py-1 font-medium transition-colors",
+                      "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       cardsView === "grid"
-                        ? "bg-card text-foreground shadow-sm"
+                        ? "bg-elevated text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -635,9 +856,9 @@ export default function DashboardPage() {
                     aria-pressed={cardsView === "table"}
                     onClick={() => setCardsView("table")}
                     className={cn(
-                      "rounded-md px-2.5 py-1 font-medium transition-colors",
+                      "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       cardsView === "table"
-                        ? "bg-card text-foreground shadow-sm"
+                        ? "bg-elevated text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -646,7 +867,7 @@ export default function DashboardPage() {
                 </div>
                 <Link
                   href="/cards"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Manage all cards
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -670,23 +891,21 @@ export default function DashboardPage() {
             ) : cardsView === "grid" ? (
               <div
                 className={cn(
-                  "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
-                  activeWalletCards.length >= 6 && "xl:grid-cols-4"
+                  "grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3",
+                  effectiveActiveWalletCards.length >= 6 && "xl:grid-cols-4"
                 )}
               >
-                {activeWalletCards.map(({ userCard, card }) => (
-                  <CreditCardTile
+                {effectiveActiveWalletCards.map(({ userCard, card }) => (
+                  <DashboardCardTile
                     key={userCard.id}
                     card={card}
                     userCard={userCard}
-                    compact
-                    showEarnRates={false}
-                    showPerksCount={false}
+                    referenceDate={today ?? undefined}
                   />
                 ))}
               </div>
             ) : (
-              <WalletReferenceTable walletCards={activeWalletCards} />
+              <WalletReferenceTable walletCards={effectiveActiveWalletCards} />
             )}
           </section>
 
@@ -701,7 +920,7 @@ export default function DashboardPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div
-                  className="inline-flex items-center rounded-lg bg-muted p-0.5 text-xs"
+                  className="inline-flex items-center rounded-lg border border-default bg-subtle p-0.5 text-xs"
                   role="group"
                   aria-label="Sort upcoming expirations and renewals"
                 >
@@ -719,9 +938,9 @@ export default function DashboardPage() {
                       aria-pressed={upcomingSort === option.value}
                       onClick={() => setUpcomingSort(option.value)}
                       className={cn(
-                        "rounded-md px-2.5 py-1 font-medium transition-colors",
+                        "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         upcomingSort === option.value
-                          ? "bg-card text-foreground shadow-sm"
+                          ? "bg-elevated text-foreground shadow-sm"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -743,31 +962,31 @@ export default function DashboardPage() {
                   No expiring credits or renewals in the next 60 days!
                 </div>
               ) : (
-                <div
-                  className={cn(
-                    "grid gap-3 md:grid-cols-2",
-                    sortedUpcomingItems.length > 10 && "lg:grid-cols-3"
-                  )}
-                >
+                <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-3">
                   {sortedUpcomingItems.map((item) => {
-                    const countdownBadge = (
-                      <Badge
-                        className="shrink-0"
-                        variant={
-                          item.days <= 7
-                            ? "destructive"
-                            : item.days <= 21
-                              ? "warning"
-                              : "secondary"
-                        }
-                      >
-                        {item.days < 0
-                          ? `${Math.abs(item.days)}d ago`
-                          : item.days === 0
-                            ? "Today"
-                            : `${item.days}d left`}
-                      </Badge>
-                    );
+                    const urgencyBadge =
+                      item.kind === "benefit" && item.isMarkedDone ? (
+                        <Badge variant="success" className="shrink-0 text-[11px]">
+                          Used
+                        </Badge>
+                      ) : (
+                        <Badge
+                          className="shrink-0 text-[11px]"
+                          variant={
+                            item.days <= 0
+                              ? "destructive"
+                              : item.days <= 30
+                                ? "warning"
+                                : "secondary"
+                          }
+                        >
+                          {item.days < 0
+                            ? `${Math.abs(item.days)}d ago`
+                            : item.days === 0
+                              ? "Today"
+                              : `${item.days}d left`}
+                        </Badge>
+                      );
 
                     const benefitDetailsTitle =
                       item.kind === "benefit"
@@ -784,9 +1003,10 @@ export default function DashboardPage() {
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-col justify-between rounded-lg border border-border p-3.5"
+                        className="flex h-full flex-col justify-between gap-3 rounded-xl border border-default bg-surface p-4"
                       >
-                        <div className="flex items-start justify-between gap-2">
+                        {/* Tier 1: Artwork + 1-line truncated title + urgency Badge */}
+                        <div className="flex items-center justify-between gap-2.5">
                           <div className="flex min-w-0 items-center gap-2.5">
                             <CardArtwork
                               card={{
@@ -796,68 +1016,94 @@ export default function DashboardPage() {
                                 iconEmoji: item.cardEmoji,
                                 imageUrl: item.cardImageUrl,
                               }}
-                              size="sm"
+                              size="xs"
                               className="shrink-0"
                             />
-                            <div className="min-w-0">
-                              <Link
-                                href={`/cards/${item.cardId}`}
-                                className="block truncate text-sm font-semibold hover:underline"
-                                title={item.title}
-                              >
-                                {item.title}
-                              </Link>
-                              <p className="truncate text-xs text-muted-foreground" title={item.cardName}>
-                                {item.cardName}
-                              </p>
-                            </div>
+                            <Link
+                              href={`/cards/${item.cardId}`}
+                              className="block truncate rounded-sm text-sm font-semibold text-foreground transition-colors hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              title={item.title}
+                            >
+                              {item.title}
+                            </Link>
                           </div>
-                          {countdownBadge}
+                          {urgencyBadge}
                         </div>
 
-                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs">
+                        {/* Tier 2: Card name (left) + remaining value & date (right) */}
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span
+                            className="truncate text-muted-foreground"
+                            title={item.cardName}
+                          >
+                            {item.cardName}
+                          </span>
                           {item.kind === "benefit" ? (
-                            <>
-                              <div className="flex min-w-0 items-center gap-1.5" title={benefitDetailsTitle}>
-                                <span className="shrink-0 font-semibold text-emerald-600 dark:text-emerald-400">
-                                  {formatCurrency(item.remaining)} left
-                                </span>
-                                <span className="truncate text-muted-foreground">
-                                  • {formatDate(item.date)}
-                                </span>
-                              </div>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 shrink-0 px-2.5 text-xs"
-                                onClick={() => {
-                                  if (item.resetPeriod === "monthly") {
-                                    setBenefitMonthCompletion(item.id, currentYear, currentMonth, true);
-                                  } else if (item.resetPeriod === "quarterly") {
-                                    setBenefitQuarterCompletion(item.id, currentYear, currentQuarter, true);
-                                  } else {
-                                    updateBenefitUsage(item.id, item.faceAnnualValue, undefined, currentYear);
-                                  }
-                                }}
-                                title="Mark benefit as used"
+                            <div
+                              className="flex shrink-0 items-center gap-1.5"
+                              title={benefitDetailsTitle}
+                            >
+                              <span
+                                className={cn(
+                                  "font-semibold",
+                                  item.isMarkedDone
+                                    ? "text-muted-foreground"
+                                    : "text-emerald-600 dark:text-emerald-400"
+                                )}
                               >
-                                Mark Used
-                              </Button>
-                            </>
+                                {formatCurrency(item.remaining)} left
+                              </span>
+                              <span className="text-muted-foreground">
+                                &bull; {formatDate(item.date)}
+                              </span>
+                            </div>
                           ) : (
-                            <>
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <span className="shrink-0 font-semibold text-foreground">
-                                  {item.annualFee > 0 ? `${formatCurrency(item.annualFee)}/yr` : "No AF"}
-                                </span>
-                                <span className="truncate text-muted-foreground">
-                                  • {formatDate(item.date)}
-                                </span>
-                              </div>
-                              <Badge variant="outline" className="shrink-0">
-                                Renewal
-                              </Badge>
-                            </>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <span className="font-semibold text-foreground">
+                                {item.annualFee > 0
+                                  ? `${formatCurrency(item.annualFee)}/yr`
+                                  : "No AF"}
+                              </span>
+                              <span className="text-muted-foreground">
+                                &bull; {formatDate(item.date)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Tier 3: Cadence label + subtle Mark Used / Undo action */}
+                        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
+                          <span className="truncate text-xs text-muted-foreground">
+                            {item.kind === "benefit"
+                              ? item.resetPeriodLabel
+                              : item.annualFee > 0
+                                ? "Annual Renewal"
+                                : "Anniversary"}
+                          </span>
+                          {item.kind === "benefit" ? (
+                            <Button
+                              size="sm"
+                              variant="subtle"
+                              className="h-8 shrink-0 px-3 text-xs"
+                              onClick={() => {
+                                if (item.isMarkedDone) {
+                                  void handleUndoBenefit(item);
+                                } else {
+                                  void handleMarkBenefitUsed(item);
+                                }
+                              }}
+                              title={
+                                item.isMarkedDone
+                                  ? "Undo mark used"
+                                  : "Mark benefit as used"
+                              }
+                            >
+                              {item.isMarkedDone ? "Undo" : "Mark Used"}
+                            </Button>
+                          ) : (
+                            <Badge variant="outline" className="shrink-0 text-[11px]">
+                              Renewal
+                            </Badge>
                           )}
                         </div>
                       </div>
@@ -870,128 +1116,102 @@ export default function DashboardPage() {
         </>
       )}
 
-      {/* Current Transfer Bonus Promotions */}
+      {/* Current Transfer Bonus Promotions — Active | Past Tabs */}
       <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle>Current Transfer Bonus Promotions</CardTitle>
-            <CardDescription>
-              Active and past transfer bonuses for cards in your wallet.
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs">
-              <button
-                type="button"
-                aria-pressed={bonusesView === "grid"}
-                onClick={() => setBonusesView("grid")}
-                className={cn(
-                  "rounded-md px-2.5 py-1 font-medium transition-colors",
-                  bonusesView === "grid"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Cards
-              </button>
-              <button
-                type="button"
-                aria-pressed={bonusesView === "table"}
-                onClick={() => setBonusesView("table")}
-                className={cn(
-                  "rounded-md px-2.5 py-1 font-medium transition-colors",
-                  bonusesView === "table"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Reference Table
-              </button>
-            </div>
-            <Link href="/transfer-partners">
-              <Button variant="outline" size="sm">
-                Manage Bonuses
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {bonusesView === "table" ? (
-            walletActiveBonuses.length === 0 && walletExpiredBonuses.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                No transfer bonuses logged for your wallet cards. Visit Transfer Bonuses to see all promotions.
-              </p>
-            ) : (
-              <div className="space-y-6">
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                      Current Bonuses
-                    </h3>
-                    <Badge variant="success">{walletActiveBonuses.length}</Badge>
-                  </div>
-                  <TransferBonusesTable
-                    bonuses={walletActiveBonuses}
-                    cardDetailsMap={cardDetailsMap}
-                    partnerMap={partnerMap}
-                    walletByCardId={activeWalletByCardId}
-                    embedded
-                    emptyMessage="No current transfer bonuses logged for your wallet cards."
-                  />
-                </div>
-
-                {walletExpiredBonuses.length > 0 && (
-                  <div className="space-y-2.5">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                        Past Bonuses
-                      </h3>
-                      <Badge variant="secondary">{walletExpiredBonuses.length}</Badge>
-                    </div>
-                    <TransferBonusesTable
-                      bonuses={walletExpiredBonuses}
-                      cardDetailsMap={cardDetailsMap}
-                      partnerMap={partnerMap}
-                      walletByCardId={activeWalletByCardId}
-                      embedded
-                    />
-                  </div>
-                )}
+        <Tabs defaultValue="active">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-2">
+              <div>
+                <CardTitle>Transfer Bonus Promotions</CardTitle>
+                <CardDescription>
+                  Active and past transfer bonuses for cards in your wallet.
+                </CardDescription>
               </div>
-            )
-          ) : (
-            <div className="space-y-6">
+              <TabsList>
+                <TabsTrigger value="active">
+                  Active ({walletActiveBonuses.length})
+                </TabsTrigger>
+                <TabsTrigger value="past">
+                  Past ({walletExpiredBonuses.length})
+                </TabsTrigger>
+              </TabsList>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-default bg-subtle p-0.5 text-xs">
+                <button
+                  type="button"
+                  aria-pressed={bonusesView === "grid"}
+                  onClick={() => setBonusesView("grid")}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    bonusesView === "grid"
+                      ? "bg-elevated text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Cards
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={bonusesView === "table"}
+                  onClick={() => setBonusesView("table")}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    bonusesView === "table"
+                      ? "bg-elevated text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Reference Table
+                </button>
+              </div>
+              <Link href="/transfer-partners">
+                <Button variant="outline" size="sm">
+                  Manage Bonuses
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <TabsContent value="active" className="mt-0">
               {walletActiveBonuses.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   No active transfer bonuses logged for your wallet cards. Visit Transfer Bonuses to see all promotions.
                 </p>
+              ) : bonusesView === "table" ? (
+                <TransferBonusesTable
+                  bonuses={walletActiveBonuses}
+                  cardDetailsMap={cardDetailsMap}
+                  partnerMap={partnerMap}
+                  walletByCardId={activeWalletByCardId}
+                  embedded
+                  emptyMessage="No current transfer bonuses logged for your wallet cards."
+                />
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {walletActiveBonuses.map((bonus) => renderBonusPromotionCard(bonus))}
                 </div>
               )}
+            </TabsContent>
 
-              {walletExpiredBonuses.length > 0 && (
-                <div className="space-y-3 border-t border-border pt-5">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                      Past Bonuses
-                    </h3>
-                    <Badge variant="secondary">{walletExpiredBonuses.length}</Badge>
-                  </div>
-                  <TransferBonusesTable
-                    bonuses={walletExpiredBonuses}
-                    cardDetailsMap={cardDetailsMap}
-                    partnerMap={partnerMap}
-                    walletByCardId={activeWalletByCardId}
-                    embedded
-                  />
-                </div>
+            <TabsContent value="past" className="mt-0">
+              {walletExpiredBonuses.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  No past transfer bonuses recorded for your wallet cards.
+                </p>
+              ) : (
+                <TransferBonusesTable
+                  bonuses={walletExpiredBonuses}
+                  cardDetailsMap={cardDetailsMap}
+                  partnerMap={partnerMap}
+                  walletByCardId={activeWalletByCardId}
+                  embedded
+                />
               )}
-            </div>
-          )}
-        </CardContent>
+            </TabsContent>
+          </CardContent>
+        </Tabs>
       </Card>
 
       <SunsetNoticesCard items={dashboardEndingItems} />

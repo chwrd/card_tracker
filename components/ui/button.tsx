@@ -5,18 +5,21 @@ import { cn } from "@/lib/utils";
 
 const buttonVariants = {
   variant: {
-    default: "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200",
-    secondary: "bg-zinc-100 text-zinc-900 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-50 dark:hover:bg-zinc-700",
-    outline: "border border-zinc-200 bg-transparent hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800",
-    ghost: "hover:bg-zinc-100 dark:hover:bg-zinc-800",
-    destructive: "bg-red-600 text-white hover:bg-red-700",
-    link: "text-zinc-900 underline-offset-4 hover:underline dark:text-zinc-50",
+    default: "bg-primary text-primary-foreground hover:opacity-90",
+    secondary: "border border-border-subtle bg-elevated text-foreground hover:bg-hover",
+    outline: "border border-default bg-transparent text-foreground hover:bg-hover",
+    ghost: "text-foreground hover:bg-hover",
+    subtle:
+      "border border-default bg-elevated text-foreground hover:border-emerald/40 hover:text-emerald",
+    destructive:
+      "border border-crimson/30 bg-crimson/12 text-red-700 hover:border-crimson hover:bg-crimson hover:text-white dark:text-red-300 dark:hover:text-white",
+    link: "text-foreground underline-offset-4 hover:underline",
   },
   size: {
-    default: "h-10 px-4 py-2",
-    sm: "h-8 px-3 text-sm",
-    lg: "h-12 px-6 text-lg",
-    icon: "h-10 w-10",
+    default: "h-10 px-4 py-2 text-sm",
+    sm: "h-9 px-3 text-sm",
+    lg: "h-12 px-6 text-base",
+    icon: "h-11 w-11 md:h-9 md:w-9",
   },
 };
 
@@ -30,7 +33,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         className={cn(
-          "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 dark:focus-visible:ring-zinc-400",
+          "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
           buttonVariants.variant[variant],
           buttonVariants.size[size],
           className

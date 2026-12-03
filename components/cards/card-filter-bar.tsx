@@ -153,27 +153,27 @@ export function CardFilterBar({
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-card p-4 shadow-sm transition-all space-y-3.5",
+        "rounded-xl border border-default bg-surface p-4 shadow-sm transition-all space-y-3.5",
         compact && "p-3 space-y-2.5",
         className
       )}
     >
       {/* Top Search Input & Controls */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="text"
             placeholder="Search by card name, issuer, or network (e.g., Sapphire, Amex, Visa)..."
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="pl-9 pr-9 text-sm"
+            className="pl-9 pr-10 text-sm"
           />
           {search && (
             <button
               type="button"
               onClick={() => onSearchChange("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Clear search input"
             >
               <X className="h-4 w-4" />
@@ -181,9 +181,9 @@ export function CardFilterBar({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 sm:justify-end">
+        <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
           {totalCards !== undefined && (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">
               {filteredCount !== undefined && filteredCount !== totalCards ? (
                 <>
                   <span className="font-semibold text-foreground">{filteredCount}</span> of{" "}
@@ -203,7 +203,7 @@ export function CardFilterBar({
               variant="ghost"
               size="sm"
               onClick={handleReset}
-              className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+              className="h-9 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset</span>
@@ -213,25 +213,29 @@ export function CardFilterBar({
       </div>
 
       {/* Issuer & Fee Tier Dropdown Filters */}
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        <Select
-          aria-label="Filter by issuer"
-          options={ISSUER_FILTER_CHIPS.map((chip) => ({
-            value: chip.id,
-            label: chip.label,
-          }))}
-          value={issuer}
-          onChange={(e) => onIssuerChange(e.target.value)}
-        />
-        <Select
-          aria-label="Filter by annual fee"
-          options={FEE_TIER_FILTER_CHIPS.map((chip) => ({
-            value: chip.id,
-            label: chip.label,
-          }))}
-          value={feeTier}
-          onChange={(e) => onFeeTierChange(e.target.value)}
-        />
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="min-w-0">
+          <Select
+            aria-label="Filter by issuer"
+            options={ISSUER_FILTER_CHIPS.map((chip) => ({
+              value: chip.id,
+              label: chip.label,
+            }))}
+            value={issuer}
+            onChange={(e) => onIssuerChange(e.target.value)}
+          />
+        </div>
+        <div className="min-w-0">
+          <Select
+            aria-label="Filter by annual fee"
+            options={FEE_TIER_FILTER_CHIPS.map((chip) => ({
+              value: chip.id,
+              label: chip.label,
+            }))}
+            value={feeTier}
+            onChange={(e) => onFeeTierChange(e.target.value)}
+          />
+        </div>
       </div>
     </div>
   );

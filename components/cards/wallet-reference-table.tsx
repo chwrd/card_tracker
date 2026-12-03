@@ -152,21 +152,29 @@ export function WalletReferenceTable({
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
+        <div className="max-h-[640px] overflow-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-y border-border bg-muted/50 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <th className="px-4 py-3 min-w-[210px]">Card</th>
-                <th className="px-3 py-3 text-right whitespace-nowrap">Annual Fee</th>
-                <th className="px-4 py-3 min-w-[300px]">
+              <tr className="border-y border-border bg-surface text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="sticky top-0 left-0 z-30 min-w-[210px] border-b border-border bg-surface px-4 py-3">
+                  Card
+                </th>
+                <th className="sticky top-0 z-20 border-b border-border bg-surface px-3 py-3 text-right whitespace-nowrap">
+                  Annual Fee
+                </th>
+                <th className="sticky top-0 z-20 min-w-[300px] border-b border-border bg-surface px-4 py-3">
                   {benefitSelection === "credits"
                     ? "Key Statement Credits"
                     : benefitSelection === "benefits"
                     ? "Key Card Benefits & Perks"
                     : "Credits & Benefits"}
                 </th>
-                <th className="px-4 py-3 min-w-[230px]">Key Earn Multipliers</th>
-                <th className="px-4 py-3 text-right whitespace-nowrap">Used / Value &amp; Renewal</th>
+                <th className="sticky top-0 z-20 min-w-[230px] border-b border-border bg-surface px-4 py-3">
+                  Key Earn Multipliers
+                </th>
+                <th className="sticky top-0 z-20 border-b border-border bg-surface px-4 py-3 text-right whitespace-nowrap">
+                  Used / Value &amp; Renewal
+                </th>
               </tr>
             </thead>
 
@@ -242,17 +250,17 @@ export function WalletReferenceTable({
                   <tr
                     key={userCard.id}
                     className={cn(
-                      "align-top transition-colors hover:bg-muted/30",
+                      "group align-top transition-colors hover:bg-elevated",
                       !userCard.isActive && "opacity-60"
                     )}
                   >
-                    <td className="px-4 py-3">
+                    <td className="sticky left-0 z-10 bg-surface px-4 py-3 transition-colors group-hover:bg-elevated">
                       <div className="flex items-start gap-2.5">
                         <CardArtwork card={card} size="sm" className="mt-0.5" />
                         <div className="min-w-0">
                           <Link
                             href={`/cards/${card.id}`}
-                            className="font-semibold hover:underline"
+                            className="font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                           >
                             {card.name}
                           </Link>
@@ -260,7 +268,7 @@ export function WalletReferenceTable({
                             {card.pointsCurrencyName}
                           </div>
                           {!userCard.isActive && (
-                            <Badge variant="outline" className="mt-1 text-[10px]">
+                            <Badge variant="outline" className="mt-1 text-[11px]">
                               Inactive
                             </Badge>
                           )}
@@ -268,7 +276,7 @@ export function WalletReferenceTable({
                       </div>
                     </td>
 
-                    <td className="px-3 py-3 text-right tabular-nums font-semibold whitespace-nowrap">
+                    <td className="px-3 py-3 text-right font-semibold whitespace-nowrap">
                       {card.annualFee === 0 ? "$0" : formatCurrency(card.annualFee)}
                     </td>
 
@@ -309,14 +317,14 @@ export function WalletReferenceTable({
                         <div className="space-y-2">
                           {cardCredits.length > 0 && (
                             <div>
-                              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                                 Credits ({cardCredits.length})
                               </div>
                               <div className="mt-1 flex flex-wrap gap-1">
                                 {cardCredits.slice(0, 4).map(renderCreditBadge)}
                                 {cardCredits.length > 4 && (
                                   <Link href={`/cards/${card.id}`}>
-                                    <Badge variant="outline" className="text-[10px]">
+                                    <Badge variant="outline" className="text-[11px]">
                                       +{cardCredits.length - 4} more
                                     </Badge>
                                   </Link>
@@ -327,14 +335,14 @@ export function WalletReferenceTable({
 
                           {cardPerks.length > 0 && (
                             <div>
-                              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                                 Benefits ({cardPerks.length})
                               </div>
                               <div className="mt-1 flex flex-wrap gap-1">
                                 {cardPerks.slice(0, 4).map(renderPerkBadge)}
                                 {cardPerks.length > 4 && (
                                   <Link href={`/cards/${card.id}`}>
-                                    <Badge variant="outline" className="text-[10px]">
+                                    <Badge variant="outline" className="text-[11px]">
                                       +{cardPerks.length - 4} more
                                     </Badge>
                                   </Link>
@@ -347,17 +355,14 @@ export function WalletReferenceTable({
                     </td>
 
                     <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
+                      <ul className="space-y-0.5 text-xs">
                         {card.earnRates.map((rate) => (
-                          <span
-                            key={rate.id}
-                            className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px]"
-                          >
-                            <span className="tabular-nums font-semibold">{rate.multiplier}x</span>
+                          <li key={rate.id} className="leading-snug">
+                            <span className="font-semibold text-foreground">{rate.multiplier}x</span>{" "}
                             <span className="text-muted-foreground">{rate.categoryLabel}</span>
-                          </span>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     </td>
 
                     <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -369,7 +374,7 @@ export function WalletReferenceTable({
                           "text-xs font-medium",
                           netUsed >= 0
                             ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-muted-foreground"
+                            : "text-amber-600 dark:text-amber-400"
                         )}
                       >
                         Net: {netUsed >= 0 ? `+${formatCurrency(netUsed)}` : formatCurrency(netUsed)}
@@ -387,11 +392,11 @@ export function WalletReferenceTable({
             </tbody>
 
             <tfoot>
-              <tr className="border-t border-border bg-muted/40 font-semibold">
-                <td className="px-4 py-3">
+              <tr className="border-t border-border bg-elevated font-semibold">
+                <td className="sticky left-0 z-10 bg-elevated px-4 py-3">
                   Total ({walletCards.length} card{walletCards.length === 1 ? "" : "s"})
                 </td>
-                <td className="px-3 py-3 text-right tabular-nums">
+                <td className="px-3 py-3 text-right">
                   {formatCurrency(totals.annualFees)}/yr
                 </td>
                 <td className="px-4 py-3 text-xs text-muted-foreground font-normal">

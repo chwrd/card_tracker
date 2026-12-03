@@ -64,13 +64,16 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
   };
 
   const activeUserCount = Object.keys(userReferrals).length;
+  const hasSupportLinks = Boolean(
+    supportConfig.buyMeACoffeeUrl || supportConfig.githubSponsorsUrl
+  );
 
   return (
-    <Card className="border-border">
+    <Card className="border-default">
       <CardHeader>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber/12 text-amber">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
@@ -78,12 +81,12 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
                 Referral &amp; Support Links
               </CardTitle>
               <CardDescription className="text-xs sm:text-sm">
-                Add your personal credit card referral links and support URLs.
+                Add your personal credit card referral links for quick access across the app.
               </CardDescription>
             </div>
           </div>
           {activeUserCount > 0 && (
-            <Badge variant="outline" className="w-fit text-xs gap-1 border-amber-500/40 text-amber-700 dark:text-amber-300">
+            <Badge variant="warning" className="w-fit text-xs gap-1">
               <LinkIcon className="h-3 w-3" />
               <span>{activeUserCount} Active Referral Link{activeUserCount === 1 ? "" : "s"}</span>
             </Badge>
@@ -93,56 +96,47 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
 
       <CardContent className="space-y-6">
         {/* Support the Project Section */}
-        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 space-y-3">
+        <div className="rounded-xl border border-amber/25 bg-amber/8 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Heart className="h-4 w-4 text-amber-600 dark:text-amber-400 fill-amber-500/20" />
-              <h4 className="text-sm font-semibold text-foreground">Creator Support Links</h4>
+              <Heart className="h-4 w-4 text-amber fill-amber/20" />
+              <h4 className="text-sm font-semibold text-foreground">Creator Support</h4>
             </div>
-            <span className="text-xs text-muted-foreground">Voluntary donations</span>
+            <span className="text-xs text-muted-foreground">Voluntary support</span>
           </div>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            howcard is 100% free, offline-first, and private. To support development, you can connect your Buy Me a Coffee or GitHub Sponsors page using environment variables (`NEXT_PUBLIC_BUY_ME_A_COFFEE_URL` or `NEXT_PUBLIC_GITHUB_SPONSORS_URL`).
+            howcard is 100% free, offline-first, and private — with no ads, accounts, or data tracking.
           </p>
 
-          <div className="flex flex-wrap gap-2 pt-1">
-            {supportConfig.buyMeACoffeeUrl ? (
-              <a
-                href={supportConfig.buyMeACoffeeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-xs hover:bg-amber-400 transition-colors"
-              >
-                <Coffee className="h-3.5 w-3.5" />
-                <span>Buy Me a Coffee</span>
-                <ExternalLink className="h-3 w-3 opacity-70" />
-              </a>
-            ) : (
-              <a
-                href="https://buymeacoffee.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors"
-              >
-                <Coffee className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>Set up Buy Me a Coffee</span>
-                <ExternalLink className="h-3 w-3 opacity-60" />
-              </a>
-            )}
+          {hasSupportLinks && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {supportConfig.buyMeACoffeeUrl && (
+                <a
+                  href={supportConfig.buyMeACoffeeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-xs hover:opacity-90 transition-opacity"
+                >
+                  <Coffee className="h-3.5 w-3.5" />
+                  <span>Buy Me a Coffee</span>
+                  <ExternalLink className="h-3 w-3 opacity-70" />
+                </a>
+              )}
 
-            {supportConfig.githubSponsorsUrl ? (
-              <a
-                href={supportConfig.githubSponsorsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs hover:bg-muted transition-colors"
-              >
-                <Heart className="h-3.5 w-3.5 text-pink-500 fill-pink-500/20" />
-                <span>GitHub Sponsors</span>
-                <ExternalLink className="h-3 w-3 opacity-70" />
-              </a>
-            ) : null}
-          </div>
+              {supportConfig.githubSponsorsUrl && (
+                <a
+                  href={supportConfig.githubSponsorsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-default bg-surface px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs hover:bg-hover transition-colors"
+                >
+                  <Heart className="h-3.5 w-3.5 text-amber fill-amber/20" />
+                  <span>GitHub Sponsors</span>
+                  <ExternalLink className="h-3 w-3 opacity-70" />
+                </a>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Card Referral Links Manager */}
@@ -204,7 +198,7 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
                     removeCardReferralUrl(selectedCardId);
                     setDraftUrl("");
                   }}
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 text-xs gap-1"
+                  className="text-crimson hover:bg-crimson/10 hover:text-crimson text-xs gap-1"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Remove Link</span>
@@ -215,8 +209,8 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
 
           {/* Active Links Summary Table */}
           {activeUserCount > 0 && (
-            <div className="rounded-lg border border-border/80 divide-y divide-border/60 overflow-hidden text-xs">
-              <div className="bg-muted/50 px-3 py-2 font-semibold text-muted-foreground">
+            <div className="rounded-lg border border-default divide-y divide-border-subtle overflow-hidden text-xs">
+              <div className="bg-subtle px-3 py-2 font-semibold text-muted-foreground">
                 Configured Referral Links ({activeUserCount})
               </div>
               {Object.entries(userReferrals).map(([cId, url]) => {
@@ -239,12 +233,13 @@ export function ReferralManagerCard({ cards }: ReferralManagerCardProps) {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => removeCardReferralUrl(cId)}
-                      className="text-muted-foreground hover:text-red-600 h-7 w-7 p-0 shrink-0"
+                      className="shrink-0 text-muted-foreground hover:bg-crimson/15 hover:text-crimson"
                       title="Delete link"
+                      aria-label={`Delete referral link for ${card ? card.name : cId}`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 );

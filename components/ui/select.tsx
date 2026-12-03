@@ -76,7 +76,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           disabled={disabled}
           onClick={() => !disabled && setOpen((v) => !v)}
           className={cn(
-            "flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 font-sans text-sm text-foreground ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-950 dark:ring-offset-zinc-950 dark:focus-visible:ring-zinc-400",
+            "flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-default bg-surface px-3 py-2 font-sans text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
             !selectedOption && placeholder && "text-muted-foreground",
             className
           )}
@@ -88,7 +88,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           </span>
           <ChevronDown
             className={cn(
-              "h-4 w-4 shrink-0 text-zinc-500 transition-transform",
+              "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
               open && "rotate-180"
             )}
           />
@@ -98,7 +98,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           <div
             id={listboxId}
             role="listbox"
-            className="absolute left-0 top-full z-40 mt-1.5 max-h-64 w-full min-w-[180px] overflow-y-auto rounded-xl border border-border bg-card p-1 font-sans shadow-lg"
+            className="absolute left-0 top-full z-40 mt-1.5 max-h-64 w-full min-w-[180px] overflow-y-auto rounded-xl border border-default bg-surface p-1 font-sans shadow-lg"
           >
             {options.map((opt) => {
               const isSelected = opt.value === currentValue;
@@ -110,10 +110,10 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                   aria-selected={isSelected}
                   onClick={() => handleSelect(opt.value)}
                   className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left font-sans text-sm transition-colors",
+                    "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isSelected
-                      ? "bg-muted font-medium text-foreground"
-                      : "text-foreground/90 hover:bg-muted/60"
+                      ? "bg-elevated font-medium text-foreground"
+                      : "text-foreground/90 hover:bg-hover"
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2">

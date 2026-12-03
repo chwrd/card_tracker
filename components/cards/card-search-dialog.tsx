@@ -40,9 +40,13 @@ export function CardSearchDialog({
   onCardAdded,
   onCardSelect,
   title = "Search Credit Cards Catalog",
-  description = "Search all 56+ curated credit cards by name, issuer, or network and add them directly to your wallet.",
+  description,
 }: CardSearchDialogProps) {
   const { allCardsWithDetails, walletByCardId, addCardToWallet, loading } = useTrackerData();
+
+  const resolvedDescription =
+    description ??
+    `Search all ${allCardsWithDetails.length || 65} curated credit cards by name, issuer, or network and add them directly to your wallet.`;
 
   const [search, setSearch] = React.useState("");
   const [issuer, setIssuer] = React.useState("all");
@@ -84,7 +88,7 @@ export function CardSearchDialog({
 
         <DialogHeader className="pr-6">
           <DialogTitle className="text-xl font-bold tracking-tight">{title}</DialogTitle>
-          <DialogDescription className="text-xs sm:text-sm">{description}</DialogDescription>
+          <DialogDescription className="text-xs sm:text-sm">{resolvedDescription}</DialogDescription>
         </DialogHeader>
 
         {/* Embedded Filter Bar */}
@@ -144,8 +148,8 @@ export function CardSearchDialog({
                   key={card.id}
                   onClick={() => onCardSelect?.(card)}
                   className={cn(
-                    "group relative flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-border bg-card p-3.5 transition-all hover:border-foreground/30 hover:shadow-sm",
-                    isInWallet && "border-emerald-500/30 bg-emerald-50/20 dark:bg-emerald-950/10"
+                    "group relative flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-default bg-surface p-3.5 transition-all hover:border-border-strong hover:shadow-sm",
+                    isInWallet && "border-emerald/30 bg-emerald/8"
                   )}
                 >
                   {/* Left: Card Identification */}
@@ -162,7 +166,7 @@ export function CardSearchDialog({
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                           {getIssuerLabel(card.issuer)}
                         </span>
-                        <span className="rounded bg-muted px-1.5 py-0.2 text-[10px] font-semibold uppercase tracking-wider text-foreground">
+                        <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-foreground">
                           {card.network}
                         </span>
                       </div>
@@ -178,8 +182,9 @@ export function CardSearchDialog({
                         <Link
                           href={`/cards/${card.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="text-muted-foreground hover:text-foreground shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="text-muted-foreground hover:text-foreground shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-opacity"
                           title="View Card Details"
+                          aria-label={`View ${card.name} details`}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </Link>
@@ -187,7 +192,7 @@ export function CardSearchDialog({
 
                       {/* Earn Rates & Credits summary */}
                       <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                        <span className="tabular-nums font-medium text-foreground">
+                        <span className="font-medium text-foreground">
                           {card.annualFee === 0 ? "No AF ($0)" : `${formatCurrency(card.annualFee)}/yr`}
                         </span>
 
@@ -217,8 +222,8 @@ export function CardSearchDialog({
                   <div className="flex items-center justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/60">
                     {isInWallet ? (
                       <Badge
-                        variant="outline"
-                        className="gap-1 border-emerald-500/40 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        variant="success"
+                        className="gap-1 px-2.5 py-1 text-xs font-semibold"
                       >
                         <Check className="h-3.5 w-3.5" />
                         <span>In Wallet</span>
@@ -227,6 +232,7 @@ export function CardSearchDialog({
                       <Button
                         type="button"
                         size="sm"
+                        variant="subtle"
                         onClick={(e) => handleAddCard(card, e)}
                         disabled={isAdding}
                         className="gap-1.5 font-medium"

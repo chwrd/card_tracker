@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn, formatDateTime, toISODateString } from "@/lib/utils";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
+import { getVisibleCardValuations } from "@/lib/valuations";
 import type { DatabaseBackup, ThemeMode } from "@/lib/types";
 import {
   Download,
@@ -59,8 +60,8 @@ function StatusBanner({
         "flex items-center justify-between gap-2 rounded-lg border",
         compact ? "px-3 py-2 text-xs" : "px-4 py-3 text-sm",
         message.type === "success"
-          ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
-          : "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
+          ? "border-emerald/30 bg-emerald/10 text-emerald-800 dark:text-emerald-200"
+          : "border-crimson/30 bg-crimson/10 text-red-700 dark:text-red-300"
       )}
     >
       <span>{message.text}</span>
@@ -79,8 +80,11 @@ export default function SettingsPage() {
     walletCards,
     walletByCardId,
     transferPartners,
+    transferEcosystems,
     activeBonuses,
     expiredBonuses,
+    pointValuations,
+    programValuations,
     visibleCardValuations,
     updateCardValuation,
     resetPointValuations,
@@ -124,6 +128,32 @@ export default function SettingsPage() {
   );
 
   const visibleBonusesCount = activeBonuses.length + expiredBonuses.length;
+
+  const settingsCardValuations = React.useMemo(() => {
+    if (visibleCardValuations.length === 0) return [];
+    const amexMrCard = allCardsWithDetails.find(
+      (c) => c.pointsCurrency === "membership_rewards"
+    ) ?? {
+      pointsCurrency: "membership_rewards" as const,
+      pointsCurrencyName: "Membership Rewards",
+      ecosystemId: "eco-amex-mr",
+    };
+
+    return getVisibleCardValuations([...cardsWithDetails, amexMrCard], {
+      pointValuations,
+      programValuations,
+      transferPartners,
+      transferEcosystems,
+    });
+  }, [
+    visibleCardValuations.length,
+    allCardsWithDetails,
+    cardsWithDetails,
+    pointValuations,
+    programValuations,
+    transferPartners,
+    transferEcosystems,
+  ]);
 
   // Hidden: custom cards management
   // const customCards = React.useMemo(() => cards.filter((c) => c.isCustom), [cards]);
@@ -383,23 +413,23 @@ export default function SettingsPage() {
           </Button>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleCardValuations.length === 0 ? (
+          {settingsCardValuations.length === 0 ? (
             <p className="col-span-full text-xs text-muted-foreground">
               {cardsWithDetails.length === 0
                 ? "No cards in local database yet. Restore the default 5 cards below to view and customize point valuations."
                 : "Point valuations are currently cleared locally. Click Reset Defaults to restore."}
             </p>
           ) : (
-            visibleCardValuations.map((v) => (
+            settingsCardValuations.map((v) => (
               <div
                 key={v.key}
-                className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-lg border border-default px-3 py-2"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 truncate text-sm font-medium">
                     <span className="truncate">{v.label}</span>
                     {v.isCustomized && (
-                      <span className="shrink-0 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[10px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+                      <span className="shrink-0 rounded bg-elevated px-1.5 py-0.5 text-[11px] font-medium text-foreground">
                         Custom
                       </span>
                     )}
@@ -410,14 +440,13 @@ export default function SettingsPage() {
                     </div>
                   )}
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="shrink-0">
                   <ValuationNumberInput
                     value={v.centsPerPoint}
                     ariaLabel={`${v.label} valuation in cents per point`}
-                    className="h-8 w-20 text-right tabular-nums text-xs"
+                    className="h-8 w-20 text-right text-xs"
                     onValueChange={(nextValue) => void updateCardValuation(v, nextValue)}
                   />
-                  <span className="text-xs text-muted-foreground">¢</span>
                 </div>
               </div>
             ))
@@ -431,9 +460,9 @@ export default function SettingsPage() {
       <ReferralManagerCard cards={allCardsWithDetails} />
 
       {/* Danger Zone */}
-      <Card className="border-red-300 dark:border-red-900">
+      <Card className="border-crimson/30">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base text-red-600 dark:text-red-400">
+          <CardTitle className="flex items-center gap-2 text-base text-crimson">
             <AlertTriangle className="h-4 w-4" />
             Danger Zone
           </CardTitle>
@@ -447,6 +476,7 @@ export default function SettingsPage() {
             <Button
               type="button"
               variant="destructive"
+              className="bg-crimson/12 border-crimson/30 text-crimson hover:bg-crimson hover:text-white"
               disabled={isResetting || isRestoringDefaults}
               onClick={() => {
                 setResetError(null);
@@ -569,7 +599,7 @@ export default function SettingsPage() {
             </DialogDescription>
           </DialogHeader>
           {resetError && (
-            <div className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+            <div className="mt-2 rounded-lg border border-crimson/30 bg-crimson/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
               {resetError}
             </div>
           )}

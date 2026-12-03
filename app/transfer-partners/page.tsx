@@ -53,12 +53,14 @@ import {
   Globe,
   Info,
   Layers,
+  LayoutGrid,
   Pencil,
   Plus,
   Power,
   RotateCcw,
   Search,
   Sparkles,
+  Table2,
   Trash2,
 } from "lucide-react";
 
@@ -107,7 +109,7 @@ function ColumnTogglePill({ column, selected, onToggle, mode }: ColumnTogglePill
       )}
       <span>{column.shortTitle ?? column.title}</span>
       {column.tpgValuationCpp != null && (
-        <span className="tabular-nums text-[10px] text-muted-foreground">
+        <span className="text-[11px] text-muted-foreground">
           {column.tpgValuationCpp}¢
         </span>
       )}
@@ -178,7 +180,7 @@ function EcosystemMultiSelect({
         aria-expanded={open}
         aria-label="Filter ecosystems"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-foreground ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 dark:border-zinc-700 dark:bg-zinc-950 dark:ring-offset-zinc-950"
+        className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-default bg-surface px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <span className="truncate">{buttonLabel}</span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-zinc-500 transition-transform", open && "rotate-180")} />
@@ -230,7 +232,7 @@ function EcosystemMultiSelect({
                     </span>
                   </span>
                   {col.tpgValuationCpp != null && (
-                    <span className="shrink-0 tabular-nums text-[10px] text-muted-foreground">
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
                       {col.tpgValuationCpp}¢
                     </span>
                   )}
@@ -300,6 +302,8 @@ function TransferPartnersContent() {
 
   // ─── Bonus Management State ─────────────────────────────────────────────────
   const [bonusWalletOnly, setBonusWalletOnly] = React.useState(true);
+  const [bonusTab, setBonusTab] = React.useState<"active" | "past">("active");
+  const [bonusDisplayMode, setBonusDisplayMode] = React.useState<"cards" | "table">("cards");
   const [bonusModalOpen, setBonusModalOpen] = React.useState(false);
   const [editingBonus, setEditingBonus] = React.useState<TransferBonus | null>(null);
   const [bonusToDelete, setBonusToDelete] = React.useState<TransferBonus | null>(null);
@@ -447,7 +451,7 @@ function TransferPartnersContent() {
     }
   };
 
-  const renderBonusCard = (bonus: TransferBonus, mode: "active" | "upcoming") => {
+  const renderBonusCard = (bonus: TransferBonus, mode: "active" | "upcoming" | "expired") => {
     const card = cardDetailsMap.get(bonus.cardId);
     const partner = partnerMap.get(bonus.partnerId);
     const inWallet = walletByCardId.has(bonus.cardId);
@@ -457,24 +461,49 @@ function TransferPartnersContent() {
       card?.transfers.find((t) => t.partnerId === bonus.partnerId)?.ratio ?? 1;
 
     return (
-      <Card key={bonus.id} className="flex flex-col h-full">
+      <Card
+        key={bonus.id}
+        className={cn("flex flex-col h-full", mode === "expired" && "opacity-80 hover:opacity-100 transition-opacity")}
+      >
         <CardHeader className="pb-3 space-y-2">
           {/* Top Badges row with stable height */}
           <div className="flex items-center justify-between gap-2 h-6">
             <div className="flex items-center gap-1.5 min-w-0">
-              <Badge variant="success" className="text-xs font-bold shrink-0">
+              <Badge
+                variant={mode === "expired" ? "secondary" : "success"}
+                className="text-xs font-bold shrink-0"
+              >
                 +{bonus.bonusPercent}% Bonus
               </Badge>
-              {inWallet && <Badge variant="outline" className="text-[10px] shrink-0">In Wallet</Badge>}
+              {inWallet && !bonusWalletOnly && (
+                <Badge variant="outline" className="text-[11px] shrink-0">
+                  In Wallet
+                </Badge>
+              )}
             </div>
 
             <div className="shrink-0">
               {mode === "active" ? (
-                <Badge variant={daysLeft <= 7 ? "destructive" : "warning"} className="text-[11px]">
+                <Badge
+                  variant={
+                    daysLeft === 0
+                      ? "destructive"
+                      : daysLeft <= 30
+                        ? "warning"
+                        : "success"
+                  }
+                  className="text-[11px]"
+                >
                   {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
                 </Badge>
+              ) : mode === "upcoming" ? (
+                <Badge variant="secondary" className="text-[11px]">
+                  Starts in {daysToStart}d
+                </Badge>
               ) : (
-                <Badge variant="secondary" className="text-[11px]">Starts in {daysToStart}d</Badge>
+                <Badge variant="outline" className="text-[11px]">
+                  Historical
+                </Badge>
               )}
             </div>
           </div>
@@ -503,7 +532,7 @@ function TransferPartnersContent() {
             {/* Effective Transfer Ratio */}
             <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-xs">
               <span className="text-muted-foreground">Effective Ratio</span>
-              <span className="tabular-nums font-medium text-foreground">
+              <span className="font-medium text-foreground">
                 {formatRatio(baseRatio)} → {formatRatio(baseRatio, bonus.bonusPercent)}
               </span>
             </div>
@@ -516,31 +545,25 @@ function TransferPartnersContent() {
               </span>
             </div>
 
-            {/* Notes Section with min-height so cards without notes align identically */}
-            <div className="min-h-[2.5rem] flex items-start">
-              {bonus.notes ? (
-                <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                  {bonus.notes}
-                </p>
-              ) : (
-                <span className="text-[11px] text-muted-foreground/40 italic">
-                  No additional terms or restrictions
-                </span>
-              )}
-            </div>
+            {/* Compact single-line metadata if notes exist */}
+            {bonus.notes && (
+              <p className="truncate text-xs text-muted-foreground" title={bonus.notes}>
+                {bonus.notes}
+              </p>
+            )}
           </div>
 
-          {/* Action Bar pinned to bottom with consistent button styling */}
+          {/* Action Bar pinned to bottom with >=36px desktop / 44px touch targets */}
           <div className="mt-auto flex items-center justify-end gap-1.5 border-t border-border pt-3">
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="h-11 md:h-9 min-h-9 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
               onClick={() => openNewBonusModal(bonus)}
               title="Edit bonus"
             >
-              <Pencil className="mr-1 h-3.5 w-3.5" />
+              <Pencil className="mr-1.5 h-3.5 w-3.5" />
               Edit
             </Button>
 
@@ -548,32 +571,33 @@ function TransferPartnersContent() {
               type="button"
               size="sm"
               variant="ghost"
-              className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="h-11 md:h-9 min-h-9 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
               onClick={() => handleToggleBonusActive(bonus, mode !== "active")}
-              title={mode === "active" ? "End promotion early" : "Activate promotion"}
+              title={mode === "active" ? "End promotion early" : "Reactivate promotion"}
             >
               {mode === "active" ? (
                 <>
-                  <Power className="mr-1 h-3.5 w-3.5 text-amber-500" />
+                  <Power className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
                   End
                 </>
               ) : (
                 <>
-                  <RotateCcw className="mr-1 h-3.5 w-3.5 text-emerald-500" />
-                  Activate
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
+                  Reactivate
                 </>
               )}
             </Button>
 
             <Button
               type="button"
-              size="sm"
+              size="icon"
               variant="ghost"
-              className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              className="h-11 w-11 md:h-9 md:w-9 p-0 text-muted-foreground hover:bg-crimson/15 hover:text-red-500 dark:hover:text-red-400"
               onClick={() => setBonusToDelete(bonus)}
               title="Delete bonus"
+              aria-label="Delete bonus"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-4 w-4" />
             </Button>
           </div>
         </CardContent>
@@ -1181,13 +1205,10 @@ function TransferPartnersContent() {
             <>
               <Button
                 size="sm"
+                variant={bonusWalletOnly ? "subtle" : "outline"}
                 onClick={() => setBonusWalletOnly((v) => !v)}
                 title={bonusWalletOnly ? "Click to show all bonuses" : "Click to show only cards in wallet"}
-                className={`w-48 justify-center whitespace-nowrap ${
-                  bonusWalletOnly
-                    ? "bg-zinc-200 text-zinc-900 hover:bg-zinc-300/80 border border-zinc-300 font-semibold shadow-xs dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 dark:border-zinc-200"
-                    : "bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-700"
-                }`}
+                className="w-48 justify-center whitespace-nowrap"
               >
                 {bonusWalletOnly ? "Showing: My wallet only" : "Showing: All bonuses"}
               </Button>
@@ -1231,7 +1252,7 @@ function TransferPartnersContent() {
           >
             <Sparkles className="h-3.5 w-3.5 text-amber-500" />
             <span>Transfer Bonuses</span>
-            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
               {activeBonuses.length}
             </Badge>
           </button>
@@ -1247,7 +1268,7 @@ function TransferPartnersContent() {
           >
             <CreditCardIcon className="h-3.5 w-3.5" />
             <span>Transfer Partners</span>
-            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
               {walletCardColumns.length}
             </Badge>
           </button>
@@ -1263,7 +1284,7 @@ function TransferPartnersContent() {
           >
             <Globe className="h-3.5 w-3.5" />
             <span>All Ecosystems</span>
-            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
               {allEcosystemColumns.length}
             </Badge>
           </button>
@@ -1272,102 +1293,204 @@ function TransferPartnersContent() {
 
       {/* ─── TAB 1: TRANSFER BONUSES ─────────────────────────────────────────── */}
       {viewMode === "bonuses" && (
-        <div className="space-y-6">
-          {/* Current Bonuses Section */}
-          <section className="space-y-4">
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-lg font-semibold tracking-tight">Current Bonuses</h2>
-              <Badge variant="success">{visibleActiveBonuses.length}</Badge>
+        <div className="space-y-5">
+          {/* Active | Past Segmented Switcher + Cards | Table View Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Bonus status filter"
+              className="inline-flex items-center rounded-lg border border-default bg-subtle p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={bonusTab === "active"}
+                onClick={() => setBonusTab("active")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  bonusTab === "active"
+                    ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span>Active</span>
+                <Badge variant="success" className="px-1.5 py-0 text-[11px]">
+                  {visibleActiveBonuses.length + visibleUpcomingBonuses.length}
+                </Badge>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={bonusTab === "past"}
+                onClick={() => setBonusTab("past")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  bonusTab === "past"
+                    ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span>Past</span>
+                <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
+                  {visibleExpiredBonuses.length}
+                </Badge>
+              </button>
             </div>
 
-            {visibleActiveBonuses.length === 0 ? (
-              <EmptyState
-                icon={Sparkles}
-                title={bonusWalletOnly && activeBonuses.length > 0 ? "No active bonuses for wallet cards" : "No active transfer bonuses"}
-                description={
-                  bonusWalletOnly && activeBonuses.length > 0
-                    ? "There are active bonuses available for cards not currently in your wallet."
-                    : "Log a current airline or hotel transfer promotion to track its countdown and boosted ratio."
-                }
-                action={
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {bonusWalletOnly && activeBonuses.length > 0 && (
-                      <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
-                        Show All {activeBonuses.length} Bonuses
-                      </Button>
+            <div
+              role="group"
+              aria-label="Bonus display layout"
+              className="inline-flex items-center rounded-lg border border-default bg-subtle p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={bonusDisplayMode === "cards"}
+                onClick={() => setBonusDisplayMode("cards")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  bonusDisplayMode === "cards"
+                    ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Cards</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={bonusDisplayMode === "table"}
+                onClick={() => setBonusDisplayMode("table")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  bonusDisplayMode === "table"
+                    ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Table2 className="h-3.5 w-3.5" />
+                <span>Table</span>
+              </button>
+            </div>
+          </div>
+
+          {bonusTab === "active" ? (
+            bonusDisplayMode === "cards" ? (
+              <section className="space-y-4">
+                {visibleActiveBonuses.length === 0 && visibleUpcomingBonuses.length === 0 ? (
+                  <EmptyState
+                    icon={Sparkles}
+                    title={
+                      bonusWalletOnly && activeBonuses.length > 0
+                        ? "No active bonuses for wallet cards"
+                        : "No active transfer bonuses"
+                    }
+                    description={
+                      bonusWalletOnly && activeBonuses.length > 0
+                        ? "There are active bonuses available for cards not currently in your wallet."
+                        : "Log a current airline or hotel transfer promotion to track its countdown and boosted ratio."
+                    }
+                    action={
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {bonusWalletOnly && activeBonuses.length > 0 && (
+                          <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
+                            Show All {activeBonuses.length} Bonuses
+                          </Button>
+                        )}
+                        <Button
+                          variant={bonusWalletOnly && activeBonuses.length > 0 ? "outline" : "default"}
+                          onClick={() => openNewBonusModal()}
+                        >
+                          <Plus className="h-4 w-4" />
+                          Add Transfer Bonus
+                        </Button>
+                        <Button variant="outline" onClick={() => void seedSampleBonusesOnly()}>
+                          <RotateCcw className="h-4 w-4" />
+                          Load Default Bonuses
+                        </Button>
+                      </div>
+                    }
+                  />
+                ) : (
+                  <>
+                    {visibleActiveBonuses.length > 0 && (
+                      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                        {visibleActiveBonuses.map((b) => renderBonusCard(b, "active"))}
+                      </div>
                     )}
-                    <Button variant={bonusWalletOnly && activeBonuses.length > 0 ? "outline" : "default"} onClick={() => openNewBonusModal()}>
-                      <Plus className="h-4 w-4" />
-                      Add Transfer Bonus
-                    </Button>
-                    <Button variant="outline" onClick={() => void seedSampleBonusesOnly()}>
-                      <RotateCcw className="h-4 w-4" />
-                      Load Default Bonuses
-                    </Button>
-                  </div>
+
+                    {visibleUpcomingBonuses.length > 0 && (
+                      <div className="space-y-3 pt-2">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-semibold text-muted-foreground">
+                            Upcoming Bonuses
+                          </h3>
+                          <Badge variant="secondary">{visibleUpcomingBonuses.length}</Badge>
+                        </div>
+                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                          {visibleUpcomingBonuses.map((b) => renderBonusCard(b, "upcoming"))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+            ) : (
+              <TransferBonusesTable
+                bonuses={[...visibleActiveBonuses, ...visibleUpcomingBonuses]}
+                cardDetailsMap={cardDetailsMap}
+                partnerMap={partnerMap}
+                walletByCardId={walletByCardId}
+                embedded
+                hideInWalletBadge={bonusWalletOnly}
+                emptyMessage={
+                  bonusWalletOnly && activeBonuses.length > 0
+                    ? "No active bonuses for wallet cards."
+                    : "No current transfer bonuses."
                 }
+                onEdit={(bonus) => openNewBonusModal(bonus)}
+                onToggleActive={handleToggleBonusActive}
+                onDelete={(id) => {
+                  const b =
+                    activeBonuses.find((item) => item.id === id) ??
+                    upcomingBonuses.find((item) => item.id === id) ??
+                    expiredBonuses.find((item) => item.id === id);
+                  if (b) setBonusToDelete(b);
+                  else void deleteTransferBonus(id);
+                }}
+              />
+            )
+          ) : bonusDisplayMode === "cards" ? (
+            visibleExpiredBonuses.length === 0 ? (
+              <EmptyState
+                icon={Calendar}
+                title="No past bonuses yet"
+                description="Ended or expired transfer bonuses appear here for reference."
               />
             ) : (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {visibleActiveBonuses.map((b) => renderBonusCard(b, "active"))}
+                {visibleExpiredBonuses.map((b) => renderBonusCard(b, "expired"))}
               </div>
-            )}
-
-            {visibleUpcomingBonuses.length > 0 && (
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-semibold text-muted-foreground">
-                    Upcoming Bonuses
-                  </h3>
-                  <Badge variant="secondary">{visibleUpcomingBonuses.length}</Badge>
-                </div>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {visibleUpcomingBonuses.map((b) => renderBonusCard(b, "upcoming"))}
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* Current Bonuses Table */}
-          <TransferBonusesTable
-            bonuses={[...visibleActiveBonuses, ...visibleUpcomingBonuses]}
-            cardDetailsMap={cardDetailsMap}
-            partnerMap={partnerMap}
-            walletByCardId={walletByCardId}
-            title="Current Bonuses Table"
-            description="Active and upcoming transfer promotions with effective ratios and windows."
-            emptyMessage="No current transfer bonuses."
-            onEdit={(bonus) => openNewBonusModal(bonus)}
-            onToggleActive={handleToggleBonusActive}
-            onDelete={(id) => {
-              const b =
-                activeBonuses.find((item) => item.id === id) ??
-                upcomingBonuses.find((item) => item.id === id) ??
-                expiredBonuses.find((item) => item.id === id);
-              if (b) setBonusToDelete(b);
-              else void deleteTransferBonus(id);
-            }}
-          />
-
-          {/* Past Bonuses Table */}
-          <TransferBonusesTable
-            bonuses={visibleExpiredBonuses}
-            cardDetailsMap={cardDetailsMap}
-            partnerMap={partnerMap}
-            walletByCardId={walletByCardId}
-            title="Past Bonuses"
-            description="Ended and historical transfer promotions for reference."
-            emptyMessage="No past bonuses yet — ended or expired transfer bonuses appear here."
-            onEdit={(bonus) => openNewBonusModal(bonus)}
-            onToggleActive={handleToggleBonusActive}
-            onDelete={(id) => {
-              const b =
-                expiredBonuses.find((item) => item.id === id) ??
-                activeBonuses.find((item) => item.id === id);
-              if (b) setBonusToDelete(b);
-              else void deleteTransferBonus(id);
-            }}
-          />
+            )
+          ) : (
+            <TransferBonusesTable
+              bonuses={visibleExpiredBonuses}
+              cardDetailsMap={cardDetailsMap}
+              partnerMap={partnerMap}
+              walletByCardId={walletByCardId}
+              embedded
+              hideInWalletBadge={bonusWalletOnly}
+              emptyMessage="No past bonuses yet — ended or expired transfer bonuses appear here."
+              onEdit={(bonus) => openNewBonusModal(bonus)}
+              onToggleActive={handleToggleBonusActive}
+              onDelete={(id) => {
+                const b =
+                  expiredBonuses.find((item) => item.id === id) ??
+                  activeBonuses.find((item) => item.id === id);
+                if (b) setBonusToDelete(b);
+                else void deleteTransferBonus(id);
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -1505,22 +1628,17 @@ function TransferPartnersContent() {
               </div>
             </CardHeader>
 
-            <div className="overflow-x-auto">
+            <div className="max-h-[72vh] overflow-auto">
               <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-y border-border bg-muted/50 text-left text-xs text-muted-foreground">
-                    <th className="sticky left-0 z-20 bg-muted px-4 py-3 min-w-[220px] font-medium text-xs text-muted-foreground">
+                <thead className="sticky top-0 z-20">
+                  <tr className="border-y border-border bg-elevated text-left text-xs text-muted-foreground">
+                    <th className="sticky left-0 top-0 z-30 bg-elevated px-4 py-3 min-w-[220px] font-medium text-xs text-muted-foreground">
                       Transfer Partner
                     </th>
-                    {viewMode !== "all_ecosystems" && (
-                      <th className="px-3 py-3 text-center min-w-[120px] font-medium text-xs text-muted-foreground">
-                        Bonus Expiry
-                      </th>
-                    )}
                     {selectedColumns.map((col) => (
                       <th
                         key={col.id}
-                        className="px-3 py-3 text-center min-w-[140px] font-normal normal-case"
+                        className="bg-elevated px-3 py-3 text-center min-w-[140px] font-normal normal-case"
                       >
                         <div className="flex flex-col items-center justify-center gap-1">
                           {viewMode === "wallet_cards" && col.card ? (
@@ -1532,7 +1650,7 @@ function TransferPartnersContent() {
                             {col.shortTitle ?? col.title}
                           </span>
                           {col.tpgValuationCpp != null && (
-                            <span className="tabular-nums text-[10px] text-muted-foreground font-normal">
+                            <span className="text-[11px] text-muted-foreground font-normal">
                               {col.tpgValuationCpp}¢ TPG
                             </span>
                           )}
@@ -1546,7 +1664,7 @@ function TransferPartnersContent() {
                   {rows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={(viewMode === "all_ecosystems" ? 1 : 2) + selectedColumns.length}
+                        colSpan={1 + selectedColumns.length}
                         className="px-4 py-12 text-center text-sm text-muted-foreground"
                       >
                         {availablePartnerRows.length === 0 ? (
@@ -1590,22 +1708,28 @@ function TransferPartnersContent() {
                       </td>
                     </tr>
                   ) : (
-                    rows.map(({ partner, matchCount, earliestBonusEndDate }) => {
+                    rows.map(({ partner, matchCount }) => {
                       const isShared = matchCount >= 2;
-                      const bonusDaysLeft = earliestBonusEndDate
-                        ? daysUntil(earliestBonusEndDate)
-                        : null;
 
                       return (
                         <tr
                           key={partner.id}
                           className={cn(
-                            "transition-colors hover:bg-muted/30",
-                            isShared && "bg-indigo-50/40 dark:bg-indigo-950/20"
+                            "group transition-colors",
+                            isShared
+                              ? "bg-[#ecfdf5] hover:bg-[#d1fae5] dark:bg-[#10231c] dark:hover:bg-[#152e25]"
+                              : "bg-surface hover:bg-hover"
                           )}
                         >
-                          {/* Sticky Partner Column */}
-                          <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
+                          {/* Sticky Partner Column with matching opaque background */}
+                          <td
+                            className={cn(
+                              "sticky left-0 z-10 px-4 py-2.5 transition-colors",
+                              isShared
+                                ? "bg-[#ecfdf5] group-hover:bg-[#d1fae5] dark:bg-[#10231c] dark:group-hover:bg-[#152e25]"
+                                : "bg-surface group-hover:bg-hover"
+                            )}
+                          >
                             <div className="flex items-center gap-2.5">
                               <PartnerLogo partner={partner} size="md" />
                               <div className="min-w-0">
@@ -1617,13 +1741,13 @@ function TransferPartnersContent() {
                                   {partner.tpgValuationCpp != null && (
                                     <Badge
                                       variant="secondary"
-                                      className="px-1.5 py-0 text-[10px] tabular-nums"
+                                      className="px-1.5 py-0 text-[11px]"
                                     >
                                       {partner.tpgValuationCpp}¢ TPG
                                     </Badge>
                                   )}
                                   {partner.alliance && (
-                                    <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                                    <Badge variant="outline" className="px-1.5 py-0 text-[11px]">
                                       {partner.alliance}
                                     </Badge>
                                   )}
@@ -1632,71 +1756,64 @@ function TransferPartnersContent() {
                             </div>
                           </td>
 
-                          {/* Bonus Expiry */}
-                          {viewMode !== "all_ecosystems" && (
-                            <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                              {earliestBonusEndDate ? (
-                                <div className="inline-flex flex-col items-center gap-0.5">
-                                  <Badge
-                                    variant={
-                                      bonusDaysLeft !== null && bonusDaysLeft <= 7
-                                        ? "destructive"
-                                        : "warning"
-                                    }
-                                    className="font-medium text-[11px]"
-                                  >
-                                    <Calendar className="mr-1 h-3 w-3" />
-                                    {formatDate(earliestBonusEndDate)}
-                                  </Badge>
-                                  {bonusDaysLeft !== null && (
-                                    <span className="text-[10px] text-muted-foreground">
-                                      {bonusDaysLeft === 0 ? "Ends today" : `${bonusDaysLeft}d left`}
-                                    </span>
-                                  )}
-                                </div>
-                              ) : (
-                                <span className="text-xs text-muted-foreground/50">—</span>
-                              )}
-                            </td>
-                          )}
-
                           {/* Dynamic Columns */}
                           {selectedColumns.map((col) => {
                             const cell = getTransferCellInfo(col, partner);
+                            const bonusDaysLeft = cell.bonus
+                              ? daysUntil(cell.bonus.endDate)
+                              : null;
 
                             return (
                               <td key={col.id} className="px-2 py-2 text-center">
                                 <button
                                   type="button"
                                   onClick={() => handleCellClick(col, partner)}
+                                  title={
+                                    cell.bonus
+                                      ? `+${cell.bonus.bonusPercent}% bonus expires ${formatDate(cell.bonus.endDate)} (${bonusDaysLeft === 0 ? "Ends today" : `${bonusDaysLeft}d left`})`
+                                      : undefined
+                                  }
                                   className={cn(
-                                    "inline-flex flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors",
+                                    "inline-flex flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                     cell.isLinked
-                                      ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
-                                      : "text-muted-foreground/40 hover:bg-muted hover:text-muted-foreground"
+                                      ? "bg-emerald/12 text-emerald-800 hover:bg-emerald/20 dark:text-emerald-200 dark:hover:bg-emerald/25"
+                                      : "text-muted-foreground/70 hover:bg-hover hover:text-foreground"
                                   )}
                                 >
                                   {cell.isLinked ? (
                                     cell.bonus ? (
                                       <>
-                                        <span className="inline-flex items-center gap-1 tabular-nums font-medium">
+                                        <span className="inline-flex items-center gap-1 font-medium">
                                           <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                                           {formatRatio(cell.ratio, cell.bonus.bonusPercent)}
                                         </span>
                                         <span className="mt-0.5 inline-flex items-center gap-1">
-                                          <span
-                                            title={`+${cell.bonus.bonusPercent}% bonus expires ${formatDate(cell.bonus.endDate)}`}
-                                            className="rounded bg-emerald-600 px-1 text-[10px] font-bold text-white"
-                                          >
+                                          <span className="rounded border border-emerald/30 bg-emerald/15 px-1.5 py-0 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                                             +{cell.bonus.bonusPercent}%
                                           </span>
-                                          <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                                            <span className="tabular-nums">{cell.ratioDisplay}</span>
+                                          <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                                            {cell.ratioDisplay}
                                           </span>
+                                        </span>
+                                        <span
+                                          className={cn(
+                                            "mt-0.5 text-[11px] whitespace-nowrap",
+                                            bonusDaysLeft === 0
+                                              ? "font-medium text-red-600 dark:text-red-400"
+                                              : bonusDaysLeft !== null && bonusDaysLeft <= 30
+                                                ? "text-amber-700 dark:text-amber-300"
+                                                : "text-emerald-700 dark:text-emerald-300"
+                                          )}
+                                        >
+                                          {bonusDaysLeft === 0
+                                            ? "Ends today"
+                                            : bonusDaysLeft !== null && bonusDaysLeft <= 30
+                                              ? `${bonusDaysLeft}d left`
+                                              : `Ends ${formatDate(cell.bonus.endDate)}`}
                                         </span>
                                       </>
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 tabular-nums font-medium">
+                                      <span className="inline-flex items-center gap-1 font-medium">
                                         <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                                         {cell.ratioDisplay}
                                       </span>
@@ -1822,7 +1939,7 @@ function TransferPartnersContent() {
 
             <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs flex items-center justify-between">
               <span className="text-muted-foreground">Preview (1,000 points transferred):</span>
-              <span className="tabular-nums font-semibold">
+              <span className="font-semibold">
                 {Math.round(
                   1000 * baseRatioForBonusSelection * (1 + (Number(bonusPercent) || 0) / 100)
                 ).toLocaleString()}{" "}
@@ -1883,7 +2000,7 @@ function TransferPartnersContent() {
             <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-muted-foreground">Transfer Ratio</span>
-                <span className="tabular-nums font-bold text-base">
+                <span className="font-bold text-base">
                   {detailCell?.bonus
                     ? `${formatRatio(detailCell.ratio, detailCell.bonus.bonusPercent)} (Effective)`
                     : detailCell?.ratioDisplay || "—"}
@@ -1900,7 +2017,7 @@ function TransferPartnersContent() {
               {detailCell?.minTransfer && (
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Minimum Transfer</span>
-                  <span className="tabular-nums">{detailCell.minTransfer.toLocaleString()} points</span>
+                  <span>{detailCell.minTransfer.toLocaleString()} points</span>
                 </div>
               )}
             </div>
@@ -1930,7 +2047,7 @@ function TransferPartnersContent() {
               </div>
               <div className="rounded border border-border p-2">
                 <div className="text-muted-foreground">TPG Valuation</div>
-                <div className="tabular-nums font-medium">
+                <div className="font-medium">
                   {detailCell?.partner.tpgValuationCpp != null
                     ? `${detailCell.partner.tpgValuationCpp}¢ / point`
                     : "Not valued"}
@@ -2207,7 +2324,7 @@ function TransferPartnersContent() {
                   <div className="flex items-center gap-2 font-medium">
                     <PartnerLogo partner={partner} size="sm" />
                     <span>{partner?.name ?? "Transfer Partner"}</span>
-                    <Badge variant="success" className="text-[10px] font-bold ml-auto">
+                    <Badge variant="success" className="text-[11px] font-bold ml-auto">
                       +{bonusToDelete.bonusPercent}% Bonus
                     </Badge>
                   </div>

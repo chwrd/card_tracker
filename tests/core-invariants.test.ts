@@ -1,0 +1,197 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  calculateBenefitUsedValue,
+  getBenefitMonthlyValue,
+  getBenefitPerceivedValue,
+  getBenefitQuarterlyValue,
+  getBenefitSemiAnnualHalfValue,
+  getSemiAnnualCompletionTargetRaw,
+  isBenefitEnded,
+  isBenefitEndedForMonth,
+  isSemiAnnualPeriodCompleted,
+  parseLocalDate,
+  toISODateString,
+} from "../lib/utils";
+import {
+  isBaselineOtherRate,
+  isPortalOrPromoCategoryRate,
+  selectBestCategoryRate,
+} from "../lib/optimizer-rates";
+import {
+  getVisibleCardValuations,
+  normalizeProgramLabel,
+} from "../lib/valuations";
+import {
+  getDefaultCards,
+  getDefaultEarnRates,
+  getDefaultPointValuations,
+  getDefaultTransferEcosystems,
+  getDefaultTransferPartners,
+} from "../lib/seed-data";
+import type { Benefit } from "../lib/types";
+
+function makeTestBenefit(overrides: Partial<Benefit> = {}): Benefit {
+  return {
+    id: "b-test",
+    cardId: "card-test",
+    name: "Test Credit",
+    description: "",
+    type: "credit",
+    annualValue: 120,
+    usedValue: 0,
+    resetPeriod: "monthly",
+    resetDate: "2026-12-31",
+    ...overrides,
+  };
+}
+
+test("parseLocalDate and toISODateString preserve local calendar dates without UTC rollback", () => {
+  const parsed = parseLocalDate("2026-12-02");
+  assert.equal(parsed.getFullYear(), 2026);
+  assert.equal(parsed.getMonth(), 11);
+  assert.equal(parsed.getDate(), 2);
+  assert.equal(toISODateString(parsed), "2026-12-02");
+});
+
+test("isBenefitEnded and isBenefitEndedForMonth enforce inclusive endDate boundaries", () => {
+  const benefit = makeTestBenefit({ endDate: "2026-06-30" });
+  assert.equal(isBenefitEnded(benefit, parseLocalDate("2026-06-30")), false);
+  assert.equal(isBenefitEnded(benefit, parseLocalDate("2026-07-01")), true);
+  assert.equal(isBenefitEndedForMonth(benefit, 2026, 5, parseLocalDate("2026-06-15")), false);
+  assert.equal(isBenefitEndedForMonth(benefit, 2026, 6, parseLocalDate("2026-06-15")), true);
+});
+
+test("monthly, quarterly, and semi-annual credit math respects perceived values and H1/H2 splits", () => {
+  const monthly = makeTestBenefit({
+    annualValue: 240,
+    perceivedValue: 120,
+    resetPeriod: "monthly",
+    monthlyCompletion: { "2026-01": true, "2026-02": true },
+  });
+  assert.equal(getBenefitPerceivedValue(monthly), 120);
+  assert.equal(getBenefitMonthlyValue(monthly), 10);
+  assert.equal(calculateBenefitUsedValue(monthly, 2026), 20);
+
+  const quarterly = makeTestBenefit({
+    annualValue: 400,
+    resetPeriod: "quarterly",
+    quarterlyCompletion: { "2026-Q1": true, "2026-Q2": true },
+  });
+  assert.equal(getBenefitQuarterlyValue(quarterly), 100);
+  assert.equal(calculateBenefitUsedValue(quarterly, 2026), 200);
+
+  const semiAnnual = makeTestBenefit({
+    annualValue: 600,
+    resetPeriod: "semi_annual",
+    usedValue: 0,
+  });
+  assert.equal(getBenefitSemiAnnualHalfValue(semiAnnual), 300);
+  assert.equal(isSemiAnnualPeriodCompleted(semiAnnual, 2, 2026), false); // March (H1)
+  const h1Target = getSemiAnnualCompletionTargetRaw(semiAnnual, 2);
+  assert.equal(h1Target, 300);
+
+  const afterH1: Benefit = { ...semiAnnual, usedValue: h1Target };
+  assert.equal(isSemiAnnualPeriodCompleted(afterH1, 2, 2026), true); // H1 done
+  assert.equal(isSemiAnnualPeriodCompleted(afterH1, 10, 2026), false); // Nov (H2) still open
+  assert.equal(getSemiAnnualCompletionTargetRaw(afterH1, 10), 600);
+});
+
+test("getVisibleCardValuations deduplicates trademark/generic labels and supports Amex MR", () => {
+  const ctx = {
+    pointValuations: getDefaultPointValuations(),
+    programValuations: {},
+    transferPartners: getDefaultTransferPartners(),
+    transferEcosystems: getDefaultTransferEcosystems(),
+  };
+
+  const entries = getVisibleCardValuations(
+    [
+      { pointsCurrency: "membership_rewards", pointsCurrencyName: "Membership Rewards", ecosystemId: "eco-amex-mr" },
+      { pointsCurrency: "airline_miles", pointsCurrencyName: "AAdvantage Miles" },
+      { pointsCurrency: "airline_miles", pointsCurrencyName: "AAdvantage® miles" },
+      { pointsCurrency: "custom", pointsCurrencyName: "Points" },
+      { pointsCurrency: "airline_miles", pointsCurrencyName: "Points" },
+    ],
+    ctx
+  );
+
+  assert.equal(normalizeProgramLabel("AAdvantage® miles"), "AAdvantage miles");
+  assert.equal(entries.some((e) => e.currency === "membership_rewards"), true);
+  assert.equal(
+    entries.filter((e) => normalizeProgramLabel(e.label).toLowerCase() === "aadvantage miles").length,
+    1
+  );
+  assert.equal(
+    entries.filter((e) => normalizeProgramLabel(e.label).toLowerCase() === "points").length,
+    1
+  );
+});
+
+test("selectBestCategoryRate excludes portal, rotating, entertainment, and online-only rates", () => {
+  const cards = getDefaultCards();
+  const rates = getDefaultEarnRates();
+  const ratesByCard = new Map<string, typeof rates>();
+  for (const r of rates) {
+    const list = ratesByCard.get(r.cardId) ?? [];
+    list.push(r);
+    ratesByCard.set(r.cardId, list);
+  }
+
+  const getEarnRates = (cardId: string) => ({ earnRates: ratesByCard.get(cardId) ?? [] });
+
+  // Capital One Savor 8x Capital One Entertainment & 3x Entertainment must not win Everything Else or Gas
+  const savor = getEarnRates("card-capital-one-savor");
+  assert.equal(selectBestCategoryRate(savor, "other")?.multiplier, 1, "savor other");
+  assert.equal(selectBestCategoryRate(savor, "gas")?.multiplier, 1, "savor gas");
+  assert.equal(selectBestCategoryRate(savor, "dining")?.multiplier, 3, "savor dining");
+  assert.equal(selectBestCategoryRate(savor, "streaming")?.multiplier, 3, "savor streaming");
+
+  // Venture X baseline Everything Else = 2x
+  const vx = getEarnRates("card-capital-one-venture-x");
+  assert.equal(selectBestCategoryRate(vx, "other")?.multiplier, 2, "vx other");
+  assert.equal(selectBestCategoryRate(vx, "gas")?.multiplier, 2, "vx gas");
+  assert.equal(selectBestCategoryRate(vx, "streaming")?.multiplier, 2, "vx streaming");
+
+  // Chase Freedom Flex & Discover it 5x rotating categories must not win Everything Else or Gas
+  const cff = getEarnRates("card-chase-freedom-flex");
+  assert.equal(selectBestCategoryRate(cff, "other")?.multiplier, 1, "cff other");
+  assert.equal(selectBestCategoryRate(cff, "gas")?.multiplier, 1, "cff gas");
+
+  const disc = getEarnRates("card-discover-it-cash-back");
+  assert.equal(selectBestCategoryRate(disc, "other")?.multiplier, 1, "disc other");
+  assert.equal(selectBestCategoryRate(disc, "gas")?.multiplier, 1, "disc gas");
+  assert.equal(selectBestCategoryRate(disc, "streaming")?.multiplier, 1, "disc streaming");
+
+  // Every `category === 'other'` baseline winner across catalog must satisfy isBaselineOtherRate
+  for (const card of cards) {
+    const bestOther = selectBestCategoryRate(getEarnRates(card.id), "other");
+    if (bestOther) {
+      assert.equal(
+        isBaselineOtherRate(bestOther),
+        true,
+        `Unexpected non-baseline other rate on ${card.id}: ${bestOther.categoryLabel}`
+      );
+    }
+  }
+
+  // CSP 3x Online Grocery must not win physical groceries; 5x Lyft excluded by default on Transit
+  const csp = getEarnRates("card-chase-sapphire-preferred");
+  assert.equal(selectBestCategoryRate(csp, "groceries")?.multiplier, 1, "csp groceries");
+  assert.equal(selectBestCategoryRate(csp, "transit")?.multiplier, 1, "csp transit");
+  assert.equal(
+    selectBestCategoryRate(csp, "transit", { includePortalAndPromoRates: true })?.multiplier,
+    5,
+    "csp transit w/ promo"
+  );
+
+  // CSR 8x Travel via Chase Travel excluded by default for general Travel, included when toggled
+  const csr = getEarnRates("card-chase-sapphire-reserve");
+  assert.equal(isPortalOrPromoCategoryRate({ category: "travel", categoryLabel: "Travel via Chase Travel" }), true);
+  assert.equal(selectBestCategoryRate(csr, "travel")?.multiplier, 1, "csr travel");
+  assert.equal(
+    selectBestCategoryRate(csr, "travel", { includePortalAndPromoRates: true })?.multiplier,
+    8,
+    "csr travel w/ portal"
+  );
+});

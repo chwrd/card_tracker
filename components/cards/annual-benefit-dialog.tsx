@@ -337,11 +337,13 @@ export function AnnualBenefitDialog({
                 variant={
                   isCompleted
                     ? "outline"
-                    : daysLeft <= 30
+                    : daysLeft <= 0
                       ? "destructive"
-                      : "secondary"
+                      : daysLeft <= 30
+                        ? "warning"
+                        : "secondary"
                 }
-                className="text-[10px] px-1.5 py-0 h-4"
+                className="text-[11px] px-2 py-0.5"
               >
                 {isCompleted
                   ? "Cycle Complete"
@@ -352,7 +354,7 @@ export function AnnualBenefitDialog({
             </div>
           </div>
 
-          <div className="text-[10px] text-muted-foreground flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-border/40">
+          <div className="text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-border/40">
             <span>
               Anniversary cycle: <span className="font-medium text-foreground">{cycle.cycleLabel}</span>
             </span>
@@ -366,11 +368,11 @@ export function AnnualBenefitDialog({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="icon"
+              aria-label="Previous year"
               onClick={() => setSelectedYear((y) => y - 1)}
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="h-4 w-4" />
             </Button>
             <span className="min-w-[50px] text-center text-xs font-semibold">
               {selectedYear}
@@ -378,11 +380,11 @@ export function AnnualBenefitDialog({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="icon"
+              aria-label="Next year"
               onClick={() => setSelectedYear((y) => y + 1)}
             >
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
 
@@ -390,18 +392,17 @@ export function AnnualBenefitDialog({
             <Button
               type="button"
               size="sm"
-              variant={isCompleted ? "default" : "outline"}
+              variant={isCompleted ? "outline" : "subtle"}
               className={cn(
-                "h-7 px-3 text-xs font-medium transition-colors",
-                isCompleted
-                  ? "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-700"
-                  : "text-muted-foreground hover:text-foreground"
+                "px-3 text-xs font-medium transition-colors",
+                isCompleted &&
+                  "border-emerald/40 bg-emerald/15 text-emerald-700 hover:bg-emerald/25 dark:text-emerald-300"
               )}
               onClick={() => handleSetUsage(isCompleted ? 0 : (totalValue > 0 ? totalValue : 1))}
             >
               {isCompleted ? (
                 <>
-                  <Check className="h-3 w-3 mr-1" />
+                  <Check className="h-3.5 w-3.5 mr-1" />
                   Marked Used
                 </>
               ) : (
@@ -413,10 +414,10 @@ export function AnnualBenefitDialog({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
+                className="text-xs px-2.5 text-muted-foreground hover:text-foreground"
                 onClick={() => handleSetUsage(0)}
               >
-                <RotateCcw className="h-3 w-3 mr-1" />
+                <RotateCcw className="h-3.5 w-3.5 mr-1" />
                 Reset
               </Button>
             )}
@@ -509,7 +510,7 @@ export function AnnualBenefitDialog({
                   Perceived Value ($)
                 </span>
                 {isCustomPerceived && (
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                  <Badge variant="secondary" className="text-[11px] px-2 py-0.5">
                     Customized (face {formatCurrency(benefit.annualValue)})
                   </Badge>
                 )}
