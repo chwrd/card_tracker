@@ -42,6 +42,7 @@ import {
   isBenefitEnded,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
+  isOtherCredit,
   parseLocalDate,
   trackAnnualCreditRenewal,
 } from "@/lib/utils";
@@ -390,7 +391,14 @@ export default function DashboardPage() {
   }, [effectiveActiveWalletCards, currentMonth, currentQuarter, currentYear, sessionMarkedIds, sessionMarkedRemaining, today]);
 
   const sortedUpcomingItems = React.useMemo(() => {
-    return [...upcomingItems]
+    const filtered =
+      upcomingSort === "value"
+        ? upcomingItems.filter(
+            (item) => item.kind === "benefit" && !isOtherCredit(item.benefit)
+          )
+        : upcomingItems;
+
+    return [...filtered]
       .sort((a, b) => {
         if (upcomingSort === "date") {
           return (
@@ -1001,7 +1009,9 @@ export default function DashboardPage() {
               <div>
                 <CardTitle>Upcoming Expirations &amp; Renewals</CardTitle>
                 <CardDescription>
-                  Next {sortedUpcomingItems.length > 10 ? 15 : 10} expiring credits and upcoming card renewals.
+                  {upcomingSort === "value"
+                    ? `Top ${sortedUpcomingItems.length > 10 ? 15 : 10} highest-value expiring credits.`
+                    : `Next ${sortedUpcomingItems.length > 10 ? 15 : 10} expiring credits and upcoming card renewals.`}
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1044,7 +1054,9 @@ export default function DashboardPage() {
             <CardContent>
               {sortedUpcomingItems.length === 0 ? (
                 <div className="py-10 text-center text-sm text-muted-foreground">
-                  No upcoming expiring credits or renewals!
+                  {upcomingSort === "value"
+                    ? "No upcoming expiring credits!"
+                    : "No upcoming expiring credits or renewals!"}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-3">

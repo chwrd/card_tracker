@@ -20,7 +20,6 @@ import {
   ChevronRight,
   Sun,
   Moon,
-  Monitor,
   History,
   Heart,
   Search,
@@ -65,7 +64,7 @@ export function Sidebar() {
   const isHydrated = useHydrated();
   const [collapsed, setCollapsed] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const isWindows =
     isHydrated &&
     typeof navigator !== "undefined" &&
@@ -88,14 +87,12 @@ export function Sidebar() {
     };
   }, []);
 
-  const cycleTheme = () => {
-    const next = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
-    setTheme(next);
+  const toggleTheme = () => {
+    setTheme(resolvedTheme === "dark" ? "light" : "dark");
   };
 
-  const ThemeIcon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
-  const themeLabel =
-    theme === "dark" ? "Dark mode" : theme === "light" ? "Light mode" : "System theme";
+  const ThemeIcon = resolvedTheme === "dark" ? Moon : Sun;
+  const themeLabel = resolvedTheme === "dark" ? "Dark mode" : "Light mode";
 
   return (
     <>
@@ -222,7 +219,7 @@ export function Sidebar() {
 
           <button
             type="button"
-            onClick={cycleTheme}
+            onClick={toggleTheme}
             className={cn(
               "flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
               "text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -325,7 +322,7 @@ export function Sidebar() {
           </button>
           <button
             type="button"
-            onClick={cycleTheme}
+            onClick={toggleTheme}
             className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={themeLabel}
             aria-label={themeLabel}
