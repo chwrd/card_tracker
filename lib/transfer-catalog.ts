@@ -11,8 +11,8 @@ export const TPG_TRANSFER_GUIDE_URL =
   'https://thepointsguy.com/credit-cards/credit-card-transfer-partners';
 export const TPG_VALUATIONS_URL =
   'https://thepointsguy.com/loyalty-programs/monthly-valuations/';
-export const TPG_TRANSFER_GUIDE_UPDATED_AT = '2026-11-17';
-export const TPG_VALUATIONS_UPDATED_AT = '2026-11-17';
+export const TPG_TRANSFER_GUIDE_UPDATED_AT = '2026-12-08';
+export const TPG_VALUATIONS_UPDATED_AT = '2026-12-01';
 
 export const PARTNER_IDS = {
   // Core TPG & Legacy Airlines
@@ -219,7 +219,7 @@ export function getDefaultTransferEcosystems(): TransferEcosystem[] {
       issuer: 'Chase',
       pointsCurrency: 'ultimate_rewards',
       category: 'major_bank',
-      tpgValuationCpp: 2.05,
+      tpgValuationCpp: 2.1,
       tpgPreviousValuationCpp: 2.05,
       defaultMinTransfer: 1000,
       eligibleCards: [
@@ -230,10 +230,10 @@ export function getDefaultTransferEcosystems(): TransferEcosystem[] {
         'Ink Plus Business Credit Card (legacy)',
       ],
       poolingNote: 'Cash-back Freedom Flex, Freedom Unlimited, Ink Business Cash, and Ink Business Unlimited points pool into an eligible Sapphire/Ink Preferred account.',
-      airlinePartnerCount: 10,
+      airlinePartnerCount: 12,
       hotelPartnerCount: 4,
       railPartnerCount: 0,
-      notes: 'All 10 airlines transfer 1:1 in 1,000-pt increments. World of Hyatt transfers 1:1 on Sapphire Reserve / Reserve for Business, and 4:3 on Sapphire Preferred / Ink Preferred / Ink Plus (effective Oct. 1, 2026). Wyndham added 1:1; Emirates dropped Oct. 2025.',
+      notes: 'All 12 airlines transfer 1:1 in 1,000-pt increments (Cathay Pacific & Qantas added Nov. 18, 2026). World of Hyatt transfers 1:1 on Sapphire Reserve / Reserve for Business, and 4:3 on Sapphire Preferred / Ink Preferred / Ink Plus (effective Oct. 1, 2026). Wyndham added 1:1; Emirates dropped Oct. 2025.',
       inTpgGuide: true,
     },
     {
@@ -295,7 +295,7 @@ export function getDefaultTransferEcosystems(): TransferEcosystem[] {
         'Citi Custom Cash Card (reduced 1:0.7 tier)',
       ],
       poolingNote: 'Combine points into a Strata Elite, Strata Premier, or Prestige account for full 1:1 airline ratios (no-annual-fee cards alone transfer at 1:0.7; only Strata Elite/Premier/Prestige unlock American Airlines AAdvantage).',
-      airlinePartnerCount: 16,
+      airlinePartnerCount: 17,
       hotelPartnerCount: 5,
       railPartnerCount: 0,
       notes: 'Only major bank currency with direct 1:1 American Airlines AAdvantage transfers. Emirates is 5:4, Choice is 1:1.5, Accor is 2:1, I Prefer is 1:2, Leaders Club is 5:1. 24-hr transfer limit to Virgin Atlantic & Qantas.',
@@ -363,7 +363,7 @@ export function getDefaultTransferEcosystems(): TransferEcosystem[] {
       issuer: 'Marriott / Chase / Amex',
       pointsCurrency: 'hotel_points',
       category: 'hotel_hub',
-      tpgValuationCpp: 0.75,
+      tpgValuationCpp: 0.7,
       tpgPreviousValuationCpp: 0.75,
       defaultMinTransfer: 3000,
       eligibleCards: [
@@ -433,7 +433,7 @@ export function getDefaultTransferPartners(): TransferPartner[] {
     // Airlines
     { id: PARTNER_IDS.AER_LINGUS, name: 'Aer Lingus', type: 'airline', program: 'AerClub (Avios)', alliance: 'Oneworld', logoEmoji: '✈️', logoUrl: '/airlines/aer-lingus.png', darkLogoUrl: '/airlines/dark/aer-lingus.png', tpgValuationCpp: 1.35, tpgPreviousValuationCpp: 1.4, notes: 'Shares 1:1 Avios network with British Airways, Finnair, Iberia, Loganair, Qatar Airways, and Vueling.' },
     { id: PARTNER_IDS.AEROMEXICO, name: 'Aeromexico', type: 'airline', program: 'Aeromexico Rewards', alliance: 'SkyTeam', logoEmoji: '✈️', logoUrl: '/airlines/aeromexico.png', darkLogoUrl: '/airlines/dark/aeromexico.png', tpgValuationCpp: 0.8, tpgPreviousValuationCpp: 0.8 },
-    { id: PARTNER_IDS.AIR_CANADA, name: 'Air Canada', type: 'airline', program: 'Aeroplan', alliance: 'Star Alliance', logoEmoji: '✈️', logoUrl: '/airlines/air-canada.png', darkLogoUrl: '/airlines/dark/air-canada.png', tpgValuationCpp: 1.45, tpgPreviousValuationCpp: 1.5 },
+    { id: PARTNER_IDS.AIR_CANADA, name: 'Air Canada', type: 'airline', program: 'Aeroplan', alliance: 'Star Alliance', logoEmoji: '✈️', logoUrl: '/airlines/air-canada.png', darkLogoUrl: '/airlines/dark/air-canada.png', tpgValuationCpp: 1.4, tpgPreviousValuationCpp: 1.45 },
     { id: PARTNER_IDS.AIR_FRANCE_KLM, name: 'Air France-KLM', type: 'airline', program: 'Flying Blue', alliance: 'SkyTeam', logoEmoji: '✈️', logoUrl: '/airlines/air-france-klm.png', darkLogoUrl: '/airlines/dark/air-france-klm.png', tpgValuationCpp: 1.45, tpgPreviousValuationCpp: 1.4 },
     { id: PARTNER_IDS.AIR_INDIA, name: 'Air India', type: 'airline', program: 'Maharaja Club', alliance: 'Star Alliance', logoEmoji: '✈️', logoUrl: '/airlines/air-india.png', darkLogoUrl: '/airlines/dark/air-india.png', tpgValuationCpp: null },
     { id: PARTNER_IDS.ALASKA, name: 'Alaska Airlines', type: 'airline', program: 'Atmos Rewards', alliance: 'Oneworld', logoEmoji: '✈️', logoUrl: '/airlines/alaska.png', darkLogoUrl: '/airlines/dark/alaska.png', tpgValuationCpp: 1.6, tpgPreviousValuationCpp: 1.55, notes: 'Combined Alaska Mileage Plan & HawaiianMiles into Atmos Rewards.' },
@@ -457,7 +457,7 @@ export function getDefaultTransferPartners(): TransferPartner[] {
     { id: PARTNER_IDS.JAL, name: 'Japan Airlines (JAL)', type: 'airline', program: 'Mileage Bank', alliance: 'Oneworld', logoEmoji: '✈️', logoUrl: '/airlines/jal.png', darkLogoUrl: '/airlines/dark/jal.png', tpgValuationCpp: null },
     { id: PARTNER_IDS.JETBLUE, name: 'JetBlue', type: 'airline', program: 'TrueBlue', logoEmoji: '✈️', logoUrl: '/airlines/jetblue.png', darkLogoUrl: '/airlines/dark/jetblue.png', tpgValuationCpp: 1.35, tpgPreviousValuationCpp: 1.35 },
     { id: PARTNER_IDS.LUFTHANSA, name: 'Lufthansa Group', type: 'airline', program: 'Miles & More', alliance: 'Star Alliance', logoEmoji: '✈️', logoUrl: '/airlines/lufthansa.png', darkLogoUrl: '/airlines/dark/lufthansa.png', tpgValuationCpp: null },
-    { id: PARTNER_IDS.QANTAS, name: 'Qantas', type: 'airline', program: 'Frequent Flyer', alliance: 'Oneworld', logoEmoji: '✈️', logoUrl: '/airlines/qantas.png', darkLogoUrl: '/airlines/dark/qantas.png', tpgValuationCpp: 1.3, tpgPreviousValuationCpp: 1.25 },
+    { id: PARTNER_IDS.QANTAS, name: 'Qantas', type: 'airline', program: 'Frequent Flyer', alliance: 'Oneworld', logoEmoji: '✈️', logoUrl: '/airlines/qantas.png', darkLogoUrl: '/airlines/dark/qantas.png', tpgValuationCpp: 1.25, tpgPreviousValuationCpp: 1.3 },
     { id: PARTNER_IDS.QATAR, name: 'Qatar Airways', type: 'airline', program: 'Privilege Club (Avios)', alliance: 'Oneworld', logoEmoji: '✈️', logoUrl: '/airlines/qatar.png', darkLogoUrl: '/airlines/dark/qatar.png', tpgValuationCpp: 1.35, tpgPreviousValuationCpp: 1.4 },
     { id: PARTNER_IDS.SAS, name: 'SAS Scandinavian Airlines', type: 'airline', program: 'EuroBonus', alliance: 'SkyTeam', logoEmoji: '✈️', logoUrl: '/airlines/sas.png', darkLogoUrl: '/airlines/dark/sas.png', tpgValuationCpp: null },
     { id: PARTNER_IDS.SINGAPORE, name: 'Singapore Airlines', type: 'airline', program: 'KrisFlyer', alliance: 'Star Alliance', logoEmoji: '✈️', logoUrl: '/airlines/singapore.png', darkLogoUrl: '/airlines/dark/singapore.png', tpgValuationCpp: 1.25, tpgPreviousValuationCpp: 1.3 },
@@ -484,13 +484,13 @@ export function getDefaultTransferPartners(): TransferPartner[] {
     { id: PARTNER_IDS.VUELING, name: 'Vueling', type: 'airline', program: 'Vueling Club (Avios)', logoEmoji: '✈️', logoUrl: '/airlines/vueling.png', darkLogoUrl: '/airlines/dark/vueling.png', tpgValuationCpp: 1.35, tpgPreviousValuationCpp: 1.4, notes: 'Participates in the 1:1 Avios cross-transfer network.' },
 
     // Hotels
-    { id: PARTNER_IDS.ACCOR, name: 'Accor Live Limitless', type: 'hotel', program: 'ALL - Accor Live Limitless', logoEmoji: '🅰️', logoUrl: '/hotels/accor.png', darkLogoUrl: '/hotels/dark/accor.png', tpgValuationCpp: 2.25, tpgPreviousValuationCpp: 2.3 },
-    { id: PARTNER_IDS.CHOICE, name: 'Choice Privileges', type: 'hotel', program: 'Choice Privileges', logoEmoji: '✅', logoUrl: '/hotels/choice.png', darkLogoUrl: '/hotels/dark/choice.png', tpgValuationCpp: 0.85, tpgPreviousValuationCpp: 0.85 },
+    { id: PARTNER_IDS.ACCOR, name: 'Accor Live Limitless', type: 'hotel', program: 'ALL - Accor Live Limitless', logoEmoji: '🅰️', logoUrl: '/hotels/accor.png', darkLogoUrl: '/hotels/dark/accor.png', tpgValuationCpp: 2.2, tpgPreviousValuationCpp: 2.25 },
+    { id: PARTNER_IDS.CHOICE, name: 'Choice Privileges', type: 'hotel', program: 'Choice Privileges', logoEmoji: '✅', logoUrl: '/hotels/choice.png', darkLogoUrl: '/hotels/dark/choice.png', tpgValuationCpp: 0.8, tpgPreviousValuationCpp: 0.85 },
     { id: PARTNER_IDS.HILTON, name: 'Hilton Honors', type: 'hotel', program: 'Hilton Honors', logoEmoji: '🌟', logoUrl: '/hotels/hilton.png', darkLogoUrl: '/hotels/dark/hilton.png', tpgValuationCpp: 0.4, tpgPreviousValuationCpp: 0.4 },
-    { id: PARTNER_IDS.IHG, name: 'IHG One Rewards', type: 'hotel', program: 'IHG One Rewards', logoEmoji: '🛏️', logoUrl: '/hotels/ihg.png', darkLogoUrl: '/hotels/dark/ihg.png', tpgValuationCpp: 0.6, tpgPreviousValuationCpp: 0.6 },
+    { id: PARTNER_IDS.IHG, name: 'IHG One Rewards', type: 'hotel', program: 'IHG One Rewards', logoEmoji: '🛏️', logoUrl: '/hotels/ihg.png', darkLogoUrl: '/hotels/dark/ihg.png', tpgValuationCpp: 0.55, tpgPreviousValuationCpp: 0.6 },
     { id: PARTNER_IDS.I_PREFER, name: 'I Prefer Hotel Rewards', type: 'hotel', program: 'Preferred Hotels & Resorts', logoEmoji: '🏨', logoUrl: '/hotels/i-prefer.png', darkLogoUrl: '/hotels/dark/i-prefer.png', tpgValuationCpp: null },
     { id: PARTNER_IDS.LEADERS_CLUB, name: 'Leaders Club', type: 'hotel', program: 'The Leading Hotels of the World', logoEmoji: '🏛️', logoUrl: '/hotels/leaders-club.png', darkLogoUrl: '/hotels/dark/leaders-club.png', tpgValuationCpp: null },
-    { id: PARTNER_IDS.MARRIOTT, name: 'Marriott Bonvoy', type: 'hotel', program: 'Marriott Bonvoy', logoEmoji: '🏩', logoUrl: '/hotels/marriott.png', darkLogoUrl: '/hotels/dark/marriott.png', tpgValuationCpp: 0.75, tpgPreviousValuationCpp: 0.75 },
+    { id: PARTNER_IDS.MARRIOTT, name: 'Marriott Bonvoy', type: 'hotel', program: 'Marriott Bonvoy', logoEmoji: '🏩', logoUrl: '/hotels/marriott.png', darkLogoUrl: '/hotels/dark/marriott.png', tpgValuationCpp: 0.7, tpgPreviousValuationCpp: 0.75 },
     { id: PARTNER_IDS.HYATT, name: 'World of Hyatt', type: 'hotel', program: 'World of Hyatt', logoEmoji: '🏨', logoUrl: '/hotels/hyatt.png', darkLogoUrl: '/hotels/dark/hyatt.png', tpgValuationCpp: 1.65, tpgPreviousValuationCpp: 1.65 },
     { id: PARTNER_IDS.WYNDHAM, name: 'Wyndham Rewards', type: 'hotel', program: 'Wyndham Rewards', logoEmoji: '🔑', logoUrl: '/hotels/wyndham.png', darkLogoUrl: '/hotels/dark/wyndham.png', tpgValuationCpp: 0.55, tpgPreviousValuationCpp: 0.55 },
 
@@ -642,8 +642,10 @@ export function getDefaultEcosystemTransfers(): EcosystemTransfer[] {
       [PARTNER_IDS.AIR_CANADA],
       [PARTNER_IDS.AIR_FRANCE_KLM],
       [PARTNER_IDS.BRITISH_AIRWAYS],
+      [PARTNER_IDS.CATHAY, 1, '1:1', { notes: 'Added Nov. 18, 2026.' }],
       [PARTNER_IDS.IBERIA],
       [PARTNER_IDS.JETBLUE],
+      [PARTNER_IDS.QANTAS, 1, '1:1', { notes: 'Added Nov. 18, 2026.' }],
       [PARTNER_IDS.SINGAPORE],
       [PARTNER_IDS.SOUTHWEST],
       [PARTNER_IDS.UNITED],
@@ -659,6 +661,7 @@ export function getDefaultEcosystemTransfers(): EcosystemTransfer[] {
       [PARTNER_IDS.AMERICAN, 1, '1:1', { cardTierNote: '1:1 on Strata Elite/Premier/Prestige (requires eligible annual-fee card).' }],
       [PARTNER_IDS.AVIANCA, 1, '1:1', { cardTierNote: '1:1 on premium cards; 1:0.7 on no-AF cards.' }],
       [PARTNER_IDS.CATHAY, 1, '1:1', { cardTierNote: '1:1 on premium cards; 1:0.7 on no-AF cards.' }],
+      [PARTNER_IDS.COPA, 1, '1:1', { cardTierNote: '1:1 on premium cards; 1:0.7 on no-AF cards.', notes: 'Added Oct. 25, 2026.' }],
       [PARTNER_IDS.EMIRATES, 0.8, '5:4', { cardTierNote: '1,000:800 on premium cards; 1,000:560 on no-AF cards.' }],
       [PARTNER_IDS.ETIHAD, 1, '1:1', { cardTierNote: '1:1 on premium cards; 1:0.7 on no-AF cards.' }],
       [PARTNER_IDS.EVA_AIR, 1, '1:1', { cardTierNote: '1:1 on premium cards; 1:0.7 on no-AF cards.' }],
@@ -785,7 +788,7 @@ export function getDefaultEcosystemTransfers(): EcosystemTransfer[] {
 export function getDefaultPointValuations(): PointValuation[] {
   return [
     { currency: 'bilt_points', currencyName: 'Bilt Points', centsPerPoint: 2.2, tpgValuationCpp: 2.2, tpgPreviousValuationCpp: 2.2 },
-    { currency: 'ultimate_rewards', currencyName: 'Chase Ultimate Rewards', centsPerPoint: 2.05, tpgValuationCpp: 2.05, tpgPreviousValuationCpp: 2.05 },
+    { currency: 'ultimate_rewards', currencyName: 'Chase Ultimate Rewards', centsPerPoint: 2.1, tpgValuationCpp: 2.1, tpgPreviousValuationCpp: 2.05 },
     { currency: 'rove_miles', currencyName: 'Rove Miles', centsPerPoint: 2.05, tpgValuationCpp: 2.05, tpgPreviousValuationCpp: null },
     { currency: 'membership_rewards', currencyName: 'Amex Membership Rewards', centsPerPoint: 2.0, tpgValuationCpp: 2.0, tpgPreviousValuationCpp: 2.0 },
     { currency: 'thankyou_points', currencyName: 'Citi ThankYou Points', centsPerPoint: 1.95, tpgValuationCpp: 1.95, tpgPreviousValuationCpp: 1.9 },
@@ -793,7 +796,7 @@ export function getDefaultPointValuations(): PointValuation[] {
     { currency: 'wells_fargo_rewards', currencyName: 'Wells Fargo Rewards', centsPerPoint: 1.8, tpgValuationCpp: 1.8, tpgPreviousValuationCpp: 1.75 },
     { currency: 'us_bank_points', currencyName: 'U.S. Bank Points', centsPerPoint: 1.6, tpgValuationCpp: 1.6, tpgPreviousValuationCpp: null },
     { currency: 'airline_miles', currencyName: 'Airline Miles', centsPerPoint: 1.4, tpgValuationCpp: 1.4 },
-    { currency: 'hotel_points', currencyName: 'Hotel Points', centsPerPoint: 0.75, tpgValuationCpp: 0.75 },
+    { currency: 'hotel_points', currencyName: 'Hotel Points', centsPerPoint: 0.7, tpgValuationCpp: 0.7 },
     { currency: 'cash_back', currencyName: 'Cash Back', centsPerPoint: 1.0, tpgValuationCpp: 1.0 },
     { currency: 'custom', currencyName: 'Custom Points', centsPerPoint: 1.5, tpgValuationCpp: null },
   ];
@@ -807,7 +810,7 @@ export function getOtherTpgValuations(): ExtraTpgValuation[] {
       program: 'Best Western Rewards',
       centsPerPoint: 0.6,
       previousCentsPerPoint: 0.6,
-      notes: 'Valued in TPG Nov. 2026 hotel table (not a direct bank transfer partner).',
+      notes: 'Valued in TPG Dec. 2026 hotel table (not a direct bank transfer partner).',
     },
   ];
 }

@@ -40,7 +40,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 261205;
+export const SEED_VERSION = 261206;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -2218,7 +2218,7 @@ export function getDefaultCardTransfers(): CardTransfer[] {
   ];
 }
 
-// ─── Default Transfer Bonuses (November 2026) ──────────────────────────────
+// ─── Default Transfer Bonuses (December 2026) ──────────────────────────────
 export function getDefaultTransferBonuses(): TransferBonus[] {
   return [
     {
@@ -2228,8 +2228,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 30,
       startDate: '2026-11-01',
       endDate: '2026-12-01',
-      notes: '30% transfer bonus from Chase Ultimate Rewards to British Airways Avios (1:1.3).',
-      isActive: true,
+      notes: 'Historical 30% transfer bonus from Chase Ultimate Rewards to British Airways Avios (1:1.3).',
+      isActive: false,
     },
     {
       id: 'bonus-ur-iberia-2026-12',
@@ -2238,8 +2238,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 30,
       startDate: '2026-11-01',
       endDate: '2026-12-01',
-      notes: '30% transfer bonus from Chase Ultimate Rewards to Iberia Plus Avios (1:1.3).',
-      isActive: true,
+      notes: 'Historical 30% transfer bonus from Chase Ultimate Rewards to Iberia Plus Avios (1:1.3).',
+      isActive: false,
     },
     {
       id: 'bonus-ur-aerlingus-2026-12',
@@ -2248,8 +2248,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 30,
       startDate: '2026-11-01',
       endDate: '2026-12-01',
-      notes: '30% transfer bonus from Chase Ultimate Rewards to Aer Lingus AerClub (1:1.3).',
-      isActive: true,
+      notes: 'Historical 30% transfer bonus from Chase Ultimate Rewards to Aer Lingus AerClub (1:1.3).',
+      isActive: false,
     },
     {
       id: 'bonus-ur-ihg-2026-12',
@@ -2258,8 +2258,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 80,
       startDate: '2026-11-01',
       endDate: '2026-12-03',
-      notes: '80% transfer bonus from Chase Ultimate Rewards to IHG One Rewards (1:1.8).',
-      isActive: true,
+      notes: 'Historical 80% transfer bonus from Chase Ultimate Rewards to IHG One Rewards (1:1.8).',
+      isActive: false,
     },
     {
       id: 'bonus-ur-wyndham-2026-12',
@@ -2268,8 +2268,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 30,
       startDate: '2026-11-01',
       endDate: '2026-12-03',
-      notes: '30% transfer bonus from Chase Ultimate Rewards to Wyndham Rewards (1:1.3).',
-      isActive: true,
+      notes: 'Historical 30% transfer bonus from Chase Ultimate Rewards to Wyndham Rewards (1:1.3).',
+      isActive: false,
     },
     {
       id: 'bonus-ur-virgin-2026-11',
@@ -2298,8 +2298,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 20,
       startDate: '2026-11-01',
       endDate: '2026-11-30',
-      notes: '20% transfer bonus from Capital One Miles to Air France-KLM Flying Blue (1:1.2).',
-      isActive: true,
+      notes: 'Historical 20% transfer bonus from Capital One Miles to Air France-KLM Flying Blue (1:1.2).',
+      isActive: false,
     },
     {
       id: 'bonus-cap1-copa-2026-12',
@@ -2307,8 +2307,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       partnerId: PARTNER_IDS.COPA,
       bonusPercent: 30,
       startDate: '2026-11-02',
-      endDate: '2026-12-01',
-      notes: '30% launch transfer bonus from Capital One Miles to Copa Airlines ConnectMiles (1,000 miles = 975 ConnectMiles; 2:1.5 base ratio).',
+      endDate: '2026-12-31',
+      notes: '30% launch transfer bonus from Capital One Miles to Copa Airlines ConnectMiles (1,000 miles = 975 ConnectMiles; 2:1.5 base ratio; extended through Dec 31, 2026).',
       isActive: true,
     },
     {
@@ -2338,8 +2338,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 30,
       startDate: '2026-11-02',
       endDate: '2026-11-30',
-      notes: '30% transfer bonus from Amex Membership Rewards to Virgin Atlantic Flying Club (1:1.3).',
-      isActive: true,
+      notes: 'Historical 30% transfer bonus from Amex Membership Rewards to Virgin Atlantic Flying Club (1:1.3).',
+      isActive: false,
     },
     {
       id: 'bonus-amex-lifemiles-2026-11',
@@ -2348,7 +2348,7 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 10,
       startDate: '2026-11-16',
       endDate: '2026-12-16',
-      notes: '10% transfer bonus from Amex Membership Rewards to Avianca LifeMiles (1:1.1).',
+      notes: '10% transfer bonus from Amex Membership Rewards to Avianca LifeMiles (1:1.1; targeted offers up to 30%).',
       isActive: true,
     },
     {
@@ -2358,8 +2358,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 40,
       startDate: '2026-11-01',
       endDate: '2026-11-30',
-      notes: '40% transfer bonus from Citi ThankYou Points to Turkish Airlines Miles & Smiles (1:1.4; max 50k bonus miles).',
-      isActive: true,
+      notes: 'Historical 40% transfer bonus from Citi ThankYou Points to Turkish Airlines Miles & Smiles (1:1.4; max 50k bonus miles).',
+      isActive: false,
     },
     {
       id: 'bonus-citi-cathay-2026-11',
