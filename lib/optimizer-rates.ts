@@ -71,6 +71,41 @@ export function isPortalOrPromoCategoryRate(
   return false;
 }
 
+const EVERYDAY_COVERED_CATEGORIES = new Set<SpendCategory>([
+  "dining",
+  "gas",
+  "streaming",
+]);
+
+/**
+ * Returns true for bonus earn rates outside the 7 standard everyday categories
+ * (such as portal travel, online grocery, rotating categories, entertainment,
+ * airfare/hotels, drugstores, online shopping, and rent).
+ */
+export function isOtherUniqueSpendRate(
+  rate: Pick<EarnRate, "category" | "categoryLabel" | "multiplier">
+): boolean {
+  if (rate.multiplier <= 1) return false;
+
+  if (EVERYDAY_COVERED_CATEGORIES.has(rate.category)) {
+    return false;
+  }
+
+  if (rate.category === "groceries") {
+    return (rate.categoryLabel || "").toLowerCase().includes("online");
+  }
+
+  if (rate.category === "travel" || rate.category === "transit") {
+    return isPortalOrPromoCategoryRate(rate);
+  }
+
+  if (rate.category === "other") {
+    return !isBaselineOtherRate(rate);
+  }
+
+  return true;
+}
+
 /**
  * Selects the highest eligible earn rate for a card in a given spend category,
  * excluding online-only grocery rates, non-baseline `other` niche/portal rates,

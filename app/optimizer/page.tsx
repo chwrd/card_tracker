@@ -26,7 +26,10 @@ import {
   getVisibleCardValuations,
   resolveEffectiveWalletCardValuation,
 } from "@/lib/valuations";
-import { selectBestCategoryRate } from "@/lib/optimizer-rates";
+import {
+  isOtherUniqueSpendRate,
+  selectBestCategoryRate,
+} from "@/lib/optimizer-rates";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CardWithDetails, CreditCard, SpendCategory } from "@/lib/types";
 import {
@@ -272,6 +275,42 @@ export default function OptimizerPage() {
       everythingElse,
     };
   }, [overviewData, candidateCards.length]);
+
+  const otherUniqueSpendRows = React.useMemo(() => {
+    const rows = candidateCards.flatMap((card) => {
+      const valuation = resolveEffectiveWalletCardValuation(
+        card,
+        candidateCards,
+        cardValuationsMap,
+        valuationCtx
+      );
+      const cpp =
+        valuation?.centsPerPoint ?? (visibleCardValuations.length === 0 ? 0 : 1.0);
+      const currencyDisplayName = valuation?.pooledViaCardName
+        ? `${valuation.label} via ${valuation.pooledViaCardName}`
+        : card.pointsCurrencyName;
+
+      return card.earnRates
+        .filter((rate) => isOtherUniqueSpendRate(rate))
+        .map((rate) => ({
+          id: `${card.id}:${rate.id}`,
+          card,
+          rate,
+          cpp,
+          currencyDisplayName,
+          effectiveReturnPct: rate.multiplier * cpp,
+        }));
+    });
+
+    return rows.sort((a, b) => {
+      const effDiff = b.effectiveReturnPct - a.effectiveReturnPct;
+      if (Math.abs(effDiff) > 1e-6) return effDiff;
+      if (b.rate.multiplier !== a.rate.multiplier) {
+        return b.rate.multiplier - a.rate.multiplier;
+      }
+      return a.rate.categoryLabel.localeCompare(b.rate.categoryLabel);
+    });
+  }, [candidateCards, cardValuationsMap, valuationCtx, visibleCardValuations.length]);
 
   const rankedForSelected = React.useMemo(() => {
     return candidateCards
@@ -751,6 +790,132 @@ export default function OptimizerPage() {
                   );
                 })}
               </div>
+
+              {otherUniqueSpendRows.length > 0 && (
+                <>
+                  {/* Other Unique Spend: Desktop / Tablet */}
+                  <Card className="hidden md:block">
+                    <CardHeader className="pb-3">
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <CardTitle className="text-base font-semibold">
+                            Other Unique Spend
+                          </CardTitle>
+                          <CardDescription>
+                            Bonus multipliers outside the 7 everyday categories—such as portal travel, online grocery, rotating categories, entertainment, and drugstores.
+                          </CardDescription>
+                        </div>
+                        <Badge variant="secondary" className="w-fit text-xs">
+                          {otherUniqueSpendRows.length} {otherUniqueSpendRows.length === 1 ? "Rate" : "Rates"}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[640px] text-sm">
+                          <thead>
+                            <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                              <th className="py-3 px-4 font-medium w-[34%]">Unique Category</th>
+                              <th className="py-3 px-4 font-medium w-[40%]">Card</th>
+                              <th className="py-3 px-4 font-medium text-right w-[12%]">Multiplier</th>
+                              <th className="py-3 px-4 font-medium text-right w-[14%]">Eff. Return</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {otherUniqueSpendRows.map(({ id, card, rate, cpp, currencyDisplayName, effectiveReturnPct }) => (
+                              <tr key={id} className="hover:bg-muted/40 transition-colors">
+                                <td className="py-3 px-4">
+                                  <div className="font-semibold text-foreground">
+                                    {rate.categoryLabel}
+                                  </div>
+                                  {rate.capAmount != null && (
+                                    <div className="text-[11px] text-muted-foreground">
+                                      Cap: {formatCurrency(rate.capAmount)}
+                                      {rate.capPeriod ? `/${rate.capPeriod}` : ""}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <CardArtwork card={card} size="xs" />
+                                    <div className="min-w-0">
+                                      <Link
+                                        href={`/cards/${card.id}`}
+                                        className="font-semibold text-foreground hover:underline block truncate"
+                                      >
+                                        {card.name}
+                                      </Link>
+                                      <div className="text-[11px] text-muted-foreground truncate">
+                                        {currencyDisplayName} ({cpp.toFixed(2)}¢/pt)
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="py-3 px-4 text-right font-semibold">
+                                  {rate.multiplier}x
+                                </td>
+                                <td className="py-3 px-4 text-right">
+                                  <span className="text-sm font-bold text-emerald">
+                                    {effectiveReturnPct.toFixed(2)}%
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Other Unique Spend: Mobile (< md) */}
+                  <Card className="md:hidden">
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <CardTitle className="text-base font-semibold">
+                          Other Unique Spend
+                        </CardTitle>
+                        <Badge variant="secondary" className="text-xs">
+                          {otherUniqueSpendRows.length}
+                        </Badge>
+                      </div>
+                      <CardDescription className="text-xs">
+                        Portal travel, online grocery, rotating, entertainment, and niche bonus rates.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2.5 pt-1">
+                      {otherUniqueSpendRows.map(({ id, card, rate, cpp, currencyDisplayName, effectiveReturnPct }) => (
+                        <div
+                          key={id}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-2.5"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <CardArtwork card={card} size="xs" />
+                            <div className="min-w-0 flex-1">
+                              <div className="font-semibold text-xs text-foreground truncate">
+                                {rate.categoryLabel}
+                              </div>
+                              <Link
+                                href={`/cards/${card.id}`}
+                                className="text-[11px] text-muted-foreground hover:underline block truncate"
+                              >
+                                {card.name} · {currencyDisplayName} ({cpp.toFixed(2)}¢)
+                              </Link>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-sm font-bold text-emerald">
+                              {effectiveReturnPct.toFixed(2)}%
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {rate.multiplier}x
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                </>
+              )}
             </>
           )}
         </TabsContent>

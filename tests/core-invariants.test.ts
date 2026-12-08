@@ -15,6 +15,7 @@ import {
 } from "../lib/utils";
 import {
   isBaselineOtherRate,
+  isOtherUniqueSpendRate,
   isPortalOrPromoCategoryRate,
   selectBestCategoryRate,
 } from "../lib/optimizer-rates";
@@ -235,4 +236,16 @@ test("resolveEffectiveWalletCardValuation upgrades pooled cash-back cards when p
   const inkPremierPaired = resolveEffectiveWalletCardValuation(inkPremier, [inkPremier, csp], valMap, ctx);
   assert.equal(inkPremierPaired?.currency, "cash_back");
   assert.equal(inkPremierPaired?.centsPerPoint, 1);
+});
+
+test("isOtherUniqueSpendRate isolates portal, online grocery, entertainment, and niche rates", () => {
+  assert.equal(isOtherUniqueSpendRate({ category: "dining", categoryLabel: "Dining", multiplier: 3 }), false);
+  assert.equal(isOtherUniqueSpendRate({ category: "groceries", categoryLabel: "Supermarkets", multiplier: 4 }), false);
+  assert.equal(isOtherUniqueSpendRate({ category: "other", categoryLabel: "Everything Else", multiplier: 2 }), false);
+
+  assert.equal(isOtherUniqueSpendRate({ category: "groceries", categoryLabel: "Online Grocery", multiplier: 3 }), true);
+  assert.equal(isOtherUniqueSpendRate({ category: "travel", categoryLabel: "Travel via Chase Travel", multiplier: 8 }), true);
+  assert.equal(isOtherUniqueSpendRate({ category: "other", categoryLabel: "Capital One Entertainment", multiplier: 8 }), true);
+  assert.equal(isOtherUniqueSpendRate({ category: "hotels", categoryLabel: "Hotels & Rental Cars via Portal", multiplier: 5 }), true);
+  assert.equal(isOtherUniqueSpendRate({ category: "drugstores", categoryLabel: "Drugstores", multiplier: 3 }), true);
 });
