@@ -19,8 +19,10 @@ import {
   selectBestCategoryRate,
 } from "../lib/optimizer-rates";
 import {
+  createValuationResolver,
   getVisibleCardValuations,
   normalizeProgramLabel,
+  resolveEffectiveWalletCardValuation,
 } from "../lib/valuations";
 import {
   getDefaultCards,
@@ -194,4 +196,43 @@ test("selectBestCategoryRate excludes portal, rotating, entertainment, and onlin
     8,
     "csr travel w/ portal"
   );
+});
+
+test("resolveEffectiveWalletCardValuation upgrades pooled cash-back cards when paired with transferable wallet cards", () => {
+  const cards = getDefaultCards();
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const savor = byId.get("card-capital-one-savor");
+  const ventureX = byId.get("card-capital-one-venture-x");
+  const activeCash = byId.get("card-wf-active-cash");
+  const autograph = byId.get("card-wf-autograph");
+  const inkPremier = byId.get("card-chase-ink-business-premier");
+  const csp = byId.get("card-chase-sapphire-preferred");
+
+  assert.ok(savor && ventureX && activeCash && autograph && inkPremier && csp);
+
+  const ctx = {
+    pointValuations: getDefaultPointValuations(),
+    programValuations: {},
+    transferPartners: getDefaultTransferPartners(),
+    transferEcosystems: getDefaultTransferEcosystems(),
+  };
+  const resolveCard = createValuationResolver(ctx);
+  const valMap = new Map(cards.map((c) => [c.id, resolveCard(c)]));
+
+  const savorAlone = resolveEffectiveWalletCardValuation(savor, [savor], valMap, ctx);
+  assert.equal(savorAlone?.currency, "cash_back");
+  assert.equal(savorAlone?.centsPerPoint, 1);
+
+  const savorWithVx = resolveEffectiveWalletCardValuation(savor, [savor, ventureX], valMap, ctx);
+  assert.equal(savorWithVx?.currency, "capital_one_miles");
+  assert.equal(savorWithVx?.centsPerPoint, 1.85);
+  assert.equal(savorWithVx?.pooledViaCardName, ventureX.name);
+
+  const wfPaired = resolveEffectiveWalletCardValuation(activeCash, [activeCash, autograph], valMap, ctx);
+  assert.equal(wfPaired?.currency, "wells_fargo_rewards");
+  assert.equal(wfPaired?.centsPerPoint, 1.8);
+
+  const inkPremierPaired = resolveEffectiveWalletCardValuation(inkPremier, [inkPremier, csp], valMap, ctx);
+  assert.equal(inkPremierPaired?.currency, "cash_back");
+  assert.equal(inkPremierPaired?.centsPerPoint, 1);
 });

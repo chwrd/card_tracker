@@ -21,6 +21,11 @@ export interface CardValuationEntry {
   isCustomized: boolean;
 }
 
+export interface EffectiveCardValuation extends CardValuationEntry {
+  pooledFromCurrencyName?: string;
+  pooledViaCardName?: string;
+}
+
 export interface ValuationResolverContext {
   pointValuations: PointValuation[];
   programValuations: Record<string, number>;
@@ -279,4 +284,72 @@ export function getPresetProgramCpp(
     (entry.currency === "hotel_points" ? 0.75 : entry.currency === "airline_miles" ? 1.4 : 1.5);
   const factor = preset === "conservative" ? 0.8 : 1.25;
   return roundToNearestFiveHundredths(base * factor);
+}
+
+/**
+ * Resolves a card's effective valuation in the user's wallet, upgrading eligible
+ * cash-back cards (e.g. Capital One Savor/Quicksilver paired with Venture/Venture X,
+ * or Wells Fargo Active Cash paired with Autograph/Journey) to the transferable
+ * ecosystem currency they can convert 1:1 into.
+ */
+export function resolveEffectiveWalletCardValuation(
+  card: Pick<
+    CreditCard,
+    "id" | "name" | "issuer" | "pointsCurrency" | "pointsCurrencyName" | "ecosystemId" | "transferRatioScale"
+  >,
+  walletCards: Pick<
+    CreditCard,
+    "id" | "name" | "issuer" | "pointsCurrency" | "pointsCurrencyName" | "ecosystemId" | "transferRatioScale"
+  >[],
+  cardValuationsMap: Map<string, CardValuationEntry>,
+  ctx?: ValuationResolverContext
+): EffectiveCardValuation | undefined {
+  const resolveFallback = ctx ? createValuationResolver(ctx) : undefined;
+  const base = cardValuationsMap.get(card.id) ?? resolveFallback?.(card);
+
+  if (card.pointsCurrency !== "cash_back") {
+    return base;
+  }
+
+  let viaCard:
+    | Pick<
+        CreditCard,
+        "id" | "name" | "issuer" | "pointsCurrency" | "pointsCurrencyName" | "ecosystemId" | "transferRatioScale"
+      >
+    | undefined;
+
+  if (card.ecosystemId) {
+    viaCard = walletCards.find(
+      (other) =>
+        other.id !== card.id &&
+        other.ecosystemId === card.ecosystemId &&
+        other.pointsCurrency !== "cash_back" &&
+        (other.transferRatioScale ?? 1) >= 1
+    );
+  }
+
+  if (!viaCard && card.issuer === "wells_fargo") {
+    viaCard = walletCards.find(
+      (other) =>
+        other.id !== card.id &&
+        other.issuer === "wells_fargo" &&
+        other.pointsCurrency === "wells_fargo_rewards" &&
+        (other.transferRatioScale ?? 1) >= 1
+    );
+  }
+
+  if (!viaCard) {
+    return base;
+  }
+
+  const targetValuation = cardValuationsMap.get(viaCard.id) ?? resolveFallback?.(viaCard);
+  if (!targetValuation) {
+    return base;
+  }
+
+  return {
+    ...targetValuation,
+    pooledFromCurrencyName: card.pointsCurrencyName,
+    pooledViaCardName: viaCard.name,
+  };
 }

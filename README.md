@@ -129,6 +129,7 @@ Maximize your return on everyday spending:
 - **Best Card per Category:** Ranks wallet cards by effective return percentage for Dining, Groceries, Travel, Gas & EV, Transit, Streaming, and Everything Else—filtering out rotating quarterly, entertainment, online-only grocery, and (by default, via toggle) portal-only or single-merchant promo multipliers so general category winners stay accurate.
 - **Effective Return Formula:**
   $$\text{Effective Return } (\%) = \text{Earn Multiplier} \times \text{Point Valuation } (\text{cpp})$$
+- **Cross-Card Point Pooling:** Automatically upgrades eligible cash-back cards (e.g., Capital One Savor or Quicksilver paired with Venture/Venture X, or Wells Fargo Active Cash paired with Autograph/Journey) to their paired transferable ecosystem valuation when both cards are in your wallet.
 - **Visual Breakdown & Monthly Budget Cheat Sheet:** High-contrast dark-graphite `#1 Best Card` hero, emerald vs. slate comparison chart, and monthly spend planner comparing projected annual returns directly against a standard 2% cash-back baseline card.
 - **Wallet-Scoped & Deduplicated Point Valuations:** Filter between `My Wallet Currencies` and `All Currencies` with search, toggle between presets (`TPG Defaults`, `Conservative`, `High Transfer Value`), or enter custom 2-decimal cents-per-point valuations via `ValuationNumberInput` with embedded `¢` adornments.
 

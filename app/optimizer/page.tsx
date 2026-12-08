@@ -22,7 +22,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
-import { getVisibleCardValuations } from "@/lib/valuations";
+import {
+  getVisibleCardValuations,
+  resolveEffectiveWalletCardValuation,
+} from "@/lib/valuations";
 import { selectBestCategoryRate } from "@/lib/optimizer-rates";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CardWithDetails, CreditCard, SpendCategory } from "@/lib/types";
@@ -203,11 +206,19 @@ export default function OptimizerPage() {
       });
 
       const multiplier = chosen?.multiplier ?? 1;
-      const valuation = cardValuationsMap.get(card.id);
+      const valuation = resolveEffectiveWalletCardValuation(
+        card,
+        candidateCards,
+        cardValuationsMap,
+        valuationCtx
+      );
       const cpp =
         valuation?.centsPerPoint ?? (visibleCardValuations.length === 0 ? 0 : 1.0);
       const tpgCpp = valuation?.tpgValuationCpp ?? null;
       const isCustomized = valuation?.isCustomized ?? false;
+      const currencyDisplayName = valuation?.pooledViaCardName
+        ? `${valuation.label} via ${valuation.pooledViaCardName}`
+        : card.pointsCurrencyName;
       const effectiveReturnPct = multiplier * cpp;
 
       return {
@@ -217,10 +228,11 @@ export default function OptimizerPage() {
         cpp,
         tpgCpp,
         isCustomized,
+        currencyDisplayName,
         effectiveReturnPct,
       };
     },
-    [cardValuationsMap, includePortalRates, visibleCardValuations.length]
+    [candidateCards, cardValuationsMap, includePortalRates, valuationCtx, visibleCardValuations.length]
   );
 
   // Overview tab data: top card and runner-up alternative for each everyday spend category
@@ -833,7 +845,7 @@ export default function OptimizerPage() {
                     {topPick.card.name}
                   </CardTitle>
                   <CardDescription className="text-muted-foreground">
-                    {topPick.rate?.categoryLabel ?? "Base Earn"} • {topPick.card.pointsCurrencyName} (
+                    {topPick.rate?.categoryLabel ?? "Base Earn"} • {topPick.currencyDisplayName} (
                     {topPick.cpp.toFixed(2)}¢/pt{topPick.isCustomized ? " custom" : " TPG"})
                   </CardDescription>
                 </CardHeader>
@@ -1001,7 +1013,7 @@ export default function OptimizerPage() {
                         </div>
                         <div className="text-xs text-muted-foreground truncate">
                           {item.rate?.categoryLabel ?? "Base rate"} •{" "}
-                          {item.card.pointsCurrencyName} ({item.cpp.toFixed(2)}¢/pt
+                          {item.currencyDisplayName} ({item.cpp.toFixed(2)}¢/pt
                           {item.isCustomized && item.tpgCpp != null
                             ? ` custom • TPG ${item.tpgCpp.toFixed(2)}¢`
                             : item.isCustomized
