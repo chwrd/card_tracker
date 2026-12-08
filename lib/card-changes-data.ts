@@ -1815,7 +1815,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     effectiveDate: '2023-07-23',
     highlight: true,
     source: 'Citi, American Airlines & The Points Guy',
-    sourceUrl: 'https://thepointsguy.com/news/citi-aadvantage-executive-card-refresh/',
+    sourceUrl: 'https://www.doctorofcredit.com/citi-announces-changes-to-aadvantage-executive-card-annual-fee-to-595/',
     previousValue: '$450 annual fee, no lifestyle statement credits',
     newValue: '$595 fee, Admirals Club, $360 in credits, 4x AA, AU fee $175',
     details: [
@@ -1918,7 +1918,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     effectiveDate: '2024-10-01',
     highlight: true,
     source: 'Bilt Rewards & Doctor of Credit',
-    sourceUrl: 'https://www.doctorofcredit.com/bilt-lowers-max-rent-day-earn-to-1000-points-each-month-excludes-tax-payments-starts-october/',
+    sourceUrl: 'https://www.doctorofcredit.com/bilt-lowers-max-rent-day-earn-to-1000-points-each-month-starts-october/',
     previousValue: '100,000 bonus points cap per Rent Day',
     newValue: '10,000 bonus points cap per Rent Day',
     details: [
@@ -1941,7 +1941,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     effectiveDate: '2024-06-24',
     highlight: true,
     source: 'Bilt Rewards & The Points Guy',
-    sourceUrl: 'https://thepointsguy.com/news/american-airlines-bilt-end-partnership/',
+    sourceUrl: 'https://thepointsguy.com/news/american-aadvantage-bilt-transfers-end',
     previousValue: '1:1 direct transfers to AAdvantage',
     newValue: 'Partner removed from Bilt Rewards',
     details: [
@@ -2025,7 +2025,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     impact: 'positive',
     effectiveDate: '2024-04-01',
     source: 'Bilt Dining & One Mile at a Time',
-    sourceUrl: 'https://onemileatatime.com/news/bilt-dining-20000-restaurants/',
+    sourceUrl: 'https://thepointsguy.com/credit-cards/bilt-dining',
     newValue: '5x to 10x bonus points stacking with underlying cards',
     details: [
       'Points stack on top of the underlying card’s regular earnings (e.g. 10x Bilt + 4x Amex Gold = 14x total points).',
@@ -2050,7 +2050,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     effectiveDate: '2024-03-20',
     highlight: true,
     source: 'Wells Fargo & Doctor of Credit',
-    sourceUrl: 'https://www.doctorofcredit.com/wells-fargo-launches-wells-fargo-autograph-journey-card-with-60000-points-signup-bonus/',
+    sourceUrl: 'https://www.doctorofcredit.com/wells-fargo-to-launch-wells-fargo-autograph-journey-card-60000-points/',
     newValue: '$95 fee, 5x hotels, 4x airlines, $50 airline credit',
     details: [
       'Earn 5x on hotels, 4x on airlines, 3x on other travel and dining, and 1x on other purchases.',
@@ -2164,7 +2164,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     effectiveDate: '2024-09-09',
     highlight: true,
     source: 'U.S. Bank & Doctor of Credit',
-    sourceUrl: 'https://www.doctorofcredit.com/u-s-bank-announces-major-changes-coming-to-the-altitude-connect-card-removes-annual-fee/',
+    sourceUrl: 'https://www.doctorofcredit.com/major-changes-to-u-s-bank-altitude-connect-card/',
     previousValue: '$95 annual fee, 4 lounge visits',
     newValue: '$0 annual fee, 4x travel/gas, $100 Global Entry/TSA credit, 4 Priority Pass visits',
     details: [
@@ -2210,8 +2210,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     impact: 'mixed',
     effectiveDate: '2023-01-18',
     highlight: true,
-    source: 'Bank of America, Alaska & TPG',
-    sourceUrl: 'https://thepointsguy.com/news/alaska-airlines-credit-cards-perks-restrictions-annual-fee/',
+    source: 'Bank of America, Alaska & Doctor of Credit',
+    sourceUrl: 'https://www.doctorofcredit.com/bank-of-america-alaska-airlines-card-changes-increased-fee-companion-pass-requirement-more/',
     previousValue: '$75 fee, no minimum spend for companion fare',
     newValue: '$95 fee, $6,000 spend requirement for companion fare upon renewal',
     details: [
@@ -2236,7 +2236,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     effectiveDate: '2024-09-24',
     highlight: true,
     source: 'Alaska, Hawaiian & Doctor of Credit',
-    sourceUrl: 'https://www.doctorofcredit.com/hawaiian-airline-miles-transfer-to-alaska-airline-miles-11-now-live/',
+    sourceUrl: 'https://www.doctorofcredit.com/hawaiian-airline-miles-to-transfer-to-alaska-airline-miles-11-later-this-month/',
     newValue: '1:1 instant point transfers between Alaska and Hawaiian',
     details: [
       'Members can transfer points seamlessly in both directions with no fees or conversion loss.',
@@ -2277,7 +2277,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     impact: 'neutral',
     effectiveDate: '2024-05-01',
     source: 'Barclays & The Points Guy',
-    sourceUrl: 'https://thepointsguy.com/news/american-airlines-citi-exclusive-partner-barclay-leaving/',
+    sourceUrl: 'https://thepointsguy.com/news/american-airlines-goodbye-barclays',
     newValue: 'Existing accounts fully serviced with $25 Wi-Fi credit',
     details: [
       'Card remains closed to new public applications as Citi solidifies primary issuing exclusivity with American Airlines.',
@@ -2302,7 +2302,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     effectiveDate: '2024-10-01',
     highlight: true,
     source: 'U.S. CBP & Doctor of Credit',
-    sourceUrl: 'https://www.doctorofcredit.com/global-entry-to-increase-fee-to-120-penfed-capital-one-american-express-barclays-chase-citi-to-increase-fee-reimbursement/',
+    sourceUrl: 'https://www.doctorofcredit.com/global-entry-to-increase-fee-to-120/',
     previousValue: '$100 application fee / statement credit',
     newValue: '$120 application fee / statement credit (effective Oct 1, 2024)',
     details: [
@@ -2323,7 +2323,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     impact: 'neutral',
     effectiveDate: '2024-02-01',
     source: 'American Express, CLEAR & TPG',
-    sourceUrl: 'https://thepointsguy.com/news/amex-clear-plus-credit-increase/',
+    sourceUrl: 'https://thepointsguy.com/news/american-express-increases-clear-plus-credit',
     previousValue: '$189 annual fee and statement credit',
     newValue: '$199 annual fee and statement credit',
     details: [
@@ -2343,7 +2343,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     effectiveDate: '2024-07-01',
     highlight: true,
     source: 'Priority Pass & Doctor of Credit',
-    sourceUrl: 'https://www.doctorofcredit.com/chase-sapphire-reserve-chase-ritz-carlton-lose-priority-pass-restaurant-access/',
+    sourceUrl: 'https://www.doctorofcredit.com/chase-sapphire-reserve-chase-ritz-carlton-lose-priority-pass-non-lounge-options-restaurants-spas/',
     previousValue: '$28 restaurant dining credit per person on Priority Pass',
     newValue: 'Lounge and sleep pod access only (no restaurant credits)',
     details: [
@@ -2389,7 +2389,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     effectiveDate: '2025-06-25',
     highlight: true,
     source: 'Chase & The Points Guy',
-    sourceUrl: 'https://thepointsguy.com/news/chase-sapphire-reserve-refresh-795-annual-fee/',
+    sourceUrl: 'https://thepointsguy.com/news/chase-sapphire-reserve-refresh-2025',
     previousValue: '$550 annual fee',
     newValue: '$795 annual fee with expanded Sapphire Lounge access',
     details: [
@@ -2432,10 +2432,10 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
       'Bank of America and the newly unified Atmos Rewards program (combining Alaska Airlines and Hawaiian Airlines) launched the Atmos Rewards Ascent Visa Signature, Summit Visa Infinite, and refreshed Business cards.',
     category: 'refresh',
     impact: 'positive',
-    effectiveDate: '2026-11-15',
+    effectiveDate: '2025-08-20',
     highlight: true,
-    source: 'Bank of America, Atmos & TPG',
-    sourceUrl: 'https://thepointsguy.com/news/alaska-airlines-hawaiian-airlines-atmos-rewards-summit-card/',
+    source: 'Alaska Airlines Newsroom & Bank of America',
+    sourceUrl: 'https://news.alaskaair.com/loyalty/introducing-atmos-rewards/',
     previousValue: 'Separate Alaska Airlines and Hawaiian Airlines card lineups',
     newValue: 'Unified Atmos Rewards Ascent ($95), Summit Visa Infinite ($395), and Business ($195) cards',
     details: [
