@@ -2,7 +2,21 @@
 
 import * as React from "react";
 // import Link from "next/link";
-import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import {
+  useCatalogData,
+  useDatabaseActions,
+  useSyncMetadata,
+  useTransferBonuses,
+  useValuationsSettings,
+  useWalletCards,
+} from "@/lib/hooks/use-tracker-data";
+import {
+  BACKUP_SCHEMA_VERSION,
+  summarizeBackupPreview,
+  validateBackupPayload,
+  type BackupPreviewSummary,
+  type ValidatedBackupPayload,
+} from "@/lib/backup-validation";
 import { useTheme } from "@/components/providers/theme-provider";
 import { usePwa } from "@/components/providers/pwa-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +37,7 @@ import {
 import { cn, formatDateTime, getTotalCatalogCardCount, toISODateString } from "@/lib/utils";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import { getVisibleCardValuations } from "@/lib/valuations";
-import type { DatabaseBackup, ThemeMode } from "@/lib/types";
+import type { ThemeMode } from "@/lib/types";
 import {
   Download,
   Upload,
@@ -43,6 +57,11 @@ import {
 type StatusAlert = {
   type: "success" | "error";
   text: string;
+};
+
+type PendingBackupImport = {
+  payload: ValidatedBackupPayload;
+  summary: BackupPreviewSummary;
 };
 
 function StatusBanner({
@@ -74,31 +93,25 @@ function StatusBanner({
 }
 
 export default function SettingsPage() {
+  const { loading, lastDailySyncAt, nextDailySyncAt } = useSyncMetadata();
   const {
-    loading,
     cardsWithDetails,
     allCardsWithDetails,
-    walletCards,
-    walletByCardId,
     transferPartners,
     transferEcosystems,
-    activeBonuses,
-    expiredBonuses,
-    pointValuations,
-    programValuations,
-    visibleCardValuations,
+  } = useCatalogData();
+  const { walletCards, walletByCardId } = useWalletCards();
+  const { activeBonuses, expiredBonuses } = useTransferBonuses();
+  const { pointValuations, programValuations, visibleCardValuations } =
+    useValuationsSettings();
+  const {
     updateCardValuation,
     resetPointValuations,
-    // deleteCustomCard,
     exportDatabaseBackup,
     importDatabaseBackup,
-    // syncDefaultCatalog,
     resetAllData,
     restoreDefaultWalletCards,
-    // seedSampleBonusesOnly,
-    lastDailySyncAt,
-    nextDailySyncAt,
-  } = useTrackerData();
+  } = useDatabaseActions();
 
   const { theme, setTheme } = useTheme();
   const { canInstall, isInstalled, promptInstall } = usePwa();
@@ -106,7 +119,9 @@ export default function SettingsPage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [statusMessage, setStatusMessage] = React.useState<StatusAlert | null>(null);
 
-  const [pendingImport, setPendingImport] = React.useState<DatabaseBackup | null>(null);
+  const [pendingImport, setPendingImport] = React.useState<PendingBackupImport | null>(null);
+  const [importError, setImportError] = React.useState<string | null>(null);
+  const [isImporting, setIsImporting] = React.useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = React.useState(false);
   const [isResetting, setIsResetting] = React.useState(false);
   const [isRestoringDefaults, setIsRestoringDefaults] = React.useState(false);
@@ -162,7 +177,11 @@ export default function SettingsPage() {
   const handleExport = async () => {
     try {
       const backup = await exportDatabaseBackup();
-      const json = JSON.stringify(backup, null, 2);
+      const versionedBackup: ValidatedBackupPayload = {
+        ...backup,
+        schemaVersion: BACKUP_SCHEMA_VERSION,
+      };
+      const json = JSON.stringify(versionedBackup, null, 2);
       const blob = new Blob([json], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -172,6 +191,7 @@ export default function SettingsPage() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+      setImportError(null);
       setStatusMessage({ type: "success", text: "Exported full backup JSON." });
     } catch {
       setStatusMessage({ type: "error", text: "Failed to export backup." });
@@ -183,33 +203,50 @@ export default function SettingsPage() {
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as DatabaseBackup;
-      if (!parsed || typeof parsed !== "object" || !parsed.data || !Array.isArray(parsed.data.cards)) {
+      const validation = validateBackupPayload(text);
+      if (!validation.valid) {
+        setPendingImport(null);
+        setImportError(validation.error);
         setStatusMessage({
           type: "error",
-          text: "Invalid backup file format. Expected howcard JSON export.",
+          text: validation.error,
         });
         return;
       }
-      setPendingImport(parsed);
+      const summary = summarizeBackupPreview(validation.payload, validation.warnings);
+      setImportError(null);
+      setStatusMessage(null);
+      setPendingImport({ payload: validation.payload, summary });
     } catch {
-      setStatusMessage({ type: "error", text: "Could not parse JSON file." });
+      const msg = "Could not read backup file.";
+      setPendingImport(null);
+      setImportError(msg);
+      setStatusMessage({ type: "error", text: msg });
     } finally {
       e.target.value = "";
     }
   };
 
   const confirmImport = async (mode: "merge" | "replace") => {
-    if (!pendingImport) return;
+    if (!pendingImport || isImporting) return;
+    setIsImporting(true);
     try {
-      await importDatabaseBackup(pendingImport, mode);
+      await importDatabaseBackup(pendingImport.payload, mode);
       setPendingImport(null);
+      setImportError(null);
       setStatusMessage({
         type: "success",
         text: `Backup ${mode === "replace" ? "restored" : "merged"} successfully.`,
       });
-    } catch {
-      setStatusMessage({ type: "error", text: "Failed to import backup into IndexedDB." });
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to import backup into IndexedDB.";
+      setImportError(msg);
+      setStatusMessage({ type: "error", text: msg });
+    } finally {
+      setIsImporting(false);
     }
   };
 
@@ -382,13 +419,23 @@ export default function SettingsPage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                setImportError(null);
+                fileInputRef.current?.click();
+              }}
               className="w-full sm:w-auto"
             >
               <Upload className="h-4 w-4" />
               Import Backup JSON
             </Button>
           </div>
+          {importError && (
+            <StatusBanner
+              message={{ type: "error", text: importError }}
+              onDismiss={() => setImportError(null)}
+              compact
+            />
+          )}
         </CardContent>
       </Card>
 
@@ -541,39 +588,99 @@ export default function SettingsPage() {
       {/* Import Preview Modal */}
       <Dialog
         open={pendingImport !== null}
-        onOpenChange={(open) => !open && setPendingImport(null)}
+        onOpenChange={(open) => {
+          if (!open && !isImporting) {
+            setPendingImport(null);
+          }
+        }}
       >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setPendingImport(null)} />
+          <DialogClose
+            disabled={isImporting}
+            onClose={() => {
+              if (!isImporting) {
+                setPendingImport(null);
+              }
+            }}
+          />
           <DialogHeader>
-            <DialogTitle>Import Backup JSON</DialogTitle>
+            <div className="flex flex-wrap items-center gap-2 pr-6">
+              <DialogTitle>Import Backup JSON</DialogTitle>
+              {pendingImport && (
+                <Badge variant="outline">
+                  Schema v{pendingImport.summary.schemaVersion}
+                </Badge>
+              )}
+            </div>
             <DialogDescription>
               Backup exported on{" "}
-              {pendingImport?.exportedAt
-                ? new Date(pendingImport.exportedAt).toLocaleString()
+              {pendingImport?.summary.exportedAt
+                ? new Date(pendingImport.summary.exportedAt).toLocaleString()
                 : "unknown date"}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2 rounded-lg bg-muted/60 p-3 text-sm">
-            <div>Cards: {pendingImport?.data.cards?.length ?? 0}</div>
-            <div>Wallet Cards: {pendingImport?.data.userCards?.length ?? 0}</div>
-            <div>Benefits: {pendingImport?.data.benefits?.length ?? 0}</div>
-            <div>Transfer Partners: {pendingImport?.data.transferPartners?.length ?? 0}</div>
-            <div>Transfer Bonuses: {pendingImport?.data.transferBonuses?.length ?? 0}</div>
-          </div>
+          {pendingImport && (
+            <div className="space-y-3">
+              <p className="text-sm text-foreground">
+                Will import{" "}
+                <strong>{pendingImport.summary.cardsCount}</strong> cards,{" "}
+                <strong>{pendingImport.summary.walletCardsCount}</strong> wallet cards,{" "}
+                <strong>{pendingImport.summary.benefitLogsCount}</strong> credit logs,{" "}
+                <strong>{pendingImport.summary.customValuationsCount}</strong> custom valuations, and{" "}
+                <strong>{pendingImport.summary.bonusesCount}</strong> transfer bonuses.
+              </p>
+              <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/60 p-3 text-sm">
+                <div>Cards: {pendingImport.summary.cardsCount}</div>
+                <div>Wallet Cards: {pendingImport.summary.walletCardsCount}</div>
+                <div>Credit Logs: {pendingImport.summary.benefitLogsCount}</div>
+                <div>Custom Valuations: {pendingImport.summary.customValuationsCount}</div>
+                <div>Benefits: {pendingImport.summary.benefitsCount}</div>
+                <div>Transfer Bonuses: {pendingImport.summary.bonusesCount}</div>
+                <div>Transfer Partners: {pendingImport.summary.partnersCount}</div>
+              </div>
+              {pendingImport.summary.warnings.length > 0 && (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+                  <div className="mb-1 flex items-center gap-1.5 font-semibold">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    <span>Validation Notices</span>
+                  </div>
+                  <ul className="list-disc space-y-1 pl-4">
+                    {pendingImport.summary.warnings.map((warning, idx) => (
+                      <li key={idx}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
           <p className="mt-3 text-xs text-muted-foreground">
             Choose <strong>Merge</strong> to add/update records from the backup alongside current data,
             or <strong>Replace All</strong> to wipe current data and restore strictly from the backup.
           </p>
           <DialogFooter className="flex-wrap">
-            <Button type="button" variant="outline" onClick={() => setPendingImport(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isImporting}
+              onClick={() => setPendingImport(null)}
+            >
               Cancel
             </Button>
-            <Button type="button" variant="outline" onClick={() => confirmImport("merge")}>
-              Merge
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isImporting}
+              onClick={() => confirmImport("merge")}
+            >
+              {isImporting ? "Importing..." : "Merge"}
             </Button>
-            <Button type="button" variant="destructive" onClick={() => confirmImport("replace")}>
-              Replace All
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isImporting}
+              onClick={() => confirmImport("replace")}
+            >
+              {isImporting ? "Importing..." : "Replace All"}
             </Button>
           </DialogFooter>
         </DialogContent>

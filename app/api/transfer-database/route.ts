@@ -16,7 +16,7 @@ export async function GET() {
     const database = await getCachedTransferDatabase();
     return NextResponse.json(database, {
       headers: {
-        "Cache-Control": "public, max-age=300, s-maxage=86400, stale-while-revalidate=604800",
+        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=3600",
       },
     });
   } catch (error) {

@@ -132,8 +132,9 @@ async function readSnapshotFromDisk(): Promise<DailyCatalogSnapshot | null> {
   const diskMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
   if (
     globalStore.__howCardSnapshotCache &&
-    diskMtimeMs !== null &&
-    globalStore.__howCardSnapshotMtimeMs === diskMtimeMs
+    (diskMtimeMs === null ||
+      globalStore.__howCardSnapshotMtimeMs === diskMtimeMs ||
+      isSnapshotFresh(globalStore.__howCardSnapshotCache))
   ) {
     return globalStore.__howCardSnapshotCache;
   }
@@ -262,8 +263,10 @@ async function ensureSnapshotTransferDbRef(
   };
   globalStore.__howCardSnapshotCache = updated;
 
-  await writeServerDataJson(SNAPSHOT_FILENAME, updated);
-  globalStore.__howCardSnapshotMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
+  const wrote = await writeServerDataJson(SNAPSHOT_FILENAME, updated);
+  if (wrote) {
+    globalStore.__howCardSnapshotMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
+  }
 
   return updated;
 }
@@ -294,8 +297,10 @@ async function performDailyRefresh(
 
   globalStore.__howCardSnapshotCache = snapshot;
 
-  await writeServerDataJson(SNAPSHOT_FILENAME, snapshot);
-  globalStore.__howCardSnapshotMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
+  const wrote = await writeServerDataJson(SNAPSHOT_FILENAME, snapshot);
+  if (wrote) {
+    globalStore.__howCardSnapshotMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
+  }
 
   return snapshot;
 }

@@ -9,7 +9,15 @@ const READ_ONLY_FS_CODES = new Set(["ENOENT", "EROFS", "EACCES", "EPERM"]);
 
 const globalStorageState = globalThis as unknown as {
   __howCardPreferTempDir?: boolean;
+  __howCardMemoryFallback?: Map<string, string>;
 };
+
+function getMemoryFallbackStore(): Map<string, string> {
+  if (!globalStorageState.__howCardMemoryFallback) {
+    globalStorageState.__howCardMemoryFallback = new Map<string, string>();
+  }
+  return globalStorageState.__howCardMemoryFallback;
+}
 
 /**
  * Returns true when running in an ephemeral serverless environment (e.g. Vercel / AWS Lambda)
@@ -89,6 +97,15 @@ export async function readServerDataJson<T>(filename: string): Promise<T | null>
     }
   }
 
+  const memoryRaw = getMemoryFallbackStore().get(filename);
+  if (memoryRaw) {
+    try {
+      return JSON.parse(memoryRaw) as T;
+    } catch {
+      // Ignore malformed in-memory entry
+    }
+  }
+
   return null;
 }
 
@@ -117,6 +134,7 @@ export async function writeServerDataJson(
   const serialized = options?.pretty
     ? JSON.stringify(data, null, 2)
     : JSON.stringify(data);
+  getMemoryFallbackStore().set(filename, serialized);
   const targetDir = getWritableDataDir();
 
   try {
@@ -130,14 +148,14 @@ export async function writeServerDataJson(
         return true;
       } catch (fallbackErr) {
         console.warn(
-          `[server-storage] Unable to persist ${filename} to temp dir:`,
+          `[server-storage] Unable to persist ${filename} to temp dir (using in-memory fallback):`,
           fallbackErr
         );
         return false;
       }
     }
 
-    console.warn(`[server-storage] Unable to persist ${filename}:`, err);
+    console.warn(`[server-storage] Unable to persist ${filename} (using in-memory fallback):`, err);
     return false;
   }
 }
