@@ -58,14 +58,14 @@ const PROGRAM_TO_PARTNER_ID: Record<string, string> = {
 };
 
 export const CONSERVATIVE_CURRENCY_VALUATIONS: Record<PointsCurrency, number> = {
-  ultimate_rewards: 1.25,
-  membership_rewards: 1.1,
-  bilt_points: 1.25,
+  ultimate_rewards: 1.0,
+  membership_rewards: 1.0,
+  bilt_points: 1.0,
   capital_one_miles: 1.0,
   thankyou_points: 1.0,
   wells_fargo_rewards: 1.0,
-  us_bank_points: 1.25,
-  rove_miles: 1.25,
+  us_bank_points: 1.0,
+  rove_miles: 1.0,
   airline_miles: 1.1,
   hotel_points: 0.5,
   cash_back: 1.0,

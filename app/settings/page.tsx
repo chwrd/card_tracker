@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
+import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
 import { ReferralManagerCard } from "@/components/referral/referral-manager-card";
 import {
   Dialog,
@@ -397,7 +398,8 @@ export default function SettingsPage() {
           <div>
             <CardTitle className="text-base">Point Valuations</CardTitle>
             <CardDescription>
-              TPG valuation defaults (with custom overrides) used in the Spend Optimizer to compute effective return %.
+              TPG valuation{" "}
+              <TpgValuationHelp className="mx-0.5" /> defaults (with custom overrides) used in the Spend Optimizer to compute effective return %.
             </CardDescription>
           </div>
           <Button
@@ -442,7 +444,7 @@ export default function SettingsPage() {
                   </div>
                   {v.tpgValuationCpp != null && (
                     <div className="text-[11px] text-muted-foreground">
-                      TPG Nov 2026: {v.tpgValuationCpp}¢/pt
+                      TPG Dec 2026: {v.tpgValuationCpp}¢/pt
                     </div>
                   )}
                 </div>

@@ -131,7 +131,7 @@ Maximize your return on everyday spending:
   $$\text{Effective Return } (\%) = \text{Earn Multiplier} \times \text{Point Valuation } (\text{cpp})$$
 - **Cross-Card Point Pooling:** Automatically upgrades eligible cash-back cards (e.g., Capital One Savor or Quicksilver paired with Venture/Venture X, or Wells Fargo Active Cash paired with Autograph/Journey) to their paired transferable ecosystem valuation when both cards are in your wallet.
 - **Visual Breakdown & Monthly Budget Cheat Sheet:** High-contrast dark-graphite `#1 Best Card` hero, emerald vs. slate comparison chart, and monthly spend planner comparing projected annual returns directly against a standard 2% cash-back baseline card.
-- **Wallet-Scoped & Deduplicated Point Valuations:** Filter between `My Wallet Currencies` and `All Currencies` with search, toggle between presets (`TPG Defaults`, `Conservative`, `High Transfer Value`), or enter custom 2-decimal cents-per-point valuations via `ValuationNumberInput` with embedded `¢` adornments.
+- **Wallet-Scoped & Deduplicated Point Valuations:** Filter between `My Wallet Currencies` and `All Currencies` with search, toggle between presets (`Default (1¢/pt)`, `TPG Value`, `High Value`), inspect inline `TpgValuationHelp` popovers with direct links to TPG Monthly Valuations and `/optimizer#valuations`, or enter custom 2-decimal cents-per-point valuations via `ValuationNumberInput` with embedded `¢` adornments.
 
 ### 📰 Credit Card Changes & Policy Directory (`/cards/changes`)
 Industry-leading tracking directory for credit card policy, fee, and benefit updates:

@@ -22,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
+import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
 import {
   getVisibleCardValuations,
   resolveEffectiveWalletCardValuation,
@@ -116,6 +117,26 @@ function getSmallScreenSnapshot() {
   return window.matchMedia("(max-width: 639px)").matches;
 }
 
+const OPTIMIZER_HASH_TABS = new Set(["overview", "breakdown", "portfolio", "valuations"]);
+
+function subscribeOptimizerHash(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("hashchange", callback);
+  window.addEventListener("popstate", callback);
+  window.addEventListener("howcard:open-valuations-tab", callback);
+  return () => {
+    window.removeEventListener("hashchange", callback);
+    window.removeEventListener("popstate", callback);
+    window.removeEventListener("howcard:open-valuations-tab", callback);
+  };
+}
+
+function getOptimizerHashSnapshot(): string | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.location.hash.replace(/^#/, "");
+  return OPTIMIZER_HASH_TABS.has(raw) ? raw : null;
+}
+
 export default function OptimizerPage() {
   const {
     loading,
@@ -135,7 +156,22 @@ export default function OptimizerPage() {
     restoreDefaultWalletCards,
   } = useTrackerData();
 
-  const [activeTab, setActiveTab] = React.useState<string>("overview");
+  const hashTab = React.useSyncExternalStore(
+    subscribeOptimizerHash,
+    getOptimizerHashSnapshot,
+    () => null
+  );
+  const activeTab = hashTab ?? "overview";
+  const setActiveTab = React.useCallback((nextTab: string) => {
+    if (typeof window === "undefined") return;
+    const base = window.location.pathname + window.location.search;
+    const nextUrl = nextTab === "overview" ? base : `${base}#${nextTab}`;
+    const currentUrl = window.location.pathname + window.location.search + window.location.hash;
+    if (nextUrl !== currentUrl) {
+      window.history.pushState(null, "", nextUrl);
+      window.dispatchEvent(new Event("hashchange"));
+    }
+  }, []);
   const [selectedCategory, setSelectedCategory] = React.useState<SpendCategory>("dining");
   const [purchaseAmount, setPurchaseAmount] = React.useState("100");
   const [includePortalRates, setIncludePortalRates] = React.useState(false);
@@ -412,7 +448,8 @@ export default function OptimizerPage() {
             Category Spend Optimizer
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Find which card maximizes your effective return by category using earn multipliers and TPG point valuations.
+            Find which card maximizes your effective return by category using earn multipliers and point / TPG valuations{" "}
+            <TpgValuationHelp />.
           </p>
         </div>
 
@@ -494,7 +531,10 @@ export default function OptimizerPage() {
                   <Card className="border-border">
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between">
-                        <CardDescription className="text-xs font-medium">Top Category Return</CardDescription>
+                        <CardDescription className="flex items-center gap-1 text-xs font-medium">
+                          <span>Top Category Return</span>
+                          <TpgValuationHelp />
+                        </CardDescription>
                         <Sparkles className="h-4 w-4 text-amber" />
                       </div>
                     </CardHeader>
@@ -544,7 +584,7 @@ export default function OptimizerPage() {
                         {candidateCards.length} {candidateCards.length === 1 ? "Card Active" : "Cards Active"}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        7 everyday categories ranked by multiplier × TPG valuation
+                        7 everyday categories × Valuation
                       </p>
                     </CardContent>
                   </Card>
@@ -1011,7 +1051,8 @@ export default function OptimizerPage() {
                   </CardTitle>
                   <CardDescription className="text-muted-foreground">
                     {topPick.rate?.categoryLabel ?? "Base Earn"} • {topPick.currencyDisplayName} (
-                    {topPick.cpp.toFixed(2)}¢/pt{topPick.isCustomized ? " custom" : " TPG"})
+                    {topPick.cpp.toFixed(2)}¢/pt{topPick.isCustomized ? " custom" : " TPG"}){" "}
+                    <TpgValuationHelp className="ml-0.5" />
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="relative space-y-4">
@@ -1062,7 +1103,7 @@ export default function OptimizerPage() {
                     Effective Return Comparison ({selectedCatInfo?.label})
                   </CardTitle>
                   <CardDescription>
-                    Effective Return % = Earn Multiplier × TPG Value (¢/pt)
+                    Effective Return % = Earn Multiplier × TPG Value (¢/pt) <TpgValuationHelp className="ml-0.5" />
                     {hasCustomValuations ? " (with custom valuation overrides)" : ""}
                   </CardDescription>
                 </CardHeader>
@@ -1176,15 +1217,18 @@ export default function OptimizerPage() {
                             {item.card.name}
                           </Link>
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                          {item.rate?.categoryLabel ?? "Base rate"} •{" "}
-                          {item.currencyDisplayName} ({item.cpp.toFixed(2)}¢/pt
-                          {item.isCustomized && item.tpgCpp != null
-                            ? ` custom • TPG ${item.tpgCpp.toFixed(2)}¢`
-                            : item.isCustomized
-                            ? " custom"
-                            : " TPG"}
-                          )
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground min-w-0">
+                          <span className="truncate">
+                            {item.rate?.categoryLabel ?? "Base rate"} •{" "}
+                            {item.currencyDisplayName} ({item.cpp.toFixed(2)}¢/pt
+                            {item.isCustomized && item.tpgCpp != null
+                              ? ` custom • TPG ${item.tpgCpp.toFixed(2)}¢`
+                              : item.isCustomized
+                              ? " custom"
+                              : " TPG"}
+                            )
+                          </span>
+                          <TpgValuationHelp className="shrink-0" />
                         </div>
                       </div>
                     </div>
@@ -1458,7 +1502,8 @@ export default function OptimizerPage() {
                 <div>
                   <CardTitle className="text-base">Point Valuations (¢ per point)</CardTitle>
                   <CardDescription>
-                    Defaults to each program&apos;s TPG value. Customize any valuation below to override effective return calculations.
+                    Defaults to each program&apos;s TPG value{" "}
+                    <TpgValuationHelp className="mx-0.5" />. Customize any valuation below to override effective return calculations.
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -1467,7 +1512,7 @@ export default function OptimizerPage() {
                     variant="outline"
                     onClick={() => void applyValuationPreset("conservative")}
                   >
-                    Conservative
+                    Default (1¢/pt)
                   </Button>
                   <Button
                     size="sm"
@@ -1475,7 +1520,7 @@ export default function OptimizerPage() {
                     onClick={() => void applyValuationPreset("balanced")}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    TPG Defaults
+                    TPG Value
                   </Button>
                   <Button
                     size="sm"
@@ -1483,7 +1528,7 @@ export default function OptimizerPage() {
                     onClick={() => void applyValuationPreset("aspirational")}
                   >
                     <Zap className="h-3.5 w-3.5" />
-                    High Transfer Value
+                    High Value
                   </Button>
                 </div>
               </div>
@@ -1560,7 +1605,7 @@ export default function OptimizerPage() {
                     Point valuations have been cleared locally.
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Load TPG Defaults or choose a valuation preset above to restore ¢/pt rates.
+                    Load TPG Value or choose a valuation preset above to restore ¢/pt rates.
                   </p>
                   <Button
                     size="sm"
@@ -1568,7 +1613,7 @@ export default function OptimizerPage() {
                     onClick={() => void applyValuationPreset("balanced")}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Load TPG Defaults
+                    Load TPG Value
                   </Button>
                 </div>
               ) : filteredValuations.length === 0 ? (

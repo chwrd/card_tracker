@@ -24,6 +24,7 @@ import {
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
+import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
 import { IssuerLogo } from "@/components/partners/issuer-logo";
 import {
   CURRENCY_TO_DEFAULT_ECOSYSTEM_ID,
@@ -1987,7 +1988,10 @@ function TransferPartnersContent() {
                 <div className="font-medium truncate">{detailCell?.partner.program}</div>
               </div>
               <div className="rounded border border-border p-2">
-                <div className="text-muted-foreground">TPG Valuation</div>
+                <div className="flex items-center gap-1 text-muted-foreground">
+                  <span>TPG Valuation</span>
+                  <TpgValuationHelp align="right" />
+                </div>
                 <div className="font-medium">
                   {detailCell?.partner.tpgValuationCpp != null
                     ? `${detailCell.partner.tpgValuationCpp}¢ / point`
