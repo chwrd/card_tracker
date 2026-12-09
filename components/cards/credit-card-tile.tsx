@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { CardArtwork } from "@/components/cards/card-artwork";
+import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
+import { calculateCardBreakEven, type BreakEvenResult } from "@/lib/break-even";
 import {
   calculateBenefitUsedValue,
   cn,
@@ -18,7 +20,7 @@ import {
   isBenefitEnded,
 } from "@/lib/utils";
 import type { CardWithDetails, UserCard } from "@/lib/types";
-import { Calendar, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { Calendar, ArrowUpRight } from "lucide-react";
 
 interface CreditCardTileProps {
   card: CardWithDetails;
@@ -28,6 +30,7 @@ interface CreditCardTileProps {
   showEarnRates?: boolean;
   showPerksCount?: boolean;
   referenceDate?: Date;
+  breakEven?: BreakEvenResult;
 }
 
 export function CreditCardTile({
@@ -38,6 +41,7 @@ export function CreditCardTile({
   showEarnRates = true,
   showPerksCount = true,
   referenceDate,
+  breakEven,
 }: CreditCardTileProps) {
   const now = referenceDate ?? new Date();
   const currentYear = now.getFullYear();
@@ -47,26 +51,22 @@ export function CreditCardTile({
   const totalCreditValue = credits.reduce((sum, b) => sum + getBenefitPerceivedValue(b), 0);
   const faceCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
   const totalUsedValue = credits.reduce(
-    (sum, b) => sum + calculateBenefitUsedValue(b, currentYear),
+    (sum, b) =>
+      sum +
+      Math.min(calculateBenefitUsedValue(b, currentYear), getBenefitPerceivedValue(b)),
     0
   );
   const utilization =
     totalCreditValue > 0 ? Math.round((totalUsedValue / totalCreditValue) * 100) : 0;
   const hasCustomPerceived = faceCreditValue !== totalCreditValue;
 
-  const netValue = totalUsedValue - card.annualFee;
-  const potentialNet = totalCreditValue - card.annualFee;
-  const showBreakEven = (totalCreditValue > 0 || credits.length > 0) && card.annualFee > 0;
-  const breakEvenLabel =
-    netValue >= 0 ? `+${formatCurrency(netValue)} ahead` : formatCurrency(netValue);
-  const breakEvenClassName = cn(
-    "font-semibold shrink-0",
-    netValue >= 0
-      ? "text-emerald-600 dark:text-emerald-400"
-      : potentialNet >= 0
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-zinc-500"
-  );
+  const resolvedBreakEven =
+    breakEven ??
+    calculateCardBreakEven({
+      card,
+      mode: "credits-only",
+      referenceDate: now,
+    });
   const nextRefreshDate = userCard ? getNextAnnualRefreshDate(userCard.renewalDate, now) : null;
   const renewalDays = nextRefreshDate ? daysUntil(nextRefreshDate, now) : null;
 
@@ -146,33 +146,13 @@ export function CreditCardTile({
           </div>
         )}
 
-        {/* Credit utilization & break-even */}
-        {totalCreditValue > 0 || credits.length > 0 ? (
-          <div className="space-y-1.5">
-            <div
-              className="flex items-center justify-between text-xs"
-              title={
-                hasCustomPerceived
-                  ? `Perceived credit value: ${formatCurrency(totalCreditValue)} (Face value: ${formatCurrency(faceCreditValue)})`
-                  : undefined
-              }
-            >
-              <span className="text-muted-foreground">Credits Used</span>
-              <span className="font-medium">
-                {formatCurrency(totalUsedValue)} / {formatCurrency(totalCreditValue)}{" "}
-                <span className="text-muted-foreground">({utilization}%)</span>
-              </span>
-            </div>
-            <Progress value={totalUsedValue} max={Math.max(1, totalCreditValue)} />
-            {!compact && hasCustomPerceived && (
+        {/* Break-even & perks summary */}
+        {!compact || breakEven ? (
+          <div className="mt-auto space-y-1.5">
+            <FeeBreakEvenBar result={resolvedBreakEven} variant="compact" />
+            {!compact && hasCustomPerceived && (totalCreditValue > 0 || credits.length > 0) && (
               <div className="text-[11px] text-muted-foreground">
-                Face value: {formatCurrency(faceCreditValue)}
-              </div>
-            )}
-            {!compact && showBreakEven && (
-              <div className="flex items-center justify-between pt-0.5 text-[11px]">
-                <span className="text-muted-foreground">Break-even (credits vs AF)</span>
-                <span className={breakEvenClassName}>{breakEvenLabel}</span>
+                Perceived credits: {formatCurrency(totalCreditValue)} ({formatCurrency(faceCreditValue)} face)
               </div>
             )}
             {!compact && showPerksCount && perks.length > 0 && (
@@ -182,32 +162,26 @@ export function CreditCardTile({
             )}
           </div>
         ) : (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Statement Credits</span>
-              <span className="font-medium text-muted-foreground">$0 / $0</span>
-            </div>
-            <Progress value={0} max={1} />
-            {!compact && (
-              <div className="flex items-center justify-between pt-0.5 text-[11px] text-muted-foreground">
-                {card.annualFee === 0 ? (
-                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                    $0 annual fee — pure earn card
+          <div className="mt-auto space-y-1.5">
+            {totalCreditValue > 0 || credits.length > 0 ? (
+              <>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Credits Used</span>
+                  <span className="font-medium">
+                    {formatCurrency(totalUsedValue)} / {formatCurrency(totalCreditValue)}{" "}
+                    <span className="text-muted-foreground">({utilization}%)</span>
                   </span>
-                ) : (
-                  <span>
-                    {showPerksCount
-                      ? `${perks.length} benefit${perks.length === 1 ? "" : "s"} & perk${perks.length === 1 ? "" : "s"} tracked`
-                      : "No statement credits"}
-                  </span>
-                )}
-              </div>
-            )}
-            {!compact && showPerksCount && card.annualFee === 0 && perks.length > 0 && (
-              <div className="text-[11px] text-muted-foreground pt-0.5">
-                + {perks.length} card benefit{perks.length === 1 ? "" : "s"} &amp; perk{perks.length === 1 ? "" : "s"}
-              </div>
+                </div>
+                <Progress value={totalUsedValue} max={Math.max(1, totalCreditValue)} />
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Statement Credits</span>
+                  <span className="font-medium text-muted-foreground">$0 / $0</span>
+                </div>
+                <Progress value={0} max={1} />
+              </>
             )}
           </div>
         )}
@@ -240,16 +214,8 @@ export function CreditCardTile({
             ) : (
               <span />
             )}
-            {((compact && showBreakEven && userCard && nextRefreshDate) || actions) && (
+            {actions && (
               <div className="flex items-center gap-1.5 shrink-0">
-                {compact && showBreakEven && userCard && nextRefreshDate && (
-                  <span
-                    className={cn("text-[11px]", breakEvenClassName)}
-                    title={`Break-even (credits vs AF): ${breakEvenLabel}`}
-                  >
-                    {breakEvenLabel}
-                  </span>
-                )}
                 {actions}
               </div>
             )}

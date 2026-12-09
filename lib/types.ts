@@ -273,6 +273,8 @@ export type CardChangeImpact = 'positive' | 'negative' | 'neutral' | 'mixed';
 export interface CreditCardChange {
   id: string;
   cardId?: string; // Links to CreditCard.id if in catalog
+  affectedEcosystemIds?: string[]; // Ecosystem IDs impacted (for wallet-only transfer/ecosystem filtering)
+  affectedPartnerIds?: string[]; // Transfer partner IDs impacted (for wallet-only transfer partner filtering)
   cardName: string;
   issuer: CardIssuer;
   network?: 'visa' | 'mastercard' | 'amex' | 'discover';

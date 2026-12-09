@@ -14,6 +14,7 @@ import {
   filterCardChanges,
   getCategoryLabel,
   getImpactBadgeInfo,
+  isChangeRelevantToWallet,
 } from "@/lib/card-changes-data";
 import { cn, formatDate, getIssuerLabel } from "@/lib/utils";
 import type { CardIssuer } from "@/lib/types";
@@ -78,7 +79,7 @@ const SORT_OPTIONS = [
 ];
 
 export default function CardChangesPage() {
-  const { walletByCardId, loading } = useTrackerData();
+  const { walletByCardId, activeWalletCards, loading } = useTrackerData();
 
   const [search, setSearch] = React.useState("");
   const [issuerFilter, setIssuerFilter] = React.useState("all");
@@ -105,6 +106,20 @@ export default function CardChangesPage() {
     return new Set(walletByCardId.keys());
   }, [walletByCardId]);
 
+  const { walletEcosystemIds, walletPartnerIds } = React.useMemo(() => {
+    const ecosystemIds = new Set<string>();
+    const partnerIds = new Set<string>();
+    for (const { card } of activeWalletCards) {
+      if (card.ecosystemId) ecosystemIds.add(card.ecosystemId);
+      for (const transfer of card.transfers) {
+        if (!transfer.disabled) {
+          partnerIds.add(transfer.partnerId);
+        }
+      }
+    }
+    return { walletEcosystemIds: ecosystemIds, walletPartnerIds: partnerIds };
+  }, [activeWalletCards]);
+
   const walletOnly = walletOnlyOverride ?? walletCardIds.size > 0;
 
   const toggleWalletOnly = () => {
@@ -122,7 +137,9 @@ export default function CardChangesPage() {
 
     for (const c of CREDIT_CARD_CHANGES) {
       if (c.issuer) issuers.add(c.issuer);
-      if (c.cardId && walletCardIds.has(c.cardId)) walletCount++;
+      if (isChangeRelevantToWallet(c, { walletCardIds, walletEcosystemIds, walletPartnerIds })) {
+        walletCount++;
+      }
       if (c.impact === "positive") positiveCount++;
       if (c.impact === "negative") negativeCount++;
       if (c.isUpcoming) upcomingCount++;
@@ -136,7 +153,7 @@ export default function CardChangesPage() {
       upcomingCount,
       uniqueIssuers: issuers.size,
     };
-  }, [walletCardIds]);
+  }, [walletCardIds, walletEcosystemIds, walletPartnerIds]);
 
   // Filtered and sorted changes
   const filteredChanges = React.useMemo(() => {
@@ -147,6 +164,8 @@ export default function CardChangesPage() {
       impact: impactFilter,
       walletOnly,
       walletCardIds,
+      walletEcosystemIds,
+      walletPartnerIds,
     });
 
     return [...list].sort((a, b) => {
@@ -166,7 +185,7 @@ export default function CardChangesPage() {
       if (cmp !== 0) return cmp;
       return a.cardName.localeCompare(b.cardName) || a.title.localeCompare(b.title);
     });
-  }, [categoryFilter, impactFilter, issuerFilter, search, sortBy, walletCardIds, walletOnly]);
+  }, [categoryFilter, impactFilter, issuerFilter, search, sortBy, walletCardIds, walletEcosystemIds, walletPartnerIds, walletOnly]);
 
   const hasActiveFilters =
     search.trim() !== "" ||

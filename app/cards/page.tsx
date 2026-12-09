@@ -3,7 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useBreakEven } from "@/lib/hooks/use-break-even";
 import { CreditCardTile } from "@/components/cards/credit-card-tile";
+import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { SelectedCardChanges } from "@/components/cards/selected-card-changes";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
@@ -78,6 +80,12 @@ export default function CardsPage() {
     allCardsWithDetails,
     walletByCardId,
     walletCards,
+    activeWalletCards,
+    optimizerMonthlySpend,
+    pointValuations,
+    programValuations,
+    transferPartners,
+    transferEcosystems,
     removeCardFromWallet,
     updateUserCard,
     restoreDefaultWalletCards,
@@ -88,6 +96,22 @@ export default function CardsPage() {
     [todayStr]
   );
   const currentYear = today ? today.getFullYear() : 2026;
+
+  const {
+    mode: breakEvenMode,
+    setMode: setBreakEvenMode,
+    summary: breakEvenSummary,
+    getCardBreakEven,
+  } = useBreakEven({
+    activeWalletCards,
+    optimizerMonthlySpend,
+    pointValuations,
+    programValuations,
+    transferPartners,
+    transferEcosystems,
+    todayStr,
+    loading,
+  });
 
   const walletCardIds = React.useMemo(() => {
     return new Set(walletByCardId.keys());
@@ -253,97 +277,105 @@ export default function CardsPage() {
       </div>
 
       {walletCards.length > 0 && (
-        <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="flex flex-col justify-between p-5">
-            <div className="flex min-h-[20px] items-center justify-between gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                Credits Available
-              </span>
-              <DollarSign className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </div>
-            <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-              <span className="text-2xl font-bold tracking-tight text-foreground">
-                {formatCurrency(walletSummary.totalCreditValue)}
-              </span>
-            </div>
-            <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
-              Active wallet statement credits
-            </p>
-          </Card>
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card className="flex flex-col justify-between p-5">
+              <div className="flex min-h-[20px] items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Credits Available
+                </span>
+                <DollarSign className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+                <span className="text-2xl font-bold tracking-tight text-foreground">
+                  {formatCurrency(walletSummary.totalCreditValue)}
+                </span>
+              </div>
+              <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
+                Active wallet statement credits
+              </p>
+            </Card>
 
-          <Card className="flex flex-col justify-between p-5">
-            <div className="flex min-h-[20px] items-center justify-between gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                Credits Used
-              </span>
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </div>
-            <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-              <span className="text-2xl font-bold tracking-tight text-foreground">
-                {formatCurrency(walletSummary.totalUsedValue)}
-              </span>
-              <span className="text-sm font-normal text-muted-foreground">
-                / {formatCurrency(walletSummary.totalCreditValue)}
-              </span>
-            </div>
-            <div className="mt-auto flex items-center gap-2 pt-1.5">
-              <Progress
-                value={walletSummary.totalUsedValue}
-                max={Math.max(1, walletSummary.totalCreditValue)}
-              />
-              <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                {walletSummary.utilizationPct}%
-              </span>
-            </div>
-          </Card>
+            <Card className="flex flex-col justify-between p-5">
+              <div className="flex min-h-[20px] items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Credits Used
+                </span>
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+                <span className="text-2xl font-bold tracking-tight text-foreground">
+                  {formatCurrency(walletSummary.totalUsedValue)}
+                </span>
+                <span className="text-sm font-normal text-muted-foreground">
+                  / {formatCurrency(walletSummary.totalCreditValue)}
+                </span>
+              </div>
+              <div className="mt-auto flex items-center gap-2 pt-1.5">
+                <Progress
+                  value={walletSummary.totalUsedValue}
+                  max={Math.max(1, walletSummary.totalCreditValue)}
+                />
+                <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                  {walletSummary.utilizationPct}%
+                </span>
+              </div>
+            </Card>
 
-          <Card className="flex flex-col justify-between p-5">
-            <div className="flex min-h-[20px] items-center justify-between gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                Remaining Credits
-              </span>
-              <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </div>
-            <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-              <span className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-                {formatCurrency(walletSummary.remainingValue)}
-              </span>
-            </div>
-            <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
-              Left to redeem this cycle
-            </p>
-          </Card>
+            <Card className="flex flex-col justify-between p-5">
+              <div className="flex min-h-[20px] items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Remaining Credits
+                </span>
+                <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+                <span className="text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
+                  {formatCurrency(walletSummary.remainingValue)}
+                </span>
+              </div>
+              <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
+                Left to redeem this cycle
+              </p>
+            </Card>
 
-          <Card className="flex flex-col justify-between p-5">
-            <div className="flex min-h-[20px] items-center justify-between gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                Break-Even Net Value
-              </span>
-              <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </div>
-            <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-              <span
-                className={cn(
-                  "text-2xl font-bold tracking-tight",
-                  walletSummary.netUsed >= 0
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-amber-600 dark:text-amber-400"
-                )}
-              >
-                {walletSummary.netUsed >= 0
-                  ? `+${formatCurrency(walletSummary.netUsed)}`
-                  : formatCurrency(walletSummary.netUsed)}
-              </span>
-            </div>
-            <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
-              Max potential:{" "}
-              <span className="font-medium text-foreground">
-                {walletSummary.netPotential >= 0
-                  ? `+${formatCurrency(walletSummary.netPotential)}`
-                  : formatCurrency(walletSummary.netPotential)}
-              </span>
-            </p>
-          </Card>
+            <Card className="flex flex-col justify-between p-5">
+              <div className="flex min-h-[20px] items-center justify-between gap-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Break-Even Net Value
+                </span>
+                <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+                <span
+                  className={cn(
+                    "text-2xl font-bold tracking-tight",
+                    breakEvenSummary.netValue >= 0
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-amber-700 dark:text-amber-400"
+                  )}
+                >
+                  {breakEvenSummary.netValue >= 0
+                    ? `+${formatCurrency(breakEvenSummary.netValue)}`
+                    : formatCurrency(breakEvenSummary.netValue)}
+                </span>
+              </div>
+              <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
+                {breakEvenSummary.status === "zero-fee" ||
+                breakEvenSummary.recoveryPercent === null
+                  ? "$0 total annual fees"
+                  : `${breakEvenSummary.recoveryPercent}% of ${formatCurrency(breakEvenSummary.annualFee)} fees recovered`}
+              </p>
+            </Card>
+          </div>
+
+          <FeeBreakEvenBar
+            variant="summary"
+            result={breakEvenSummary}
+            mode={breakEvenMode}
+            onModeChange={setBreakEvenMode}
+            showModeToggle
+          />
         </div>
       )}
 
@@ -463,6 +495,7 @@ export default function CardsPage() {
                 <CreditCardTile
                   card={card}
                   userCard={userCard}
+                  breakEven={getCardBreakEven(card)}
                   actions={
                     <>
                       {!userCard.isActive && <Badge variant="outline">Inactive</Badge>}
@@ -504,6 +537,20 @@ export default function CardsPage() {
       {/* Selected Card Changes */}
       <SelectedCardChanges
         walletCardIds={walletCardIds}
+        walletEcosystemIds={
+          new Set(
+            walletCards
+              .map((w) => w.card.ecosystemId)
+              .filter((id): id is string => Boolean(id))
+          )
+        }
+        walletPartnerIds={
+          new Set(
+            walletCards.flatMap((w) =>
+              w.card.transfers.filter((t) => !t.disabled).map((t) => t.partnerId)
+            )
+          )
+        }
         cardNamesById={cardNamesById}
       />
 

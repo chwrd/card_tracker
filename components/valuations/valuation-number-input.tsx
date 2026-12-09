@@ -93,8 +93,14 @@ export function ValuationNumberInput({
         }}
         onBlur={() => {
           setFocused(false);
+          if (draft.trim() === "") {
+            if (min === 0 && Math.abs(0 - value) > 1e-6) {
+              onValueChange(0);
+            }
+            return;
+          }
           const parsed = Number(draft);
-          if (draft.trim() !== "" && Number.isFinite(parsed)) {
+          if (Number.isFinite(parsed)) {
             const clamped = Math.max(min, Math.min(max, parsed));
             if (Math.abs(clamped - value) > 1e-6) {
               onValueChange(clamped);

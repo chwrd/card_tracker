@@ -2,7 +2,8 @@ import * as React from "react";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Sidebar } from "@/components/layout/sidebar";
+import { AppMainShell, Sidebar } from "@/components/layout/sidebar";
+import { FirstVisitGate } from "@/components/landing/first-visit-gate";
 import { DatabaseProvider } from "@/components/providers/database-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { PwaProvider } from "@/components/providers/pwa-provider";
@@ -63,6 +64,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           <PwaProvider>
             <DatabaseProvider>
+              <React.Suspense fallback={null}>
+                <FirstVisitGate />
+              </React.Suspense>
               <div className="flex min-h-[100dvh]">
                 <React.Suspense
                   fallback={
@@ -74,11 +78,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 >
                   <Sidebar />
                 </React.Suspense>
-                <main className="min-w-0 flex-1 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pt-0 lg:pb-0">
-                  <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-                    {children}
-                  </div>
-                </main>
+                <React.Suspense
+                  fallback={
+                    <main className="min-w-0 flex-1 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pt-0 lg:pb-0">
+                      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+                        {children}
+                      </div>
+                    </main>
+                  }
+                >
+                  <AppMainShell>{children}</AppMainShell>
+                </React.Suspense>
               </div>
             </DatabaseProvider>
           </PwaProvider>

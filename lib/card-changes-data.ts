@@ -105,6 +105,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-wf-points-transfer-expansion-2027',
     cardId: 'card-wf-autograph-journey',
+    affectedEcosystemIds: ['wells-fargo'],
     cardName: 'Wells Fargo Autograph Journey & Autograph',
     issuer: 'wells_fargo',
     network: 'visa',
@@ -394,6 +395,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-cap1-vx-copa-added',
     cardId: 'card-capital-one-venture-x',
+    affectedEcosystemIds: ['capital-one'],
+    affectedPartnerIds: ['partner-copa-connectmiles'],
     cardName: 'Capital One Venture X',
     issuer: 'capital_one',
     network: 'visa',
@@ -481,6 +484,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-cap1-emirates-ratio-split',
     cardId: 'card-capital-one-venture-x',
+    affectedEcosystemIds: ['capital-one'],
+    affectedPartnerIds: ['partner-emirates-skywards'],
     cardName: 'Capital One Venture X',
     issuer: 'capital_one',
     network: 'visa',
@@ -572,6 +577,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-chase-csp-hyatt-ratio-2026',
     cardId: 'card-chase-sapphire-preferred',
+    affectedPartnerIds: ['partner-world-of-hyatt'],
     cardName: 'Chase Sapphire Preferred',
     issuer: 'chase',
     network: 'visa',
@@ -596,6 +602,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-chase-csp-wyndham-added',
     cardId: 'card-chase-sapphire-preferred',
+    affectedEcosystemIds: ['chase-ur'],
+    affectedPartnerIds: ['partner-wyndham-rewards'],
     cardName: 'Chase Sapphire Preferred',
     issuer: 'chase',
     network: 'visa',
@@ -618,6 +626,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-chase-csp-emirates-dropped',
     cardId: 'card-chase-sapphire-preferred',
+    affectedEcosystemIds: ['chase-ur'],
+    affectedPartnerIds: ['partner-emirates-skywards'],
     cardName: 'Chase Sapphire Preferred',
     issuer: 'chase',
     network: 'visa',
@@ -1157,6 +1167,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   },
   {
     id: 'change-amex-mr-etihad-hawaiian-dropped',
+    affectedEcosystemIds: ['amex-mr'],
+    affectedPartnerIds: ['partner-etihad-guest', 'partner-hawaiian-airlines-hawaiianmiles'],
     cardName: 'American Express Membership Rewards',
     issuer: 'amex',
     network: 'amex',
@@ -1178,6 +1190,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-amex-mr-lhw-added-2026',
     cardId: 'card-amex-platinum',
+    affectedEcosystemIds: ['amex-mr'],
+    affectedPartnerIds: ['partner-leaders-club'],
     cardName: 'American Express Membership Rewards Cards',
     issuer: 'amex',
     network: 'amex',
@@ -1201,6 +1215,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-amex-virgin-bonus-2026-11',
     cardId: 'card-amex-gold',
+    affectedEcosystemIds: ['amex-mr'],
+    affectedPartnerIds: ['partner-virgin-atlantic-flying-club'],
     cardName: 'American Express Membership Rewards Cards',
     issuer: 'amex',
     network: 'amex',
@@ -1225,6 +1241,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-amex-lifemiles-bonus-2026-11',
     cardId: 'card-amex-gold',
+    affectedEcosystemIds: ['amex-mr'],
+    affectedPartnerIds: ['partner-avianca-lifemiles'],
     cardName: 'American Express Membership Rewards Cards',
     issuer: 'amex',
     network: 'amex',
@@ -1539,6 +1557,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-chase-ur-virgin-bonus-2026-11',
     cardId: 'card-chase-sapphire-preferred',
+    affectedEcosystemIds: ['chase-ur'],
+    affectedPartnerIds: ['partner-virgin-atlantic-flying-club'],
     cardName: 'Chase Sapphire Preferred & Reserve',
     issuer: 'chase',
     network: 'visa',
@@ -1709,6 +1729,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-cap1-qatar-bonus-2026-11',
     cardId: 'card-capital-one-venture-x',
+    affectedEcosystemIds: ['capital-one'],
+    affectedPartnerIds: ['partner-qatar-airways-privilege-club'],
     cardName: 'Capital One Venture X & Venture',
     issuer: 'capital_one',
     network: 'visa',
@@ -1879,6 +1901,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-citi-turkish-bonus-2026-11',
     cardId: 'card-citi-strata-premier',
+    affectedEcosystemIds: ['citi-ty'],
+    affectedPartnerIds: ['partner-turkish-airlines-miles-smiles'],
     cardName: 'Citi Strata Premier & ThankYou Cards',
     issuer: 'citi',
     network: 'mastercard',
@@ -2061,6 +2085,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-wf-points-transfer-launch',
     cardId: 'card-wf-autograph',
+    affectedEcosystemIds: ['wells-fargo'],
     cardName: 'Wells Fargo Rewards Points Transfer Program',
     issuer: 'wells_fargo',
     network: 'visa',
@@ -2473,8 +2498,32 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   // 12. POINTS DEVALUATIONS & TRANSFER PARTNER SHIFTS (2024 – 2027)
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   {
+    id: 'change-industry-cathay-partner-deval-2027',
+    affectedPartnerIds: ['partner-cathay-pacific-asia-miles'],
+    cardName: 'Cathay Pacific Asia Miles (Chase, Amex, Cap1, Citi, Bilt)',
+    issuer: 'custom',
+    title: 'Cathay Asia Miles Partner Award Devaluation (+8% to +20%) & Companion Ticket Cut',
+    summary:
+      'Effective January 5, 2027, Cathay Pacific is raising Asia Miles partner airline and mixed-carrier award rates by 8% to 20% across distance bands while retiring Companion Ticket Awards.',
+    category: 'points_devaluation',
+    impact: 'negative',
+    effectiveDate: '2027-01-05',
+    isUpcoming: true,
+    highlight: true,
+    source: 'Cathay Pacific & Mainly Miles',
+    sourceUrl: 'https://mainlymiles.com/2026/11/25/cathay-devalues-asia-miles-partner-award-chart-from-january-2027/',
+    previousValue: 'Lower partner & mixed-carrier rates + discounted Companion Ticket Awards',
+    newValue: '+8% to +20% partner award hikes & Companion Ticket Awards retired Jan 5, 2027',
+    details: [
+      'Impacts partner redemptions on oneworld carriers (including American Airlines, British Airways, Japan Airlines, Qantas, and Qatar Airways) and mixed-carrier itineraries.',
+      'Standard awards on Cathay Pacific-operated flights and oneworld Multi-Carrier / Round-the-World charts are unchanged in this January 2027 round.',
+      'Affects transferable points from Chase (1:1), Capital One (1:1), Citi (1:1), Bilt (1:1), and Amex Membership Rewards (5:4).',
+    ],
+  },
+  {
     id: 'change-chase-sw-companion-pass-2027',
     cardId: 'card-chase-southwest-priority',
+    affectedPartnerIds: ['partner-southwest-rapid-rewards'],
     cardName: 'Southwest Rapid Rewards Credit Cards',
     issuer: 'chase',
     network: 'visa',
@@ -2499,6 +2548,11 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-chase-ur-cathay-qantas-added-2026',
     cardId: 'card-chase-sapphire-preferred',
+    affectedEcosystemIds: ['chase-ur'],
+    affectedPartnerIds: [
+      'partner-cathay-pacific-asia-miles',
+      'partner-qantas-frequent-flyer',
+    ],
     cardName: 'Chase Ultimate Rewards (Sapphire & Ink Preferred)',
     issuer: 'chase',
     network: 'visa',
@@ -2523,6 +2577,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-bilt-jetblue-added-2026',
     cardId: 'card-bilt-mastercard',
+    affectedEcosystemIds: ['bilt'],
+    affectedPartnerIds: ['partner-jetblue-trueblue'],
     cardName: 'Bilt Mastercard & Bilt Rewards',
     issuer: 'bilt',
     network: 'mastercard',
@@ -2544,6 +2600,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   },
   {
     id: 'change-industry-flying-blue-award-bundles-2026',
+    affectedPartnerIds: ['partner-air-france-klm-flying-blue'],
     cardName: 'Air France-KLM Flying Blue (Transfer Partner)',
     issuer: 'custom',
     title: 'Flying Blue Introduces Light, Standard & Flex Award Bundles (Saver Devaluation)',
@@ -2567,6 +2624,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-bilt-amtrak-added-2026',
     cardId: 'card-bilt-mastercard',
+    affectedEcosystemIds: ['bilt'],
+    affectedPartnerIds: ['partner-amtrak-guest-rewards'],
     cardName: 'Bilt Mastercard & Bilt Rewards',
     issuer: 'bilt',
     network: 'mastercard',
@@ -2589,6 +2648,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-chase-aeroplan-chart-devaluation-2026',
     cardId: 'card-chase-aeroplan',
+    affectedPartnerIds: ['partner-air-canada-aeroplan'],
     cardName: 'Air Canada Aeroplan (Chase, Amex, Capital One, Bilt)',
     issuer: 'chase',
     network: 'visa',
@@ -2613,6 +2673,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-chase-hyatt-5tier-chart-2026',
     cardId: 'card-chase-world-of-hyatt',
+    affectedPartnerIds: ['partner-world-of-hyatt'],
     cardName: 'World of Hyatt (Chase & Bilt Transfer Partner)',
     issuer: 'chase',
     network: 'visa',
@@ -2635,8 +2696,35 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     ],
   },
   {
+    id: 'change-industry-cathay-may-2026-deval',
+    affectedPartnerIds: ['partner-cathay-pacific-asia-miles'],
+    cardName: 'Cathay Pacific Asia Miles (Chase, Amex, Cap1, Citi, Bilt)',
+    issuer: 'custom',
+    title: 'Cathay Pacific Asia Miles May 2026 Award Chart Devaluation (Own Flights)',
+    summary:
+      'Effective May 1, 2026, Cathay Pacific increased Asia Miles award rates on its own-operated flights, pushing North America–Hong Kong Business Class to 91,000 (West Coast) and 119,000 miles (East Coast).',
+    category: 'points_devaluation',
+    impact: 'negative',
+    effectiveDate: '2026-05-01',
+    isUpcoming: false,
+    highlight: true,
+    source: 'Cathay Pacific & AwardWallet',
+    sourceUrl: 'https://awardwallet.com/news/airlines/cathay-award-chart-changes-may-2026/',
+    previousValue: 'North America–HKG Business: 88k (West Coast) / 115k (East Coast)',
+    newValue: 'North America–HKG Business: 91k (West Coast) / 119k (East Coast); First up to 160k',
+    details: [
+      'Compounded the March 1, 2026 Amex Membership Rewards transfer ratio cut from 1:1 to 5:4.',
+      'Long-haul and ultra-long-haul Premium Economy, Business, and First Class bands saw incremental mileage hikes.',
+    ],
+  },
+  {
     id: 'change-citi-choice-iprefer-ratio-cut-2026',
     cardId: 'card-citi-strata-premier',
+    affectedEcosystemIds: ['citi-ty'],
+    affectedPartnerIds: [
+      'partner-choice-privileges',
+      'partner-i-prefer-hotel-rewards',
+    ],
     cardName: 'Citi Strata Premier & ThankYou Rewards',
     issuer: 'citi',
     network: 'mastercard',
@@ -2659,6 +2747,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   },
   {
     id: 'change-industry-wyndham-45k-tier-2026',
+    affectedPartnerIds: ['partner-wyndham-rewards'],
     cardName: 'Wyndham Rewards (Capital One, Citi, Chase, Bilt)',
     issuer: 'custom',
     title: 'Wyndham Rewards Introduces 45,000-Point Top Award Tier (Up From 30,000)',
@@ -2680,6 +2769,8 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-amex-cathay-ratio-cut-2026',
     cardId: 'card-amex-platinum',
+    affectedEcosystemIds: ['amex-mr'],
+    affectedPartnerIds: ['partner-cathay-pacific-asia-miles'],
     cardName: 'Amex Membership Rewards Portfolio',
     issuer: 'amex',
     network: 'amex',
@@ -2703,6 +2794,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-amex-hilton-250k-cap-2025',
     cardId: 'card-amex-hilton-aspire',
+    affectedPartnerIds: ['partner-hilton-honors'],
     cardName: 'Hilton Honors (Amex Co-Brand & MR Transfer Partner)',
     issuer: 'amex',
     network: 'amex',
@@ -2726,6 +2818,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-chase-united-excursionist-cut-2025',
     cardId: 'card-chase-united-explorer',
+    affectedPartnerIds: ['partner-united-mileageplus'],
     cardName: 'United MileagePlus (Chase Transfer & Co-Brand)',
     issuer: 'chase',
     network: 'visa',
@@ -2748,6 +2841,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-amex-marriott-dynamic-deval-2025',
     cardId: 'card-amex-marriott-brilliant',
+    affectedPartnerIds: ['partner-marriott-bonvoy'],
     cardName: 'Marriott Bonvoy (Amex & Chase Transfer Partner)',
     issuer: 'amex',
     network: 'amex',
@@ -2794,7 +2888,9 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   {
     id: 'change-bilt-jal-added-2025',
     cardId: 'card-bilt-mastercard',
-    cardName: 'Bilt Mastercard & Bilt Rewards',
+    affectedEcosystemIds: ['bilt'],
+    affectedPartnerIds: ['partner-jal-mileage-bank'],
+    cardName: 'Bilt Rewards & Bilt Mastercard',
     issuer: 'bilt',
     network: 'mastercard',
     title: 'Bilt Rewards Adds Japan Airlines (JAL) Mileage Bank as 1:1 Transfer Partner',
@@ -2811,6 +2907,27 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     newValue: '1:1 transfer ratio (1,000 Bilt pts = 1,000 JAL miles)',
     details: [
       'Unlocks JAL’s own distance-based award chart and premium cabin availability (Business & First Class to Tokyo) well before partner release windows.',
+    ],
+  },
+  {
+    id: 'change-industry-cathay-april-2025-deval',
+    affectedPartnerIds: ['partner-cathay-pacific-asia-miles'],
+    cardName: 'Cathay Pacific Asia Miles (Amex, Cap1, Citi, Bilt)',
+    issuer: 'custom',
+    title: 'Cathay Pacific Asia Miles April 2025 Long-Haul & Multi-Carrier Award Chart Hike',
+    summary:
+      'Effective April 15, 2025, Cathay Pacific adjusted its distance-based award charts for Cathay-operated flights and oneworld Multi-Carrier awards, raising ultra-long-haul Business Class to 115,000 miles.',
+    category: 'points_devaluation',
+    impact: 'negative',
+    effectiveDate: '2025-04-15',
+    isUpcoming: false,
+    source: 'Cathay Pacific & Upgraded Points',
+    sourceUrl: 'https://upgradedpoints.com/news/cathay-pacific-award-chart-changes-april-2025/',
+    previousValue: 'Ultra-Long-Haul Business Class: 110,000 Asia Miles one-way',
+    newValue: 'Ultra-Long-Haul Business Class: 115,000 Asia Miles (+updated oneworld Multi-Carrier bands)',
+    details: [
+      'Followed the major October 2023 devaluation and preceded the May 2026 and January 2027 Asia Miles hikes.',
+      'Short-haul Economy awards saw minor reductions while long-haul premium cabins increased.',
     ],
   },
   {
@@ -2887,7 +3004,36 @@ export interface CardChangeFilterOptions {
   impact?: string;
   walletOnly?: boolean;
   walletCardIds?: Set<string>;
+  walletEcosystemIds?: Set<string>;
+  walletPartnerIds?: Set<string>;
   cardId?: string;
+}
+
+export function isChangeRelevantToWallet(
+  change: CreditCardChange,
+  options: Pick<
+    CardChangeFilterOptions,
+    'walletCardIds' | 'walletEcosystemIds' | 'walletPartnerIds'
+  >
+): boolean {
+  if (change.cardId && options.walletCardIds?.has(change.cardId)) {
+    return true;
+  }
+  if (
+    change.affectedEcosystemIds?.some((ecosystemId) =>
+      options.walletEcosystemIds?.has(ecosystemId)
+    )
+  ) {
+    return true;
+  }
+  if (
+    change.affectedPartnerIds?.some((partnerId) =>
+      options.walletPartnerIds?.has(partnerId)
+    )
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function normalizeSearchText(str: string): string {
@@ -2905,7 +3051,7 @@ export function filterCardChanges(
 ): CreditCardChange[] {
   return changes.filter((change) => {
     if (options.walletOnly && options.walletCardIds) {
-      if (!change.cardId || !options.walletCardIds.has(change.cardId)) {
+      if (!isChangeRelevantToWallet(change, options)) {
         return false;
       }
     }

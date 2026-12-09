@@ -32,6 +32,17 @@ import {
   getDefaultTransferEcosystems,
   getDefaultTransferPartners,
 } from "../lib/seed-data";
+import {
+  CREDIT_CARD_CHANGES,
+  filterCardChanges,
+} from "../lib/card-changes-data";
+import {
+  calculateCardBreakEven,
+  calculateWalletBreakEven,
+  calculateWalletRewardsYieldByCard,
+  hasMonthlySpendBudget,
+  type BreakEvenCard,
+} from "../lib/break-even";
 import type { Benefit } from "../lib/types";
 
 function makeTestBenefit(overrides: Partial<Benefit> = {}): Benefit {
@@ -248,4 +259,292 @@ test("isOtherUniqueSpendRate isolates portal, online grocery, entertainment, and
   assert.equal(isOtherUniqueSpendRate({ category: "other", categoryLabel: "Capital One Entertainment", multiplier: 8 }), true);
   assert.equal(isOtherUniqueSpendRate({ category: "hotels", categoryLabel: "Hotels & Rental Cars via Portal", multiplier: 5 }), true);
   assert.equal(isOtherUniqueSpendRate({ category: "drugstores", categoryLabel: "Drugstores", multiplier: 3 }), true);
+});
+
+test("filterCardChanges walletOnly includes transfer partner and ecosystem news for wallet cards", () => {
+  const vxOnly = filterCardChanges(CREDIT_CARD_CHANGES, {
+    walletOnly: true,
+    walletCardIds: new Set(["card-capital-one-venture-x"]),
+    walletEcosystemIds: new Set(["capital-one"]),
+    walletPartnerIds: new Set([
+      "partner-cathay-pacific-asia-miles",
+      "partner-air-france-klm-flying-blue",
+    ]),
+  }).map((c) => c.id);
+
+  assert.ok(vxOnly.includes("change-industry-cathay-partner-deval-2027"));
+  assert.ok(vxOnly.includes("change-industry-flying-blue-award-bundles-2026"));
+  assert.ok(!vxOnly.includes("change-bilt-jal-added-2025"));
+
+  const amexGoldOnly = filterCardChanges(CREDIT_CARD_CHANGES, {
+    walletOnly: true,
+    walletCardIds: new Set(["card-amex-gold"]),
+    walletEcosystemIds: new Set(["amex-mr"]),
+    walletPartnerIds: new Set(["partner-cathay-pacific-asia-miles"]),
+  }).map((c) => c.id);
+
+  assert.ok(amexGoldOnly.includes("change-amex-mr-etihad-hawaiian-dropped"));
+  assert.ok(amexGoldOnly.includes("change-amex-cathay-ratio-cut-2026"));
+});
+
+function makeBreakEvenCard(overrides: Partial<BreakEvenCard> = {}): BreakEvenCard {
+  return {
+    id: "card-be-test",
+    name: "Test Card",
+    issuer: "chase",
+    pointsCurrency: "ultimate_rewards",
+    pointsCurrencyName: "Ultimate Rewards",
+    ecosystemId: "eco-chase-ur",
+    annualFee: 250,
+    earnRates: [
+      { id: "er-1", cardId: "card-be-test", category: "dining", categoryLabel: "Dining", multiplier: 3 },
+      { id: "er-2", cardId: "card-be-test", category: "other", categoryLabel: "Everything Else", multiplier: 1 },
+    ],
+    benefits: [],
+    ...overrides,
+  };
+}
+
+test("break-even: $0 annual fee yields recoveryPercent === null and status === 'zero-fee' without NaN/Infinity", () => {
+  const zeroFeeCard = makeBreakEvenCard({
+    id: "card-zero-af",
+    annualFee: 0,
+    benefits: [
+      makeTestBenefit({
+        id: "b-zero",
+        cardId: "card-zero-af",
+        type: "credit",
+        annualValue: 60,
+        resetPeriod: "annual",
+        usedValue: 60,
+        annualCompletion: { "2026": 60 },
+      }),
+    ],
+  });
+
+  const result = calculateCardBreakEven({
+    card: zeroFeeCard,
+    mode: "combined",
+    referenceDate: parseLocalDate("2026-06-15"),
+    estimatedRewardsYield: 180,
+    hasBudgetData: true,
+  });
+
+  assert.equal(result.recoveryPercent, null);
+  assert.equal(result.status, "zero-fee");
+  assert.equal(result.barWidthPercent, 0);
+  assert.equal(result.creditsBarPercent, 0);
+  assert.equal(result.rewardsBarPercent, 0);
+  assert.equal(Number.isFinite(result.netValue), true);
+  assert.equal(result.netValue, 240);
+});
+
+test("break-even: >100% recovery clamps barWidthPercent and segment sum to <=100 while preserving exact recoveryPercent", () => {
+  const card = makeBreakEvenCard({
+    annualFee: 250,
+    benefits: [
+      makeTestBenefit({
+        id: "b-credit",
+        type: "credit",
+        annualValue: 200,
+        resetPeriod: "annual",
+        usedValue: 200,
+        annualCompletion: { "2026": 200 },
+      }),
+    ],
+  });
+
+  const result = calculateCardBreakEven({
+    card,
+    mode: "combined",
+    referenceDate: parseLocalDate("2026-06-15"),
+    estimatedRewardsYield: 210, // (200 + 210) / 250 = 164%
+    hasBudgetData: true,
+  });
+
+  assert.equal(result.recoveryPercent, 164);
+  assert.equal(result.barWidthPercent, 100);
+  assert.ok(result.creditsBarPercent + result.rewardsBarPercent <= 100);
+  assert.equal(result.creditsBarPercent, 80);
+  assert.equal(result.rewardsBarPercent, 20);
+  assert.equal(result.status, "recovered");
+  assert.equal(result.netValue, 160);
+});
+
+test("break-even: 'credits-only' mode excludes estimatedRewardsYield from totals, recoveryPercent, and bar", () => {
+  const card = makeBreakEvenCard({
+    annualFee: 500,
+    benefits: [
+      makeTestBenefit({
+        id: "b-credit",
+        type: "credit",
+        annualValue: 300,
+        resetPeriod: "annual",
+        usedValue: 200,
+        annualCompletion: { "2026": 200 },
+      }),
+    ],
+  });
+
+  const result = calculateCardBreakEven({
+    card,
+    mode: "credits-only",
+    referenceDate: parseLocalDate("2026-06-15"),
+    estimatedRewardsYield: 450,
+    hasBudgetData: true,
+  });
+
+  assert.equal(result.creditsUsed, 200);
+  assert.equal(result.estimatedRewardsYield, 450);
+  assert.equal(result.totalRecovered, 200);
+  assert.equal(result.netValue, -300);
+  assert.equal(result.recoveryPercent, 40);
+  assert.equal(result.rewardsBarPercent, 0);
+  assert.equal(result.creditsBarPercent, 40);
+  assert.equal(result.status, "partial");
+});
+
+test("break-even: zero-budget state sets hasBudgetData === false and estimatedRewardsYield === 0", () => {
+  const emptySpend = {
+    dining: 0,
+    groceries: 0,
+    gas: 0,
+    travel: 0,
+    transit: 0,
+    streaming: 0,
+    other: 0,
+  };
+  assert.equal(hasMonthlySpendBudget(emptySpend), false);
+
+  const card = makeBreakEvenCard({ annualFee: 95 });
+  const ctx = {
+    pointValuations: getDefaultPointValuations(),
+    programValuations: {},
+    transferPartners: getDefaultTransferPartners(),
+    transferEcosystems: getDefaultTransferEcosystems(),
+  };
+
+  const yieldResult = calculateWalletRewardsYieldByCard([card], emptySpend, ctx);
+  assert.equal(yieldResult.hasBudgetData, false);
+  assert.equal(yieldResult.totalRewardsYield, 0);
+  assert.equal(yieldResult.yieldByCardId.get(card.id), 0);
+
+  const walletResult = calculateWalletBreakEven({
+    cards: [card],
+    optimizerMonthlySpend: emptySpend,
+    valuationCtx: ctx,
+    mode: "combined",
+    referenceDate: parseLocalDate("2026-06-15"),
+  });
+  assert.equal(walletResult.summary.hasBudgetData, false);
+  assert.equal(walletResult.summary.estimatedRewardsYield, 0);
+  assert.equal(walletResult.summary.totalRecovered, 0);
+});
+
+test("break-even: non-monetary perks and ended credits are excluded from creditsUsed and creditsPotential", () => {
+  const card = makeBreakEvenCard({
+    annualFee: 300,
+    benefits: [
+      makeTestBenefit({
+        id: "b-active-credit",
+        type: "credit",
+        annualValue: 150,
+        resetPeriod: "annual",
+        usedValue: 100,
+        annualCompletion: { "2026": 100 },
+      }),
+      makeTestBenefit({
+        id: "b-perk",
+        type: "perk",
+        annualValue: 500,
+        resetPeriod: "annual",
+        usedValue: 500,
+        annualCompletion: { "2026": 500 },
+      }),
+      makeTestBenefit({
+        id: "b-ended-credit",
+        type: "credit",
+        annualValue: 200,
+        resetPeriod: "annual",
+        usedValue: 200,
+        annualCompletion: { "2026": 200 },
+        endDate: "2026-06-14",
+      }),
+    ],
+  });
+
+  const result = calculateCardBreakEven({
+    card,
+    mode: "credits-only",
+    referenceDate: parseLocalDate("2026-06-15"),
+  });
+
+  assert.equal(result.creditsUsed, 100);
+  assert.equal(result.creditsPotential, 150);
+  assert.equal(result.totalRecovered, 100);
+  assert.equal(result.netValue, -200);
+});
+
+test("break-even: monthly spend updates yield dynamically when budget changes from $0", () => {
+  const emptySpend = {
+    dining: 0,
+    groceries: 0,
+    travel: 0,
+    airfare: 0,
+    hotels: 0,
+    transit: 0,
+    gas: 0,
+    streaming: 0,
+    online_shopping: 0,
+    drugstores: 0,
+    home_improvement: 0,
+    rent: 0,
+    other: 0,
+  };
+  assert.equal(hasMonthlySpendBudget(emptySpend), false);
+
+  const card = makeBreakEvenCard({ annualFee: 500 });
+  const ctx = {
+    pointValuations: getDefaultPointValuations(),
+    programValuations: {},
+    transferPartners: getDefaultTransferPartners(),
+    transferEcosystems: getDefaultTransferEcosystems(),
+  };
+
+  const zeroResult = calculateWalletBreakEven({
+    cards: [card],
+    optimizerMonthlySpend: emptySpend,
+    valuationCtx: ctx,
+    mode: "combined",
+    referenceDate: parseLocalDate("2026-06-15"),
+  });
+  assert.equal(zeroResult.summary.hasBudgetData, false);
+  assert.equal(zeroResult.summary.estimatedRewardsYield, 0);
+  assert.equal(zeroResult.summary.netValue, -500);
+
+  const updated500 = calculateWalletBreakEven({
+    cards: [card],
+    optimizerMonthlySpend: { ...emptySpend, dining: 500 },
+    valuationCtx: ctx,
+    mode: "combined",
+    referenceDate: parseLocalDate("2026-06-15"),
+  });
+  assert.equal(updated500.summary.hasBudgetData, true);
+  assert.ok(updated500.summary.estimatedRewardsYield > 0);
+  assert.equal(
+    updated500.summary.netValue,
+    updated500.summary.estimatedRewardsYield - 500
+  );
+
+  const updated1000 = calculateWalletBreakEven({
+    cards: [card],
+    optimizerMonthlySpend: { ...emptySpend, dining: 1000 },
+    valuationCtx: ctx,
+    mode: "combined",
+    referenceDate: parseLocalDate("2026-06-15"),
+  });
+  assert.equal(
+    updated1000.summary.estimatedRewardsYield,
+    updated500.summary.estimatedRewardsYield * 2
+  );
 });

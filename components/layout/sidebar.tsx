@@ -71,7 +71,10 @@ export function Sidebar() {
     /win/i.test(navigator.platform || navigator.userAgent);
   const searchShortcutLabel = isWindows ? "Ctrl K" : "⌘K";
 
+  const isLanding = pathname === "/landing";
+
   React.useEffect(() => {
+    if (isLanding) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -85,7 +88,11 @@ export function Sidebar() {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener(OPEN_CARD_SEARCH_EVENT, handleOpenEvent);
     };
-  }, []);
+  }, [isLanding]);
+
+  if (isLanding) {
+    return null;
+  }
 
   const toggleTheme = () => {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
@@ -402,5 +409,21 @@ export function Sidebar() {
         }}
       />
     </>
+  );
+}
+
+export function AppMainShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+
+  if (pathname === "/landing") {
+    return <main className="min-w-0 flex-1">{children}</main>;
+  }
+
+  return (
+    <main className="min-w-0 flex-1 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pt-0 lg:pb-0">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {children}
+      </div>
+    </main>
   );
 }

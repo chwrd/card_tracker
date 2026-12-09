@@ -122,7 +122,7 @@ export function buildDefaultStateCache(
   let snapshotCards: LiveCardCandidate[] = [];
   let snapshotBonuses: TransferBonus[] = [];
   let cachedAt = new Date().toISOString();
-  let optimizerMonthlySpend = { ...DEFAULT_MONTHLY_SPEND };
+  let optimizerMonthlySpend = { ...EMPTY_MONTHLY_SPEND };
 
   if (input) {
     if (isDeltaCache(input)) {
@@ -277,7 +277,7 @@ export function ensureDefaultStateCache(snapshot?: DailySnapshotInput): DefaultS
     nextDailySyncAt: snapshot?.nextSyncAt ?? null,
     snapshotCards: snapshot?.fetchedAt ? snapshot.cards : [],
     snapshotBonuses: snapshot?.fetchedAt ? snapshot.bonuses : [],
-    optimizerMonthlySpend: existing?.optimizerMonthlySpend ?? { ...DEFAULT_MONTHLY_SPEND },
+    optimizerMonthlySpend: { ...EMPTY_MONTHLY_SPEND },
   };
   writeDefaultStateCache(delta);
   return buildDefaultStateCache(delta);
@@ -353,7 +353,7 @@ export async function restoreCachedDefaultStateToDb(): Promise<DefaultStateCache
         { key: "seedVersion", value: String(SEED_VERSION) },
         {
           key: "optimizerMonthlySpend",
-          value: JSON.stringify(cached.optimizerMonthlySpend ?? DEFAULT_MONTHLY_SPEND),
+          value: JSON.stringify(EMPTY_MONTHLY_SPEND),
         },
         ...(cached.snapshotFetchedAt
           ? [{ key: "lastDailySyncAt", value: cached.snapshotFetchedAt }]

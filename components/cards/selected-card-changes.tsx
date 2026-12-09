@@ -11,6 +11,7 @@ import {
   filterCardChanges,
   getCategoryLabel,
   getImpactBadgeInfo,
+  isChangeRelevantToWallet,
 } from "@/lib/card-changes-data";
 import { formatDate, getIssuerLabel } from "@/lib/utils";
 import {
@@ -26,12 +27,16 @@ import {
 
 interface SelectedCardChangesProps {
   walletCardIds: Set<string>;
+  walletEcosystemIds?: Set<string>;
+  walletPartnerIds?: Set<string>;
   cardNamesById?: Map<string, string>;
   limit?: number;
 }
 
 export function SelectedCardChanges({
   walletCardIds,
+  walletEcosystemIds,
+  walletPartnerIds,
   cardNamesById,
   limit = 6,
 }: SelectedCardChangesProps) {
@@ -63,6 +68,8 @@ export function SelectedCardChanges({
     const list = filterCardChanges(CREDIT_CARD_CHANGES, {
       walletOnly: scope === "wallet",
       walletCardIds,
+      walletEcosystemIds,
+      walletPartnerIds,
       cardId: selectedCardId,
       category: categoryFilter,
     });
@@ -73,15 +80,17 @@ export function SelectedCardChanges({
       }
       return b.effectiveDate.localeCompare(a.effectiveDate);
     });
-  }, [categoryFilter, scope, selectedCardId, walletCardIds]);
+  }, [categoryFilter, scope, selectedCardId, walletCardIds, walletEcosystemIds, walletPartnerIds]);
 
   const displayedChanges = React.useMemo(() => {
     return filteredChanges.slice(0, limit);
   }, [filteredChanges, limit]);
 
   const walletMatchesCount = React.useMemo(() => {
-    return CREDIT_CARD_CHANGES.filter((c) => c.cardId && walletCardIds.has(c.cardId)).length;
-  }, [walletCardIds]);
+    return CREDIT_CARD_CHANGES.filter((c) =>
+      isChangeRelevantToWallet(c, { walletCardIds, walletEcosystemIds, walletPartnerIds })
+    ).length;
+  }, [walletCardIds, walletEcosystemIds, walletPartnerIds]);
 
   return (
     <Card className="border-border">
