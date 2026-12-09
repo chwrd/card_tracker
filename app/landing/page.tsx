@@ -37,7 +37,7 @@ export default function LandingPage() {
         restoreDefaultWalletCards={restoreDefaultWalletCards}
       />
 
-      <footer className="border-t border-default bg-canvas py-8">
+      <footer className="border-t border-default bg-sidebar/50 py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-foreground">howcard</span>

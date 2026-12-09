@@ -236,8 +236,8 @@ export function LandingPreview() {
                 className={cn(
                   "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isSelected
-                    ? "border-emerald-500/45 bg-surface shadow-sm"
-                    : "border-default bg-surface/60 hover:bg-hover"
+                    ? "border-emerald/50 bg-surface shadow-sm"
+                    : "border-default bg-surface/60 hover:border-border-strong hover:bg-hover"
                 )}
               >
                 <CardArtwork card={card} size="sm" className="shrink-0" />
@@ -260,7 +260,7 @@ export function LandingPreview() {
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
               {/* Left Column: Selected Card + Controls */}
               <div className="space-y-6 lg:col-span-5">
-                <div className="flex flex-col items-start gap-4 rounded-xl border border-default bg-elevated/60 p-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col items-start gap-4 rounded-xl border border-default bg-elevated/50 p-4 sm:flex-row sm:items-center">
                   <CardArtwork card={activeCard} size="md" className="shrink-0" />
                   <div className="min-w-0 space-y-1">
                     <h3 className="text-base font-bold text-foreground">
@@ -269,20 +269,20 @@ export function LandingPreview() {
                     <p className="text-xs text-muted-foreground">
                       {activeCard.pointsCurrencyName} · {formatCurrency(activeCard.annualFee)} annual fee
                     </p>
-                    <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                    <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                       {activeCredits.length} active statement credits tracked
                     </p>
                   </div>
                 </div>
 
                 {/* Monthly Spend Slider */}
-                <div className="space-y-3 rounded-xl border border-default bg-elevated/40 p-4">
+                <div className="space-y-3 rounded-xl border border-default bg-subtle p-4">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="landing-spend-slider"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-emerald" />
                       <span>Estimated Monthly Spend</span>
                     </label>
                     <span className="text-sm font-bold text-foreground">
@@ -297,7 +297,7 @@ export function LandingPreview() {
                     step={100}
                     value={monthlySpend}
                     onChange={(e) => setMonthlySpend(Number(e.target.value))}
-                    className="h-2 w-full cursor-pointer accent-emerald-600 dark:accent-emerald-400"
+                    className="h-2 w-full cursor-pointer accent-emerald"
                   />
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>$0/mo</span>
@@ -327,9 +327,9 @@ export function LandingPreview() {
                           aria-pressed={isEnabled}
                           onClick={() => toggleCredit(credit.id)}
                           className={cn(
-                            "flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             isEnabled
-                              ? "border-emerald-500/35 bg-emerald-500/8 text-foreground"
+                              ? "border-emerald/30 bg-emerald/10 text-foreground"
                               : "border-default bg-elevated/40 text-muted-foreground hover:bg-hover hover:text-foreground"
                           )}
                         >
@@ -338,7 +338,7 @@ export function LandingPreview() {
                               className={cn(
                                 "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
                                 isEnabled
-                                  ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
+                                  ? "border-emerald bg-emerald text-zinc-950"
                                   : "border-default bg-surface"
                               )}
                             >
@@ -373,7 +373,7 @@ export function LandingPreview() {
                   showModeToggle
                 />
 
-                <div className="rounded-xl border border-default bg-elevated/40 p-4 text-xs leading-relaxed text-muted-foreground">
+                <div className="rounded-lg border border-border-subtle bg-subtle p-4 text-xs leading-relaxed text-muted-foreground">
                   <span className="font-semibold text-foreground">How it works inside howcard: </span>
                   Only active statement credits count toward fee recovery — non-monetary perks like
                   lounge access or hotel status are tracked separately so your break-even math stays

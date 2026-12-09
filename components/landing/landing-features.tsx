@@ -15,6 +15,7 @@ import {
   WifiOff,
   Zap,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CREDIT_CARD_CHANGES } from "@/lib/card-changes-data";
@@ -114,12 +115,12 @@ export function LandingFeatures({
               >
                 <CardHeader className="space-y-3 pb-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-default bg-elevated text-emerald-700 dark:text-emerald-400">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-default bg-elevated text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                       <pillar.icon className="h-4 w-4" />
                     </div>
-                    <span className="rounded-md border border-default bg-elevated/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <Badge variant="secondary" className="text-[11px] font-medium text-muted-foreground">
                       {pillar.metric}
-                    </span>
+                    </Badge>
                   </div>
                   <CardTitle className="text-base font-semibold text-foreground">
                     {pillar.title}
@@ -133,7 +134,7 @@ export function LandingFeatures({
                   <Link
                     href={pillar.href}
                     onClick={() => markHowcardVisited()}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                    className="inline-flex items-center gap-1.5 rounded text-xs font-semibold text-foreground transition-colors hover:text-emerald hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span>{pillar.cta}</span>
                     <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -149,31 +150,31 @@ export function LandingFeatures({
       <section id="privacy" className="scroll-mt-20 bg-canvas py-16 sm:py-20">
         <div className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="rounded-xl border border-default bg-surface p-5">
+            <Card className="p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                <ShieldCheck className="h-4 w-4 text-emerald" />
                 <span>No Bank Logins</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 Never share Plaid tokens, card numbers, or issuer credentials. Track only the
                 cards and benefits you choose.
               </p>
-            </div>
+            </Card>
 
-            <div className="rounded-xl border border-default bg-surface p-5">
+            <Card className="p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <WifiOff className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                <WifiOff className="h-4 w-4 text-emerald" />
                 <span>Offline-First PWA</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 Powered by IndexedDB in your browser. Works offline at checkout, on flights, or
                 anywhere you need to pick a card.
               </p>
-            </div>
+            </Card>
 
-            <div className="rounded-xl border border-default bg-surface p-5">
+            <Card className="p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Download className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                <Download className="h-4 w-4 text-amber" />
                 <span>Portable JSON Backups</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
@@ -182,16 +183,16 @@ export function LandingFeatures({
                 <Link
                   href="/settings"
                   onClick={() => markHowcardVisited()}
-                  className="font-medium text-foreground underline underline-offset-4 hover:text-emerald-700 dark:hover:text-emerald-400"
+                  className="font-medium text-foreground underline underline-offset-4 hover:text-emerald"
                 >
                   Settings
                 </Link>
                 .
               </p>
-            </div>
+            </Card>
           </div>
 
-          <div className="rounded-2xl border border-default bg-surface p-6 sm:p-10">
+          <Card className="p-6 sm:p-10">
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-xl space-y-2">
                 <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -209,7 +210,7 @@ export function LandingFeatures({
                   size="lg"
                   disabled={isLaunchingStarter}
                   onClick={() => void launchWithStarterWallet()}
-                  className="w-full sm:w-auto font-semibold"
+                  className="w-full sm:w-auto"
                 >
                   {isLaunchingStarter ? (
                     <>
@@ -230,7 +231,7 @@ export function LandingFeatures({
                   size="lg"
                   disabled={isLaunchingStarter}
                   onClick={() => launchDashboard("/")}
-                  className="w-full sm:w-auto border-default bg-elevated/60 hover:bg-hover"
+                  className="w-full sm:w-auto"
                 >
                   <span>
                     {walletCardCount > 0 ? "Open My Dashboard" : "Start With Empty Wallet"}
@@ -239,7 +240,7 @@ export function LandingFeatures({
                 </Button>
               </div>
             </div>
-          </div>
+          </Card>
         </div>
       </section>
     </>
