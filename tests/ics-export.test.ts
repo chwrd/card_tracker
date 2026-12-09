@@ -1,0 +1,318 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  escapeIcsText,
+  foldIcsLine,
+  generateCalendarIcs,
+} from "../lib/ics-export";
+import type {
+  Benefit,
+  CreditCard,
+  TransferBonus,
+  TransferPartner,
+  UserCard,
+  WalletCardWithDetails,
+} from "../lib/types";
+import { parseLocalDate } from "../lib/utils";
+
+function makeWalletCard(
+  cardOverrides: Partial<CreditCard> = {},
+  benefits: Benefit[] = [],
+  userCardOverrides: Partial<UserCard> = {}
+): WalletCardWithDetails {
+  const card: CreditCard = {
+    id: "card-test",
+    name: "Test Platinum",
+    issuer: "amex",
+    network: "amex",
+    pointsCurrency: "membership_rewards",
+    pointsCurrencyName: "Membership Rewards",
+    annualFee: 695,
+    isCustom: false,
+    color: "#71717a",
+    iconEmoji: "💳",
+    ...cardOverrides,
+  };
+
+  const userCard: UserCard = {
+    id: "uc-test",
+    cardId: card.id,
+    addedDate: "2025-03-15",
+    renewalDate: "2026-03-15",
+    isActive: true,
+    notes: "",
+    ...userCardOverrides,
+  };
+
+  return {
+    card: {
+      ...card,
+      earnRates: [],
+      benefits,
+      transfers: [],
+    },
+    userCard,
+  };
+}
+
+function makeBenefit(overrides: Partial<Benefit> = {}): Benefit {
+  return {
+    id: "b-1",
+    cardId: "card-test",
+    name: "Dining Credit",
+    description: "Monthly dining credit",
+    type: "credit",
+    annualValue: 120,
+    usedValue: 0,
+    resetPeriod: "monthly",
+    resetDate: "2026-12-31",
+    ...overrides,
+  };
+}
+
+function unfoldIcs(ics: string): string[] {
+  return ics.replace(/\r\n /g, "").split("\r\n");
+}
+
+test("generateCalendarIcs outputs valid RFC 5545 VCALENDAR/VEVENT envelope and CRLF line endings", () => {
+  const wallet = makeWalletCard({}, [
+    makeBenefit({
+      id: "b-cal",
+      name: "Airline Fee Credit",
+      resetPeriod: "calendar_year",
+      annualValue: 200,
+      resetDate: "2026-12-31",
+    }),
+  ]);
+
+  const ics = generateCalendarIcs({
+    walletCards: [wallet],
+    year: 2026,
+    referenceDate: parseLocalDate("2026-06-01"),
+    includeRenewals: false,
+    includeBonuses: false,
+  });
+
+  assert.ok(ics.includes("\r\n"));
+  const lines = unfoldIcs(ics);
+  assert.equal(lines[0], "BEGIN:VCALENDAR");
+  assert.equal(lines[1], "VERSION:2.0");
+  assert.equal(lines[lines.length - 1], "END:VCALENDAR");
+  assert.equal(lines.filter((l) => l === "BEGIN:VEVENT").length, 1);
+  assert.equal(lines.filter((l) => l === "END:VEVENT").length, 1);
+  assert.ok(lines.includes("DTSTART;VALUE=DATE:20261231"));
+  assert.ok(lines.includes("DTEND;VALUE=DATE:20270101"));
+});
+
+test("escapeIcsText and foldIcsLine follow RFC 5545 escaping and 75-char folding rules", () => {
+  const raw = "Credit; 100% off, C:\\temp\nLine 2\r\nLine 3";
+  assert.equal(
+    escapeIcsText(raw),
+    "Credit\\; 100% off\\, C:\\\\temp\\nLine 2\\nLine 3"
+  );
+
+  const longLine = "DESCRIPTION:" + "A".repeat(160);
+  const folded = foldIcsLine(longLine);
+  const segments = folded.split("\r\n");
+  assert.ok(segments.length >= 3);
+  assert.equal(segments[0].length, 75);
+  assert.ok(segments[1].startsWith(" "));
+  assert.equal(segments.map((s, idx) => (idx === 0 ? s : s.slice(1))).join(""), longLine);
+
+  const wallet = makeWalletCard(
+    { name: "Card; One, Two\\Three" },
+    [
+      makeBenefit({
+        id: "b-escape",
+        name: "Special; Credit, Test",
+        description: "Line A\nLine B; C, D\\E",
+        resetPeriod: "calendar_year",
+        annualValue: 100,
+      }),
+    ]
+  );
+
+  const ics = generateCalendarIcs({
+    walletCards: [wallet],
+    year: 2026,
+    referenceDate: parseLocalDate("2026-01-15"),
+    includeRenewals: false,
+    includeBonuses: false,
+  });
+  const lines = unfoldIcs(ics);
+  const summaryLine = lines.find((l) => l.startsWith("SUMMARY:"));
+  const descLine = lines.find((l) => l.startsWith("DESCRIPTION:"));
+  assert.ok(summaryLine?.includes("Card\\; One\\, Two\\\\Three: Special\\; Credit\\, Test"));
+  assert.ok(descLine?.includes("Details: Line A\\nLine B\\; C\\, D\\\\E"));
+});
+
+test("recurring monthly, quarterly, and annual credits respect perceived values, ended benefits, and endDate clamping", () => {
+  const wallet = makeWalletCard(
+    {},
+    [
+      // Ended strictly before referenceDate (2026-06-15 > 2026-05-31) -> excluded
+      makeBenefit({
+        id: "b-ended",
+        name: "Expired Benefit",
+        resetPeriod: "monthly",
+        annualValue: 120,
+        endDate: "2026-05-31",
+      }),
+      // Non-monetary perk -> excluded
+      makeBenefit({
+        id: "b-perk",
+        name: "Lounge Access",
+        type: "perk",
+        resetPeriod: "annual",
+        annualValue: 500,
+      }),
+      // Monthly credit ending mid-year (2026-08-15) -> 8 monthly events, Aug clamped to 20260815, End Notice included
+      makeBenefit({
+        id: "b-monthly-ending",
+        name: "DoorDash Credit",
+        resetPeriod: "monthly",
+        annualValue: 120,
+        perceivedValue: 96, // $8/mo
+        resetDate: "2026-12-31",
+        endDate: "2026-08-15",
+        endNote: "Partnership ends Aug 15, 2026",
+      }),
+      // Quarterly credit -> 4 events (Mar 31, Jun 30, Sep 30, Dec 31)
+      makeBenefit({
+        id: "b-quarterly",
+        name: "Resy Credit",
+        resetPeriod: "quarterly",
+        annualValue: 200,
+        resetDate: "2026-12-31",
+      }),
+      // Annual credit aligned to userCard.renewalDate (2026-03-15 -> next refresh 2027-03-15 from refDate 2026-06-15)
+      makeBenefit({
+        id: "b-annual",
+        name: "Hotel Credit",
+        resetPeriod: "cardmember_year",
+        annualValue: 250,
+        resetDate: "2026-12-31",
+      }),
+    ],
+    { renewalDate: "2026-03-15" }
+  );
+
+  const ics = generateCalendarIcs({
+    walletCards: [wallet],
+    year: 2026,
+    referenceDate: parseLocalDate("2026-06-15"),
+    includeRenewals: false,
+    includeBonuses: false,
+  });
+
+  const lines = unfoldIcs(ics);
+  const summaries = lines.filter((l) => l.startsWith("SUMMARY:"));
+  const dtstarts = lines.filter((l) => l.startsWith("DTSTART;VALUE=DATE:"));
+  const descriptions = lines.filter((l) => l.startsWith("DESCRIPTION:"));
+
+  // Excluded items
+  assert.equal(summaries.some((s) => s.includes("Expired Benefit")), false);
+  assert.equal(summaries.some((s) => s.includes("Lounge Access")), false);
+
+  // Monthly ending Aug 15 -> 8 events at $8/mo, August clamped to 20260815, End Notice present
+  const monthlySummaries = summaries.filter((s) => s.includes("DoorDash Credit ($8/mo)"));
+  assert.equal(monthlySummaries.length, 8);
+  assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20260815"));
+  assert.equal(dtstarts.includes("DTSTART;VALUE=DATE:20260930"), true); // from quarterly Q3
+  assert.ok(
+    descriptions.some((d) => d.includes("End Notice: Partnership ends Aug 15\\, 2026"))
+  );
+
+  // Quarterly -> 4 events at $50/qtr
+  const quarterlySummaries = summaries.filter((s) => s.includes("Resy Credit ($50/qtr)"));
+  assert.equal(quarterlySummaries.length, 4);
+  assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20260331"));
+  assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20260630"));
+  assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20260930"));
+  assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20261231"));
+
+  // Annual -> next refresh 2027-03-15
+  assert.ok(summaries.some((s) => s.includes("Hotel Credit ($250/yr) Refresh/Renewal")));
+  assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20270315"));
+});
+
+test("card renewal dates and active transfer bonus expirations are exported chronologically", () => {
+  const wallet = makeWalletCard(
+    { id: "card-csp", name: "Sapphire Preferred", issuer: "chase", annualFee: 95 },
+    [],
+    { renewalDate: "2026-09-10" }
+  );
+
+  const partners: TransferPartner[] = [
+    {
+      id: "partner-virgin",
+      name: "Virgin Atlantic",
+      type: "airline",
+      program: "Flying Club",
+      logoEmoji: "✈️",
+    },
+  ];
+
+  const bonuses: TransferBonus[] = [
+    {
+      id: "bonus-active",
+      cardId: "card-csp",
+      partnerId: "partner-virgin",
+      bonusPercent: 30,
+      startDate: "2026-06-01",
+      endDate: "2026-07-15",
+      notes: "Summer promo",
+      isActive: true,
+    },
+    {
+      id: "bonus-past",
+      cardId: "card-csp",
+      partnerId: "partner-virgin",
+      bonusPercent: 25,
+      startDate: "2026-01-01",
+      endDate: "2026-02-01",
+      notes: "Expired promo",
+      isActive: true,
+    },
+    {
+      id: "bonus-inactive",
+      cardId: "card-csp",
+      partnerId: "partner-virgin",
+      bonusPercent: 20,
+      startDate: "2026-08-01",
+      endDate: "2026-08-31",
+      notes: "Inactive",
+      isActive: false,
+    },
+  ];
+
+  const ics = generateCalendarIcs({
+    walletCards: [wallet],
+    transferBonuses: bonuses,
+    transferPartners: partners,
+    year: 2026,
+    referenceDate: parseLocalDate("2026-06-15"),
+    includeCredits: false,
+    includeRenewals: true,
+    includeBonuses: true,
+  });
+
+  const lines = unfoldIcs(ics);
+  const summaries = lines.filter((l) => l.startsWith("SUMMARY:"));
+  const dtstarts = lines.filter((l) => l.startsWith("DTSTART;VALUE=DATE:"));
+
+  assert.equal(summaries.length, 2);
+  // Sorted chronologically: 2026-07-15 bonus before 2026-09-10 renewal
+  assert.deepEqual(dtstarts, [
+    "DTSTART;VALUE=DATE:20260715",
+    "DTSTART;VALUE=DATE:20260910",
+  ]);
+  assert.equal(
+    summaries[0],
+    "SUMMARY:+30% Transfer Bonus Deadline: Virgin Atlantic"
+  );
+  assert.equal(
+    summaries[1],
+    "SUMMARY:Sapphire Preferred - Annual Fee Renewal ($95)"
+  );
+});

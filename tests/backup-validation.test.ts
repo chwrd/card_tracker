@@ -1,0 +1,385 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  BACKUP_SCHEMA_VERSION,
+  summarizeBackupPreview,
+  validateBackupPayload,
+} from "../lib/backup-validation";
+import type {
+  AppSetting,
+  Benefit,
+  CreditCard,
+  PointValuation,
+  TransferBonus,
+  TransferPartner,
+  UserCard,
+} from "../lib/types";
+
+function makeCard(overrides: Partial<CreditCard> = {}): CreditCard {
+  return {
+    id: "card-test-1",
+    name: "Test Sapphire",
+    issuer: "chase",
+    network: "visa",
+    pointsCurrency: "ultimate_rewards",
+    pointsCurrencyName: "Ultimate Rewards",
+    annualFee: 95,
+    isCustom: false,
+    color: "#1a365d",
+    iconEmoji: "💳",
+    ...overrides,
+  };
+}
+
+function makeBenefit(overrides: Partial<Benefit> = {}): Benefit {
+  return {
+    id: "benefit-test-1",
+    cardId: "card-test-1",
+    name: "Travel Credit",
+    description: "Annual travel credit",
+    type: "credit",
+    annualValue: 300,
+    usedValue: 0,
+    resetPeriod: "annual",
+    resetDate: "2026-12-31",
+    ...overrides,
+  };
+}
+
+function makeUserCard(overrides: Partial<UserCard> = {}): UserCard {
+  return {
+    id: "uc-test-1",
+    cardId: "card-test-1",
+    addedDate: "2026-01-15",
+    renewalDate: "2027-01-15",
+    isActive: true,
+    notes: "",
+    ...overrides,
+  };
+}
+
+function makeValuation(overrides: Partial<PointValuation> = {}): PointValuation {
+  return {
+    currency: "ultimate_rewards",
+    currencyName: "Ultimate Rewards",
+    centsPerPoint: 2.05,
+    tpgValuationCpp: 2.05,
+    ...overrides,
+  };
+}
+
+function makePartner(overrides: Partial<TransferPartner> = {}): TransferPartner {
+  return {
+    id: "partner-hyatt",
+    name: "World of Hyatt",
+    type: "hotel",
+    program: "World of Hyatt",
+    logoEmoji: "🏨",
+    ...overrides,
+  };
+}
+
+function makeBonus(overrides: Partial<TransferBonus> = {}): TransferBonus {
+  return {
+    id: "bonus-1",
+    cardId: "card-test-1",
+    partnerId: "partner-hyatt",
+    bonusPercent: 25,
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    notes: "Limited time bonus",
+    isActive: true,
+    ...overrides,
+  };
+}
+
+test("valid versioned backup (schemaVersion: 3) passes and preserves payload", () => {
+  const input = {
+    version: 3,
+    schemaVersion: 3,
+    exportedAt: "2026-12-08T12:00:00.000Z",
+    data: {
+      cards: [makeCard()],
+      earnRates: [],
+      benefits: [makeBenefit()],
+      transferPartners: [makePartner()],
+      transferEcosystems: [],
+      ecosystemTransfers: [],
+      cardTransfers: [],
+      transferBonuses: [makeBonus()],
+      userCards: [makeUserCard()],
+      pointValuations: [makeValuation()],
+      appSettings: [{ key: "seedVersion", value: "261207" }],
+    },
+  };
+
+  const result = validateBackupPayload(JSON.stringify(input));
+  assert.equal(result.valid, true);
+  if (!result.valid) return;
+
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.warnings.length, 0);
+  assert.equal(result.payload.schemaVersion, BACKUP_SCHEMA_VERSION);
+  assert.equal(result.payload.exportedAt, "2026-12-08T12:00:00.000Z");
+  assert.equal(result.payload.data.cards.length, 1);
+  assert.equal(result.payload.data.cards[0].id, "card-test-1");
+  assert.equal(result.payload.data.userCards.length, 1);
+  assert.equal(result.payload.data.benefits.length, 1);
+});
+
+test("legacy unversioned backups (v1/v2/v3 without schemaVersion and flat format) migrate gracefully", () => {
+  const legacyV1 = {
+    version: 1,
+    exportedAt: "2025-05-01T00:00:00.000Z",
+    data: {
+      cards: [makeCard()],
+    },
+  };
+  const resV1 = validateBackupPayload(legacyV1);
+  assert.equal(resV1.valid, true);
+  if (resV1.valid) {
+    assert.equal(resV1.payload.schemaVersion, BACKUP_SCHEMA_VERSION);
+    assert.ok(resV1.warnings.some((w) => w.includes("legacy v1 backup")));
+  }
+
+  const legacyV2 = {
+    version: 2,
+    data: {
+      cards: [makeCard()],
+    },
+  };
+  const resV2 = validateBackupPayload(legacyV2);
+  assert.equal(resV2.valid, true);
+  if (resV2.valid) {
+    assert.equal(resV2.payload.schemaVersion, BACKUP_SCHEMA_VERSION);
+    assert.ok(resV2.warnings.some((w) => w.includes("legacy v2 backup")));
+  }
+
+  const legacyV3NoSchema = {
+    version: 3,
+    data: {
+      cards: [makeCard()],
+    },
+  };
+  const resV3 = validateBackupPayload(legacyV3NoSchema);
+  assert.equal(resV3.valid, true);
+  if (resV3.valid) {
+    assert.equal(resV3.payload.schemaVersion, BACKUP_SCHEMA_VERSION);
+    assert.ok(resV3.warnings.some((w) => w.includes("legacy v3 backup")));
+  }
+
+  const flatUnversioned = {
+    cards: [makeCard()],
+    userCards: [makeUserCard()],
+  };
+  const resFlat = validateBackupPayload(flatUnversioned);
+  assert.equal(resFlat.valid, true);
+  if (resFlat.valid) {
+    assert.equal(resFlat.payload.schemaVersion, BACKUP_SCHEMA_VERSION);
+    assert.equal(resFlat.payload.data.cards.length, 1);
+    assert.equal(resFlat.payload.data.userCards.length, 1);
+    assert.ok(resFlat.warnings.some((w) => w.includes("unversioned backup")));
+    assert.ok(resFlat.warnings.some((w) => w.includes('without "data" wrapper')));
+  }
+});
+
+test("malformed JSON, empty string, non-objects, and unsupported future schemaVersion are rejected", () => {
+  const emptyRes = validateBackupPayload("   ");
+  assert.equal(emptyRes.valid, false);
+  assert.match(emptyRes.error ?? "", /empty/i);
+
+  const malformedRes = validateBackupPayload("{not valid json");
+  assert.equal(malformedRes.valid, false);
+  assert.match(malformedRes.error ?? "", /Invalid JSON/i);
+
+  for (const nonObj of [null, 42, ["cards"], "[]", "true"]) {
+    const res = validateBackupPayload(nonObj);
+    assert.equal(res.valid, false);
+    assert.match(res.error ?? "", /JSON object/i);
+  }
+
+  const futureSchema = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION + 1,
+    data: { cards: [makeCard()] },
+  });
+  assert.equal(futureSchema.valid, false);
+  assert.match(futureSchema.error ?? "", /Unsupported backup schemaVersion/i);
+
+  const badSchema = validateBackupPayload({
+    schemaVersion: 0,
+    data: { cards: [makeCard()] },
+  });
+  assert.equal(badSchema.valid, false);
+  assert.match(badSchema.error ?? "", /Invalid backup schemaVersion/i);
+});
+
+test("missing cards and invalid card, benefit, userCard, and valuation fields are rejected", () => {
+  const missingCards = validateBackupPayload({
+    schemaVersion: 3,
+    data: {},
+  });
+  assert.equal(missingCards.valid, false);
+  assert.ok(missingCards.errors.some((e) => e.includes('Missing required "cards"')));
+
+  const invalidEntries = validateBackupPayload({
+    schemaVersion: 3,
+    data: {
+      cards: [
+        {
+          id: "",
+          name: "Broken Card",
+          issuer: "chase",
+          network: "visa",
+          pointsCurrency: "ultimate_rewards",
+          annualFee: Number.NaN,
+        },
+        {
+          id: "card-bad-fee",
+          name: "Bad Fee",
+          issuer: "chase",
+          network: "visa",
+          pointsCurrency: "ultimate_rewards",
+          annualFee: "95",
+        },
+      ],
+      benefits: [
+        {
+          id: "b-bad",
+          cardId: "card-1",
+          name: "Bad Benefit",
+          type: "invalid_type",
+          annualValue: 100,
+          usedValue: 0,
+          resetPeriod: "annual",
+          resetDate: "2026-12-31",
+        },
+      ],
+      userCards: [
+        {
+          id: "uc-bad",
+          cardId: "card-1",
+          addedDate: "2026-01-01",
+          renewalDate: "2027-01-01",
+          isActive: "yes",
+        },
+      ],
+      pointValuations: [
+        {
+          currency: "ultimate_rewards",
+          currencyName: "Ultimate Rewards",
+          centsPerPoint: "2.0",
+        },
+      ],
+    },
+  });
+
+  assert.equal(invalidEntries.valid, false);
+  assert.ok(invalidEntries.errors.some((e) => e.includes("cards[0]")));
+  assert.ok(invalidEntries.errors.some((e) => e.includes("cards[1]")));
+  assert.ok(invalidEntries.errors.some((e) => e.includes("benefits[0]")));
+  assert.ok(invalidEntries.errors.some((e) => e.includes("userCards[0]")));
+  assert.ok(invalidEntries.errors.some((e) => e.includes("pointValuations[0]")));
+});
+
+test("summarizeBackupPreview computes exact dry-run counts and integrity warnings", () => {
+  const cards = [makeCard({ id: "card-1" }), makeCard({ id: "card-2" })];
+  const userCards = [
+    makeUserCard({ id: "uc-1", cardId: "card-1" }),
+    makeUserCard({ id: "uc-orphan", cardId: "card-missing" }),
+  ];
+  const benefits: Benefit[] = [
+    makeBenefit({ id: "b-used", usedValue: 50 }),
+    makeBenefit({
+      id: "b-monthly",
+      resetPeriod: "monthly",
+      monthlyCompletion: { "2026-01": true, "2026-02": false },
+    }),
+    makeBenefit({
+      id: "b-quarterly",
+      resetPeriod: "quarterly",
+      quarterlyCompletion: { "2026-Q1": true },
+    }),
+    makeBenefit({
+      id: "b-annual",
+      annualCompletion: { "2026": 125 },
+    }),
+    makeBenefit({
+      id: "b-perceived",
+      annualValue: 200,
+      perceivedValue: 120,
+      usedValue: 0,
+    }),
+    makeBenefit({
+      id: "b-unlogged",
+      annualValue: 100,
+      perceivedValue: 100,
+      usedValue: 0,
+      monthlyCompletion: { "2026-01": false },
+      quarterlyCompletion: {},
+      annualCompletion: { "2026": 0 },
+    }),
+  ];
+  const pointValuations: PointValuation[] = [
+    makeValuation({ currency: "ultimate_rewards", centsPerPoint: 2.2, tpgValuationCpp: 2.05 }),
+    makeValuation({ currency: "membership_rewards", centsPerPoint: 2.0, tpgValuationCpp: 2.0 }),
+  ];
+  const appSettings: AppSetting[] = [
+    {
+      key: "programValuations",
+      value: JSON.stringify({
+        "World of Hyatt": 1.8,
+        "United MileagePlus": 1.4,
+        "Invalid Zero": 0,
+      }),
+    },
+  ];
+  const transferBonuses = [makeBonus()];
+  const transferPartners = [makePartner(), makePartner({ id: "partner-2", name: "Flying Blue" })];
+
+  const validation = validateBackupPayload({
+    version: 2,
+    exportedAt: "2026-12-08T10:00:00.000Z",
+    data: {
+      cards,
+      userCards,
+      benefits,
+      pointValuations,
+      appSettings,
+      transferBonuses,
+      transferPartners,
+    },
+  });
+  assert.equal(validation.valid, true);
+  if (!validation.valid) return;
+
+  const summary = summarizeBackupPreview(validation.payload, validation.warnings);
+  assert.equal(summary.schemaVersion, BACKUP_SCHEMA_VERSION);
+  assert.equal(summary.exportedAt, "2026-12-08T10:00:00.000Z");
+  assert.equal(summary.cardsCount, 2);
+  assert.equal(summary.walletCardsCount, 2);
+  assert.equal(summary.benefitsCount, 6);
+  assert.equal(summary.benefitLogsCount, 5);
+  assert.equal(summary.customValuationsCount, 3); // 1 modified currency + 2 positive programValuations
+  assert.equal(summary.bonusesCount, 1);
+  assert.equal(summary.partnersCount, 2);
+  assert.ok(summary.warnings.some((w) => w.includes("legacy v2 backup")));
+  assert.ok(
+    summary.warnings.some((w) => w.includes("1 wallet card(s) reference missing catalog card IDs"))
+  );
+});
+
+test("summarizeBackupPreview warns when backup contains 0 wallet cards", () => {
+  const validation = validateBackupPayload({
+    schemaVersion: 3,
+    data: {
+      cards: [makeCard()],
+      userCards: [],
+    },
+  });
+  assert.equal(validation.valid, true);
+  if (!validation.valid) return;
+
+  const summary = summarizeBackupPreview(validation.payload, validation.warnings);
+  assert.equal(summary.walletCardsCount, 0);
+  assert.ok(summary.warnings.some((w) => w.includes("0 wallet cards")));
+});

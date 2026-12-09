@@ -22,10 +22,10 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 
 | Area | Metric / Implementation |
 |---|---|
-| **Asset Optimization** | Converted all 65 card images from PNG (**43.24 MB**) to 640px-wide transparent WebP (**1.52 MB** total — **-96.5% / 41.73 MB saved**), served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
-| **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js) + **stale-while-revalidate** `/api/catalog-snapshot` endpoint serving cached snapshots immediately while refreshing upstream APIs every 24h in the background. |
-| **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON out of the client JS bundle; uses slim `localStorage` delta caching and single-flight idempotent `bulkPut()` transactions safe under React 19 StrictMode. |
-| **Catalog & Domain Scale** | **217 total credit cards** (**68** curated cards with **281** earn rates & **299** benefits + **149** live CardAPI cards), **59** transfer partners across **12** ecosystems (**208** links), **19** transfer bonuses, and **122** sourced policy/fee/devaluation updates (2024–2027). |
+| **Asset Optimization** | Converted all 68 card images from PNG (**43.24 MB**) to 640px-wide transparent WebP (**1.52 MB** total — **-96.5% / 41.73 MB saved**) and compressed app icons (`787fav.png` to `13.5 KB`, `icon-512.png` to `38.7 KB`), served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
+| **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js), split read/write context selectors preventing unrelated re-renders, lazy `next/dynamic` route tabs, dynamic static-catalog loaders, and edge-cached `/api/catalog-snapshot` & `/api/transfer-database` (`s-maxage=86400, stale-while-revalidate=3600`). |
+| **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, versioned offline SW (`howcard-v2`), and validated JSON backups (`schemaVersion: 3` with dry-run preview). |
+| **Catalog & Domain Scale** | **217 total credit cards** (**68** curated cards with **281** earn rates & **299** benefits + **149** live CardAPI cards), **59** transfer partners across **12** ecosystems (**208** links), **19** transfer bonuses, and **125** sourced policy/fee/devaluation updates (2024–2027). |
 | **Engineering Invariants** | React 19 SSR-safe hydration (`useSyncExternalStore`), timezone-safe local date arithmetic, strict isolation of monetary statement credits from soft perks in break-even math, and universal `.ics` calendar export. |
 
 ---
@@ -62,7 +62,7 @@ Most credit card portfolio apps either require linking sensitive bank credential
 - 📅 **Granular Month & Quarter Tracking:** Monthly (Uber, Resy, DoorDash) and quarterly (Hilton) credits feature interactive checklists with individual checkmarks, customizable **Perceived Value ($)** overrides, and scheduled end-date tracking for limited-term partner benefits. Credits start at $0 used so you only track what you actually redeem.
 - ✈️ **Unified Transfer Hub:** Master matrix comparing 59 airline, hotel, and rail partners across 12 transfer ecosystems, with active promotional bonus tracking, countdowns, and December 1, 2026 TPG valuation benchmarks.
 - ⚡ **Category Spend Optimizer:** Ranks your wallet cards by effective return percentage (`Multiplier × Point Valuation`) for every spend category and compares your monthly return against a flat 2% cash-back baseline.
-- 📰 **122 Curated Policy Shifts & Devaluations (2024–2027):** Dedicated intelligence tracking fee hikes, benefit adjustments, points devaluations, transfer partner & ratio shifts (e.g. Bilt Hyatt 4:3, Hyatt 5-tier chart, Citi Choice/iPrefer cuts), and upcoming benefit sunsets — every entry linked directly to its verified source article.
+- 📰 **125 Curated Policy Shifts & Devaluations (2024–2027):** Dedicated intelligence tracking fee hikes, benefit adjustments, points devaluations, transfer partner & ratio shifts (e.g. Bilt Hyatt 4:3, Hyatt 5-tier chart, Citi Choice/iPrefer cuts), and upcoming benefit sunsets — every entry linked directly to its verified source article.
 - 🗓️ **Universal iCalendar (.ics) Export:** Export credit expiration deadlines, card annual fee renewals, and transfer bonus end dates to Apple Calendar, Google Calendar, and Microsoft Outlook with one click.
 
 ---
@@ -135,9 +135,9 @@ Maximize your return on everyday spending:
 
 ### 📰 Credit Card Changes & Policy Directory (`/cards/changes`)
 Industry-leading tracking directory for credit card policy, fee, and benefit updates:
-- **122 Curated Updates (2024–2027):** Tracks major industry shifts, including points devaluations (World of Hyatt 5-tier chart, Chase Sapphire Reserve Points Boost, Hilton 250K cap, Flying Blue award bundles, Aeroplan chart hikes), transfer partner/ratio changes (Bilt Hyatt 4:3, Citi Choice/iPrefer cuts, Amex Cathay 5:4, Chase Cathay/Qantas 1:1), and upcoming benefit sunsets.
+- **125 Curated Updates (2024–2027):** Tracks major industry shifts, including points devaluations (World of Hyatt 5-tier chart, Chase Sapphire Reserve Points Boost, Hilton 250K cap, Flying Blue award bundles, Aeroplan chart hikes), transfer partner/ratio changes (Bilt Hyatt 4:3, Citi Choice/iPrefer cuts, Amex Cathay 5:4, Chase Cathay/Qantas 1:1), and upcoming benefit sunsets.
 - **Smart Filtering & Pagination:** Filter by your wallet cards, issuer, category (annual fee, new benefit, removed benefit, transfer partner, transfer ratio, points devaluation, earn rate, policy, refresh), impact (positive, negative, mixed, neutral), and full-text search across flat paginated cards (`12` at a time + `Load More`) with collapsible bulleted details.
-- **Direct Article Linking & History:** Before-and-after values, effective dates, key breakdowns, and **122/122 verified direct source article URLs** — clicking any change card opens its source article in a new tab while keeping `View Card` / `Card Details` links as separate clickable controls on both `/cards/changes` and `SelectedCardChanges`.
+- **Direct Article Linking & History:** Before-and-after values, effective dates, key breakdowns, and **125/125 verified direct source article URLs** — clicking any change card opens its source article in a new tab while keeping `View Card` / `Card Details` links as separate clickable controls on both `/cards/changes` and `SelectedCardChanges`.
 - *Note: `/card-changes` automatically redirects to `/cards/changes`.*
 
 ### ⚙️ Settings & Privacy (`/settings`)
@@ -145,7 +145,7 @@ Industry-leading tracking directory for credit card policy, fee, and benefit upd
 - **Point Valuations:** Includes Amex Membership Rewards alongside wallet currencies in a balanced 6-card grid with `ValuationNumberInput`.
 - **PWA Capabilities:** Installable web app with full offline support via service worker.
 - **Creator Support & Transparency:** Voluntary creator support URLs (when configured via environment variables) with built-in FTC affiliate disclosures.
-- **JSON Backup & Restore:** Export complete database backups (`howcard-backup-YYYY-MM-DD.json`) and restore via non-destructive `Merge` or full `Replace`.
+- **JSON Backup & Restore:** Export schema-versioned database backups (`howcard-backup-YYYY-MM-DD.json`, `schemaVersion: 3`), validate imports with inline error reporting and a dry-run count preview modal, and restore via non-destructive `Merge` or full `Replace`.
 - **Pre-Loaded Starter Pack:** One-click button to load the 5-card starter wallet.
 - **Local Data Reset:** Wipe local data back to clean defaults anytime via confirmation dialog.
 
@@ -174,7 +174,7 @@ The local database seeds curated, high-accuracy data (`SEED_VERSION = 261207`):
 - **12 Transfer Ecosystems** (**208** ecosystem links + **3** card-level overrides).
 - **12 Point Valuations** with December 1, 2026 TPG valuation benchmarks (covering 54 valued currencies and loyalty programs, plus Best Western).
 - **19 Pre-Loaded Transfer Bonuses** (5 active, 14 historical) with countdown badges and ratio previews.
-- **122 Credit Card Policy, Devaluation & Fee Updates** spanning 2024 through 2027 (**122/122** with verified direct source article URLs).
+- **125 Credit Card Policy, Devaluation & Fee Updates** spanning 2024 through 2027 (**125/125** with verified direct source article URLs).
 - **68 Standardized Retina Card WebPs** (640px-wide transparent WebPs, $1.586$ CR80 aspect ratio) with procedural CSS canvas fallback.
 - **Theme-Aware Partner Logos** (48 airlines, 9 hotels, 1 rail with light/dark variants).
 
@@ -223,6 +223,7 @@ The local database seeds curated, high-accuracy data (`SEED_VERSION = 261207`):
 | **Client Storage** | IndexedDB (`HowCardDB` v3) via Dexie.js 4.4.7 |
 | **PWA & Offline** | Web App Manifest (`app/manifest.ts`), Service Worker (`public/sw.js`) |
 | **Calendar Sync** | Universal iCalendar `.ics` generator (`lib/ics-export.ts`) |
+| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 24 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
 | **Server Sync** | Node.js `instrumentation.ts`, CardAPI client, Window Seats Club bonus feed |
 
 ### Request Budget & Privacy Invariants
@@ -305,9 +306,10 @@ app/
   card-changes/           # Redirect route to /cards/changes
   cards/                  # Wallet management, Selected Card Changes, and /cards/[id] detail pages
     browse/               # Card Catalog discovery directory with search, filter bar & quick-add
-    changes/              # Credit Card Changes & Policy Updates directory (122 curated shifts)
+    changes/              # Credit Card Changes & Policy Updates directory (125 curated shifts)
+  landing/                # Public landing & product showcase page
   optimizer/              # Category Spend Optimizer page
-  settings/               # Theme, PWA status, JSON backup/restore, valuations, reset
+  settings/               # Theme, PWA status, validated JSON backup/restore preview, valuations, reset
   transfer-bonuses/       # Redirect route to /transfer-partners
   transfer-partners/      # Unified Transfer Partners & Bonuses Hub (3-way view toggle)
   globals.css             # Tailwind CSS v4 design system variables & styles
@@ -316,19 +318,26 @@ app/
   page.tsx                # Dashboard with KPIs, expiration/renewal alerts & sunset notices
 components/
   bonuses/                # Transfer bonuses table & bonus dialogs
-  cards/                  # Retina card artwork, dashboard/tracker tiles, description editor, sunset notices & dialogs
+  cards/                  # Retina card artwork, detail tab panels, break-even bars, tiles, sunset notices & dialogs
+  dashboard/              # Memoized Dashboard KPI row & upcoming expirations/renewals widgets
+  landing/                # First-visit gate, hero, preview, and feature showcase components
   layout/                 # Responsive sidebar, mobile navigation & global Cmd/Ctrl+K search
+  optimizer/              # Lazy-loaded Spend Optimizer tabs (overview, breakdown, cheatsheet, valuations)
   partners/               # Contrast-plated airline, hotel, rail & issuer logos
-  providers/              # Database (with Undo toast support), Theme (data-theme + .dark), and PWA providers
+  providers/              # Split read/write DatabaseProvider (with Undo toast support), Theme & PWA providers
   referral/               # Affiliate disclosure banners, referral buttons & creator support card
+  transfers/              # Lazy-loaded Transfer Hub tabs (bonuses, wallet matrix, all ecosystems)
   ui/                     # Accessible UI primitives (buttons, tabs, selects, multi-selects, emerald progress bars, badges, inputs)
   valuations/             # Decimal-safe cents-per-point inputs with embedded ¢/$ adornments
 lib/
-  hooks/                  # useHydrated, useTrackerData
+  hooks/                  # useHydrated, useBreakEven, useTrackerData & granular context slice hooks
   server/                 # Server-only CardAPI client, storage helpers, transfer DB, daily sync
-  card-changes-data.ts    # 122 curated policy, fee, devaluation, and ratio changes (122/122 verified sourceUrl)
+  backup-validation.ts    # Runtime JSON backup schema validator (v3), legacy migration & dry-run preview
+  break-even.ts           # Annual fee break-even recovery & rewards yield math
+  card-changes-data.ts    # 125 curated policy, fee, devaluation, and ratio changes (125/125 verified sourceUrl)
   cardapi-mapping.ts      # Authoritative CardAPI slug/alias mappings, name normalizers, deduplication
-  db.ts                   # Dexie IndexedDB v3 schema definitions
+  data-loaders.ts         # Cached async dynamic-import loaders for heavy static catalogs
+  db.ts                   # Dexie IndexedDB v3 schema definitions & backup schema version constants
   db-sync.ts              # Non-destructive snapshot & transfer DB merge logic
   default-cache.ts        # Default state caching & monthly spend defaults
   ics-export.ts           # Universal .ics iCalendar generator for credits, renewals & bonuses
@@ -346,16 +355,21 @@ public/
   hotels/                 # Theme-aware hotel partner logos (9 light & 9 dark PNGs)
   issuers/                # Official bank/issuer logos for transfer ecosystems (14 PNGs)
   rail/                   # Theme-aware rail partner logos (1 light & 1 dark PNG)
+  787fav.png              # Compressed favicon (13.5 KB)
   apple-touch-icon.png    # Apple touch icon (180x180)
   icon-192.png            # PWA / app icon (192x192)
-  icon-512.png            # PWA / app icon (512x512)
-  sw.js                   # Offline service worker
+  icon-512.png            # Compressed PWA / app icon (512x512, 38.7 KB)
+  sw.js                   # Versioned offline service worker (howcard-v2)
 scripts/
   convert-cards-to-webp.mjs # Sharp-based PNG-to-WebP card asset optimizer & path rewriter
-  run-tests.mjs           # Temp-compiled Node test runner for core invariants
+  optimize-assets.mjs       # Sharp-based PNG favicon & PWA icon optimizer
+  run-tests.mjs             # Temp-compiled Node test runner auto-discovering tests/*.test.ts
 tests/
-  core-invariants.test.ts # Unit tests for dates, credits, valuations & optimizer matching
-instrumentation.ts        # Node server hook registering the daily server sync scheduler
+  backup-validation.test.ts # Backup schema validation, migration & dry-run preview tests
+  core-invariants.test.ts   # Unit tests for dates, credits, valuations, break-even & optimizer matching
+  ics-export.test.ts        # RFC 5545 iCalendar formatting, escaping & endDate clamping tests
+.github/workflows/ci.yml    # GitHub Actions CI (typecheck, lint, unit tests, production build)
+instrumentation.ts          # Node server hook registering the daily server sync scheduler
 ```
 
 ---

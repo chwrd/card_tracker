@@ -45,8 +45,18 @@ try {
     shell: process.platform === "win32",
   });
 
-  const testEntry = path.join(outDir, "tests", "core-invariants.test.js");
-  execFileSync(process.execPath, ["--test", testEntry], {
+  const compiledTestsDir = path.join(outDir, "tests");
+  const testFiles = fs
+    .readdirSync(compiledTestsDir)
+    .filter((file) => file.endsWith(".test.js"))
+    .sort()
+    .map((file) => path.join(compiledTestsDir, file));
+
+  if (testFiles.length === 0) {
+    throw new Error(`No compiled *.test.js files found in ${compiledTestsDir}`);
+  }
+
+  execFileSync(process.execPath, ["--test", ...testFiles], {
     cwd: rootDir,
     stdio: "inherit",
     env: {
