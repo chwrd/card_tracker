@@ -419,32 +419,32 @@ function CardDetailContent() {
       </div>
 
       {/* Hero Card Banner */}
-      <div className="rounded-2xl border border-default bg-gradient-to-br from-zinc-900 via-zinc-950 to-black p-6 text-zinc-50 shadow-md">
+      <div className="rounded-2xl border border-default bg-gradient-to-br from-white via-zinc-50 to-zinc-100 p-6 text-zinc-900 shadow-md dark:from-zinc-900 dark:via-zinc-950 dark:to-black dark:text-zinc-50">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
             <CardArtwork card={card} size="hero" className="shrink-0" />
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded border border-white/15 bg-white/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-zinc-100">
+                <span className="rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100">
                   {issuerLabel}
                 </span>
                 {showNetworkBadge && (
-                  <span className="rounded border border-white/15 bg-white/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-zinc-100">
+                  <span className="rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100">
                     {card.network}
                   </span>
                 )}
                 {card.isCustom && (
-                  <span className="rounded border border-white/15 bg-white/15 px-2 py-0.5 text-xs font-semibold text-zinc-50">
+                  <span className="rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-900 dark:border-white/15 dark:bg-white/15 dark:text-zinc-50">
                     Custom Card
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
+              <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
                 {getCardFullName(card)}
               </h1>
-              <p className="text-sm text-zinc-300">
-                Earns <span className="font-semibold text-zinc-100">{card.pointsCurrencyName}</span> • Annual Fee:{" "}
-                <span className="font-semibold text-zinc-100">
+              <p className="text-sm text-zinc-600 dark:text-zinc-300">
+                Earns <span className="font-semibold text-zinc-900 dark:text-zinc-100">{card.pointsCurrencyName}</span> • Annual Fee:{" "}
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                   {card.annualFee === 0 ? "$0" : formatCurrency(card.annualFee)}
                 </span>
               </p>
@@ -468,7 +468,7 @@ function CardDetailContent() {
                     setWalletEditOpen(true);
                   }}
                   title={`Last Annual Payment / Card Open Date: ${formatDate(userCard.renewalDate)}`}
-                  className="border-white/15 bg-white/10 text-zinc-100 hover:bg-white/20 hover:text-white"
+                  className="border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/20 dark:hover:text-white"
                 >
                   <Calendar className="h-4 w-4" />
                   Renews {formatDate(getNextAnnualRefreshDate(userCard.renewalDate, today))}
@@ -489,7 +489,7 @@ function CardDetailContent() {
               <Button
                 variant="secondary"
                 onClick={() => addCardToWallet(card.id)}
-                className="border-white/15 bg-white/10 text-zinc-100 hover:bg-white/20 hover:text-white"
+                className="border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/20 dark:hover:text-white"
               >
                 <Plus className="h-4 w-4" />
                 Add to My Wallet
@@ -499,43 +499,43 @@ function CardDetailContent() {
         </div>
 
         {/* Break-even Quick Bar */}
-        <div className="mt-6 grid gap-3 border-t border-white/15 pt-4 sm:grid-cols-3">
+        <div className="mt-6 grid gap-3 border-t border-zinc-200 pt-4 dark:border-white/15 sm:grid-cols-3">
           <div>
-            <div className="text-xs text-zinc-400">
+            <div className="text-xs text-zinc-500 dark:text-zinc-400">
               Annual Statement Credits
             </div>
-            <div className="text-xl font-bold text-zinc-50">
+            <div className="text-xl font-bold text-zinc-950 dark:text-zinc-50">
               {formatCurrency(totalCreditValue)}
               {totalFaceCreditValue !== totalCreditValue && (
-                <span className="ml-1.5 text-xs font-normal text-zinc-300">
+                <span className="ml-1.5 text-xs font-normal text-zinc-500 dark:text-zinc-300">
                   ({formatCurrency(totalFaceCreditValue)} face)
                 </span>
               )}
             </div>
           </div>
           <div>
-            <div className="text-xs text-zinc-400">
+            <div className="text-xs text-zinc-500 dark:text-zinc-400">
               Credits Used So Far
             </div>
-            <div className="text-xl font-bold text-zinc-50">{formatCurrency(totalCreditUsed)}</div>
+            <div className="text-xl font-bold text-zinc-950 dark:text-zinc-50">{formatCurrency(totalCreditUsed)}</div>
           </div>
           <div>
-            <div className="text-xs text-zinc-400">
+            <div className="text-xs text-zinc-500 dark:text-zinc-400">
               Break-Even (Used Credits - Annual Fee)
             </div>
             <div
               className={cn(
                 "text-xl font-bold",
                 netCreditUsed > 0
-                  ? "text-emerald-400"
+                  ? "text-emerald-600 dark:text-emerald-400"
                   : netCreditUsed < 0
-                    ? "text-amber-400"
-                    : "text-zinc-50"
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-zinc-950 dark:text-zinc-50"
               )}
             >
               {formatNetCurrency(netCreditUsed)}
               {!(netCreditUsed === 0 && netCreditMax === 0) && (
-                <span className="ml-1.5 text-xs font-normal text-zinc-300">
+                <span className="ml-1.5 text-xs font-normal text-zinc-500 dark:text-zinc-300">
                   (max {formatNetCurrency(netCreditMax)})
                 </span>
               )}
@@ -544,8 +544,8 @@ function CardDetailContent() {
         </div>
 
         {benefits.length > 0 && (
-          <div className="mt-3 flex items-center gap-1.5 text-xs text-zinc-300">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+          <div className="mt-3 flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
             <span>
               Plus {benefits.length} card {benefits.length === 1 ? "benefit & perk" : "benefits & perks"} (lounge access, elite status, protections)
             </span>

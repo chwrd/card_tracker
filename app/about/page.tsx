@@ -160,7 +160,7 @@ export default function AboutPage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
           <Link
             href="/"
-            className="inline-flex h-10 sm:h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-10 sm:h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-zinc-200 px-3.5 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-300 dark:border-transparent dark:bg-primary dark:text-primary-foreground dark:hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Open Dashboard
             <ArrowRight className="h-3.5 w-3.5" />

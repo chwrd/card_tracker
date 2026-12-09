@@ -901,9 +901,9 @@ export function isLightHexColor(hex: string): boolean {
  */
 export function getCardSurfaceGradient(color: string): string {
   if (isLightHexColor(color)) {
-    return `linear-gradient(135deg, color-mix(in srgb, ${color} 85%, white) 0%, ${color} 52%, color-mix(in srgb, ${color} 72%, #18181b) 100%)`;
+    return `linear-gradient(135deg, color-mix(in srgb, ${color} 82%, white) 0%, ${color} 55%, color-mix(in srgb, ${color} 80%, #18181b) 100%)`;
   }
-  return `linear-gradient(135deg, ${color} 0%, color-mix(in srgb, ${color} 85%, #09090b) 62%, #09090b 125%)`;
+  return `linear-gradient(135deg, color-mix(in srgb, ${color} 86%, white) 0%, ${color} 45%, color-mix(in srgb, ${color} 78%, #09090b) 100%)`;
 }
 
 /**

@@ -88,6 +88,12 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
   "citi-strata-card": "card-citi-rewards-plus",
   "citi-strata": "card-citi-rewards-plus",
   "citi-aadvantage-platinum-select-world-elite-mastercard": "card-citi-aa-platinum-select",
+  "costco-anywhere-visa-credit-card": "card-citi-costco-anywhere-visa",
+  "costco-anywhere-visa-card-by-citi": "card-citi-costco-anywhere-visa",
+  "citi-costco-anywhere-visa": "card-citi-costco-anywhere-visa",
+  "costco-anywhere-visa-business-credit-card": "card-citi-costco-anywhere-visa-business",
+  "costco-anywhere-visa-business-card": "card-citi-costco-anywhere-visa-business",
+  "citi-costco-anywhere-visa-business": "card-citi-costco-anywhere-visa-business",
   "citi-aadvantage-platinum-select": "card-citi-aa-platinum-select",
   "citi-aadvantage-executive-world-elite-mastercard": "card-citi-aa-executive",
   "citi-aadvantage-executive": "card-citi-aa-executive",
@@ -170,6 +176,9 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
   "discover-it-chrome-gas-restaurant-credit-card": "card-discover-it-chrome",
   "discover-it-student-chrome-credit-card": "card-discover-it-chrome",
   "discover-it-secured-credit-card": "card-discover-it-chrome",
+
+  // ─── Apple / Other (1 card) ────────────────────────────────────────────────
+  "apple-card": "card-apple-card",
 };
 
 /**
@@ -220,6 +229,8 @@ export const CANONICAL_CARD_ID_TO_SLUG: Record<string, string> = {
   "card-citi-rewards-plus": "citi-rewards-plus-card",
   "card-citi-aa-platinum-select": "citi-aadvantage-platinum-select-world-elite-mastercard",
   "card-citi-aa-executive": "citi-aadvantage-executive-world-elite-mastercard",
+  "card-citi-costco-anywhere-visa": "costco-anywhere-visa-credit-card",
+  "card-citi-costco-anywhere-visa-business": "costco-anywhere-visa-business-credit-card",
 
   // Capital One
   "card-capital-one-venture-x": "capital-one-venture-x",
@@ -260,6 +271,9 @@ export const CANONICAL_CARD_ID_TO_SLUG: Record<string, string> = {
   "card-discover-it-cash-back": "discover-it-cash-back",
   "card-discover-it-miles": "discover-it-miles",
   "card-discover-it-chrome": "discover-it-chrome",
+
+  // Apple / Other
+  "card-apple-card": "apple-card",
 };
 
 /**

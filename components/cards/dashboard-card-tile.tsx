@@ -78,7 +78,7 @@ export function DashboardCardTile({
         aria-label={`View ${card.name} details`}
       >
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/70"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/35 via-white/10 to-white/5 dark:from-black/55 dark:via-black/15 dark:to-black/70"
           aria-hidden="true"
         />
         <div className="relative z-10 flex items-center justify-center py-1">

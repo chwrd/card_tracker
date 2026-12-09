@@ -23,6 +23,8 @@ const NON_BASELINE_OTHER_KEYWORDS = [
   "office supply",
   "mobile wallet",
   "apple/google",
+  "apple pay",
+  "costco",
   "self-care",
   "self-select",
   "$5,000+",
@@ -37,11 +39,19 @@ const PORTAL_OR_PROMO_TRAVEL_KEYWORDS = [
   "amextravel",
   "foreign / international",
   "international purchases",
+  "booking.com",
 ];
 
 const CONDITIONAL_TRANSIT_KEYWORDS = [
   "lyft",
+  "uber",
   "if top 2",
+];
+
+const CONDITIONAL_GAS_KEYWORDS = [
+  "exxon",
+  "mobil",
+  "chargepoint",
 ];
 
 /**
@@ -68,12 +78,14 @@ export function isPortalOrPromoCategoryRate(
   if (rate.category === "transit") {
     return CONDITIONAL_TRANSIT_KEYWORDS.some((kw) => label.includes(kw));
   }
+  if (rate.category === "gas") {
+    return CONDITIONAL_GAS_KEYWORDS.some((kw) => label.includes(kw));
+  }
   return false;
 }
 
 const EVERYDAY_COVERED_CATEGORIES = new Set<SpendCategory>([
   "dining",
-  "gas",
   "streaming",
 ]);
 
@@ -95,7 +107,7 @@ export function isOtherUniqueSpendRate(
     return (rate.categoryLabel || "").toLowerCase().includes("online");
   }
 
-  if (rate.category === "travel" || rate.category === "transit") {
+  if (rate.category === "travel" || rate.category === "transit" || rate.category === "gas") {
     return isPortalOrPromoCategoryRate(rate);
   }
 

@@ -75,6 +75,8 @@ export const DEFAULT_CARD_IMAGE_URLS: Record<string, string> = {
   "card-citi-rewards-plus": "/cards/citi-rewards-plus.webp",
   "card-citi-aa-platinum-select": "/cards/citi-aa-platinum-select.webp",
   "card-citi-aa-executive": "/cards/citi-aa-executive.webp",
+  "card-citi-costco-anywhere-visa": "/cards/citi-costco-anywhere-visa.webp",
+  "card-citi-costco-anywhere-visa-business": "/cards/citi-costco-anywhere-visa-business.webp",
 
   // Discover
   "card-discover-it": "/cards/discover-it.webp",
@@ -93,6 +95,7 @@ export const DEFAULT_CARD_IMAGE_URLS: Record<string, string> = {
   "card-wf-active-cash": "/cards/wf-active-cash.webp",
   "card-wf-attune": "/cards/wf-attune.webp",
   "card-boa-alaska-airlines": "/cards/boa-alaska-airlines.webp",
+  "card-apple-card": "/cards/apple-card.webp",
   "card-boa-atmos-summit": "/cards/boa-atmos-summit.webp",
   "card-boa-atmos-business": "/cards/boa-atmos-business.webp",
   "card-boa-customized-cash": "/cards/boa-customized-cash.webp",

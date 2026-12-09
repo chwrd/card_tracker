@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 
 const buttonVariants = {
   variant: {
-    default: "bg-primary text-primary-foreground hover:opacity-90",
+    default:
+      "border border-zinc-300 bg-zinc-200 text-zinc-900 hover:bg-zinc-300 dark:border-transparent dark:bg-primary dark:text-primary-foreground dark:hover:opacity-90",
     secondary: "border border-border-subtle bg-elevated text-foreground hover:bg-hover",
     outline: "border border-default bg-transparent text-foreground hover:bg-hover",
     ghost: "text-foreground hover:bg-hover",

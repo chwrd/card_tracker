@@ -25,7 +25,7 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 | **Asset Optimization** | Converted all 65 card images from PNG (**43.24 MB**) to 640px-wide transparent WebP (**1.52 MB** total — **-96.5% / 41.73 MB saved**), served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
 | **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js) + **stale-while-revalidate** `/api/catalog-snapshot` endpoint serving cached snapshots immediately while refreshing upstream APIs every 24h in the background. |
 | **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON out of the client JS bundle; uses slim `localStorage` delta caching and single-flight idempotent `bulkPut()` transactions safe under React 19 StrictMode. |
-| **Catalog & Domain Scale** | **217 total credit cards** (**65** curated cards with **262** earn rates & **293** benefits + **152** live CardAPI cards), **59** transfer partners across **12** ecosystems (**208** links), **19** transfer bonuses, and **106** sourced policy/fee updates (2024–2027). |
+| **Catalog & Domain Scale** | **217 total credit cards** (**68** curated cards with **281** earn rates & **299** benefits + **149** live CardAPI cards), **59** transfer partners across **12** ecosystems (**208** links), **19** transfer bonuses, and **106** sourced policy/fee updates (2024–2027). |
 | **Engineering Invariants** | React 19 SSR-safe hydration (`useSyncExternalStore`), timezone-safe local date arithmetic, strict isolation of monetary statement credits from soft perks in break-even math, and universal `.ics` calendar export. |
 
 ---
@@ -94,7 +94,7 @@ Manage your personal card portfolio with complete visibility:
 
 ### 🔍 Card Catalog Discovery & Custom Cards (`/cards/browse`)
 Explore our pre-loaded library or configure custom cards:
-- **Curated US Card Catalog:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories across 65 seeded cards (217 total synced catalog entries), with 24-card chunked pagination (`Load More`) and a `Grid | Compact List` toggle.
+- **Curated US Card Catalog:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories across 68 seeded cards (217 total synced catalog entries), with 24-card chunked pagination (`Load More`) and a `Grid | Compact List` toggle.
 - **One-Click Quick Add:** Add any catalog card directly to your wallet with pre-populated earn rates, statement credits, and transfer ecosystems.
 - **Direct Application Links:** Displays "Apply" links on cards with configured referral links, paired with an FTC affiliate disclosure footer.
 - **Custom Card Creator (`CustomCardDialog`):** Build custom cards with custom fees, earn multipliers, statement credits (including optional **Perceived Value ($)**, **End Date**, and **End / Sunset Note**), and card styling.
@@ -168,14 +168,14 @@ For users looking to explore the app with a realistic multi-issuer wallet:
 | **United Explorer** | $150 | $100 United Hotels, $120 Instacart+ ($10/mo), $120 DoorDash ($10/mo), $100 JSX, $60 Rideshare, $50 Avis/Budget, $120 Global Entry | 5x United Hotels, 2x United & Dining, 1x Other | Free checked bags, priority boarding, United Club passes |
 
 ### Pre-Seeded Catalog Data
-The local database seeds curated, high-accuracy data (`SEED_VERSION = 261206`):
-- **65 US Credit Cards** across 10 major issuers (**262** earn rates, **293** credits & benefits — 121 statement credits, 172 perks/access/insurance; **38** with scheduled `endDate`/`endNote` tracking).
+The local database seeds curated, high-accuracy data (`SEED_VERSION = 261207`):
+- **68 US Credit Cards** across major issuers (**281** earn rates, **299** credits & benefits — 121 statement credits, 178 perks/access/insurance; **38** with scheduled `endDate`/`endNote` tracking).
 - **59 Transfer Partners** (49 airlines, 9 hotels, 1 rail).
 - **12 Transfer Ecosystems** (**208** ecosystem links + **3** card-level overrides).
 - **12 Point Valuations** with December 1, 2026 TPG valuation benchmarks (covering 54 valued currencies and loyalty programs, plus Best Western).
 - **19 Pre-Loaded Transfer Bonuses** (5 active, 14 historical) with countdown badges and ratio previews.
 - **106 Credit Card Policy & Fee Updates** spanning 2024 through 2027 (**106/106** with verified direct source article URLs).
-- **65 Standardized Retina Card WebPs** (640px-wide transparent WebPs, $1.586$ CR80 aspect ratio) with procedural CSS canvas fallback.
+- **68 Standardized Retina Card WebPs** (640px-wide transparent WebPs, $1.586$ CR80 aspect ratio) with procedural CSS canvas fallback.
 - **Theme-Aware Partner Logos** (48 airlines, 9 hotels, 1 rail with light/dark variants).
 
 ---
@@ -335,14 +335,14 @@ lib/
   optimizer-rates.ts      # Category rate matching excluding rotating, entertainment, and portal/promo multipliers
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
-  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261206)
+  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261207)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 208 links, Dec 2026 TPG valuations
   types.ts                # TypeScript interfaces and type definitions
   utils.ts                # Date parsing, reset intervals, semi-annual/credit math, contrast calculations, formatters
   valuations.ts           # Per-program/per-currency valuation resolver, deduplication & presets
 public/
   airlines/               # Theme-aware airline partner logos (48 light & 48 dark PNGs)
-  cards/                  # Standardized retina card artwork (65 optimized 640px-wide transparent WebPs)
+  cards/                  # Standardized retina card artwork (68 optimized 640px-wide transparent WebPs)
   hotels/                 # Theme-aware hotel partner logos (9 light & 9 dark PNGs)
   issuers/                # Official bank/issuer logos for transfer ecosystems (14 PNGs)
   rail/                   # Theme-aware rail partner logos (1 light & 1 dark PNG)

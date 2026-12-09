@@ -35,7 +35,7 @@ export function CardReferralButton({
       className={cn(
         "inline-flex items-center gap-1.5 rounded-lg font-semibold shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isLightBanner
-          ? "bg-zinc-950 text-white hover:bg-zinc-800"
+          ? "border border-zinc-300 bg-zinc-200 text-zinc-900 hover:bg-zinc-300"
           : "border border-default bg-elevated text-foreground hover:border-emerald/40 hover:text-emerald",
         size === "sm" && "px-2.5 py-1.5 text-xs",
         size === "default" && "px-3.5 py-2 text-xs sm:text-sm",

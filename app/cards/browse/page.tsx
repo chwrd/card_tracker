@@ -376,7 +376,7 @@ export default function BrowseCardsPage() {
                       }}
                     >
                       <div
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/70"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 via-transparent to-black/35 dark:from-black/55 dark:via-black/15 dark:to-black/70"
                         aria-hidden="true"
                       />
 

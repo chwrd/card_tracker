@@ -40,7 +40,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 261206;
+export const SEED_VERSION = 261207;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -88,6 +88,8 @@ const CARD_IDS = {
   CITI_REWARDS_PLUS: 'card-citi-rewards-plus',
   CITI_AA_PLAT: 'card-citi-aa-platinum-select',
   CITI_AA_EXEC: 'card-citi-aa-executive',
+  CITI_COSTCO: 'card-citi-costco-anywhere-visa',
+  CITI_COSTCO_BIZ: 'card-citi-costco-anywhere-visa-business',
 
   // Capital One
   CAP1_VX: 'card-capital-one-venture-x',
@@ -126,6 +128,9 @@ const CARD_IDS = {
   DISCOVER_IT_CB: 'card-discover-it-cash-back',
   DISCOVER_IT_MILES: 'card-discover-it-miles',
   DISCOVER_IT_CHROME: 'card-discover-it-chrome',
+
+  // Apple / Other
+  APPLE_CARD: 'card-apple-card',
 } as const;
 
 export const TARGET_CARD_IDS = [
@@ -923,6 +928,48 @@ export function getDefaultCards(): CreditCard[] {
       signupMinSpendMonths: 3,
       applicationRules: '48-month AA Executive bonus rule; 1/8 and 2/65 Citi velocity limits',
     },
+    {
+      id: CARD_IDS.CITI_COSTCO,
+      name: 'Costco Anywhere Visa Card by Citi',
+      fullName: 'Costco Anywhere Visa® Card by Citi',
+      issuer: 'citi',
+      network: 'visa',
+      pointsCurrency: 'cash_back',
+      pointsCurrencyName: 'Cash Back',
+      annualFee: 0,
+      isCustom: false,
+      color: '#17181C',
+      iconEmoji: '🛒',
+      imageUrl: '/cards/citi-costco-anywhere-visa.webp',
+      externalSlug: 'costco-anywhere-visa-credit-card',
+      cardType: 'personal',
+      signupBonus: '$0 annual fee with paid Costco membership; annual cash back reward certificate each February',
+      signupBonusPoints: null,
+      signupMinSpend: null,
+      signupMinSpendMonths: null,
+      applicationRules: 'Requires active Costco membership; 1/8 and 2/65 Citi velocity limits',
+    },
+    {
+      id: CARD_IDS.CITI_COSTCO_BIZ,
+      name: 'Costco Anywhere Visa Business Card by Citi',
+      fullName: 'Costco Anywhere Visa® Business Card by Citi',
+      issuer: 'citi',
+      network: 'visa',
+      pointsCurrency: 'cash_back',
+      pointsCurrencyName: 'Cash Back',
+      annualFee: 0,
+      isCustom: false,
+      color: '#17181C',
+      iconEmoji: '🏪',
+      imageUrl: '/cards/citi-costco-anywhere-visa-business.webp',
+      externalSlug: 'costco-anywhere-visa-business-credit-card',
+      cardType: 'business',
+      signupBonus: '$0 annual fee with paid Costco membership; annual cash back reward certificate each February',
+      signupBonusPoints: null,
+      signupMinSpend: null,
+      signupMinSpendMonths: null,
+      applicationRules: 'Requires active Costco membership & business eligibility; 1/8 and 2/65 Citi velocity limits',
+    },
 
     // Capital One
     {
@@ -1451,6 +1498,28 @@ export function getDefaultCards(): CreditCard[] {
       signupMinSpendMonths: null,
       applicationRules: 'Max 2 Discover credit cards total; must wait 12 months after opening first Discover card before applying for a second',
     },
+
+    // Apple
+    {
+      id: CARD_IDS.APPLE_CARD,
+      name: 'Apple Card',
+      issuer: 'custom',
+      network: 'mastercard',
+      pointsCurrency: 'cash_back',
+      pointsCurrencyName: 'Daily Cash',
+      annualFee: 0,
+      isCustom: false,
+      color: '#F4A261',
+      iconEmoji: '🍎',
+      imageUrl: '/cards/apple-card.webp',
+      externalSlug: 'apple-card',
+      cardType: 'personal',
+      signupBonus: 'Daily Cash deposited daily; 3% at Apple & select partners with Apple Pay, 2% all Apple Pay',
+      signupBonusPoints: null,
+      signupMinSpend: null,
+      signupMinSpendMonths: null,
+      applicationRules: 'Soft pull pre-approval in Apple Wallet; no annual, late, or foreign transaction fees',
+    },
   ];
 
   return cards.map((card) => {
@@ -1689,6 +1758,20 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-citi-aaexec-airfare', cardId: CARD_IDS.CITI_AA_EXEC, category: 'airfare', categoryLabel: 'American Airlines Purchases', multiplier: 4 },
     { id: 'earn-citi-aaexec-other', cardId: CARD_IDS.CITI_AA_EXEC, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
 
+    { id: 'earn-citi-costco-gas', cardId: CARD_IDS.CITI_COSTCO, category: 'gas', categoryLabel: 'Costco Gas Stations ($7,000/yr combined)', multiplier: 5, capAmount: 7000, capPeriod: 'annual' },
+    { id: 'earn-citi-costco-ev-gas', cardId: CARD_IDS.CITI_COSTCO, category: 'gas', categoryLabel: 'Other Gas & EV Charging ($7,000/yr combined)', multiplier: 4, capAmount: 7000, capPeriod: 'annual' },
+    { id: 'earn-citi-costco-dining', cardId: CARD_IDS.CITI_COSTCO, category: 'dining', categoryLabel: 'Restaurants', multiplier: 3 },
+    { id: 'earn-citi-costco-travel', cardId: CARD_IDS.CITI_COSTCO, category: 'travel', categoryLabel: 'Eligible Travel & Costco Travel', multiplier: 3 },
+    { id: 'earn-citi-costco-warehouse', cardId: CARD_IDS.CITI_COSTCO, category: 'other', categoryLabel: 'Costco & Costco.com Purchases', multiplier: 2 },
+    { id: 'earn-citi-costco-other', cardId: CARD_IDS.CITI_COSTCO, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
+
+    { id: 'earn-citi-costcobiz-gas', cardId: CARD_IDS.CITI_COSTCO_BIZ, category: 'gas', categoryLabel: 'Costco Gas Stations ($7,000/yr combined)', multiplier: 5, capAmount: 7000, capPeriod: 'annual' },
+    { id: 'earn-citi-costcobiz-ev-gas', cardId: CARD_IDS.CITI_COSTCO_BIZ, category: 'gas', categoryLabel: 'Other Gas & EV Charging ($7,000/yr combined)', multiplier: 4, capAmount: 7000, capPeriod: 'annual' },
+    { id: 'earn-citi-costcobiz-dining', cardId: CARD_IDS.CITI_COSTCO_BIZ, category: 'dining', categoryLabel: 'Restaurants', multiplier: 3 },
+    { id: 'earn-citi-costcobiz-travel', cardId: CARD_IDS.CITI_COSTCO_BIZ, category: 'travel', categoryLabel: 'Eligible Travel & Costco Travel', multiplier: 3 },
+    { id: 'earn-citi-costcobiz-warehouse', cardId: CARD_IDS.CITI_COSTCO_BIZ, category: 'other', categoryLabel: 'Costco & Costco.com Purchases', multiplier: 2 },
+    { id: 'earn-citi-costcobiz-other', cardId: CARD_IDS.CITI_COSTCO_BIZ, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
+
     // Capital One
     { id: 'earn-cap1-vx-hotels', cardId: CARD_IDS.CAP1_VX, category: 'hotels', categoryLabel: 'Hotels/Cars via Portal', multiplier: 10 },
     { id: 'earn-cap1-vx-airfare', cardId: CARD_IDS.CAP1_VX, category: 'airfare', categoryLabel: 'Flights via Portal', multiplier: 5 },
@@ -1816,6 +1899,15 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-disc-chrome-gas', cardId: CARD_IDS.DISCOVER_IT_CHROME, category: 'gas', categoryLabel: 'Gas Stations ($1,000/qtr combined w/ Restaurants)', multiplier: 2, capAmount: 1000, capPeriod: 'quarterly' },
     { id: 'earn-disc-chrome-dining', cardId: CARD_IDS.DISCOVER_IT_CHROME, category: 'dining', categoryLabel: 'Restaurants ($1,000/qtr combined w/ Gas)', multiplier: 2, capAmount: 1000, capPeriod: 'quarterly' },
     { id: 'earn-disc-chrome-other', cardId: CARD_IDS.DISCOVER_IT_CHROME, category: 'other', categoryLabel: 'Everything Else', multiplier: 1 },
+
+    // Apple
+    { id: 'earn-apple-select', cardId: CARD_IDS.APPLE_CARD, category: 'online_shopping', categoryLabel: 'Apple, Nike & Ace Hardware (Apple Pay)', multiplier: 3 },
+    { id: 'earn-apple-gas', cardId: CARD_IDS.APPLE_CARD, category: 'gas', categoryLabel: 'Exxon, Mobil & ChargePoint (Apple Pay)', multiplier: 3 },
+    { id: 'earn-apple-transit', cardId: CARD_IDS.APPLE_CARD, category: 'transit', categoryLabel: 'Uber & Uber Eats (Apple Pay)', multiplier: 3 },
+    { id: 'earn-apple-travel', cardId: CARD_IDS.APPLE_CARD, category: 'travel', categoryLabel: 'Booking.com & Hertz (Apple Pay)', multiplier: 3 },
+    { id: 'earn-apple-drugstores', cardId: CARD_IDS.APPLE_CARD, category: 'drugstores', categoryLabel: 'Walgreens & Duane Reade (Apple Pay)', multiplier: 3 },
+    { id: 'earn-apple-pay', cardId: CARD_IDS.APPLE_CARD, category: 'other', categoryLabel: 'All Other Apple Pay Purchases', multiplier: 2 },
+    { id: 'earn-apple-other', cardId: CARD_IDS.APPLE_CARD, category: 'other', categoryLabel: 'Physical Titanium Card & Non-Apple Pay', multiplier: 1 },
   ];
 }
 
@@ -2116,6 +2208,10 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-citi-aaexec-bag', CARD_IDS.CITI_AA_EXEC, 'First Checked Bag Free & Group 4 Priority Boarding', 'Free first checked bag and Group 4 priority boarding on AA flights', 'perk', 0, 'annual'),
     makeBenefit('benefit-citi-aaexec-status', CARD_IDS.CITI_AA_EXEC, 'Omni Hotels Champion & Avis President\'s Club Status', 'Complimentary Omni Hotels Champion status and Avis President\'s Club status (Avis enrollment through 2028-08-31)', 'perk', 0, 'annual'),
     makeBenefit('benefit-citi-aaexec-lp', CARD_IDS.CITI_AA_EXEC, 'Loyalty Point Bonus Milestones', '10,000 bonus Loyalty Points at 50k, 90k, 165k, and 240k Loyalty Points', 'perk', 0, 'calendar_year'),
+    makeBenefit('benefit-citi-costco-membership', CARD_IDS.CITI_COSTCO, 'Costco Membership ID & No Foreign Transaction Fees', 'Functions as your Costco membership ID; $0 foreign transaction fees worldwide', 'perk', 0, 'annual'),
+    makeBenefit('benefit-citi-costco-protection', CARD_IDS.CITI_COSTCO, 'Damage & Theft Purchase Protection', 'Coverage against damage or theft on eligible purchases made with your card', 'insurance', 0, 'annual'),
+    makeBenefit('benefit-citi-costcobiz-membership', CARD_IDS.CITI_COSTCO_BIZ, 'Costco Membership ID & No Foreign Transaction Fees', 'Functions as your Costco business membership ID; $0 foreign transaction fees worldwide', 'perk', 0, 'annual'),
+    makeBenefit('benefit-citi-costcobiz-protection', CARD_IDS.CITI_COSTCO_BIZ, 'Damage & Theft Purchase Protection', 'Coverage against damage or theft on eligible business purchases made with your card', 'insurance', 0, 'annual'),
 
     // Bilt
     makeBenefit('benefit-bilt-rent-day', CARD_IDS.BILT, 'Rent Day Bonus (1st of Month)', 'Earn bonus points on Rent Day offers on the 1st of each month (1,000 bonus points cap in Bilt 2.0)', 'perk', 0, 'monthly'),
@@ -2188,6 +2284,10 @@ export function getDefaultBenefits(): Benefit[] {
 
     makeBenefit('benefit-disc-chrome-match', CARD_IDS.DISCOVER_IT_CHROME, 'Unlimited Cashback Match (Year 1)', 'Discover automatically matches all cash back earned at the end of your first 12 months dollar-for-dollar', 'perk', 0, 'one_time'),
     makeBenefit('benefit-disc-chrome-perks', CARD_IDS.DISCOVER_IT_CHROME, 'No Foreign Transaction Fees & Free FICO Score', '$0 foreign transaction fees, free monthly FICO Score, and SSN dark web alerts', 'perk', 0, 'annual'),
+
+    // Apple
+    makeBenefit('benefit-apple-no-fees', CARD_IDS.APPLE_CARD, 'No Fees & Daily Cash', '$0 annual, late, and foreign transaction fees; Daily Cash deposited daily to Apple Cash or Savings', 'perk', 0, 'annual'),
+    makeBenefit('benefit-apple-installments', CARD_IDS.APPLE_CARD, '0% APR Apple Monthly Installments', '0% APR financing on eligible Apple products when paying with Apple Card', 'perk', 0, 'annual'),
   ];
 }
 
