@@ -57,6 +57,7 @@ const CATEGORY_OPTIONS = [
   { value: "removed_benefit", label: "Removed Benefits & Cuts" },
   { value: "transfer_partner", label: "Transfer Partners" },
   { value: "transfer_ratio", label: "Transfer Ratio Shifts" },
+  { value: "points_devaluation", label: "Points Devaluations" },
   { value: "earn_rate", label: "Earn Multiplier" },
   { value: "policy", label: "Policy Updates" },
 ];

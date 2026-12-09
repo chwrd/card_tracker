@@ -263,6 +263,7 @@ export type CardChangeCategory =
   | 'removed_benefit'
   | 'transfer_partner'
   | 'transfer_ratio'
+  | 'points_devaluation'
   | 'earn_rate'
   | 'policy'
   | 'refresh';

@@ -176,6 +176,7 @@ export function SelectedCardChanges({
                 { value: "removed_benefit", label: "Removed Benefits" },
                 { value: "transfer_partner", label: "Transfer Partners" },
                 { value: "transfer_ratio", label: "Ratio Shifts" },
+                { value: "points_devaluation", label: "Points Devaluation" },
                 { value: "earn_rate", label: "Earn Multiplier" },
                 { value: "policy", label: "Policy Update" },
               ]}
