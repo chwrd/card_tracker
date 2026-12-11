@@ -182,6 +182,27 @@ export function LandingHero({
                   type="button"
                   size="lg"
                   disabled={isLaunchingStarter}
+                  onClick={() => launchDashboard("/")}
+                  className="w-full sm:w-auto"
+                >
+                  {hasExistingWallet ? (
+                    <>
+                      <span>Open Dashboard</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  ) : (
+                    <>
+                      <span>Start With Empty Wallet</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={isLaunchingStarter}
                   onClick={() => void launchWithStarterWallet()}
                   className="w-full sm:w-auto"
                 >
@@ -193,26 +214,8 @@ export function LandingHero({
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4" />
-                      <span>Load Starter Wallet &amp; Explore</span>
+                      <span>Load Starter Wallet</span>
                     </>
-                  )}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  disabled={isLaunchingStarter}
-                  onClick={() => launchDashboard("/")}
-                  className="w-full sm:w-auto"
-                >
-                  {hasExistingWallet ? (
-                    <>
-                      <span>Open My Dashboard</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  ) : (
-                    <span>Start With Empty Wallet</span>
                   )}
                 </Button>
               </div>

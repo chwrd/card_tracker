@@ -94,7 +94,7 @@ Manage your personal card portfolio with complete visibility:
 
 ### 🔍 Card Catalog Discovery & Custom Cards (`/cards/browse`)
 Explore our pre-loaded library or configure custom cards:
-- **Curated US Card Catalog:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories across 68 seeded cards (217 total synced catalog entries), with 24-card chunked pagination (`Load More`) and a `Grid | Compact List` toggle.
+- **Curated US Card Catalog:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories across 68 seeded cards (217 total synced catalog entries), with a `Grid | Compact List` toggle.
 - **One-Click Quick Add:** Add any catalog card directly to your wallet with pre-populated earn rates, statement credits, and transfer ecosystems.
 - **Direct Application Links:** Displays "Apply" links on cards with configured referral links, paired with an FTC affiliate disclosure footer.
 - **Custom Card Creator (`CustomCardDialog`):** Build custom cards with custom fees, earn multipliers, statement credits (including optional **Perceived Value ($)**, **End Date**, and **End / Sunset Note**), and card styling.
@@ -182,37 +182,44 @@ The local database seeds curated, high-accuracy data (`SEED_VERSION = 261207`):
 
 ## Technical Architecture
 
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Client Browser (Offline-First)                  │
-│                                                                        │
-│   ┌─────────────────────┐       ┌──────────────────────────────────┐   │
-│   │   React 19 Next.js  │ <───> │     useTrackerData() Hook        │   │
-│   │   App Router UI     │       └──────────────────────────────────┘   │
-│   └─────────────────────┘                        ▲                     │
-│                                                  │                     │
-│                                                  ▼                     │
-│                             ┌──────────────────────────────────────┐   │
-│                             │     IndexedDB (HowCardDB v3)         │   │
-│                             │  Cards, Credits, Transfers, Bonuses  │   │
-│                             └──────────────────────────────────────┘   │
-└────────────────────────────────────────────────────────────────────────┘
-                                    ▲
-                                    │ (Background Non-Destructive Merge)
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Serverless / Edge Runtime                       │
-│                                                                        │
-│   GET /api/catalog-snapshot ──────> Serves cached snapshot (24h cache) │
-│   GET /api/transfer-database ─────> Serves normalized transfer DB      │
-│                                                                        │
-│   ┌────────────────────────────────────────────────────────────────┐   │
-│   │             Daily Server Sync Scheduler (instrumentation.ts)   │   │
-│   │   • Runs hourly check for 24-hour freshness                    │   │
-│   │   • Max 4 requests/day total (3 CardAPI + 1 Window Seats Club) │   │
-│   │   • Serverless-safe fallback to temporary cache directory      │   │
-│   └────────────────────────────────────────────────────────────────┘   │
-└────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+  subgraph Client["Client Browser (0ms Local-First)"]
+    direction TB
+    Shell["Next.js 16 Static Shell & SW (howcard-v2)<br/>Prerendered App Router · next/dynamic · Asset SWR"]
+    Hooks["Split Context Selectors (use-tracker-data.ts)<br/>Read/Write Isolation · Optimistic UI"]
+    Dexie[("Dexie.js IndexedDB (HowCardDB v3)<br/>11 Stores: cards, benefits, userCards, transfers")]
+    Merge["Non-Destructive Merge (lib/db-sync.ts)<br/>Updates catalog metadata, preserves user data"]
+    Validator["Runtime JSON Schema Validator (backup-validation.ts)<br/>schemaVersion: 3 + Legacy Migration · Dry-Run Preview"]
+    Backup["JSON Backup File<br/>(Import / Export)"]
+
+    Shell <-->|"0ms local render"| Hooks
+    Hooks <--> Dexie
+    Backup -->|"Untrusted JSON"| Validator
+    Validator -->|"Validated Merge / Replace"| Dexie
+    Merge -->|"Catalog-only upsert"| Dexie
+  end
+
+  subgraph Edge["Serverless / Edge Runtime"]
+    direction TB
+    ApiSnapshot["GET /api/catalog-snapshot<br/>Cache-Control: s-maxage=86400, swr=3600"]
+    ApiTransfer["GET /api/transfer-database<br/>use cache (max) + 24h Edge SWR"]
+    Scheduler["Rate-Limited Daily Sync (instrumentation.ts)<br/>24h freshness lock · os.tmpdir fallback"]
+
+    Scheduler --> ApiSnapshot
+    Scheduler --> ApiTransfer
+  end
+
+  subgraph Upstream["Upstream Sources (Max 4 req/day)"]
+    direction LR
+    CardAPI["CardAPI<br/>(Max 3 req/day)"]
+    WSC["Window Seats Club<br/>(1 req/day)"]
+  end
+
+  ApiSnapshot -->|"Background SWR"| Merge
+  ApiTransfer -->|"Background SWR"| Merge
+  CardAPI -->|"3 req/day"| Scheduler
+  WSC -->|"1 req/day"| Scheduler
 ```
 
 ### Tech Stack

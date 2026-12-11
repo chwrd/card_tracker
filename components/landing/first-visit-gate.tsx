@@ -4,7 +4,6 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { db } from "@/lib/db";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
-import { useDatabaseContext } from "@/components/providers/database-provider";
 
 export const HAS_VISITED_STORAGE_KEY = "howcard_has_visited";
 
@@ -38,6 +37,10 @@ export function hasVisitedHowcard(): boolean {
 export function useLaunchDashboard(restoreDefaultWalletCards?: () => Promise<void>) {
   const router = useRouter();
   const [isLaunchingStarter, setIsLaunchingStarter] = React.useState(false);
+
+  React.useEffect(() => {
+    router.prefetch("/");
+  }, [router]);
 
   const launchWithStarterWallet = React.useCallback(async () => {
     if (isLaunchingStarter) return;
@@ -76,11 +79,17 @@ export function FirstVisitGate(): null {
   const pathname = usePathname();
   const router = useRouter();
   const isHydrated = useHydrated();
-  const { isReady } = useDatabaseContext();
 
   React.useEffect(() => {
-    if (!isHydrated || !isReady || pathname !== "/") return;
-    if (hasVisitedHowcard()) return;
+    if (!isHydrated) return;
+    if (pathname !== "/") {
+      document.documentElement.style.visibility = "";
+      return;
+    }
+    if (hasVisitedHowcard()) {
+      document.documentElement.style.visibility = "";
+      return;
+    }
 
     let cancelled = false;
     void (async () => {
@@ -91,16 +100,17 @@ export function FirstVisitGate(): null {
           router.replace("/landing");
         } else {
           markHowcardVisited();
+          document.documentElement.style.visibility = "";
         }
       } catch {
-        // Ignore transient IndexedDB read errors
+        document.documentElement.style.visibility = "";
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [isHydrated, isReady, pathname, router]);
+  }, [isHydrated, pathname, router]);
 
   return null;
 }

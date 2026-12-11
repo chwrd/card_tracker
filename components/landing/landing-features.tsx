@@ -192,37 +192,30 @@ export function LandingFeatures({
             </Card>
           </div>
 
-          <Card className="p-6 sm:p-10">
-            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-              <div className="max-w-xl space-y-2">
-                <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <Card className="p-6 sm:p-8">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0 max-w-xl space-y-1.5">
+                <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                   Ready to take control of your annual fees?
                 </h2>
-                <p className="text-sm text-muted-foreground sm:text-base">
+                <p className="text-sm leading-relaxed text-muted-foreground">
                   Start with 5 curated sample cards to explore every chart immediately, or jump
                   straight into your own wallet.
                 </p>
               </div>
 
-              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+              <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
                 <Button
                   type="button"
                   size="lg"
                   disabled={isLaunchingStarter}
-                  onClick={() => void launchWithStarterWallet()}
-                  className="w-full sm:w-auto"
+                  onClick={() => launchDashboard("/")}
+                  className="w-full whitespace-nowrap sm:w-auto"
                 >
-                  {isLaunchingStarter ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Loading Starter Wallet...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" />
-                      <span>Load Starter Wallet &amp; Explore</span>
-                    </>
-                  )}
+                  <span>
+                    {walletCardCount > 0 ? "Open Dashboard" : "Start With Empty Wallet"}
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
                 </Button>
 
                 <Button
@@ -230,13 +223,20 @@ export function LandingFeatures({
                   variant="outline"
                   size="lg"
                   disabled={isLaunchingStarter}
-                  onClick={() => launchDashboard("/")}
-                  className="w-full sm:w-auto"
+                  onClick={() => void launchWithStarterWallet()}
+                  className="w-full whitespace-nowrap sm:w-auto"
                 >
-                  <span>
-                    {walletCardCount > 0 ? "Open My Dashboard" : "Start With Empty Wallet"}
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
+                  {isLaunchingStarter ? (
+                    <>
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                      <span>Loading Starter Wallet...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4 shrink-0" />
+                      <span>Load Starter Wallet</span>
+                    </>
+                  )}
                 </Button>
               </div>
             </div>

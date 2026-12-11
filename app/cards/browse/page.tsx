@@ -37,8 +37,6 @@ import {
   parseLocalDate,
 } from "@/lib/utils";
 
-const PAGE_SIZE = 24;
-
 export default function BrowseCardsPage() {
   const {
     todayStr,
@@ -57,38 +55,28 @@ export default function BrowseCardsPage() {
   const isHydrated = useHydrated();
   const { getCardReferralUrl } = useReferralLinks();
 
-  // Search, Filter, Pagination & View state
+  // Search, Filter & View state
   const [search, setSearch] = React.useState("");
   const [issuer, setIssuer] = React.useState("all");
   const [feeTier, setFeeTier] = React.useState("all");
-  const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
   const [viewMode, setViewMode] = React.useState<"grid" | "list">("grid");
   const [addingCardId, setAddingCardId] = React.useState<string | null>(null);
 
-  // Filtered & paginated cards
+  // Filtered cards
   const filteredCards = React.useMemo(() => {
     return filterCards(allCardsWithDetails, { search, issuer, feeTier });
   }, [allCardsWithDetails, search, issuer, feeTier]);
 
-  const visibleCards = React.useMemo(() => {
-    return filteredCards.slice(0, visibleCount);
-  }, [filteredCards, visibleCount]);
-
-  const remainingCount = Math.max(0, filteredCards.length - visibleCards.length);
-
   const handleSearchChange = (value: string) => {
     setSearch(value);
-    setVisibleCount(PAGE_SIZE);
   };
 
   const handleIssuerChange = (value: string) => {
     setIssuer(value);
-    setVisibleCount(PAGE_SIZE);
   };
 
   const handleFeeTierChange = (value: string) => {
     setFeeTier(value);
-    setVisibleCount(PAGE_SIZE);
   };
 
   const totalCatalogCards = getTotalCatalogCardCount(allCardsWithDetails);
@@ -130,7 +118,6 @@ export default function BrowseCardsPage() {
     setSearch("");
     setIssuer("all");
     setFeeTier("all");
-    setVisibleCount(PAGE_SIZE);
   };
 
   if (!isHydrated || loading) {
@@ -283,7 +270,6 @@ export default function BrowseCardsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-muted-foreground">
           Showing{" "}
-          <span className="font-semibold text-foreground">{visibleCards.length}</span> of{" "}
           <span className="font-semibold text-foreground">{filteredCards.length}</span> matching card
           {filteredCards.length === 1 ? "" : "s"}
         </div>
@@ -340,7 +326,7 @@ export default function BrowseCardsPage() {
         <div className="space-y-6">
           {viewMode === "grid" ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleCards.map((card) => {
+              {filteredCards.map((card) => {
                 const isInWallet = walletByCardId.has(card.id);
                 const referralUrl = getCardReferralUrl(card.id);
                 const isAdding = addingCardId === card.id;
@@ -552,7 +538,7 @@ export default function BrowseCardsPage() {
             </div>
           ) : (
             <div className="divide-y divide-border overflow-hidden rounded-xl border border-default bg-surface">
-              {visibleCards.map((card) => {
+              {filteredCards.map((card) => {
                 const isInWallet = walletByCardId.has(card.id);
                 const referralUrl = getCardReferralUrl(card.id);
                 const isAdding = addingCardId === card.id;
@@ -661,19 +647,6 @@ export default function BrowseCardsPage() {
                   </div>
                 );
               })}
-            </div>
-          )}
-
-          {remainingCount > 0 && (
-            <div className="flex flex-col items-center gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="w-full sm:w-auto sm:min-w-[220px]"
-              >
-                Load More ({remainingCount} remaining)
-              </Button>
             </div>
           )}
         </div>
