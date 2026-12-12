@@ -16,13 +16,13 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState } from "@/components/ui/empty-state";
+import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CardWithDetails, SpendCategory } from "@/lib/types";
 import { EVERYDAY_SPEND_CATEGORIES, type RankedCategoryCard } from "./overview-tab";
-import { Award, Wallet } from "lucide-react";
+import { Award } from "lucide-react";
 
 function subscribeSmallScreen(callback: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -284,24 +284,7 @@ export function BreakdownTab({
 
       {/* Full Ranked List / Empty Wallet State */}
       {candidateCards.length === 0 ? (
-        <EmptyState
-          icon={Wallet}
-          title="No spend optimizer card data"
-          description="Add cards to your wallet or load sample starter cards to run category recommendations."
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Link href="/cards/browse">
-                <Button>Browse Catalog</Button>
-              </Link>
-              <Link href="/cards">
-                <Button variant="outline">Go to My Cards</Button>
-              </Link>
-              <Button variant="outline" onClick={() => void onRestoreDefaultWalletCards()}>
-                Load Sample 5 Cards
-              </Button>
-            </div>
-          }
-        />
+        renderEmptyWalletState("optimizer", onRestoreDefaultWalletCards)
       ) : (
         <Card>
           <CardHeader>

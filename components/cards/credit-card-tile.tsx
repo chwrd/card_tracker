@@ -29,6 +29,7 @@ interface CreditCardTileProps {
   actions?: React.ReactNode;
   showEarnRates?: boolean;
   showPerksCount?: boolean;
+  showCreditsUsed?: boolean;
   referenceDate?: Date;
   breakEven?: BreakEvenResult;
 }
@@ -40,6 +41,7 @@ export function CreditCardTile({
   actions,
   showEarnRates = true,
   showPerksCount = true,
+  showCreditsUsed = true,
   referenceDate,
   breakEven,
 }: CreditCardTileProps) {
@@ -81,10 +83,9 @@ export function CreditCardTile({
       {/* Card Visual Header */}
       <Link
         href={`/cards/${card.id}`}
-        className="relative flex flex-col justify-between p-4 text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="relative flex flex-col justify-between p-3 text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         style={{
           background: getCardSurfaceGradient(card.color),
-          minHeight: "116px",
         }}
       >
         <div
@@ -106,7 +107,7 @@ export function CreditCardTile({
           </div>
         </div>
 
-        <div className="relative z-10 my-3.5 flex items-center justify-center">
+        <div className="relative z-10 my-2 flex items-center justify-center">
           <CardArtwork
             card={card}
             size="sm"
@@ -128,7 +129,13 @@ export function CreditCardTile({
       </Link>
 
       {/* Card Body */}
-      <div className={cn("flex flex-1 flex-col justify-between p-4", compact ? "gap-2.5" : "gap-3")}>
+      <div
+        className={cn(
+          "flex flex-1 flex-col",
+          !showCreditsUsed && compact ? "justify-start px-3 py-2" : "justify-between p-3",
+          compact ? "gap-2" : "gap-2.5"
+        )}
+      >
         {/* Top earn rates (hidden in compact mode or when showEarnRates is false) */}
         {showEarnRates && !compact && topEarnRates.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -147,48 +154,54 @@ export function CreditCardTile({
         )}
 
         {/* Break-even & perks summary */}
-        {!compact || breakEven ? (
-          <div className="mt-auto space-y-1.5">
-            <FeeBreakEvenBar result={resolvedBreakEven} variant="compact" />
-            {!compact && hasCustomPerceived && (totalCreditValue > 0 || credits.length > 0) && (
-              <div className="text-[11px] text-muted-foreground">
-                Perceived credits: {formatCurrency(totalCreditValue)} ({formatCurrency(faceCreditValue)} face)
-              </div>
-            )}
-            {!compact && showPerksCount && perks.length > 0 && (
-              <div className="text-[11px] text-muted-foreground pt-0.5">
-                + {perks.length} card benefit{perks.length === 1 ? "" : "s"} &amp; perk{perks.length === 1 ? "" : "s"}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="mt-auto space-y-1.5">
-            {totalCreditValue > 0 || credits.length > 0 ? (
-              <>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Credits Used</span>
-                  <span className="font-medium">
-                    {formatCurrency(totalUsedValue)} / {formatCurrency(totalCreditValue)}{" "}
-                    <span className="text-muted-foreground">({utilization}%)</span>
-                  </span>
+        {showCreditsUsed &&
+          (!compact || breakEven ? (
+            <div className="mt-auto space-y-1.5">
+              <FeeBreakEvenBar result={resolvedBreakEven} variant="compact" />
+              {!compact && hasCustomPerceived && (totalCreditValue > 0 || credits.length > 0) && (
+                <div className="text-[11px] text-muted-foreground">
+                  Perceived credits: {formatCurrency(totalCreditValue)} ({formatCurrency(faceCreditValue)} face)
                 </div>
-                <Progress value={totalUsedValue} max={Math.max(1, totalCreditValue)} />
-              </>
-            ) : (
-              <>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Statement Credits</span>
-                  <span className="font-medium text-muted-foreground">$0 / $0</span>
+              )}
+              {!compact && showPerksCount && perks.length > 0 && (
+                <div className="text-[11px] text-muted-foreground pt-0.5">
+                  + {perks.length} card benefit{perks.length === 1 ? "" : "s"} &amp; perk{perks.length === 1 ? "" : "s"}
                 </div>
-                <Progress value={0} max={1} />
-              </>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          ) : (
+            <div className="mt-auto space-y-1.5">
+              {totalCreditValue > 0 || credits.length > 0 ? (
+                <>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Credits Used</span>
+                    <span className="font-medium">
+                      {formatCurrency(totalUsedValue)} / {formatCurrency(totalCreditValue)}{" "}
+                      <span className="text-muted-foreground">({utilization}%)</span>
+                    </span>
+                  </div>
+                  <Progress value={totalUsedValue} max={Math.max(1, totalCreditValue)} />
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Statement Credits</span>
+                    <span className="font-medium text-muted-foreground">$0 / $0</span>
+                  </div>
+                  <Progress value={0} max={1} />
+                </>
+              )}
+            </div>
+          ))}
 
         {/* Renewal date & actions */}
         {(userCard || actions) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-2 text-xs",
+              showCreditsUsed && "border-t border-border pt-2.5"
+            )}
+          >
             {userCard && nextRefreshDate ? (
               <div
                 className="flex items-center gap-1.5 text-muted-foreground min-w-0"

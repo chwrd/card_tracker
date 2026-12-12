@@ -8,6 +8,7 @@ import { CreditCardTile } from "@/components/cards/credit-card-tile";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { SelectedCardChanges } from "@/components/cards/selected-card-changes";
+import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -380,106 +381,78 @@ export default function CardsPage() {
       )}
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative sm:col-span-2">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search by card name, issuer, or points currency..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+      {walletCards.length > 0 && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative sm:col-span-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search by card name, issuer, or points currency..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <MultiSelect
+            options={ISSUER_FILTER_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+              icon: <IssuerLogo issuer={opt.label} size="sm" />,
+            }))}
+            deselectedIds={deselectedIssuers}
+            onToggle={(val) =>
+              setDeselectedIssuers((prev) => {
+                const next = new Set(prev);
+                if (next.has(val)) next.delete(val);
+                else next.add(val);
+                return next;
+              })
+            }
+            presets={[
+              {
+                id: "all",
+                label: "All Issuers",
+                active: allIssuersSelected,
+                onSelect: () => setDeselectedIssuers(new Set()),
+              },
+              {
+                id: "clear",
+                label: "Clear",
+                active: selectedIssuers.length === 0,
+                onSelect: () =>
+                  setDeselectedIssuers(new Set(ISSUER_FILTER_OPTIONS.map((o) => o.value))),
+              },
+            ]}
+            leadingIcon={<CreditCard className="h-4 w-4 text-muted-foreground" />}
+            buttonLabel={issuerButtonLabel}
+            ariaLabel="Filter by issuer"
+          />
+          <Select
+            options={FEE_FILTER_OPTIONS}
+            value={feeFilter}
+            onChange={(e) => setFeeFilter(e.target.value)}
+            wrapperClassName="w-full"
           />
         </div>
-        <MultiSelect
-          options={ISSUER_FILTER_OPTIONS.map((opt) => ({
-            value: opt.value,
-            label: opt.label,
-            icon: <IssuerLogo issuer={opt.label} size="sm" />,
-          }))}
-          deselectedIds={deselectedIssuers}
-          onToggle={(val) =>
-            setDeselectedIssuers((prev) => {
-              const next = new Set(prev);
-              if (next.has(val)) next.delete(val);
-              else next.add(val);
-              return next;
-            })
-          }
-          presets={[
-            {
-              id: "all",
-              label: "All Issuers",
-              active: allIssuersSelected,
-              onSelect: () => setDeselectedIssuers(new Set()),
-            },
-            {
-              id: "clear",
-              label: "Clear",
-              active: selectedIssuers.length === 0,
-              onSelect: () =>
-                setDeselectedIssuers(new Set(ISSUER_FILTER_OPTIONS.map((o) => o.value))),
-            },
-          ]}
-          leadingIcon={<CreditCard className="h-4 w-4 text-muted-foreground" />}
-          buttonLabel={issuerButtonLabel}
-          ariaLabel="Filter by issuer"
-        />
-        <Select
-          options={FEE_FILTER_OPTIONS}
-          value={feeFilter}
-          onChange={(e) => setFeeFilter(e.target.value)}
-          wrapperClassName="w-full"
-        />
-      </div>
+      )}
 
-      {filteredWallet.length === 0 ? (
+      {walletCards.length === 0 ? (
+        renderEmptyWalletState("cards", restoreDefaultWalletCards)
+      ) : filteredWallet.length === 0 ? (
         <EmptyState
           icon={CreditCard}
-          title={walletCards.length === 0 ? "Your wallet is empty" : "No matching cards"}
-          description={
-            walletCards.length === 0
-              ? "Add cards from the catalog or quick add custom cards to your wallet."
-              : "Try clearing your search or issuer filter."
-          }
+          title="No matching cards"
+          description="Try clearing your search or issuer filter."
           action={
-            walletCards.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Link href="/cards/browse">
-                  <Button size="sm" className="min-h-10 sm:min-h-9">
-                    <Search className="h-4 w-4" />
-                    Browse Catalog
-                  </Button>
-                </Link>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="min-h-10 sm:min-h-9"
-                  onClick={() => openCardSearchDialog()}
-                >
-                  <Plus className="h-4 w-4" />
-                  Quick Add Card
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="min-h-10 sm:min-h-9"
-                  onClick={restoreDefaultWalletCards}
-                >
-                  Load Sample 5 Cards
-                </Button>
-              </div>
-            ) : (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSearch("");
-                  setDeselectedIssuers(new Set());
-                  setFeeFilter("all");
-                }}
-              >
-                Clear Filters
-              </Button>
-            )
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearch("");
+                setDeselectedIssuers(new Set());
+                setFeeFilter("all");
+              }}
+            >
+              Clear Filters
+            </Button>
           }
         />
       ) : (
@@ -534,25 +507,26 @@ export default function CardsPage() {
         </div>
       )}
 
-      {/* Selected Card Changes */}
-      <SelectedCardChanges
-        walletCardIds={walletCardIds}
-        walletEcosystemIds={
-          new Set(
-            walletCards
-              .map((w) => w.card.ecosystemId)
-              .filter((id): id is string => Boolean(id))
-          )
-        }
-        walletPartnerIds={
-          new Set(
-            walletCards.flatMap((w) =>
-              w.card.transfers.filter((t) => !t.disabled).map((t) => t.partnerId)
+      {walletCards.length > 0 && (
+        <SelectedCardChanges
+          walletCardIds={walletCardIds}
+          walletEcosystemIds={
+            new Set(
+              walletCards
+                .map((w) => w.card.ecosystemId)
+                .filter((id): id is string => Boolean(id))
             )
-          )
-        }
-        cardNamesById={cardNamesById}
-      />
+          }
+          walletPartnerIds={
+            new Set(
+              walletCards.flatMap((w) =>
+                w.card.transfers.filter((t) => !t.disabled).map((t) => t.partnerId)
+              )
+            )
+          }
+          cardNamesById={cardNamesById}
+        />
+      )}
 
       {/* Edit Wallet Card Dialog */}
       <Dialog

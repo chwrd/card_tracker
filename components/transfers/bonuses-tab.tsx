@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
+import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import {
   Dialog,
   DialogClose,
@@ -56,9 +57,10 @@ export function BonusesTab() {
     updateTransferBonus,
     deleteTransferBonus,
     seedSampleBonusesOnly,
+    restoreDefaultWalletCards,
   } = useDatabaseActions();
 
-  const [bonusWalletOnly, setBonusWalletOnly] = React.useState(true);
+  const [bonusWalletOnly, setBonusWalletOnly] = React.useState(false);
   const [bonusTab, setBonusTab] = React.useState<"active" | "past">("active");
   const [bonusDisplayMode, setBonusDisplayMode] = React.useState<"cards" | "table">("cards");
   const [search, setSearch] = React.useState("");
@@ -507,48 +509,52 @@ export function BonusesTab() {
         bonusDisplayMode === "cards" ? (
           <section className="space-y-4">
             {visibleActiveBonuses.length === 0 && visibleUpcomingBonuses.length === 0 ? (
-              <EmptyState
-                icon={Sparkles}
-                title={
-                  search.trim()
-                    ? "No matching active bonuses"
-                    : bonusWalletOnly && activeBonuses.length > 0
-                      ? "No active bonuses for wallet cards"
-                      : "No active transfer bonuses"
-                }
-                description={
-                  search.trim()
-                    ? "Try clearing your search filter to see all available transfer promotions."
-                    : bonusWalletOnly && activeBonuses.length > 0
-                      ? "There are active bonuses available for cards not currently in your wallet."
-                      : "Log a current airline or hotel transfer promotion to track its countdown and boosted ratio."
-                }
-                action={
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {search.trim() && (
-                      <Button variant="outline" onClick={() => setSearch("")}>
-                        Clear Search
+              bonusWalletOnly && walletByCardId.size === 0 && !search.trim() ? (
+                renderEmptyWalletState("transfers", restoreDefaultWalletCards)
+              ) : (
+                <EmptyState
+                  icon={Sparkles}
+                  title={
+                    search.trim()
+                      ? "No matching active bonuses"
+                      : bonusWalletOnly && activeBonuses.length > 0
+                        ? "No active bonuses for wallet cards"
+                        : "No active transfer bonuses"
+                  }
+                  description={
+                    search.trim()
+                      ? "Try clearing your search filter to see all available transfer promotions."
+                      : bonusWalletOnly && activeBonuses.length > 0
+                        ? "There are active bonuses available for cards not currently in your wallet."
+                        : "Log a current airline or hotel transfer promotion to track its countdown and boosted ratio."
+                  }
+                  action={
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {search.trim() && (
+                        <Button variant="outline" onClick={() => setSearch("")}>
+                          Clear Search
+                        </Button>
+                      )}
+                      {bonusWalletOnly && activeBonuses.length > 0 && (
+                        <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
+                          Show All {activeBonuses.length} Bonuses
+                        </Button>
+                      )}
+                      <Button
+                        variant={bonusWalletOnly && activeBonuses.length > 0 ? "outline" : "default"}
+                        onClick={() => openNewBonusModal()}
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add Transfer Bonus
                       </Button>
-                    )}
-                    {bonusWalletOnly && activeBonuses.length > 0 && (
-                      <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
-                        Show All {activeBonuses.length} Bonuses
+                      <Button variant="outline" onClick={() => void seedSampleBonusesOnly()}>
+                        <RotateCcw className="h-4 w-4" />
+                        Load Default Bonuses
                       </Button>
-                    )}
-                    <Button
-                      variant={bonusWalletOnly && activeBonuses.length > 0 ? "outline" : "default"}
-                      onClick={() => openNewBonusModal()}
-                    >
-                      <Plus className="h-4 w-4" />
-                      Add Transfer Bonus
-                    </Button>
-                    <Button variant="outline" onClick={() => void seedSampleBonusesOnly()}>
-                      <RotateCcw className="h-4 w-4" />
-                      Load Default Bonuses
-                    </Button>
-                  </div>
-                }
-              />
+                    </div>
+                  }
+                />
+              )
             ) : (
               <>
                 {visibleActiveBonuses.length > 0 && (
@@ -600,15 +606,19 @@ export function BonusesTab() {
         )
       ) : bonusDisplayMode === "cards" ? (
         visibleExpiredBonuses.length === 0 ? (
-          <EmptyState
-            icon={Calendar}
-            title={search.trim() ? "No matching past bonuses" : "No past bonuses yet"}
-            description={
-              search.trim()
-                ? "Try clearing your search filter to see historical promotions."
-                : "Ended or expired transfer bonuses appear here for reference."
-            }
-          />
+          bonusWalletOnly && walletByCardId.size === 0 && !search.trim() ? (
+            renderEmptyWalletState("transfers", restoreDefaultWalletCards)
+          ) : (
+            <EmptyState
+              icon={Calendar}
+              title={search.trim() ? "No matching past bonuses" : "No past bonuses yet"}
+              description={
+                search.trim()
+                  ? "Try clearing your search filter to see historical promotions."
+                  : "Ended or expired transfer bonuses appear here for reference."
+              }
+            />
+          )
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {visibleExpiredBonuses.map((b) => renderBonusCard(b, "expired"))}

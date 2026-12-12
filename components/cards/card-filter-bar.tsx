@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Search, X, RotateCcw } from "lucide-react";
+import { Search, X, RotateCcw, CreditCard } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { IssuerLogo } from "@/components/partners/issuer-logo";
 import { cn, getIssuerLabel } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/types";
 
@@ -48,6 +49,15 @@ export interface CardFilterOptions {
   network?: string;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function matchesWordStart(text: string | undefined, query: string): boolean {
+  if (!text) return false;
+  return new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(query)}`, "i").test(text);
+}
+
 /**
  * Pure filter utility to filter catalog cards by text search (name, issuer, network, currency, perks),
  * issuer chip, and fee tier chip.
@@ -56,6 +66,9 @@ export function filterCards(
   cards: CardWithDetails[],
   filters: CardFilterOptions
 ): CardWithDetails[] {
+  const q = filters.search.trim().toLowerCase();
+  const qWordRegex = q ? new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(q)}`, "i") : null;
+
   return cards.filter((card) => {
     // Issuer Filter
     if (filters.issuer !== "all" && card.issuer !== filters.issuer) {
@@ -79,27 +92,22 @@ export function filterCards(
     }
 
     // Text Search
-    const q = filters.search.trim().toLowerCase();
-    if (!q) return true;
+    if (!q || !qWordRegex) return true;
 
     const nameMatches = card.name.toLowerCase().includes(q);
-    const issuerRawMatches = card.issuer.toLowerCase().includes(q);
-    const issuerLabelMatches = getIssuerLabel(card.issuer).toLowerCase().includes(q);
+    const issuerRawMatches = matchesWordStart(card.issuer, q);
+    const issuerLabelMatches = matchesWordStart(getIssuerLabel(card.issuer), q);
     const networkMatches = card.network.toLowerCase().includes(q);
     const currencyMatches =
       card.pointsCurrency.toLowerCase().includes(q) ||
-      (card.pointsCurrencyName && card.pointsCurrencyName.toLowerCase().includes(q));
+      Boolean(card.pointsCurrencyName && card.pointsCurrencyName.toLowerCase().includes(q));
 
     const earnMatches = card.earnRates?.some(
-      (r) =>
-        r.category.toLowerCase().includes(q) ||
-        r.categoryLabel.toLowerCase().includes(q)
+      (r) => qWordRegex.test(r.category) || qWordRegex.test(r.categoryLabel)
     );
 
     const benefitMatches = card.benefits?.some(
-      (b) =>
-        b.name.toLowerCase().includes(q) ||
-        b.description.toLowerCase().includes(q)
+      (b) => qWordRegex.test(b.name) || qWordRegex.test(b.description)
     );
 
     return (
@@ -220,6 +228,12 @@ export function CardFilterBar({
             options={ISSUER_FILTER_CHIPS.map((chip) => ({
               value: chip.id,
               label: chip.label,
+              icon:
+                chip.id === "all" || chip.id === "custom" ? (
+                  <CreditCard className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <IssuerLogo issuer={chip.label} size="sm" />
+                ),
             }))}
             value={issuer}
             onChange={(e) => onIssuerChange(e.target.value)}

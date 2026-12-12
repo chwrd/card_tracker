@@ -21,6 +21,7 @@ import { PartnerLogo } from "@/components/partners/partner-logo";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
+import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import {
   collectBenefitSunsetNotices,
   SunsetNoticesCard,
@@ -46,9 +47,6 @@ import {
   ArrowRight,
   CreditCard,
   Plus,
-  RotateCcw,
-  Search,
-  Wallet,
   Zap,
 } from "lucide-react";
 
@@ -261,47 +259,7 @@ export default function DashboardPage() {
       {/* Empty Wallet Onboarding */}
       {walletCards.length === 0 ? (
         <div className="space-y-6">
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="rounded-full bg-muted p-4">
-                <Wallet className="h-8 w-8 text-muted-foreground" />
-              </div>
-              <h2 className="mt-4 text-xl font-semibold">Your wallet is empty</h2>
-              <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                Get started by adding cards from the catalog below, quick adding custom cards, or
-                loading sample starter cards.
-              </p>
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                <Link href="/cards/browse">
-                  <Button className="min-h-10 sm:min-h-9">
-                    <Search className="h-4 w-4" />
-                    Browse Catalog
-                  </Button>
-                </Link>
-                <Button
-                  variant="outline"
-                  className="min-h-10 sm:min-h-9"
-                  onClick={() => openCardSearchDialog()}
-                >
-                  <Plus className="h-4 w-4" />
-                  Quick Add
-                </Button>
-                <Button
-                  variant="outline"
-                  className="min-h-10 sm:min-h-9"
-                  onClick={restoreDefaultWalletCards}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  Load Sample 5 Cards
-                </Button>
-                <Link href="/cards">
-                  <Button variant="outline" className="min-h-10 sm:min-h-9">
-                    Go to My Cards
-                  </Button>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
+          {renderEmptyWalletState("dashboard", restoreDefaultWalletCards)}
 
           {/* Popular Starter Cards Grid */}
           {starterCards.length > 0 && (
@@ -328,6 +286,7 @@ export default function DashboardPage() {
                     compact
                     showEarnRates={false}
                     showPerksCount={false}
+                    showCreditsUsed={false}
                     actions={
                       <Button
                         size="sm"
@@ -398,13 +357,8 @@ export default function DashboardPage() {
                   <CreditCard className="h-8 w-8 text-muted-foreground" />
                   <p className="mt-3 text-sm font-medium text-foreground">
                     All cards in your wallet are currently set to inactive. Manage your cards in My
-                    Cards
+                    Cards.
                   </p>
-                  <Link href="/cards" className="mt-4">
-                    <Button variant="outline" size="sm">
-                      Go to My Cards
-                    </Button>
-                  </Link>
                 </CardContent>
               </Card>
             ) : cardsView === "grid" ? (

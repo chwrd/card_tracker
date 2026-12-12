@@ -71,7 +71,7 @@ export function DashboardCardTile({
       {/* Card Visual Header (My Cards gradient + scrim, artwork only) */}
       <Link
         href={`/cards/${card.id}`}
-        className="relative flex items-center justify-center p-4 transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="relative flex items-center justify-center p-3 transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         style={{
           background: getCardSurfaceGradient(card.color),
         }}
@@ -81,7 +81,7 @@ export function DashboardCardTile({
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/35 via-white/10 to-white/5 dark:from-black/55 dark:via-black/15 dark:to-black/70"
           aria-hidden="true"
         />
-        <div className="relative z-10 flex items-center justify-center py-1">
+        <div className="relative z-10 flex items-center justify-center">
           <CardArtwork
             card={card}
             size="lg"
@@ -91,7 +91,7 @@ export function DashboardCardTile({
       </Link>
 
       {/* Card Body: Title + Issuer/Fee + Break-Even Badge + Credits Used */}
-      <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+      <div className="flex flex-1 flex-col justify-between gap-3 p-3.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <Link

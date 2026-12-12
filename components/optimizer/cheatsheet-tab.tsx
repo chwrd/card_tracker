@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
+import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
@@ -11,7 +11,7 @@ import type { BreakEvenMode, BreakEvenResult } from "@/lib/break-even";
 import { formatCurrency } from "@/lib/utils";
 import type { CardWithDetails, SpendCategory } from "@/lib/types";
 import type { EverydayCategory, RankedCategoryCard } from "./overview-tab";
-import { RotateCcw, TrendingUp, Wallet } from "lucide-react";
+import { RotateCcw, TrendingUp } from "lucide-react";
 
 export interface PortfolioRow {
   category: EverydayCategory;
@@ -52,26 +52,7 @@ export function CheatsheetTab({
   onRestoreDefaultWalletCards,
 }: CheatsheetTabProps) {
   if (candidateCards.length === 0) {
-    return (
-      <EmptyState
-        icon={Wallet}
-        title="No spend optimizer card data"
-        description="Add cards to your wallet or load sample starter cards to run category recommendations."
-        action={
-          <div className="flex flex-wrap justify-center gap-2">
-            <Link href="/cards/browse">
-              <Button>Browse Catalog</Button>
-            </Link>
-            <Link href="/cards">
-              <Button variant="outline">Go to My Cards</Button>
-            </Link>
-            <Button variant="outline" onClick={() => void onRestoreDefaultWalletCards()}>
-              Load Sample 5 Cards
-            </Button>
-          </div>
-        }
-      />
-    );
+    return renderEmptyWalletState("optimizer", onRestoreDefaultWalletCards);
   }
 
   const roundedExtra = Math.round(portfolioTotals.extraVsFlat);

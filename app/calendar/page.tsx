@@ -1,13 +1,12 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
-import { EmptyState } from "@/components/ui/empty-state";
+import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import {
   Dialog,
   DialogClose,
@@ -47,7 +46,6 @@ import { exportCalendarToFile } from "@/lib/ics-export";
 import { showToast } from "@/components/providers/database-provider";
 import {
   AlertTriangle,
-  Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -629,24 +627,7 @@ export default function CalendarPage() {
             Track monthly &amp; annual credits, reset dates, and card renewals.
           </p>
         </div>
-        <EmptyState
-          icon={CalendarIcon}
-          title="No cards in wallet yet"
-          description="Add cards to your wallet or load sample starter cards to visualize expiring credits and annual fee renewal dates."
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Link href="/cards/browse">
-                <Button>Browse Catalog</Button>
-              </Link>
-              <Link href="/cards">
-                <Button variant="outline">Go to My Cards</Button>
-              </Link>
-              <Button type="button" variant="outline" onClick={() => void restoreDefaultWalletCards()}>
-                Load Sample 5 Cards
-              </Button>
-            </div>
-          }
-        />
+        {renderEmptyWalletState("calendar", restoreDefaultWalletCards)}
       </div>
     );
   }

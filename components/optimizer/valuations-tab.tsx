@@ -1,17 +1,16 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState } from "@/components/ui/empty-state";
+import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
 import type { CardValuationEntry, ValuationPreset } from "@/lib/valuations";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/types";
-import { RotateCcw, Search, Wallet, Zap } from "lucide-react";
+import { RotateCcw, Search, Zap } from "lucide-react";
 
 export interface ValuationsTabProps {
   candidateCards: CardWithDetails[];
@@ -130,24 +129,19 @@ export function ValuationsTab({
 
       <CardContent>
         {valuationScope === "wallet" && candidateCards.length === 0 ? (
-          <EmptyState
-            icon={Wallet}
-            title="No active cards in your wallet"
-            description="Add cards to customize your wallet currency valuations, or switch to All Currencies."
-            action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="outline" onClick={() => setValuationScope("all")}>
-                  View All Currencies
-                </Button>
-                <Link href="/cards/browse">
-                  <Button>Browse Catalog</Button>
-                </Link>
-                <Button variant="outline" onClick={() => void onRestoreDefaultWalletCards()}>
-                  Load Sample 5 Cards
-                </Button>
-              </div>
-            }
-          />
+          renderEmptyWalletState("optimizer", onRestoreDefaultWalletCards, {
+            description:
+              "Add cards to customize your wallet currency valuations, or switch to All Currencies.",
+            extraActions: (
+              <Button
+                variant="outline"
+                className="min-h-10 sm:min-h-9"
+                onClick={() => setValuationScope("all")}
+              >
+                View All Currencies
+              </Button>
+            ),
+          })
         ) : visibleCardValuations.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-10 text-center">
             <p className="text-sm font-medium text-foreground">

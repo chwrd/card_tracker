@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
+import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
 import { formatCurrency } from "@/lib/utils";
@@ -125,26 +125,7 @@ export function OverviewTab({
   onRestoreDefaultWalletCards,
 }: OverviewTabProps) {
   if (candidateCards.length === 0) {
-    return (
-      <EmptyState
-        icon={Wallet}
-        title="No spend optimizer card data"
-        description="Add cards to your wallet or load sample starter cards to run category recommendations."
-        action={
-          <div className="flex flex-wrap justify-center gap-2">
-            <Link href="/cards/browse">
-              <Button>Browse Catalog</Button>
-            </Link>
-            <Link href="/cards">
-              <Button variant="outline">Go to My Cards</Button>
-            </Link>
-            <Button variant="outline" onClick={() => void onRestoreDefaultWalletCards()}>
-              Load Sample 5 Cards
-            </Button>
-          </div>
-        }
-      />
-    );
+    return renderEmptyWalletState("optimizer", onRestoreDefaultWalletCards);
   }
 
   return (
