@@ -120,13 +120,6 @@ export default function CardChangesPage() {
     return { walletEcosystemIds: ecosystemIds, walletPartnerIds: partnerIds };
   }, [activeWalletCards]);
 
-  const walletOnly = walletOnlyOverride ?? walletCardIds.size > 0;
-
-  const toggleWalletOnly = () => {
-    setWalletOnlyOverride((prev) => !(prev ?? walletCardIds.size > 0));
-    setVisibleCount(PAGE_SIZE);
-  };
-
   // Overall KPI stats
   const stats = React.useMemo(() => {
     let walletCount = 0;
@@ -154,6 +147,14 @@ export default function CardChangesPage() {
       uniqueIssuers: issuers.size,
     };
   }, [walletCardIds, walletEcosystemIds, walletPartnerIds]);
+
+  const defaultWalletOnly = walletCardIds.size > 0 && stats.walletCount > 0;
+  const walletOnly = walletOnlyOverride ?? defaultWalletOnly;
+
+  const toggleWalletOnly = () => {
+    setWalletOnlyOverride((prev) => !(prev ?? defaultWalletOnly));
+    setVisibleCount(PAGE_SIZE);
+  };
 
   // Filtered and sorted changes
   const filteredChanges = React.useMemo(() => {
@@ -192,7 +193,7 @@ export default function CardChangesPage() {
     issuerFilter !== "all" ||
     categoryFilter !== "all" ||
     impactFilter !== "all" ||
-    walletOnly !== (walletCardIds.size > 0) ||
+    walletOnly !== defaultWalletOnly ||
     sortBy !== "date_desc";
 
   const resetFilters = () => {
@@ -240,7 +241,7 @@ export default function CardChangesPage() {
       <div className="space-y-2">
         <Link
           href="/cards"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex min-h-10 sm:min-h-8 items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to My Cards</span>
@@ -249,7 +250,7 @@ export default function CardChangesPage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl flex items-center gap-2.5">
-              <History className="h-7 w-7 text-primary" />
+              <History className="h-7 w-7 shrink-0 text-primary" />
               <span>Credit Card Changes</span>
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -285,7 +286,7 @@ export default function CardChangesPage() {
             }
           }}
           className={cn(
-            "cursor-pointer rounded-xl border p-3.5 shadow-sm transition-colors",
+            "cursor-pointer rounded-xl border p-3.5 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             walletOnly
               ? "border-border-strong bg-elevated"
               : "border-default bg-surface hover:border-border-strong"
@@ -567,7 +568,7 @@ export default function CardChangesPage() {
                           type="button"
                           onClick={() => toggleDetails(change.id)}
                           aria-expanded={isExpanded}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                          className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                         >
                           {isExpanded ? (
                             <>
@@ -601,7 +602,7 @@ export default function CardChangesPage() {
                     {change.cardId ? (
                       <Link
                         href={`/cards/${change.cardId}`}
-                        className="relative z-10 inline-flex items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium text-xs"
+                        className="relative z-10 inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium text-xs"
                       >
                         <span>View Card</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
@@ -617,7 +618,7 @@ export default function CardChangesPage() {
                         href={change.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] font-medium"
+                        className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] font-medium"
                         title={change.source || "Read Article"}
                       >
                         <span className="truncate max-w-[150px]">

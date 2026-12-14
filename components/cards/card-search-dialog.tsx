@@ -17,11 +17,12 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
 import { CardFilterBar, filterCards } from "@/components/cards/card-filter-bar";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import {
   cn,
   formatCurrency,
-  getIssuerLabel,
   getTotalCatalogCardCount,
+  isCuratedCatalogCard,
 } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/types";
 
@@ -138,7 +139,7 @@ export function CardSearchDialog({
         </div>
 
         {/* Card Results Container */}
-        <div className="mt-4 flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[46vh]">
+        <div className="mt-4 flex-1 overflow-y-auto space-y-2.5 pr-1 sm:max-h-[52dvh]">
           {loading ? (
             <div className="space-y-3 py-6 text-center">
               <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -150,17 +151,26 @@ export function CardSearchDialog({
             <div className="rounded-xl border border-dashed border-border p-8 text-center">
               <p className="text-sm font-semibold text-foreground">No matching cards found</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Try searching with different keywords, or reset your issuer and annual fee filters.
+                Try different keywords, reset your filters, or create your own custom card.
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleResetFilters}
-                className="mt-4"
-              >
-                Clear All Filters
-              </Button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                >
+                  Clear All Filters
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setCustomDialogOpen(true)}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>+ Custom Card</span>
+                </Button>
+              </div>
             </div>
           ) : (
             filteredCards.map((card) => {
@@ -191,11 +201,16 @@ export function CardSearchDialog({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                          {getIssuerLabel(card.issuer)}
+                          {getCardIssuerDisplayLabel(card)}
                         </span>
                         <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-foreground">
                           {card.network}
                         </span>
+                        {!isCuratedCatalogCard(card) && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            Rates Only
+                          </Badge>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -217,7 +232,7 @@ export function CardSearchDialog({
                             e.stopPropagation();
                             onOpenChange(false);
                           }}
-                          className="text-muted-foreground hover:text-foreground shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-opacity"
+                          className="hidden sm:inline-flex text-muted-foreground hover:text-foreground shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-opacity"
                           title="View Card Details"
                           aria-label={`View ${card.name} details`}
                         >
@@ -226,7 +241,7 @@ export function CardSearchDialog({
                         <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                           <span aria-hidden="true">&bull;</span>
                           <span className="font-medium text-foreground">
-                            {card.annualFee === 0 ? "No AF" : `${formatCurrency(card.annualFee)}/yr`}
+                            {card.annualFee === 0 ? "No Annual Fee" : `${formatCurrency(card.annualFee)}/yr`}
                           </span>
                         </span>
                       </div>

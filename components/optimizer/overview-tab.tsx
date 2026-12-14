@@ -128,6 +128,8 @@ export function OverviewTab({
     return renderEmptyWalletState("optimizer", onRestoreDefaultWalletCards);
   }
 
+  const hasMultipleCards = candidateCards.length > 1;
+
   return (
     <>
       {/* Overview Highlights */}
@@ -203,7 +205,9 @@ export function OverviewTab({
             <div>
               <CardTitle className="text-base font-semibold">Everyday Category Wallet Summary</CardTitle>
               <CardDescription>
-                Quick at-a-glance guide showing your #1 card and runner-up alternative for everyday spend.
+                {hasMultipleCards
+                  ? "Quick at-a-glance guide showing your #1 card and runner-up alternative for everyday spend."
+                  : "Quick at-a-glance guide showing your card's return across everyday spend categories."}
               </CardDescription>
             </div>
             <div className="text-xs text-muted-foreground flex items-center gap-1.5">
@@ -219,9 +223,13 @@ export function OverviewTab({
                 <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="py-3 px-4 font-medium w-[24%]">Category</th>
                   <th className="py-3 px-4 font-medium w-[30%]">Top Card (#1)</th>
-                  <th className="py-3 px-4 font-medium w-[28%]">Alternative Card (#2)</th>
-                  <th className="py-3 px-4 font-medium text-right w-[9%]">Spread</th>
-                  <th className="py-3 px-4 text-right font-medium w-[9%]">Deep Dive</th>
+                  {hasMultipleCards && (
+                    <>
+                      <th className="py-3 px-4 font-medium w-[28%]">Alternative Card (#2)</th>
+                      <th className="py-3 px-4 font-medium text-right w-[9%]">Advantage</th>
+                    </>
+                  )}
+                  <th className="py-3 px-4 text-right font-medium w-[9%]">Compare</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -275,45 +283,49 @@ export function OverviewTab({
                         )}
                       </td>
 
-                      {/* Alternative Card */}
-                      <td className="py-3.5 px-4">
-                        {altCard ? (
-                          <div className="flex items-center gap-3">
-                            <CardArtwork card={altCard.card} size="xs" />
-                            <div className="flex-1 min-w-0">
-                              <div className="font-medium text-foreground truncate">
-                                {altCard.card.name}
+                      {hasMultipleCards && (
+                        <>
+                          {/* Alternative Card */}
+                          <td className="py-3.5 px-4">
+                            {altCard ? (
+                              <div className="flex items-center gap-3">
+                                <CardArtwork card={altCard.card} size="xs" />
+                                <div className="flex-1 min-w-0">
+                                  <div className="font-medium text-foreground truncate">
+                                    {altCard.card.name}
+                                  </div>
+                                  <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 min-w-0">
+                                    <span className="font-medium shrink-0">{altCard.multiplier}x</span>
+                                    <span className="shrink-0">•</span>
+                                    <span className="truncate">{altCard.rate?.categoryLabel ?? "Base Earn"}</span>
+                                  </div>
+                                </div>
+                                <div className="ml-auto text-right pl-2 shrink-0">
+                                  <span className="text-sm font-semibold text-muted-foreground">
+                                    {altCard.effectiveReturnPct.toFixed(2)}%
+                                  </span>
+                                </div>
                               </div>
-                              <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 min-w-0">
-                                <span className="font-medium shrink-0">{altCard.multiplier}x</span>
-                                <span className="shrink-0">•</span>
-                                <span className="truncate">{altCard.rate?.categoryLabel ?? "Base Earn"}</span>
-                              </div>
-                            </div>
-                            <div className="ml-auto text-right pl-2 shrink-0">
-                              <span className="text-sm font-semibold text-muted-foreground">
-                                {altCard.effectiveReturnPct.toFixed(2)}%
-                              </span>
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground italic">No alternative in wallet</span>
-                        )}
-                      </td>
+                            ) : (
+                              <span className="text-xs text-muted-foreground italic">No alternative in wallet</span>
+                            )}
+                          </td>
 
-                      {/* Spread */}
-                      <td className="py-3.5 px-4 text-right">
-                        {altCard && spread > 0 ? (
-                          <Badge
-                            variant="secondary"
-                            className="text-[11px] font-semibold text-emerald bg-emerald/15 border border-emerald/25"
-                          >
-                            +{spread.toFixed(2)}%
-                          </Badge>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </td>
+                          {/* Advantage */}
+                          <td className="py-3.5 px-4 text-right">
+                            {altCard && spread > 0 ? (
+                              <Badge
+                                variant="secondary"
+                                className="text-[11px] font-semibold text-emerald bg-emerald/15 border border-emerald/25"
+                              >
+                                +{spread.toFixed(2)}%
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </td>
+                        </>
+                      )}
 
                       {/* Action */}
                       <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
@@ -389,37 +401,39 @@ export function OverviewTab({
                 )}
 
                 {/* Alternative Card */}
-                {altCard ? (
-                  <div className="flex items-center justify-between gap-2 rounded-md bg-muted/40 border border-border p-2.5">
-                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                      <CardArtwork card={altCard.card} size="xs" />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-muted text-muted-foreground text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0">
-                            #2
-                          </span>
-                          <span className="font-medium text-xs truncate">{altCard.card.name}</span>
-                        </div>
-                        <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                          {altCard.multiplier}x • {altCard.rate?.categoryLabel ?? "Base Earn"}
+                {hasMultipleCards && (
+                  altCard ? (
+                    <div className="flex items-center justify-between gap-2 rounded-md bg-muted/40 border border-border p-2.5">
+                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                        <CardArtwork card={altCard.card} size="xs" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="rounded bg-muted text-muted-foreground text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0">
+                              #2
+                            </span>
+                            <span className="font-medium text-xs truncate">{altCard.card.name}</span>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                            {altCard.multiplier}x • {altCard.rate?.categoryLabel ?? "Base Earn"}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-xs font-semibold text-muted-foreground">
-                        {altCard.effectiveReturnPct.toFixed(2)}%
-                      </div>
-                      {spread > 0 && (
-                        <div className="text-[11px] text-muted-foreground">
-                          -{spread.toFixed(2)}%
+                      <div className="text-right shrink-0">
+                        <div className="text-xs font-semibold text-muted-foreground">
+                          {altCard.effectiveReturnPct.toFixed(2)}%
                         </div>
-                      )}
+                        {spread > 0 && (
+                          <div className="text-[11px] text-muted-foreground">
+                            -{spread.toFixed(2)}%
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="text-center py-1 text-xs text-muted-foreground italic">
-                    No alternative card in wallet
-                  </div>
+                  ) : (
+                    <div className="text-center py-1 text-xs text-muted-foreground italic">
+                      No alternative card in wallet
+                    </div>
+                  )
                 )}
               </CardContent>
             </Card>

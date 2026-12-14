@@ -97,7 +97,7 @@ export function EmptyWalletState({
             onClick={() => openCardSearchDialog()}
           >
             <Plus className="h-4 w-4" />
-            Quick Add
+            Quick Add Card
           </Button>
           <Button
             variant="outline"
@@ -105,7 +105,7 @@ export function EmptyWalletState({
             onClick={() => void onLoadStarterCards()}
           >
             <RotateCcw className="h-4 w-4" />
-            Load Sample 5 Cards
+            Try 5 Sample Cards
           </Button>
         </div>
       </CardContent>

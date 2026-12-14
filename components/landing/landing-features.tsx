@@ -213,7 +213,7 @@ export function LandingFeatures({
                   className="w-full whitespace-nowrap sm:w-auto"
                 >
                   <span>
-                    {walletCardCount > 0 ? "Open Dashboard" : "Start With Empty Wallet"}
+                    {walletCardCount > 0 ? "Open Dashboard" : "Start With My Cards"}
                   </span>
                   <ArrowRight className="h-4 w-4 shrink-0" />
                 </Button>
@@ -229,12 +229,12 @@ export function LandingFeatures({
                   {isLaunchingStarter ? (
                     <>
                       <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                      <span>Loading Starter Wallet...</span>
+                      <span>Loading Sample Cards...</span>
                     </>
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4 shrink-0" />
-                      <span>Load Starter Wallet</span>
+                      <span>Try 5 Sample Cards</span>
                     </>
                   )}
                 </Button>

@@ -12,6 +12,7 @@ import {
 } from "@/lib/hooks/use-tracker-data";
 import {
   BACKUP_SCHEMA_VERSION,
+  MAX_BACKUP_BYTES,
   summarizeBackupPreview,
   validateBackupPayload,
   type BackupPreviewSummary,
@@ -34,7 +35,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn, formatDateTime, getTotalCatalogCardCount, toISODateString } from "@/lib/utils";
+import { cn, exportFileBlob, formatDateTime, getTotalCatalogCardCount, toISODateString } from "@/lib/utils";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import { getVisibleCardValuations } from "@/lib/valuations";
 import type { ThemeMode } from "@/lib/types";
@@ -48,6 +49,7 @@ import {
   RefreshCw,
   RotateCcw,
   // Database,
+  Sparkles,
   Smartphone,
   CheckCircle2,
   AlertTriangle,
@@ -85,7 +87,11 @@ function StatusBanner({
       )}
     >
       <span>{message.text}</span>
-      <button type="button" onClick={onDismiss} className="text-xs underline">
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="min-h-10 sm:min-h-8 shrink-0 px-2 text-xs underline"
+      >
         Dismiss
       </button>
     </div>
@@ -95,12 +101,11 @@ function StatusBanner({
 export default function SettingsPage() {
   const { loading, lastDailySyncAt, nextDailySyncAt } = useSyncMetadata();
   const {
-    cardsWithDetails,
     allCardsWithDetails,
     transferPartners,
     transferEcosystems,
   } = useCatalogData();
-  const { walletCards, walletByCardId } = useWalletCards();
+  const { walletCards, activeWalletCards, walletByCardId } = useWalletCards();
   const { activeBonuses, expiredBonuses } = useTransferBonuses();
   const { pointValuations, programValuations, visibleCardValuations } =
     useValuationsSettings();
@@ -111,10 +116,11 @@ export default function SettingsPage() {
     importDatabaseBackup,
     resetAllData,
     restoreDefaultWalletCards,
+    removeStarterWalletCards,
   } = useDatabaseActions();
 
   const { theme, setTheme } = useTheme();
-  const { canInstall, isInstalled, promptInstall } = usePwa();
+  const { canInstall, isInstalled, installHintMode, promptInstall } = usePwa();
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [statusMessage, setStatusMessage] = React.useState<StatusAlert | null>(null);
@@ -125,11 +131,19 @@ export default function SettingsPage() {
   const [resetConfirmOpen, setResetConfirmOpen] = React.useState(false);
   const [isResetting, setIsResetting] = React.useState(false);
   const [isRestoringDefaults, setIsRestoringDefaults] = React.useState(false);
+  const [isRemovingSamples, setIsRemovingSamples] = React.useState(false);
+  const [sampleMessage, setSampleMessage] = React.useState<StatusAlert | null>(null);
+  const [valuationScope, setValuationScope] = React.useState<"wallet" | "all">("all");
   const [resetError, setResetError] = React.useState<string | null>(null);
   const [dangerMessage, setDangerMessage] = React.useState<StatusAlert | null>(null);
 
   const hasAllDefaultFive = React.useMemo(
     () => TARGET_CARD_IDS.every((id) => walletByCardId.has(id)),
+    [walletByCardId]
+  );
+
+  const hasAnyStarterCard = React.useMemo(
+    () => TARGET_CARD_IDS.some((id) => walletByCardId.has(id)),
     [walletByCardId]
   );
 
@@ -145,31 +159,27 @@ export default function SettingsPage() {
 
   const visibleBonusesCount = activeBonuses.length + expiredBonuses.length;
 
-  const settingsCardValuations = React.useMemo(() => {
-    if (visibleCardValuations.length === 0) return [];
-    const amexMrCard = allCardsWithDetails.find(
-      (c) => c.pointsCurrency === "membership_rewards"
-    ) ?? {
-      pointsCurrency: "membership_rewards" as const,
-      pointsCurrencyName: "Membership Rewards",
-      ecosystemId: "amex-mr",
-    };
-
-    return getVisibleCardValuations([...cardsWithDetails, amexMrCard], {
-      pointValuations,
-      programValuations,
-      transferPartners,
-      transferEcosystems,
-    });
+  const walletCardValuations = React.useMemo(() => {
+    if (activeWalletCards.length === 0) return [];
+    return getVisibleCardValuations(
+      activeWalletCards.map((entry) => entry.card),
+      {
+        pointValuations,
+        programValuations,
+        transferPartners,
+        transferEcosystems,
+      }
+    );
   }, [
-    visibleCardValuations.length,
-    allCardsWithDetails,
-    cardsWithDetails,
+    activeWalletCards,
     pointValuations,
     programValuations,
     transferPartners,
     transferEcosystems,
   ]);
+
+  const settingsCardValuations =
+    valuationScope === "wallet" ? walletCardValuations : visibleCardValuations;
 
   // Hidden: custom cards management
   // const customCards = React.useMemo(() => cards.filter((c) => c.isCustom), [cards]);
@@ -182,15 +192,12 @@ export default function SettingsPage() {
         schemaVersion: BACKUP_SCHEMA_VERSION,
       };
       const json = JSON.stringify(versionedBackup, null, 2);
-      const blob = new Blob([json], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `howcard-backup-${toISODateString(new Date())}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const outcome = await exportFileBlob(
+        json,
+        `howcard-backup-${toISODateString(new Date())}.json`,
+        "application/json"
+      );
+      if (outcome === "cancelled") return;
       setImportError(null);
       setStatusMessage({ type: "success", text: "Exported full backup JSON." });
     } catch {
@@ -201,6 +208,14 @@ export default function SettingsPage() {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_BACKUP_BYTES) {
+      const msg = "Backup file is too large (maximum 10 MB).";
+      setPendingImport(null);
+      setImportError(msg);
+      setStatusMessage({ type: "error", text: msg });
+      e.target.value = "";
+      return;
+    }
     try {
       const text = await file.text();
       const validation = validateBackupPayload(text);
@@ -330,12 +345,27 @@ export default function SettingsPage() {
                 <Smartphone className="h-4 w-4" />
                 Install howcard App
               </Button>
+            ) : installHintMode === "ios-safari" ? (
+              <p className="text-xs text-muted-foreground">
+                On iPhone or iPad Safari, tap the <strong>Share</strong> button, then choose{" "}
+                <strong>Add to Home Screen</strong> to install howcard offline.
+              </p>
+            ) : installHintMode === "ios-other-browser" ? (
+              <p className="text-xs text-muted-foreground">
+                To install on iOS, open howcard in <strong>Safari</strong>, tap{" "}
+                <strong>Share</strong>, and choose <strong>Add to Home Screen</strong>.
+              </p>
             ) : (
               <p className="text-xs text-muted-foreground">
                 Tip: In Chrome/Edge/Safari, use your browser&apos;s &ldquo;Install App&rdquo; or
                 &ldquo;Add to Home Screen&rdquo; menu to install howcard offline.
               </p>
             )}
+
+            <p className="rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <strong>Saved on this browser only — no cross-device sync.</strong> Use JSON Backup
+              below to move your wallet to another device.
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -449,30 +479,64 @@ export default function SettingsPage() {
               <TpgValuationHelp className="mx-0.5" /> defaults (with custom overrides) used in the Spend Optimizer to compute effective return %.
             </CardDescription>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="w-full shrink-0 sm:w-auto"
-            onClick={async () => {
-              try {
-                await resetPointValuations();
-                setStatusMessage({ type: "success", text: "Point valuations reset to TPG defaults." });
-              } catch {
-                setStatusMessage({ type: "error", text: "Failed to reset point valuations." });
-              }
-            }}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Reset Defaults
-          </Button>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+            <div
+              role="group"
+              aria-label="Filter point valuations"
+              className="inline-flex rounded-lg border border-border bg-elevated p-0.5 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => setValuationScope("wallet")}
+                className={cn(
+                  "min-h-10 sm:min-h-8 rounded-md px-2.5 font-medium transition-colors",
+                  valuationScope === "wallet"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                My Wallet ({walletCardValuations.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setValuationScope("all")}
+                className={cn(
+                  "min-h-10 sm:min-h-8 rounded-md px-2.5 font-medium transition-colors",
+                  valuationScope === "all"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                All ({visibleCardValuations.length})
+              </button>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="w-full shrink-0 sm:w-auto"
+              onClick={async () => {
+                try {
+                  await resetPointValuations();
+                  setStatusMessage({ type: "success", text: "Point valuations reset to TPG defaults." });
+                } catch {
+                  setStatusMessage({ type: "error", text: "Failed to reset point valuations." });
+                }
+              }}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Reset Defaults
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {settingsCardValuations.length === 0 ? (
             <p className="col-span-full text-xs text-muted-foreground">
-              {allCardsWithDetails.length === 0
-                ? "No cards in local database yet. Restore the default 5 cards below to view and customize point valuations."
-                : "Point valuations are currently cleared locally. Click Reset Defaults to restore."}
+              {valuationScope === "wallet" && visibleCardValuations.length > 0
+                ? "Add cards to your wallet to customize their point valuations here, or switch to All."
+                : allCardsWithDetails.length === 0
+                  ? "No cards in local database yet. Try 5 Sample Cards below or browse the catalog."
+                  : "Point valuations are currently cleared locally. Click Reset Defaults to restore."}
             </p>
           ) : (
             settingsCardValuations.map((v) => (
@@ -499,7 +563,7 @@ export default function SettingsPage() {
                   <ValuationNumberInput
                     value={v.centsPerPoint}
                     ariaLabel={`${v.label} valuation in cents per point`}
-                    className="h-9 sm:h-8 w-24 text-right text-sm"
+                    className="h-10 sm:h-8 w-24 text-right text-base sm:text-sm"
                     onValueChange={(nextValue) => void updateCardValuation(v, nextValue)}
                   />
                 </div>
@@ -513,6 +577,97 @@ export default function SettingsPage() {
 
       {/* Creator Support */}
       <ReferralManagerCard />
+
+      {/* Sample Cards (Demo Mode) */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Sparkles className="h-4 w-4 text-emerald-500" />
+            Sample Cards (Demo Mode)
+          </CardTitle>
+          <CardDescription>
+            Load 5 popular sample cards to explore credits, break-even charts, and optimizer tools, or remove those sample cards anytime without affecting your own cards.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {(walletCards.length === 0 || !hasAllDefaultFive) && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={isRestoringDefaults || isRemovingSamples || isResetting}
+                onClick={async () => {
+                  setIsRestoringDefaults(true);
+                  try {
+                    await restoreDefaultWalletCards();
+                    const msg: StatusAlert = {
+                      type: "success",
+                      text: "5 sample cards have been added to your wallet.",
+                    };
+                    setStatusMessage(msg);
+                    setSampleMessage(msg);
+                  } catch (err) {
+                    console.error("Failed to load sample cards:", err);
+                    const errorMsg =
+                      err instanceof Error && err.message
+                        ? `Failed to load sample cards: ${err.message}`
+                        : "Failed to load sample cards.";
+                    setStatusMessage({ type: "error", text: errorMsg });
+                    setSampleMessage({ type: "error", text: errorMsg });
+                  } finally {
+                    setIsRestoringDefaults(false);
+                  }
+                }}
+              >
+                <RotateCcw className="h-4 w-4" />
+                {isRestoringDefaults ? "Loading..." : "Try 5 Sample Cards"}
+              </Button>
+            )}
+
+            {hasAnyStarterCard && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={isRemovingSamples || isRestoringDefaults || isResetting}
+                onClick={async () => {
+                  setIsRemovingSamples(true);
+                  try {
+                    await removeStarterWalletCards();
+                    const msg: StatusAlert = {
+                      type: "success",
+                      text: "Sample cards removed from your wallet.",
+                    };
+                    setStatusMessage(msg);
+                    setSampleMessage(msg);
+                  } catch (err) {
+                    console.error("Failed to remove sample cards:", err);
+                    const errorMsg =
+                      err instanceof Error && err.message
+                        ? `Failed to remove sample cards: ${err.message}`
+                        : "Failed to remove sample cards.";
+                    setStatusMessage({ type: "error", text: errorMsg });
+                    setSampleMessage({ type: "error", text: errorMsg });
+                  } finally {
+                    setIsRemovingSamples(false);
+                  }
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+                {isRemovingSamples ? "Removing..." : "Remove Sample Cards"}
+              </Button>
+            )}
+          </div>
+          {sampleMessage && (
+            <StatusBanner
+              message={sampleMessage}
+              onDismiss={() => setSampleMessage(null)}
+              compact
+            />
+          )}
+        </CardContent>
+      </Card>
 
       {/* Danger Zone */}
       <Card className="border-crimson/30">
@@ -532,7 +687,7 @@ export default function SettingsPage() {
               type="button"
               variant="destructive"
               className="w-full sm:w-auto bg-crimson/12 border-crimson/30 text-crimson hover:bg-crimson hover:text-white"
-              disabled={isResetting || isRestoringDefaults}
+              disabled={isResetting || isRestoringDefaults || isRemovingSamples}
               onClick={() => {
                 setResetError(null);
                 setResetConfirmOpen(true);
@@ -541,39 +696,6 @@ export default function SettingsPage() {
               <Trash2 className="h-4 w-4" />
               Reset All Local Data
             </Button>
-            {(walletCards.length === 0 || !hasAllDefaultFive) && (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full sm:w-auto"
-                disabled={isRestoringDefaults || isResetting}
-                onClick={async () => {
-                  setIsRestoringDefaults(true);
-                  try {
-                    await restoreDefaultWalletCards();
-                    const msg: StatusAlert = {
-                      type: "success",
-                      text: "Starter 5 cards have been added to your wallet.",
-                    };
-                    setStatusMessage(msg);
-                    setDangerMessage(msg);
-                  } catch (err) {
-                    console.error("Failed to restore default cards:", err);
-                    const errorMsg =
-                      err instanceof Error && err.message
-                        ? `Failed to restore default cards: ${err.message}`
-                        : "Failed to restore default cards.";
-                    setStatusMessage({ type: "error", text: errorMsg });
-                    setDangerMessage({ type: "error", text: errorMsg });
-                  } finally {
-                    setIsRestoringDefaults(false);
-                  }
-                }}
-              >
-                <RotateCcw className="h-4 w-4" />
-                {isRestoringDefaults ? "Loading..." : "Load 5 Starter Cards"}
-              </Button>
-            )}
           </div>
           {dangerMessage && (
             <StatusBanner

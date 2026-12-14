@@ -231,7 +231,7 @@ export default function AboutPage() {
             href="/cards"
             className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1"
           >
-            Load starter cards in My Cards
+            Try 5 Sample Cards in My Cards
             <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
@@ -302,7 +302,7 @@ export default function AboutPage() {
                 <CardTitle className="text-sm font-semibold">100% Private on Your Device</CardTitle>
               </div>
               <CardDescription className="pt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                Your cards, credit completions, renewal dates, and notes stay entirely in your browser&apos;s IndexedDB. No passwords, credentials, or bank logins are ever requested or stored on any server.
+                Your cards, credit completions, renewal dates, and notes stay entirely in your browser&apos;s IndexedDB — saved on this browser only with no cross-device sync. No passwords, credentials, or bank logins are ever requested or stored on any server.
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-0">

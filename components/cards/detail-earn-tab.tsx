@@ -1,9 +1,11 @@
 "use client";
 
+import * as React from "react";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { formatCurrency } from "@/lib/utils";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { formatCurrency, isCuratedCatalogCard } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/types";
 
 interface DetailEarnTabProps {
@@ -22,9 +24,14 @@ export function DetailEarnTab({
   onDeleteEarnRate,
   onOpenResetCard,
 }: DetailEarnTabProps) {
+  const [rateToDelete, setRateToDelete] = React.useState<{
+    id: string;
+    label: string;
+  } | null>(null);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-lg font-semibold">Category Earn Multipliers</h2>
         <Button size="sm" onClick={onOpenAddEarnRate}>
           <Plus className="h-4 w-4" />
@@ -40,7 +47,7 @@ export function DetailEarnTab({
               defaults.
             </p>
             <div className="flex items-center gap-2">
-              {!card.isCustom && (
+              {isCuratedCatalogCard(card) && (
                 <Button variant="outline" size="sm" onClick={onOpenResetCard}>
                   <RotateCcw className="h-3.5 w-3.5" />
                   Restore Default Rates
@@ -59,7 +66,7 @@ export function DetailEarnTab({
             <Card key={rate.id}>
               <CardContent className="flex items-center justify-between gap-3 p-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 text-base font-bold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                  <div className="flex h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 px-2 text-base font-bold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
                     {rate.multiplier}x
                   </div>
                   <div className="min-w-0">
@@ -75,11 +82,9 @@ export function DetailEarnTab({
                 <Button
                   size="icon"
                   variant="ghost"
-                  onClick={() => {
-                    if (window.confirm(`Delete earn rate for ${rate.categoryLabel}?`)) {
-                      onDeleteEarnRate(rate.id);
-                    }
-                  }}
+                  onClick={() =>
+                    setRateToDelete({ id: rate.id, label: rate.categoryLabel })
+                  }
                   className="h-11 w-11 text-muted-foreground hover:bg-crimson/15 hover:text-crimson focus-visible:ring-crimson/60 md:h-9 md:w-9 dark:hover:bg-crimson/25 dark:hover:text-red-200"
                   title="Delete earn rate"
                   aria-label={`Delete earn rate for ${rate.categoryLabel}`}
@@ -91,6 +96,22 @@ export function DetailEarnTab({
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(rateToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setRateToDelete(null);
+        }}
+        title="Delete earn rate?"
+        description={`Delete earn rate for ${rateToDelete?.label ?? "this category"}?`}
+        confirmLabel="Delete"
+        variant="destructive"
+        onConfirm={() => {
+          if (rateToDelete) {
+            onDeleteEarnRate(rateToDelete.id);
+          }
+        }}
+      />
     </div>
   );
 }

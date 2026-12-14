@@ -7,6 +7,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { useBreakEven } from "@/lib/hooks/use-break-even";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DynamicTabErrorBoundary } from "@/components/ui/dynamic-tab-error-boundary";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,6 +22,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  isValidIsoDateString,
+  parseBoundedNumber,
+} from "@/lib/input-validation";
+import {
   calculateBenefitUsedValue,
   cleanBenefitDescription,
   daysUntil,
@@ -31,6 +37,7 @@ import {
   getResetPeriodLabel,
   hasCustomPerceivedValue,
   isBenefitEnded,
+  isCuratedCatalogCard,
   parseLocalDate,
   SPEND_CATEGORIES,
 } from "@/lib/utils";
@@ -154,6 +161,7 @@ function CardDetailContent() {
   // Reset card to default confirmation dialog state
   const [resetCardConfirmOpen, setResetCardConfirmOpen] = React.useState(false);
   const [isResettingCard, setIsResettingCard] = React.useState(false);
+  const [deleteCustomConfirmOpen, setDeleteCustomConfirmOpen] = React.useState(false);
 
   // Add Benefit / Credit dialog
   const [benefitDialogOpen, setBenefitDialogOpen] = React.useState(false);
@@ -167,6 +175,7 @@ function CardDetailContent() {
   const [bResetDate, setBResetDate] = React.useState("");
   const [bEndDate, setBEndDate] = React.useState("");
   const [bEndNote, setBEndNote] = React.useState("");
+  const [benefitError, setBenefitError] = React.useState<string | null>(null);
 
   // Add Earn Rate dialog
   const [earnDialogOpen, setEarnDialogOpen] = React.useState(false);
@@ -175,25 +184,52 @@ function CardDetailContent() {
   const [eMultiplier, setEMultiplier] = React.useState("3");
   const [eCapAmount, setECapAmount] = React.useState("");
   const [eCapPeriod, setECapPeriod] = React.useState<"monthly" | "quarterly" | "annual">("annual");
+  const [earnError, setEarnError] = React.useState<string | null>(null);
 
   // Add/Edit Transfer Partner dialog
   const [partnerDialogOpen, setPartnerDialogOpen] = React.useState(false);
   const [pId, setPId] = React.useState("");
   const [pRatio, setPRatio] = React.useState("1");
   const [pMin, setPMin] = React.useState("");
+  const [partnerError, setPartnerError] = React.useState<string | null>(null);
 
   // Edit wallet renewal
   const [walletEditOpen, setWalletEditOpen] = React.useState(false);
   const [wRenewal, setWRenewal] = React.useState("");
   const [wNotes, setWNotes] = React.useState("");
+  const [walletError, setWalletError] = React.useState<string | null>(null);
 
   // Benefit breakdown dialog
   const [modalBenefit, setModalBenefit] = React.useState<Benefit | null>(null);
 
   const liveModalBenefit = React.useMemo(() => {
     if (!modalBenefit || !card) return null;
-    return card.benefits.find((b) => b.id === modalBenefit.id) ?? modalBenefit;
+    return card.benefits.find((b) => b.id === modalBenefit.id) ?? null;
   }, [card, modalBenefit]);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const conn = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (conn?.saveData || conn?.effectiveType === "2g" || conn?.effectiveType === "slow-2g") {
+      return;
+    }
+    const warm = () => {
+      void import("@/components/cards/detail-credits-tab");
+      void import("@/components/cards/detail-benefits-tab");
+      void import("@/components/cards/detail-earn-tab");
+      void import("@/components/cards/detail-partners-tab");
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const { getCardReferralUrl } = useReferralLinks();
   const cardReferralUrl = card ? getCardReferralUrl(card.id) : undefined;
@@ -265,6 +301,7 @@ function CardDetailContent() {
     );
     setBEndDate("");
     setBEndNote("");
+    setBenefitError(null);
     setBenefitDialogOpen(true);
   };
 
@@ -283,34 +320,62 @@ function CardDetailContent() {
     );
     setBEndDate("");
     setBEndNote("");
+    setBenefitError(null);
     setBenefitDialogOpen(true);
   };
 
   const handleAddBenefit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bName.trim()) return;
-    const isMonthly = bPeriod === "monthly";
-    const val = Math.max(0, Number(bValue) || 0);
+    if (!bName.trim()) {
+      setBenefitError("Please enter a name.");
+      return;
+    }
+    const parsedVal = parseBoundedNumber(bValue || "0", {
+      min: 0,
+      max: 100000,
+      label: "Annual Value",
+    });
+    if (!parsedVal.ok) {
+      setBenefitError(parsedVal.reason);
+      return;
+    }
     const trimmedPerceived = bPerceivedValue.trim();
-    const parsedPerceived =
-      trimmedPerceived === "" ? undefined : Math.max(0, Number(trimmedPerceived));
-    const effectivePerceived =
-      typeof parsedPerceived === "number" &&
-      Number.isFinite(parsedPerceived) &&
-      parsedPerceived !== val
-        ? parsedPerceived
-        : undefined;
+    let effectivePerceived: number | undefined;
+    if (trimmedPerceived !== "") {
+      const parsedPerceived = parseBoundedNumber(trimmedPerceived, {
+        min: 0,
+        max: 100000,
+        label: "Perceived Value",
+      });
+      if (!parsedPerceived.ok) {
+        setBenefitError(parsedPerceived.reason);
+        return;
+      }
+      if (parsedPerceived.value !== parsedVal.value) {
+        effectivePerceived = parsedPerceived.value;
+      }
+    }
+    if (bResetDate.trim() && !isValidIsoDateString(bResetDate.trim())) {
+      setBenefitError("Reset Date must be a valid date.");
+      return;
+    }
+    if (bEndDate.trim() && !isValidIsoDateString(bEndDate.trim())) {
+      setBenefitError("End Date must be a valid date.");
+      return;
+    }
+    setBenefitError(null);
+    const isMonthly = bPeriod === "monthly";
 
     await addBenefit({
       cardId: card.id,
       name: bName.trim(),
       description: bDesc.trim(),
       type: bType,
-      annualValue: val,
+      annualValue: parsedVal.value,
       ...(effectivePerceived !== undefined ? { perceivedValue: effectivePerceived } : {}),
       usedValue: 0,
       resetPeriod: bPeriod,
-      resetDate: bResetDate,
+      resetDate: bResetDate.trim() || getNextResetDate(bPeriod, today),
       ...(bEndDate.trim() ? { endDate: bEndDate.trim() } : {}),
       ...(bEndNote.trim() ? { endNote: bEndNote.trim() } : {}),
       ...(isMonthly ? { monthlyCompletion: {} } : {}),
@@ -326,36 +391,83 @@ function CardDetailContent() {
 
   const handleAddEarnRate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsedMult = parseBoundedNumber(eMultiplier, {
+      min: 0,
+      exclusiveMin: true,
+      max: 100,
+      label: "Multiplier",
+    });
+    if (!parsedMult.ok) {
+      setEarnError(parsedMult.reason);
+      return;
+    }
+    let capAmount: number | undefined;
+    if (eCapAmount.trim() !== "") {
+      const parsedCap = parseBoundedNumber(eCapAmount, {
+        min: 1,
+        max: 10000000,
+        label: "Spend Cap",
+      });
+      if (!parsedCap.ok) {
+        setEarnError(parsedCap.reason);
+        return;
+      }
+      capAmount = parsedCap.value;
+    }
+    setEarnError(null);
     await addEarnRate({
       cardId: card.id,
       category: eCategory,
       categoryLabel: eLabel.trim() || eCategory,
-      multiplier: Number(eMultiplier) || 1,
-      ...(eCapAmount && Number(eCapAmount) > 0
-        ? { capAmount: Number(eCapAmount), capPeriod: eCapPeriod }
-        : {}),
+      multiplier: parsedMult.value,
+      ...(capAmount !== undefined ? { capAmount, capPeriod: eCapPeriod } : {}),
     });
     setEarnDialogOpen(false);
   };
 
   const handleUpsertTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pId) return;
+    if (!pId) {
+      setPartnerError("Please select a transfer partner.");
+      return;
+    }
+    const parsedRatio = parseBoundedNumber(pRatio, {
+      min: 0,
+      exclusiveMin: true,
+      max: 100,
+      label: "Partner Ratio",
+    });
+    if (!parsedRatio.ok) {
+      setPartnerError(parsedRatio.reason);
+      return;
+    }
+    let minTransfer: number | undefined;
+    if (pMin.trim() !== "") {
+      const parsedMin = parseBoundedNumber(pMin, {
+        min: 0,
+        max: 10000000,
+        integer: true,
+        label: "Min Transfer",
+      });
+      if (!parsedMin.ok) {
+        setPartnerError(parsedMin.reason);
+        return;
+      }
+      minTransfer = parsedMin.value;
+    }
+    setPartnerError(null);
     await upsertCardTransfer({
       cardId: card.id,
       partnerId: pId,
       pointsCurrency: card.pointsCurrency,
-      ratio: Number(pRatio) || 1,
-      minTransfer: pMin ? Number(pMin) : undefined,
+      ratio: parsedRatio.value,
+      minTransfer,
     });
     setPartnerDialogOpen(false);
   };
 
-  const handleDeleteCustom = async () => {
-    if (window.confirm(`Delete custom card "${card.name}"? This action cannot be undone.`)) {
-      await deleteCustomCard(card.id);
-      router.push("/cards");
-    }
+  const handleDeleteCustom = () => {
+    setDeleteCustomConfirmOpen(true);
   };
 
   return (
@@ -375,6 +487,7 @@ function CardDetailContent() {
           if (!userCard) return;
           setWRenewal(userCard.renewalDate || "");
           setWNotes(userCard.notes || "");
+          setWalletError(null);
           setWalletEditOpen(true);
         }}
         onAddCardToWallet={() => addCardToWallet(card.id)}
@@ -393,68 +506,81 @@ function CardDetailContent() {
         </TabsList>
 
         <TabsContent value="credits" className="mt-4">
-          <DetailCreditsTab
-            card={card}
-            userCard={userCard}
-            credits={credits}
-            currentYear={currentYear}
-            currentMonth={currentMonth}
-            today={today}
-            onAddCredit={openAddCredit}
-            onEditBenefit={setModalBenefit}
-            onDeleteBenefit={setBenefitToDelete}
-            onOpenResetCard={() => setResetCardConfirmOpen(true)}
-          />
+          <DynamicTabErrorBoundary tabName="Credits">
+            <DetailCreditsTab
+              card={card}
+              userCard={userCard}
+              credits={credits}
+              currentYear={currentYear}
+              currentMonth={currentMonth}
+              today={today}
+              onAddCredit={openAddCredit}
+              onEditBenefit={setModalBenefit}
+              onDeleteBenefit={setBenefitToDelete}
+              onOpenResetCard={() => setResetCardConfirmOpen(true)}
+            />
+          </DynamicTabErrorBoundary>
         </TabsContent>
 
         <TabsContent value="benefits" className="mt-4">
-          <DetailBenefitsTab
-            card={card}
-            userCard={userCard}
-            benefits={benefits}
-            currentYear={currentYear}
-            currentMonth={currentMonth}
-            currentQuarter={currentQuarter}
-            today={today}
-            onAddBenefit={openAddBenefit}
-            onEditBenefit={setModalBenefit}
-            onDeleteBenefit={setBenefitToDelete}
-            onOpenResetCard={() => setResetCardConfirmOpen(true)}
-            onSetBenefitMonthCompletion={setBenefitMonthCompletion}
-            onSetAllBenefitMonthsCompletion={setAllBenefitMonthsCompletion}
-            onSetBenefitQuarterCompletion={setBenefitQuarterCompletion}
-            onSetAllBenefitQuartersCompletion={setAllBenefitQuartersCompletion}
-            onUpdateBenefitUsage={updateBenefitUsage}
-          />
+          <DynamicTabErrorBoundary tabName="Benefits">
+            <DetailBenefitsTab
+              card={card}
+              userCard={userCard}
+              benefits={benefits}
+              currentYear={currentYear}
+              currentMonth={currentMonth}
+              currentQuarter={currentQuarter}
+              today={today}
+              onAddBenefit={openAddBenefit}
+              onEditBenefit={setModalBenefit}
+              onDeleteBenefit={setBenefitToDelete}
+              onOpenResetCard={() => setResetCardConfirmOpen(true)}
+              onSetBenefitMonthCompletion={setBenefitMonthCompletion}
+              onSetAllBenefitMonthsCompletion={setAllBenefitMonthsCompletion}
+              onSetBenefitQuarterCompletion={setBenefitQuarterCompletion}
+              onSetAllBenefitQuartersCompletion={setAllBenefitQuartersCompletion}
+              onUpdateBenefitUsage={updateBenefitUsage}
+            />
+          </DynamicTabErrorBoundary>
         </TabsContent>
 
         <TabsContent value="earn" className="mt-4">
-          <DetailEarnTab
-            card={card}
-            onOpenAddEarnRate={() => setEarnDialogOpen(true)}
-            onDeleteEarnRate={deleteEarnRate}
-            onOpenResetCard={() => setResetCardConfirmOpen(true)}
-          />
+          <DynamicTabErrorBoundary tabName="Earn Rates">
+            <DetailEarnTab
+              card={card}
+              onOpenAddEarnRate={() => {
+                setEarnError(null);
+                setEarnDialogOpen(true);
+              }}
+              onDeleteEarnRate={deleteEarnRate}
+              onOpenResetCard={() => setResetCardConfirmOpen(true)}
+            />
+          </DynamicTabErrorBoundary>
         </TabsContent>
 
         <TabsContent value="partners" className="mt-4">
-          <DetailPartnersTab
-            card={card}
-            cardBonuses={cardBonuses}
-            onAddPartner={() => {
-              setPId(transferPartners[0]?.id ?? "");
-              setPRatio("1");
-              setPMin("");
-              setPartnerDialogOpen(true);
-            }}
-            onEditPartner={(tr) => {
-              setPId(tr.partnerId);
-              setPRatio(String(tr.ratio));
-              setPMin(tr.minTransfer ? String(tr.minTransfer) : "");
-              setPartnerDialogOpen(true);
-            }}
-            onDeletePartner={deleteCardTransfer}
-          />
+          <DynamicTabErrorBoundary tabName="Transfer Partners">
+            <DetailPartnersTab
+              card={card}
+              cardBonuses={cardBonuses}
+              onAddPartner={() => {
+                setPId(transferPartners[0]?.id ?? "");
+                setPRatio("1");
+                setPMin("");
+                setPartnerError(null);
+                setPartnerDialogOpen(true);
+              }}
+              onEditPartner={(tr) => {
+                setPId(tr.partnerId);
+                setPRatio(String(tr.ratio));
+                setPMin(tr.minTransfer ? String(tr.minTransfer) : "");
+                setPartnerError(null);
+                setPartnerDialogOpen(true);
+              }}
+              onDeletePartner={deleteCardTransfer}
+            />
+          </DynamicTabErrorBoundary>
         </TabsContent>
       </Tabs>
 
@@ -482,7 +608,12 @@ function CardDetailContent() {
                 : `Track an additional perk, lounge access, or insurance coverage for ${card.name}.`}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleAddBenefit} className="space-y-3">
+          <form noValidate onSubmit={handleAddBenefit} className="space-y-3">
+            {benefitError && (
+              <p role="alert" className="rounded-md border border-crimson/30 bg-crimson/10 px-3 py-2 text-xs text-crimson">
+                {benefitError}
+              </p>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {dialogKind === "credit" ? "Credit Name *" : "Benefit Name *"}
@@ -540,6 +671,7 @@ function CardDetailContent() {
                 </label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   value={bValue}
                   onChange={(e) => setBValue(e.target.value)}
@@ -551,6 +683,7 @@ function CardDetailContent() {
                 </label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="1"
                   placeholder={bValue ? `${bValue} (face value)` : "Same as face value"}
@@ -637,7 +770,12 @@ function CardDetailContent() {
           <DialogHeader>
             <DialogTitle>Add Earn Rate</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleAddEarnRate} className="space-y-3">
+          <form noValidate onSubmit={handleAddEarnRate} className="space-y-3">
+            {earnError && (
+              <p role="alert" className="rounded-md border border-crimson/30 bg-crimson/10 px-3 py-2 text-xs text-crimson">
+                {earnError}
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -660,6 +798,7 @@ function CardDetailContent() {
                 </label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   step="0.25"
                   min="0.5"
                   value={eMultiplier}
@@ -682,6 +821,7 @@ function CardDetailContent() {
                 </label>
                 <Input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   placeholder="No cap"
                   value={eCapAmount}
@@ -724,7 +864,12 @@ function CardDetailContent() {
             <DialogTitle>Link Transfer Partner</DialogTitle>
             <DialogDescription>Set or update the transfer ratio for {card.name}.</DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleUpsertTransfer} className="space-y-3">
+          <form noValidate onSubmit={handleUpsertTransfer} className="space-y-3">
+            {partnerError && (
+              <p role="alert" className="rounded-md border border-crimson/30 bg-crimson/10 px-3 py-2 text-xs text-crimson">
+                {partnerError}
+              </p>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Transfer Partner
@@ -750,6 +895,7 @@ function CardDetailContent() {
                 </label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   step="0.1"
                   min="0.1"
                   value={pRatio}
@@ -762,6 +908,7 @@ function CardDetailContent() {
                 </label>
                 <Input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   placeholder="e.g. 1000"
                   value={pMin}
@@ -787,23 +934,35 @@ function CardDetailContent() {
             <DialogTitle>Wallet Settings</DialogTitle>
           </DialogHeader>
           <form
+            noValidate
             onSubmit={async (e) => {
               e.preventDefault();
               if (!userCard) return;
+              if (!wRenewal.trim() || !isValidIsoDateString(wRenewal.trim())) {
+                setWalletError("Please enter a valid renewal date.");
+                return;
+              }
+              setWalletError(null);
               await updateUserCard(userCard.id, {
-                renewalDate: wRenewal,
+                renewalDate: wRenewal.trim(),
                 notes: wNotes,
               });
               setWalletEditOpen(false);
             }}
             className="space-y-3"
           >
+            {walletError && (
+              <p role="alert" className="rounded-md border border-crimson/30 bg-crimson/10 px-3 py-2 text-xs text-crimson">
+                {walletError}
+              </p>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Last Annual Payment / Card Open Date
               </label>
               <Input
                 type="date"
+                required
                 value={wRenewal}
                 onChange={(e) => setWRenewal(e.target.value)}
               />
@@ -841,7 +1000,7 @@ function CardDetailContent() {
         card={card}
         userCard={userCard}
         year={currentYear}
-        open={modalBenefit !== null}
+        open={liveModalBenefit !== null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setModalBenefit(null);
         }}
@@ -886,9 +1045,22 @@ function CardDetailContent() {
                         ` (${formatCurrency(benefitToDelete.annualValue)} face)`}
                     </span>
                   )}
-                  {calculateBenefitUsedValue(benefitToDelete, currentYear) > 0 && (
+                  {calculateBenefitUsedValue(
+                    benefitToDelete,
+                    currentYear,
+                    today,
+                    userCard?.renewalDate
+                  ) > 0 && (
                     <span className="font-medium text-amber-600 dark:text-amber-400">
-                      • {formatCurrency(calculateBenefitUsedValue(benefitToDelete, currentYear))}{" "}
+                      •{" "}
+                      {formatCurrency(
+                        calculateBenefitUsedValue(
+                          benefitToDelete,
+                          currentYear,
+                          today,
+                          userCard?.renewalDate
+                        )
+                      )}{" "}
                       used
                     </span>
                   )}
@@ -905,7 +1077,7 @@ function CardDetailContent() {
                   Warning: Removing this will delete it from your card and affect annual value
                   calculations.
                 </p>
-                {!card.isCustom && (
+                {isCuratedCatalogCard(card) && (
                   <p className="text-muted-foreground">
                     Original default credits can be restored at any time by clicking the &ldquo;Reset
                     Card to Default&rdquo; button.
@@ -1014,6 +1186,19 @@ function CardDetailContent() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={deleteCustomConfirmOpen}
+        onOpenChange={setDeleteCustomConfirmOpen}
+        title={`Delete custom card "${card.name}"?`}
+        description="This action cannot be undone. All benefits and earn rates on this custom card will be removed."
+        confirmLabel="Delete Card"
+        variant="destructive"
+        onConfirm={async () => {
+          await deleteCustomCard(card.id);
+          router.push("/cards");
+        }}
+      />
     </div>
   );
 }

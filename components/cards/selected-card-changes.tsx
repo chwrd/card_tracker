@@ -292,7 +292,7 @@ export function SelectedCardChanges({
                     {change.cardId ? (
                       <Link
                         href={`/cards/${change.cardId}`}
-                        className="relative z-10 inline-flex items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 font-medium text-[11px]"
+                        className="relative z-10 inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 font-medium text-[11px]"
                       >
                         <span>Card Details</span>
                         <ArrowUpRight className="h-3 w-3" />
@@ -308,7 +308,7 @@ export function SelectedCardChanges({
                         href={change.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] font-medium"
+                        className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] font-medium"
                         title={change.source || "Read Article"}
                       >
                         <span className="truncate max-w-[140px]">

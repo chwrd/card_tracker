@@ -10,6 +10,7 @@ import {
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
 import { loadSeedCatalog } from "@/lib/data-loaders";
+import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -51,14 +52,14 @@ import {
 } from "lucide-react";
 
 const POPULAR_STARTER_IDS: readonly string[] = [
+  "card-chase-freedom-unlimited",
+  "card-citi-double-cash",
+  "card-capital-one-savor",
+  "card-discover-it-cash-back",
+  "card-wf-active-cash",
   "card-chase-sapphire-preferred",
   "card-capital-one-venture-x",
   "card-amex-gold",
-  "card-chase-freedom-unlimited",
-  "card-bilt-mastercard",
-  "card-amex-platinum",
-  "card-amex-hilton-surpass",
-  "card-chase-united-explorer",
 ];
 
 export default function DashboardPage() {
@@ -66,11 +67,14 @@ export default function DashboardPage() {
   const { cardDetailsMap, partnerMap } = useCatalogData();
   const { walletCards, activeWalletCards } = useWalletCards();
   const { activeBonuses, expiredBonuses } = useTransferBonuses();
-  const { addCardToWallet, restoreDefaultWalletCards } = useDatabaseActions();
+  const { addCardToWallet, restoreDefaultWalletCards, removeStarterWalletCards } =
+    useDatabaseActions();
 
   const [cardsView, setCardsView] = React.useState<"grid" | "table">("grid");
   const [bonusesTab, setBonusesTab] = React.useState<"active" | "past">("active");
   const [bonusesView, setBonusesView] = React.useState<"grid" | "table">("grid");
+  const [addingCardIds, setAddingCardIds] = React.useState<Set<string>>(() => new Set());
+  const [isRemovingSamples, setIsRemovingSamples] = React.useState(false);
   const [fallbackCatalog, setFallbackCatalog] = React.useState<{
     cards: CreditCardType[];
     earnRates: EarnRate[];
@@ -127,6 +131,31 @@ export default function DashboardPage() {
     () => new Set(activeWalletCards.map((c) => c.card.id)),
     [activeWalletCards]
   );
+
+  const hasAllSampleCards = React.useMemo(
+    () =>
+      walletCards.length > 0 &&
+      TARGET_CARD_IDS.every((id) => walletCards.some((w) => w.card.id === id)),
+    [walletCards]
+  );
+
+  const handleAddStarterCard = async (cardId: string) => {
+    if (addingCardIds.has(cardId)) return;
+    setAddingCardIds((prev) => {
+      const next = new Set(prev);
+      next.add(cardId);
+      return next;
+    });
+    try {
+      await addCardToWallet(cardId);
+    } finally {
+      setAddingCardIds((prev) => {
+        const next = new Set(prev);
+        next.delete(cardId);
+        return next;
+      });
+    }
+  };
 
   const activeWalletByCardId = React.useMemo(() => {
     const map = new Map<string, (typeof activeWalletCards)[number]["userCard"]>();
@@ -268,7 +297,7 @@ export default function DashboardPage() {
                 <div>
                   <h2 className="text-lg font-semibold tracking-tight">Popular Starter Cards</h2>
                   <p className="text-xs text-muted-foreground">
-                    Curated top picks for travel rewards, dining, and everyday spending.
+                    Popular picks across $0-annual-fee cash-back cards, dining, and travel rewards.
                   </p>
                 </div>
                 <Link href="/cards/browse">
@@ -291,11 +320,12 @@ export default function DashboardPage() {
                       <Button
                         size="sm"
                         variant="subtle"
-                        onClick={() => addCardToWallet(card.id)}
+                        disabled={addingCardIds.has(card.id)}
+                        onClick={() => void handleAddStarterCard(card.id)}
                         className="min-h-10 gap-1 text-xs sm:min-h-9"
                       >
                         <Plus className="h-3.5 w-3.5" />
-                        Add to Wallet
+                        {addingCardIds.has(card.id) ? "Adding..." : "Add to Wallet"}
                       </Button>
                     }
                   />
@@ -306,6 +336,32 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
+          {hasAllSampleCards && (
+            <div className="flex flex-col gap-2 rounded-xl border border-default bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">Sample Cards Loaded:</span>{" "}
+                Exploring with the 5 sample cards? Remove them anytime without affecting your own cards.
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isRemovingSamples}
+                className="min-h-10 shrink-0 sm:min-h-8"
+                onClick={async () => {
+                  setIsRemovingSamples(true);
+                  try {
+                    await removeStarterWalletCards();
+                  } finally {
+                    setIsRemovingSamples(false);
+                  }
+                }}
+              >
+                {isRemovingSamples ? "Removing..." : "Remove Sample Cards"}
+              </Button>
+            </div>
+          )}
+
           {/* KPI Summary Grid — Uniform 3-row flex anatomy */}
           <KpiRow />
 
@@ -378,7 +434,10 @@ export default function DashboardPage() {
                 ))}
               </div>
             ) : (
-              <WalletReferenceTable walletCards={activeWalletCards} />
+              <WalletReferenceTable
+                walletCards={activeWalletCards}
+                referenceDate={today ?? undefined}
+              />
             )}
           </section>
 

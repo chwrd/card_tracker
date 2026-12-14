@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
+import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
 import type { BreakEvenMode, BreakEvenResult } from "@/lib/break-even";
 import { formatCurrency } from "@/lib/utils";
@@ -75,7 +76,10 @@ export function CheatsheetTab({
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Optimal Annual Rewards Value</CardDescription>
+            <CardDescription className="flex items-center gap-1">
+              <span>Optimal Annual Rewards Value</span>
+              <TpgValuationHelp />
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-emerald">
@@ -99,7 +103,9 @@ export function CheatsheetTab({
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Flat 2% baseline: {formatCurrency(Math.round(portfolioTotals.flat2PctBaseline))}
+              {portfolioTotals.monthlySpendSum === 0
+                ? "Enter monthly spend below to compare against a flat 2% cash-back card."
+                : `Compared to a flat 2% cash-back card (${formatCurrency(Math.round(portfolioTotals.flat2PctBaseline))}/yr)`}
             </p>
           </CardContent>
         </Card>
@@ -174,7 +180,7 @@ export function CheatsheetTab({
                           max={100000}
                           step={25}
                           ariaLabel={`${category.label} monthly spend`}
-                          className="h-8 w-28 text-xs"
+                          className="h-10 sm:h-8 w-28 text-base sm:text-xs"
                           onValueChange={(nextVal) =>
                             onMonthlySpendChange(category.value, Math.round(nextVal))
                           }

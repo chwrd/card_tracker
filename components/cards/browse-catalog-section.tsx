@@ -19,13 +19,14 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { CardFilterBar, filterCards } from "@/components/cards/card-filter-bar";
 import { useReferralLinks } from "@/lib/referral-links";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import {
   cn,
   formatCurrency,
   getCardSurfaceGradient,
-  getIssuerLabel,
   getTotalCatalogCardCount,
   isBenefitEnded,
+  isCuratedCatalogCard,
   parseLocalDate,
 } from "@/lib/utils";
 
@@ -53,18 +54,30 @@ export function BrowseCatalogSection({
   const [search, setSearch] = React.useState("");
   const [issuer, setIssuer] = React.useState("all");
   const [internalFeeTier, setInternalFeeTier] = React.useState("all");
+  const [catalogScope, setCatalogScope] = React.useState<"curated" | "all">("curated");
   const [viewMode, setViewMode] = React.useState<"grid" | "list">("grid");
   const [addingCardId, setAddingCardId] = React.useState<string | null>(null);
 
   const feeTier = controlledFeeTier ?? internalFeeTier;
   const setFeeTier = onFeeTierChange ?? setInternalFeeTier;
 
+  const curatedCards = React.useMemo(
+    () => allCardsWithDetails.filter(isCuratedCatalogCard),
+    [allCardsWithDetails]
+  );
+
+  const scopedCards = React.useMemo(
+    () => (catalogScope === "curated" && curatedCards.length > 0 ? curatedCards : allCardsWithDetails),
+    [allCardsWithDetails, catalogScope, curatedCards]
+  );
+
   const filteredCards = React.useMemo(
-    () => filterCards(allCardsWithDetails, { search, issuer, feeTier }),
-    [allCardsWithDetails, search, issuer, feeTier]
+    () => filterCards(scopedCards, { search, issuer, feeTier }),
+    [scopedCards, search, issuer, feeTier]
   );
 
   const totalCatalogCards = getTotalCatalogCardCount(allCardsWithDetails);
+  const hasRatesOnlyCards = allCardsWithDetails.length > curatedCards.length;
 
   const handleAddCard = async (cardId: string) => {
     if (addingCardId || walletByCardId.has(cardId)) return;
@@ -112,10 +125,47 @@ export function BrowseCatalogSection({
 
       {/* Results Bar & View Mode Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs text-muted-foreground">
-          Showing{" "}
-          <span className="font-semibold text-foreground">{filteredCards.length}</span> matching card
-          {filteredCards.length === 1 ? "" : "s"}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="text-xs text-muted-foreground">
+            Showing{" "}
+            <span className="font-semibold text-foreground">{filteredCards.length}</span> matching card
+            {filteredCards.length === 1 ? "" : "s"}
+          </div>
+
+          {hasRatesOnlyCards && (
+            <div
+              role="group"
+              aria-label="Catalog scope"
+              className="inline-flex items-center rounded-lg border border-default bg-surface p-0.5 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => setCatalogScope("curated")}
+                aria-pressed={catalogScope === "curated"}
+                className={cn(
+                  "inline-flex min-h-9 items-center rounded-md px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  catalogScope === "curated"
+                    ? "bg-elevated text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Curated ({curatedCards.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCatalogScope("all")}
+                aria-pressed={catalogScope === "all"}
+                className={cn(
+                  "inline-flex min-h-9 items-center rounded-md px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  catalogScope === "all"
+                    ? "bg-elevated text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                All ({totalCatalogCards})
+              </button>
+            </div>
+          )}
         </div>
 
         <div
@@ -159,11 +209,22 @@ export function BrowseCatalogSection({
         <EmptyState
           icon={CreditCard}
           title="No cards match your filters"
-          description="Try broadening your search query or clicking 'All Issuers' or 'All Fees' to see more cards."
+          description={
+            catalogScope === "curated" && hasRatesOnlyCards
+              ? "No curated cards match your filters. You can reset filters or search the full Rates Only catalog."
+              : "Try broadening your search query or clicking 'All Issuers' or 'All Fees' to see more cards."
+          }
           action={
-            <Button variant="outline" onClick={handleResetFilters}>
-              Reset Filters
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {catalogScope === "curated" && hasRatesOnlyCards && (
+                <Button onClick={() => setCatalogScope("all")}>
+                  Show Rates Only catalog
+                </Button>
+              )}
+              <Button variant="outline" onClick={handleResetFilters}>
+                Reset Filters
+              </Button>
+            </div>
           }
         />
       ) : (
@@ -212,15 +273,20 @@ export function BrowseCatalogSection({
                       <div className="relative z-10 flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="truncate text-xs font-semibold uppercase tracking-wider text-white/90">
-                            {getIssuerLabel(card.issuer)}
+                            {getCardIssuerDisplayLabel(card)}
                           </span>
+                          {!isCuratedCatalogCard(card) && (
+                            <span className="rounded border border-white/20 bg-black/40 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+                              Rates Only
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex shrink-0 items-center gap-1.5">
                           <span className="rounded border border-white/15 bg-black/35 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white backdrop-blur-sm">
                             {card.network}
                           </span>
-                          <ArrowUpRight className="h-4 w-4 text-white/85 opacity-0 transition-opacity group-hover:opacity-100" />
+                          <ArrowUpRight className="h-4 w-4 text-white/85 opacity-70 transition-opacity sm:opacity-0 sm:group-hover:opacity-100" />
                         </div>
                       </div>
 
@@ -239,7 +305,7 @@ export function BrowseCatalogSection({
                         <div className="mt-1 flex items-center justify-between text-xs text-white/85">
                           <span className="truncate">{card.pointsCurrencyName}</span>
                           <span className="shrink-0 font-semibold">
-                            {card.annualFee === 0 ? "No AF ($0)" : `${formatCurrency(card.annualFee)}/yr`}
+                            {card.annualFee === 0 ? "No Annual Fee" : `${formatCurrency(card.annualFee)}/yr`}
                           </span>
                         </div>
                       </div>
@@ -322,7 +388,7 @@ export function BrowseCatalogSection({
                                   href={referralUrl}
                                   target="_blank"
                                   rel="noopener noreferrer sponsored"
-                                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-emerald-600 transition-colors hover:text-emerald-500 dark:text-emerald-400"
+                                  className="inline-flex min-h-10 sm:min-h-8 items-center gap-0.5 text-xs font-semibold text-emerald-600 transition-colors hover:text-emerald-500 dark:text-emerald-400"
                                   title="Apply with referral offer"
                                 >
                                   <span>Apply</span>
@@ -331,7 +397,7 @@ export function BrowseCatalogSection({
                               )}
                               <Link
                                 href={`/cards/${card.id}`}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                               >
                                 <span>Manage</span>
                                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -365,7 +431,7 @@ export function BrowseCatalogSection({
                                 href={referralUrl}
                                 target="_blank"
                                 rel="noopener noreferrer sponsored"
-                                className="flex items-center justify-center gap-1 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:text-emerald-500 dark:text-emerald-400"
+                                className="flex min-h-10 sm:min-h-8 items-center justify-center gap-1 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:text-emerald-500 dark:text-emerald-400"
                               >
                                 <span>Apply with Referral Offer</span>
                                 <ArrowUpRight className="h-3 w-3" />
@@ -417,10 +483,15 @@ export function BrowseCatalogSection({
                             {card.name}
                           </Link>
                           <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                            {getIssuerLabel(card.issuer)}
+                            {getCardIssuerDisplayLabel(card)}
                           </span>
+                          {!isCuratedCatalogCard(card) && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              Rates Only
+                            </Badge>
+                          )}
                           <span className="text-xs font-semibold text-foreground">
-                            {card.annualFee === 0 ? "$0 AF" : `${formatCurrency(card.annualFee)}/yr`}
+                            {card.annualFee === 0 ? "No Annual Fee" : `${formatCurrency(card.annualFee)}/yr`}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
@@ -445,7 +516,7 @@ export function BrowseCatalogSection({
                           href={referralUrl}
                           target="_blank"
                           rel="noopener noreferrer sponsored"
-                          className="inline-flex items-center gap-0.5 px-2 py-1 text-xs font-semibold text-emerald-600 transition-colors hover:text-emerald-500 dark:text-emerald-400"
+                          className="inline-flex min-h-10 sm:min-h-8 items-center gap-0.5 px-2 py-1 text-xs font-semibold text-emerald-600 transition-colors hover:text-emerald-500 dark:text-emerald-400"
                           title="Apply with referral offer"
                         >
                           <span>Apply</span>

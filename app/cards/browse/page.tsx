@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { BrowseCatalogSection } from "@/components/cards/browse-catalog-section";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
+import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
 import { AffiliateDisclosure } from "@/components/referral/affiliate-disclosure";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
@@ -29,6 +30,7 @@ export default function BrowseCardsPage() {
     allCardsWithDetails,
     walletCards,
     walletByCardId,
+    createCustomCard,
     loading,
   } = useTrackerData();
 
@@ -39,6 +41,7 @@ export default function BrowseCardsPage() {
 
   const isHydrated = useHydrated();
   const [feeTier, setFeeTier] = React.useState("all");
+  const [customDialogOpen, setCustomDialogOpen] = React.useState(false);
 
   const totalCatalogCards = getTotalCatalogCardCount(allCardsWithDetails);
 
@@ -106,14 +109,23 @@ export default function BrowseCardsPage() {
           <Button
             type="button"
             variant="outline"
+            onClick={() => setCustomDialogOpen(true)}
+            className="min-h-10 sm:min-h-9 gap-1.5 text-xs font-medium"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>+ Custom Card</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
             onClick={() => openCardSearchDialog()}
-            className="gap-1.5 text-xs font-medium"
+            className="min-h-10 sm:min-h-9 gap-1.5 text-xs font-medium"
           >
             <Search className="h-3.5 w-3.5" />
             <span>Modal Search</span>
           </Button>
           <Link href="/cards">
-            <Button variant="default" className="gap-1.5 text-xs font-medium">
+            <Button variant="default" className="min-h-10 sm:min-h-9 gap-1.5 text-xs font-medium">
               <CreditCard className="h-3.5 w-3.5" />
               <span>My Wallet ({walletCards.length})</span>
             </Button>
@@ -166,7 +178,7 @@ export default function BrowseCardsPage() {
           title="Click to toggle $0 Annual Fee filter"
         >
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>$0 Annual Fee</span>
+            <span>No Annual Fee ($0)</span>
             <DollarSign className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
@@ -186,7 +198,7 @@ export default function BrowseCardsPage() {
             {catalogStats.creditsCount}
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
-            Cards with coupon book credits
+            Cards with statement credits
           </div>
         </div>
       </div>
@@ -195,6 +207,12 @@ export default function BrowseCardsPage() {
 
       {/* FTC Affiliate Disclosure */}
       <AffiliateDisclosure className="mt-8" />
+
+      <CustomCardDialog
+        open={customDialogOpen}
+        onOpenChange={setCustomDialogOpen}
+        onCreateCustomCard={createCustomCard}
+      />
     </div>
   );
 }

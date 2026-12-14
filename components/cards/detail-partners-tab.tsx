@@ -1,9 +1,11 @@
 "use client";
 
+import * as React from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { formatRatio } from "@/lib/utils";
 import type { CardTransfer, CardWithDetails, TransferBonus, TransferPartner } from "@/lib/types";
@@ -26,9 +28,14 @@ export function DetailPartnersTab({
   onEditPartner,
   onDeletePartner,
 }: DetailPartnersTabProps) {
+  const [partnerToDelete, setPartnerToDelete] = React.useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold">Transfer Partners</h2>
           <p className="text-xs text-muted-foreground">
@@ -91,11 +98,9 @@ export function DetailPartnersTab({
                     <Button
                       size="icon"
                       variant="ghost"
-                      onClick={() => {
-                        if (window.confirm(`Remove transfer partner ${tr.partner.name}?`)) {
-                          onDeletePartner(tr.id);
-                        }
-                      }}
+                      onClick={() =>
+                        setPartnerToDelete({ id: tr.id, name: tr.partner.name })
+                      }
                       className="h-11 w-11 text-muted-foreground hover:bg-crimson/15 hover:text-crimson focus-visible:ring-crimson/60 md:h-9 md:w-9 dark:hover:bg-crimson/25 dark:hover:text-red-200"
                       title="Remove partner"
                       aria-label={`Remove ${tr.partner.name}`}
@@ -109,6 +114,22 @@ export function DetailPartnersTab({
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(partnerToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPartnerToDelete(null);
+        }}
+        title="Remove transfer partner?"
+        description={`Remove transfer partner ${partnerToDelete?.name ?? "this partner"}?`}
+        confirmLabel="Remove"
+        variant="destructive"
+        onConfirm={() => {
+          if (partnerToDelete) {
+            onDeletePartner(partnerToDelete.id);
+          }
+        }}
+      />
     </div>
   );
 }

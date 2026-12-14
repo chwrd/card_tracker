@@ -48,7 +48,7 @@ export const KpiRow = React.memo(function KpiRow() {
     let totalCreditValue = 0;
     let totalUsedValue = 0;
 
-    for (const { card } of activeWalletCards) {
+    for (const { card, userCard } of activeWalletCards) {
       totalAnnualFees += card.annualFee;
       for (const benefit of card.benefits) {
         if (benefit.type !== "credit") continue;
@@ -56,7 +56,7 @@ export const KpiRow = React.memo(function KpiRow() {
         const perceivedValue = getBenefitPerceivedValue(benefit);
         totalCreditValue += perceivedValue;
         totalUsedValue += Math.min(
-          calculateBenefitUsedValue(benefit, currentYear),
+          calculateBenefitUsedValue(benefit, currentYear, today ?? undefined, userCard.renewalDate),
           perceivedValue
         );
       }
@@ -143,7 +143,7 @@ export const KpiRow = React.memo(function KpiRow() {
       <Card className="flex flex-col justify-between p-5">
         <div className="flex min-h-[20px] items-center justify-between gap-2">
           <span className="text-sm font-medium text-muted-foreground">
-            Break-Even Net Value
+            Credits vs. Annual Fees (Credits Only)
           </span>
           <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
         </div>

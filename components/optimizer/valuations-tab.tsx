@@ -60,7 +60,7 @@ export function ValuationsTab({
               variant="outline"
               onClick={() => void onApplyValuationPreset("conservative")}
             >
-              Default (1¢/pt)
+              Conservative (1¢ bank)
             </Button>
             <Button
               size="sm"
@@ -68,7 +68,7 @@ export function ValuationsTab({
               onClick={() => void onApplyValuationPreset("balanced")}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              TPG Value
+              TPG Travel Value
             </Button>
             <Button
               size="sm"
@@ -76,7 +76,7 @@ export function ValuationsTab({
               onClick={() => void onApplyValuationPreset("aspirational")}
             >
               <Zap className="h-3.5 w-3.5" />
-              High Value
+              Max Travel Value
             </Button>
           </div>
         </div>
@@ -119,7 +119,7 @@ export function ValuationsTab({
               type="search"
               placeholder="Filter currencies..."
               aria-label="Filter point currencies"
-              className="h-9 sm:h-8 pl-8 text-xs"
+              className="h-10 sm:h-8 pl-8 text-base sm:text-xs"
               value={valuationSearch}
               onChange={(e) => setValuationSearch(e.target.value)}
             />
@@ -148,7 +148,7 @@ export function ValuationsTab({
               Point valuations have been cleared locally.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Load TPG Value or choose a valuation preset above to restore ¢/pt rates.
+              Load TPG Travel Value or choose a valuation preset above to restore ¢/pt rates.
             </p>
             <Button
               size="sm"
@@ -156,7 +156,7 @@ export function ValuationsTab({
               onClick={() => void onApplyValuationPreset("balanced")}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Load TPG Value
+              Load TPG Travel Value
             </Button>
           </div>
         ) : filteredValuations.length === 0 ? (
@@ -198,7 +198,7 @@ export function ValuationsTab({
                   <ValuationNumberInput
                     value={val.centsPerPoint}
                     ariaLabel={`${val.label} valuation in cents per point`}
-                    className="h-9 sm:h-8 w-24 text-right text-sm"
+                    className="h-10 sm:h-8 w-24 text-right text-base sm:text-sm"
                     onValueChange={(nextValue) =>
                       void onUpdateCardValuation(val, nextValue)
                     }

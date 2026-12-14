@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { IssuerLogo } from "@/components/partners/issuer-logo";
-import { cn, getIssuerLabel } from "@/lib/utils";
+import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
+import { cn, isCuratedCatalogCard } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/types";
 
 export interface IssuerChip {
@@ -69,7 +70,7 @@ export function filterCards(
   const q = filters.search.trim().toLowerCase();
   const qWordRegex = q ? new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(q)}`, "i") : null;
 
-  return cards.filter((card) => {
+  const filtered = cards.filter((card) => {
     // Issuer Filter
     if (filters.issuer !== "all" && card.issuer !== filters.issuer) {
       return false;
@@ -96,7 +97,7 @@ export function filterCards(
 
     const nameMatches = card.name.toLowerCase().includes(q);
     const issuerRawMatches = matchesWordStart(card.issuer, q);
-    const issuerLabelMatches = matchesWordStart(getIssuerLabel(card.issuer), q);
+    const issuerLabelMatches = matchesWordStart(getCardIssuerDisplayLabel(card), q);
     const networkMatches = card.network.toLowerCase().includes(q);
     const currencyMatches =
       card.pointsCurrency.toLowerCase().includes(q) ||
@@ -120,6 +121,10 @@ export function filterCards(
       benefitMatches
     );
   });
+
+  return filtered.sort(
+    (a, b) => Number(isCuratedCatalogCard(b)) - Number(isCuratedCatalogCard(a))
+  );
 }
 
 export interface CardFilterBarProps {
@@ -175,7 +180,7 @@ export function CardFilterBar({
             placeholder="Search by card name, issuer, or network (e.g., Sapphire, Amex, Visa)..."
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="pl-9 pr-10 text-sm"
+            className="pl-9 pr-10 text-base sm:text-sm"
           />
           {search && (
             <button

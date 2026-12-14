@@ -10,6 +10,10 @@ import { WalletReferenceTable } from "@/components/cards/wallet-reference-table"
 import { SelectedCardChanges } from "@/components/cards/selected-card-changes";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
+import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { TARGET_CARD_IDS } from "@/lib/seed-data";
+import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -47,6 +51,7 @@ import {
   DollarSign,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   TrendingUp,
   Pencil,
@@ -89,7 +94,9 @@ export default function CardsPage() {
     transferEcosystems,
     removeCardFromWallet,
     updateUserCard,
+    createCustomCard,
     restoreDefaultWalletCards,
+    removeStarterWalletCards,
   } = useTrackerData();
 
   const today = React.useMemo(
@@ -129,6 +136,19 @@ export default function CardsPage() {
   const [search, setSearch] = React.useState("");
   const [deselectedIssuers, setDeselectedIssuers] = React.useState<Set<string>>(() => new Set());
   const [feeFilter, setFeeFilter] = React.useState("all");
+  const [customDialogOpen, setCustomDialogOpen] = React.useState(false);
+  const [isRemovingSamples, setIsRemovingSamples] = React.useState(false);
+  const [cardToRemove, setCardToRemove] = React.useState<{
+    userCardId: string;
+    cardName: string;
+  } | null>(null);
+
+  const hasAllSampleCards = React.useMemo(
+    () =>
+      walletCards.length > 0 &&
+      TARGET_CARD_IDS.every((id) => walletByCardId.has(id)),
+    [walletCards.length, walletByCardId]
+  );
 
   // Edit wallet metadata modal
   const [editingWallet, setEditingWallet] = React.useState<{
@@ -168,7 +188,7 @@ export default function CardsPage() {
       if (!q) return true;
       return (
         card.name.toLowerCase().includes(q) ||
-        getIssuerLabel(card.issuer).toLowerCase().includes(q) ||
+        getCardIssuerDisplayLabel(card).toLowerCase().includes(q) ||
         card.pointsCurrencyName.toLowerCase().includes(q)
       );
     },
@@ -200,7 +220,12 @@ export default function CardsPage() {
         const perceivedMax = getBenefitPerceivedValue(benefit);
         totalCreditValue += perceivedMax;
         totalUsedValue += Math.min(
-          calculateBenefitUsedValue(benefit, currentYear),
+          calculateBenefitUsedValue(
+            benefit,
+            currentYear,
+            today ?? undefined,
+            userCard.renewalDate
+          ),
           perceivedMax
         );
       }
@@ -267,6 +292,16 @@ export default function CardsPage() {
             </Button>
           </Link>
           <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setCustomDialogOpen(true)}
+            className="min-h-10 sm:min-h-9"
+          >
+            <Sparkles className="h-4 w-4" />
+            + Custom Card
+          </Button>
+          <Button
             onClick={() => openCardSearchDialog()}
             size="sm"
             className="min-h-10 sm:min-h-9"
@@ -276,6 +311,32 @@ export default function CardsPage() {
           </Button>
         </div>
       </div>
+
+      {hasAllSampleCards && (
+        <div className="flex flex-col gap-2 rounded-xl border border-default bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">Sample Cards Loaded:</span>{" "}
+            Exploring with the 5 sample cards? Remove them anytime without affecting your own cards.
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isRemovingSamples}
+            className="min-h-10 shrink-0 sm:min-h-8"
+            onClick={async () => {
+              setIsRemovingSamples(true);
+              try {
+                await removeStarterWalletCards();
+              } finally {
+                setIsRemovingSamples(false);
+              }
+            }}
+          >
+            {isRemovingSamples ? "Removing..." : "Remove Sample Cards"}
+          </Button>
+        </div>
+      )}
 
       {walletCards.length > 0 && (
         <div className="space-y-4">
@@ -485,11 +546,9 @@ export default function CardsPage() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        onClick={() => {
-                          if (window.confirm(`Remove ${card.name} from your wallet?`)) {
-                            removeCardFromWallet(userCard.id);
-                          }
-                        }}
+                        onClick={() =>
+                          setCardToRemove({ userCardId: userCard.id, cardName: card.name })
+                        }
                         title="Remove from wallet"
                         aria-label={`Remove ${card.name} from wallet`}
                         className="h-11 w-11 md:h-9 md:w-9 text-crimson hover:bg-crimson/15 hover:text-red-700 dark:hover:bg-crimson/25 dark:hover:text-red-200 focus-visible:ring-crimson/60"
@@ -503,7 +562,10 @@ export default function CardsPage() {
             ))}
           </div>
 
-          <WalletReferenceTable walletCards={filteredWallet} />
+          <WalletReferenceTable
+            walletCards={filteredWallet}
+            referenceDate={today ?? undefined}
+          />
         </div>
       )}
 
@@ -596,6 +658,27 @@ export default function CardsPage() {
         </DialogContent>
       </Dialog>
 
+      <CustomCardDialog
+        open={customDialogOpen}
+        onOpenChange={setCustomDialogOpen}
+        onCreateCustomCard={createCustomCard}
+      />
+
+      <ConfirmDialog
+        open={Boolean(cardToRemove)}
+        onOpenChange={(open) => {
+          if (!open) setCardToRemove(null);
+        }}
+        title={`Remove ${cardToRemove?.cardName ?? "card"}?`}
+        description="This removes the card from your wallet. You can add it back from the catalog anytime."
+        confirmLabel="Remove"
+        variant="destructive"
+        onConfirm={() => {
+          if (cardToRemove) {
+            return removeCardFromWallet(cardToRemove.userCardId);
+          }
+        }}
+      />
     </div>
   );
 }

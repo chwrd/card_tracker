@@ -1,19 +1,22 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, Calendar, Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, Calendar, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
 import { CardReferralButton } from "@/components/referral/card-referral-button";
 import { AffiliateDisclosure } from "@/components/referral/affiliate-disclosure";
+import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import {
   formatCurrency,
   formatDate,
   getCardFullName,
-  getIssuerLabel,
   getNextAnnualRefreshDate,
+  isCuratedCatalogCard,
 } from "@/lib/utils";
 import type { BreakEvenMode, BreakEvenResult } from "@/lib/break-even";
 import type { CardWithDetails, UserCard } from "@/lib/types";
@@ -30,8 +33,8 @@ interface DetailHeroProps {
   onOpenResetCard: () => void;
   onDeleteCustomCard: () => void;
   onOpenWalletEdit: () => void;
-  onAddCardToWallet: () => void;
-  onRemoveCardFromWallet: (userCardId: string) => void;
+  onAddCardToWallet: () => Promise<void> | void;
+  onRemoveCardFromWallet: (userCardId: string) => Promise<void> | void;
 }
 
 /**
@@ -54,10 +57,23 @@ export function DetailHero({
   onAddCardToWallet,
   onRemoveCardFromWallet,
 }: DetailHeroProps) {
-  const issuerLabel = getIssuerLabel(card.issuer);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = React.useState(false);
+  const [isAdding, setIsAdding] = React.useState(false);
+
+  const issuerLabel = getCardIssuerDisplayLabel(card);
   const showNetworkBadge =
     issuerLabel.toLowerCase() !== card.network.toLowerCase() &&
     card.issuer.toLowerCase() !== card.network.toLowerCase();
+
+  const handleAddToWallet = async () => {
+    if (isAdding) return;
+    setIsAdding(true);
+    try {
+      await onAddCardToWallet();
+    } finally {
+      setIsAdding(false);
+    }
+  };
 
   return (
     <>
@@ -71,7 +87,7 @@ export function DetailHero({
         </Link>
 
         <div className="flex items-center gap-2">
-          {!card.isCustom && (
+          {isCuratedCatalogCard(card) && (
             <Button
               variant="outline"
               size="sm"
@@ -95,9 +111,9 @@ export function DetailHero({
       {/* Hero Card Banner */}
       <div className="rounded-2xl border border-default bg-gradient-to-br from-white via-zinc-50 to-zinc-100 p-6 text-zinc-900 shadow-md dark:from-zinc-900 dark:via-zinc-950 dark:to-black dark:text-zinc-50">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
             <CardArtwork card={card} size="hero" className="shrink-0" />
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100">
                   {issuerLabel}
@@ -113,7 +129,7 @@ export function DetailHero({
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
+              <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere] text-zinc-950 dark:text-zinc-50 sm:text-3xl">
                 {getCardFullName(card)}
               </h1>
               <p className="text-sm text-zinc-600 dark:text-zinc-300">
@@ -123,7 +139,7 @@ export function DetailHero({
                 </span>{" "}
                 • Annual Fee:{" "}
                 <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {card.annualFee === 0 ? "$0" : formatCurrency(card.annualFee)}
+                  {card.annualFee === 0 ? "No Annual Fee ($0)" : formatCurrency(card.annualFee)}
                 </span>
               </p>
             </div>
@@ -141,16 +157,15 @@ export function DetailHero({
                   className="border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/20 dark:hover:text-white"
                 >
                   <Calendar className="h-4 w-4" />
-                  Renews {formatDate(getNextAnnualRefreshDate(userCard.renewalDate, today))}
+                  <span>
+                    Renews {formatDate(getNextAnnualRefreshDate(userCard.renewalDate, today))} · Edit
+                  </span>
+                  <Pencil className="h-3 w-3 opacity-70" />
                 </Button>
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={() => {
-                    if (window.confirm(`Remove ${card.name} from your wallet?`)) {
-                      onRemoveCardFromWallet(userCard.id);
-                    }
-                  }}
+                  onClick={() => setConfirmRemoveOpen(true)}
                 >
                   Remove from Wallet
                 </Button>
@@ -158,11 +173,12 @@ export function DetailHero({
             ) : (
               <Button
                 variant="secondary"
-                onClick={onAddCardToWallet}
+                disabled={isAdding}
+                onClick={() => void handleAddToWallet()}
                 className="border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/20 dark:hover:text-white"
               >
                 <Plus className="h-4 w-4" />
-                Add to My Wallet
+                {isAdding ? "Adding..." : "Add to My Wallet"}
               </Button>
             )}
           </div>
@@ -225,13 +241,30 @@ export function DetailHero({
               </div>
             )}
             {card.applicationRules && (
-              <div className="text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">Application Rules: </span>
+              <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                <span
+                  className="font-semibold text-foreground underline decoration-dotted underline-offset-2 cursor-help"
+                  title="Issuer-specific approval guidelines (such as Chase 5/24 or Amex once-per-lifetime limits) that may affect eligibility."
+                >
+                  Application Rules:
+                </span>{" "}
                 {card.applicationRules}
               </div>
             )}
           </CardContent>
         </Card>
+      )}
+
+      {userCard && (
+        <ConfirmDialog
+          open={confirmRemoveOpen}
+          onOpenChange={setConfirmRemoveOpen}
+          title={`Remove ${card.name}?`}
+          description="This removes the card from your wallet. You can add it back from the catalog anytime."
+          confirmLabel="Remove"
+          variant="destructive"
+          onConfirm={() => onRemoveCardFromWallet(userCard.id)}
+        />
       )}
     </>
   );

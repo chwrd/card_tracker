@@ -86,7 +86,7 @@ export function BenefitDescriptionEditor({
               void saveDescription();
             }
           }}
-          className="w-full resize-y rounded-md border border-default bg-surface px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          className="w-full resize-y rounded-md border border-default bg-surface px-2.5 py-1.5 text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         />
         <div className="flex items-center justify-end gap-1.5">
           <Button
@@ -95,7 +95,7 @@ export function BenefitDescriptionEditor({
             size="sm"
             disabled={isSaving}
             onClick={handleCancel}
-            className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+            className="min-h-10 sm:min-h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <X className="mr-1 h-3 w-3" />
             Cancel
@@ -105,7 +105,7 @@ export function BenefitDescriptionEditor({
             size="sm"
             variant="secondary"
             disabled={isSaving}
-            className="h-7 px-2.5 text-xs"
+            className="min-h-10 sm:min-h-8 px-3 text-xs"
           >
             <Check className="mr-1 h-3 w-3" />
             {isSaving ? "Saving..." : "Save"}
@@ -130,7 +130,7 @@ export function BenefitDescriptionEditor({
     >
       <span
         className={cn(
-          "min-w-0 flex-1 whitespace-pre-wrap",
+          "min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]",
           !displayText && "italic text-muted-foreground/70"
         )}
       >

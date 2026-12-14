@@ -24,8 +24,8 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 |---|---|
 | **Asset Optimization** | Converted all 68 card images from PNG (**43.24 MB**) to 640px-wide transparent WebP (**1.52 MB** total — **-96.5% / 41.73 MB saved**) and compressed app icons (`787fav.png` to `13.5 KB`, `icon-512.png` to `38.7 KB`), served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
 | **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js), split read/write context selectors preventing unrelated re-renders, lazy `next/dynamic` route tabs, dynamic static-catalog loaders, and edge-cached `/api/catalog-snapshot` & `/api/transfer-database` (`s-maxage=86400, stale-while-revalidate=3600`). |
-| **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, versioned offline SW (`howcard-v2`), and validated JSON backups (`schemaVersion: 3` with dry-run preview). |
-| **Catalog & Domain Scale** | **217 total credit cards** (**68** curated cards with **281** earn rates & **299** benefits + **149** live CardAPI cards), **59** transfer partners across **12** ecosystems (**208** links), **19** transfer bonuses, and **125** sourced policy/fee/devaluation updates (2024–2027). |
+| **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, segmented offline SW (`howcard-shell-v3` / `howcard-static-v3` / `howcard-api-v3`), and validated JSON backups (`schemaVersion: 3` with dry-run preview). |
+| **Catalog & Domain Scale** | **447 total credit cards** (**68** curated cards with **281** earn rates & **299** benefits + **379** live CardAPI cards), **59** transfer partners across **12** ecosystems (**208** links), **19** transfer bonuses, and **125** sourced policy/fee/devaluation updates (2024–2027). |
 | **Engineering Invariants** | React 19 SSR-safe hydration (`useSyncExternalStore`), timezone-safe local date arithmetic, strict isolation of monetary statement credits from soft perks in break-even math, and universal `.ics` calendar export. |
 
 ---
@@ -94,7 +94,7 @@ Manage your personal card portfolio with complete visibility:
 
 ### 🔍 Card Catalog Discovery & Custom Cards (`/cards/browse`)
 Explore our pre-loaded library or configure custom cards:
-- **Curated US Card Catalog:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories across 68 seeded cards (217 total synced catalog entries), with a `Grid | Compact List` toggle.
+- **Curated US Card Catalog:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories across 68 curated cards (447 total synced catalog entries, with `Curated | All` filtering and `Rates Only` badges), with a `Grid | Compact List` toggle.
 - **One-Click Quick Add:** Add any catalog card directly to your wallet with pre-populated earn rates, statement credits, and transfer ecosystems.
 - **Direct Application Links:** Displays "Apply" links on cards with configured referral links, paired with an FTC affiliate disclosure footer.
 - **Custom Card Creator (`CustomCardDialog`):** Build custom cards with custom fees, earn multipliers, statement credits (including optional **Perceived Value ($)**, **End Date**, and **End / Sunset Note**), and card styling.
@@ -341,6 +341,7 @@ lib/
   server/                 # Server-only CardAPI client, storage helpers, transfer DB, daily sync
   backup-validation.ts    # Runtime JSON backup schema validator (v3), legacy migration & dry-run preview
   break-even.ts           # Annual fee break-even recovery & rewards yield math
+  card-artwork.ts         # Pure Node-safe card artwork URL normalization & custom-card isolation
   card-changes-data.ts    # 125 curated policy, fee, devaluation, and ratio changes (125/125 verified sourceUrl)
   cardapi-mapping.ts      # Authoritative CardAPI slug/alias mappings, name normalizers, deduplication
   data-loaders.ts         # Cached async dynamic-import loaders for heavy static catalogs
@@ -348,6 +349,7 @@ lib/
   db-sync.ts              # Non-destructive snapshot & transfer DB merge logic
   default-cache.ts        # Default state caching & monthly spend defaults
   ics-export.ts           # Universal .ics iCalendar generator for credits, renewals & bonuses
+  input-validation.ts     # Pure Node-safe numeric, ISO date, hex color, issuer & URL validators
   optimizer-rates.ts      # Category rate matching excluding rotating, entertainment, and portal/promo multipliers
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
@@ -366,7 +368,8 @@ public/
   apple-touch-icon.png    # Apple touch icon (180x180)
   icon-192.png            # PWA / app icon (192x192)
   icon-512.png            # Compressed PWA / app icon (512x512, 38.7 KB)
-  sw.js                   # Versioned offline service worker (howcard-v2)
+  icon-maskable-512.png   # Full-bleed maskable PWA icon (512x512)
+  sw.js                   # Versioned offline service worker (howcard-shell-v3 / static-v3 / api-v3)
 scripts/
   convert-cards-to-webp.mjs # Sharp-based PNG-to-WebP card asset optimizer & path rewriter
   optimize-assets.mjs       # Sharp-based PNG favicon & PWA icon optimizer
@@ -375,6 +378,7 @@ tests/
   backup-validation.test.ts # Backup schema validation, migration & dry-run preview tests
   core-invariants.test.ts   # Unit tests for dates, credits, valuations, break-even & optimizer matching
   ics-export.test.ts        # RFC 5545 iCalendar formatting, escaping & endDate clamping tests
+  input-validation.test.ts  # Unit tests for numeric bounds, ISO dates, hex colors, URLs & artwork isolation
 .github/workflows/ci.yml    # GitHub Actions CI (typecheck, lint, unit tests, production build)
 instrumentation.ts          # Node server hook registering the daily server sync scheduler
 ```

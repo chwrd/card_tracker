@@ -27,6 +27,7 @@ import {
   calculateBenefitUsedValue,
   cn,
   formatCurrency,
+  getAnnualBenefitCycleYear,
   getBenefitPerceivedValue,
   getBenefitRawAnnualValueUsed,
   getBenefitTermResetInfo,
@@ -89,7 +90,13 @@ function getTipServerSnapshot(): boolean {
   return false;
 }
 
-function isCalendarBenefitComplete(b: Benefit, year: number, month: number): boolean {
+function isCalendarBenefitComplete(
+  b: Benefit,
+  year: number,
+  month: number,
+  referenceDate?: Date,
+  renewalDate?: string
+): boolean {
   if (b.resetPeriod === "monthly") {
     return isBenefitMonthCompleted(b, year, month);
   }
@@ -100,7 +107,7 @@ function isCalendarBenefitComplete(b: Benefit, year: number, month: number): boo
     return isSemiAnnualPeriodCompleted(b, month, year);
   }
   const perceivedMax = getBenefitPerceivedValue(b);
-  const used = calculateBenefitUsedValue(b, year);
+  const used = calculateBenefitUsedValue(b, year, referenceDate, renewalDate);
   if (perceivedMax > 0) {
     return used >= perceivedMax;
   }
@@ -130,8 +137,29 @@ export default function CalendarPage() {
   const selectedYear = selectedYearOverride ?? (today ? today.getFullYear() : 2026);
   const selectedMonth = selectedMonthOverride ?? (today ? today.getMonth() : 0);
   const [cardFilter, setCardFilter] = React.useState("all");
-  const [kindFilter, setKindFilter] = React.useState<"credits" | "benefits" | "all">("credits");
+  const [kindFilterOverride, setKindFilterOverride] = React.useState<
+    "credits" | "benefits" | "all" | null
+  >(null);
   const [statusFilter, setStatusFilter] = React.useState<"all" | "remaining" | "completed">("all");
+  const [pendingBenefitIds, setPendingBenefitIds] = React.useState<Set<string>>(() => new Set());
+
+  const { hasWalletCredits, hasWalletPerks } = React.useMemo(() => {
+    let creditsFound = false;
+    let perksFound = false;
+    for (const { card } of activeWalletCards) {
+      for (const b of card.benefits) {
+        if (today && isBenefitEnded(b, today)) continue;
+        if (b.type === "credit") creditsFound = true;
+        else perksFound = true;
+      }
+    }
+    return { hasWalletCredits: creditsFound, hasWalletPerks: perksFound };
+  }, [activeWalletCards, today]);
+
+  const kindFilter: "credits" | "benefits" | "all" =
+    kindFilterOverride ?? (!hasWalletCredits && hasWalletPerks ? "all" : "credits");
+  const setKindFilter = setKindFilterOverride;
+
   const [pinnedStatuses, setPinnedStatuses] = React.useState<Record<string, boolean>>({});
   const filterScopeKey = `${selectedYear}-${selectedMonth}-${cardFilter}-${kindFilter}-${statusFilter}`;
   const [prevFilterScopeKey, setPrevFilterScopeKey] = React.useState(filterScopeKey);
@@ -177,9 +205,9 @@ export default function CalendarPage() {
     }
   }, [tipDismissed]);
 
-  const handleExportCalendar = React.useCallback(() => {
+  const handleExportCalendar = React.useCallback(async () => {
     try {
-      exportCalendarToFile(
+      const outcome = await exportCalendarToFile(
         {
           walletCards: activeWalletCards,
           transferBonuses,
@@ -189,6 +217,7 @@ export default function CalendarPage() {
         },
         `howcard-calendar-${selectedYear}.ics`
       );
+      if (outcome === "cancelled") return;
       showToast({
         type: "success",
         title: "Calendar Exported",
@@ -228,90 +257,114 @@ export default function CalendarPage() {
   );
 
   const pinStatusBeforeMutation = React.useCallback(
-    (benefit: Benefit) => {
-      const wasComplete = isCalendarBenefitComplete(benefit, selectedYear, selectedMonth);
+    (benefit: Benefit, userCard?: UserCard) => {
+      const wasComplete = isCalendarBenefitComplete(
+        benefit,
+        selectedYear,
+        selectedMonth,
+        today ?? undefined,
+        userCard?.renewalDate
+      );
       setPinnedStatuses((prev) =>
         benefit.id in prev ? prev : { ...prev, [benefit.id]: wasComplete }
       );
     },
-    [selectedMonth, selectedYear]
+    [selectedMonth, selectedYear, today]
   );
 
   const handleQuickComplete = React.useCallback(
     async (benefit: Benefit, userCard?: UserCard) => {
-      pinStatusBeforeMutation(benefit);
-      if (benefit.resetPeriod === "monthly") {
-        const prevCompleted = isBenefitMonthCompleted(benefit, selectedYear, selectedMonth);
-        await setBenefitMonthCompletion(benefit.id, selectedYear, selectedMonth, true);
-        showToast({
-          type: "success",
-          title: "Credit Marked Complete",
-          message: `${benefit.name} (${MONTH_NAMES[selectedMonth]} ${selectedYear}) marked used.`,
-          action: {
-            label: "Undo",
-            onClick: async () => {
-              await setBenefitMonthCompletion(
-                benefit.id,
-                selectedYear,
-                selectedMonth,
-                prevCompleted
-              );
-            },
-          },
-        });
-        return;
-      }
-
-      if (benefit.resetPeriod === "quarterly") {
-        const quarterIdx = getQuarterIndexFromMonth(selectedMonth);
-        const prevCompleted = isBenefitQuarterCompleted(benefit, selectedYear, quarterIdx);
-        await setBenefitQuarterCompletion(benefit.id, selectedYear, quarterIdx, true);
-        showToast({
-          type: "success",
-          title: "Credit Marked Complete",
-          message: `${benefit.name} (Q${quarterIdx + 1} ${selectedYear}) marked used.`,
-          action: {
-            label: "Undo",
-            onClick: async () => {
-              await setBenefitQuarterCompletion(
-                benefit.id,
-                selectedYear,
-                quarterIdx,
-                prevCompleted
-              );
-            },
-          },
-        });
-        return;
-      }
-
-      const prevRawUsed = isAnnualCredit(benefit)
-        ? getBenefitRawAnnualValueUsed(benefit, selectedYear, userCard?.renewalDate, today ?? undefined)
-        : benefit.usedValue;
-      const targetUsed =
-        benefit.resetPeriod === "semi_annual"
-          ? getSemiAnnualCompletionTargetRaw(benefit, selectedMonth)
-          : benefit.annualValue > 0
-            ? benefit.annualValue
-            : 1;
-      const periodSuffix =
-        benefit.resetPeriod === "semi_annual"
-          ? `${selectedMonth < 6 ? "H1" : "H2"} ${selectedYear}`
-          : String(selectedYear);
-      await updateBenefitUsage(benefit.id, targetUsed, undefined, selectedYear, "face");
-      showToast({
-        type: "success",
-        title: "Credit Marked Complete",
-        message: `${benefit.name} (${periodSuffix}) marked used.`,
-        action: {
-          label: "Undo",
-          onClick: async () => {
-            await updateBenefitUsage(benefit.id, prevRawUsed, undefined, selectedYear, "face");
-          },
-        },
+      if (pendingBenefitIds.has(benefit.id)) return;
+      setPendingBenefitIds((prev) => {
+        const next = new Set(prev);
+        next.add(benefit.id);
+        return next;
       });
+      try {
+        pinStatusBeforeMutation(benefit, userCard);
+        if (benefit.resetPeriod === "monthly") {
+          const prevCompleted = isBenefitMonthCompleted(benefit, selectedYear, selectedMonth);
+          await setBenefitMonthCompletion(benefit.id, selectedYear, selectedMonth, true);
+          showToast({
+            type: "success",
+            title: "Credit Marked Complete",
+            message: `${benefit.name} (${MONTH_NAMES[selectedMonth]} ${selectedYear}) marked used.`,
+            action: {
+              label: "Undo",
+              onClick: async () => {
+                await setBenefitMonthCompletion(
+                  benefit.id,
+                  selectedYear,
+                  selectedMonth,
+                  prevCompleted
+                );
+              },
+            },
+          });
+          return;
+        }
+
+        if (benefit.resetPeriod === "quarterly") {
+          const quarterIdx = getQuarterIndexFromMonth(selectedMonth);
+          const prevCompleted = isBenefitQuarterCompleted(benefit, selectedYear, quarterIdx);
+          await setBenefitQuarterCompletion(benefit.id, selectedYear, quarterIdx, true);
+          showToast({
+            type: "success",
+            title: "Credit Marked Complete",
+            message: `${benefit.name} (Q${quarterIdx + 1} ${selectedYear}) marked used.`,
+            action: {
+              label: "Undo",
+              onClick: async () => {
+                await setBenefitQuarterCompletion(
+                  benefit.id,
+                  selectedYear,
+                  quarterIdx,
+                  prevCompleted
+                );
+              },
+            },
+          });
+          return;
+        }
+
+        const cycleYear = isAnnualCredit(benefit)
+          ? getAnnualBenefitCycleYear(benefit, userCard?.renewalDate, today ?? undefined)
+          : selectedYear;
+        const prevRawUsed = isAnnualCredit(benefit)
+          ? getBenefitRawAnnualValueUsed(benefit, cycleYear, userCard?.renewalDate, today ?? undefined)
+          : benefit.usedValue;
+        const targetUsed =
+          benefit.resetPeriod === "semi_annual"
+            ? getSemiAnnualCompletionTargetRaw(benefit, selectedMonth)
+            : benefit.annualValue > 0
+              ? benefit.annualValue
+              : 1;
+        const periodSuffix =
+          benefit.resetPeriod === "semi_annual"
+            ? `${selectedMonth < 6 ? "Jan–Jun" : "Jul–Dec"} ${selectedYear}`
+            : String(cycleYear);
+        await updateBenefitUsage(benefit.id, targetUsed, undefined, cycleYear, "face");
+        showToast({
+          type: "success",
+          title: "Credit Marked Complete",
+          message: `${benefit.name} (${periodSuffix}) marked used.`,
+          action: {
+            label: "Undo",
+            onClick: async () => {
+              await updateBenefitUsage(benefit.id, prevRawUsed, undefined, cycleYear, "face");
+            },
+          },
+        });
+      } finally {
+        setPendingBenefitIds((prev) => {
+          const next = new Set(prev);
+          next.delete(benefit.id);
+          return next;
+        });
+      }
     },
     [
+      pendingBenefitIds,
       pinStatusBeforeMutation,
       selectedMonth,
       selectedYear,
@@ -324,79 +377,97 @@ export default function CalendarPage() {
 
   const handleQuickClear = React.useCallback(
     async (benefit: Benefit, userCard?: UserCard) => {
-      pinStatusBeforeMutation(benefit);
-      if (benefit.resetPeriod === "monthly") {
-        const prevCompleted = isBenefitMonthCompleted(benefit, selectedYear, selectedMonth);
-        await setBenefitMonthCompletion(benefit.id, selectedYear, selectedMonth, false);
-        showToast({
-          type: "success",
-          title: "Credit Usage Cleared",
-          message: `Cleared ${MONTH_NAMES[selectedMonth]} ${selectedYear} usage for ${benefit.name}.`,
-          action: {
-            label: "Undo",
-            onClick: async () => {
-              await setBenefitMonthCompletion(
-                benefit.id,
-                selectedYear,
-                selectedMonth,
-                prevCompleted
-              );
-            },
-          },
-        });
-        return;
-      }
-
-      if (benefit.resetPeriod === "quarterly") {
-        const quarterIdx = getQuarterIndexFromMonth(selectedMonth);
-        const prevCompleted = isBenefitQuarterCompleted(benefit, selectedYear, quarterIdx);
-        await setBenefitQuarterCompletion(benefit.id, selectedYear, quarterIdx, false);
-        showToast({
-          type: "success",
-          title: "Credit Usage Cleared",
-          message: `Cleared Q${quarterIdx + 1} ${selectedYear} usage for ${benefit.name}.`,
-          action: {
-            label: "Undo",
-            onClick: async () => {
-              await setBenefitQuarterCompletion(
-                benefit.id,
-                selectedYear,
-                quarterIdx,
-                prevCompleted
-              );
-            },
-          },
-        });
-        return;
-      }
-
-      const prevRawUsed = isAnnualCredit(benefit)
-        ? getBenefitRawAnnualValueUsed(benefit, selectedYear, userCard?.renewalDate, today ?? undefined)
-        : benefit.usedValue;
-      const nextRawUsed =
-        benefit.resetPeriod === "semi_annual"
-          ? selectedMonth >= 6
-            ? Math.min(prevRawUsed, Math.round(benefit.annualValue / 2))
-            : 0
-          : 0;
-      const periodSuffix =
-        benefit.resetPeriod === "semi_annual"
-          ? `${selectedMonth < 6 ? "H1" : "H2"} ${selectedYear}`
-          : String(selectedYear);
-      await updateBenefitUsage(benefit.id, nextRawUsed, undefined, selectedYear, "face");
-      showToast({
-        type: "success",
-        title: "Credit Usage Cleared",
-        message: `Cleared ${periodSuffix} usage for ${benefit.name}.`,
-        action: {
-          label: "Undo",
-          onClick: async () => {
-            await updateBenefitUsage(benefit.id, prevRawUsed, undefined, selectedYear, "face");
-          },
-        },
+      if (pendingBenefitIds.has(benefit.id)) return;
+      setPendingBenefitIds((prev) => {
+        const next = new Set(prev);
+        next.add(benefit.id);
+        return next;
       });
+      try {
+        pinStatusBeforeMutation(benefit, userCard);
+        if (benefit.resetPeriod === "monthly") {
+          const prevCompleted = isBenefitMonthCompleted(benefit, selectedYear, selectedMonth);
+          await setBenefitMonthCompletion(benefit.id, selectedYear, selectedMonth, false);
+          showToast({
+            type: "success",
+            title: "Credit Usage Cleared",
+            message: `Cleared ${MONTH_NAMES[selectedMonth]} ${selectedYear} usage for ${benefit.name}.`,
+            action: {
+              label: "Undo",
+              onClick: async () => {
+                await setBenefitMonthCompletion(
+                  benefit.id,
+                  selectedYear,
+                  selectedMonth,
+                  prevCompleted
+                );
+              },
+            },
+          });
+          return;
+        }
+
+        if (benefit.resetPeriod === "quarterly") {
+          const quarterIdx = getQuarterIndexFromMonth(selectedMonth);
+          const prevCompleted = isBenefitQuarterCompleted(benefit, selectedYear, quarterIdx);
+          await setBenefitQuarterCompletion(benefit.id, selectedYear, quarterIdx, false);
+          showToast({
+            type: "success",
+            title: "Credit Usage Cleared",
+            message: `Cleared Q${quarterIdx + 1} ${selectedYear} usage for ${benefit.name}.`,
+            action: {
+              label: "Undo",
+              onClick: async () => {
+                await setBenefitQuarterCompletion(
+                  benefit.id,
+                  selectedYear,
+                  quarterIdx,
+                  prevCompleted
+                );
+              },
+            },
+          });
+          return;
+        }
+
+        const cycleYear = isAnnualCredit(benefit)
+          ? getAnnualBenefitCycleYear(benefit, userCard?.renewalDate, today ?? undefined)
+          : selectedYear;
+        const prevRawUsed = isAnnualCredit(benefit)
+          ? getBenefitRawAnnualValueUsed(benefit, cycleYear, userCard?.renewalDate, today ?? undefined)
+          : benefit.usedValue;
+        const nextRawUsed =
+          benefit.resetPeriod === "semi_annual"
+            ? selectedMonth >= 6
+              ? Math.min(prevRawUsed, Math.round(benefit.annualValue / 2))
+              : 0
+            : 0;
+        const periodSuffix =
+          benefit.resetPeriod === "semi_annual"
+            ? `${selectedMonth < 6 ? "Jan–Jun" : "Jul–Dec"} ${selectedYear}`
+            : String(cycleYear);
+        await updateBenefitUsage(benefit.id, nextRawUsed, undefined, cycleYear, "face");
+        showToast({
+          type: "success",
+          title: "Credit Usage Cleared",
+          message: `Cleared ${periodSuffix} usage for ${benefit.name}.`,
+          action: {
+            label: "Undo",
+            onClick: async () => {
+              await updateBenefitUsage(benefit.id, prevRawUsed, undefined, cycleYear, "face");
+            },
+          },
+        });
+      } finally {
+        setPendingBenefitIds((prev) => {
+          const next = new Set(prev);
+          next.delete(benefit.id);
+          return next;
+        });
+      }
     },
     [
+      pendingBenefitIds,
       pinStatusBeforeMutation,
       selectedMonth,
       selectedYear,
@@ -414,7 +485,7 @@ export default function CalendarPage() {
       const match = card.benefits.find((b) => b.id === selectedBenefitAction.benefit.id);
       if (match) return match;
     }
-    return selectedBenefitAction.benefit;
+    return null;
   }, [activeWalletCards, selectedBenefitAction]);
 
   // All credits utilization overview (strictly excludes ended credits/benefits for the viewed month)
@@ -467,7 +538,10 @@ export default function CalendarPage() {
         const perceivedMax = getBenefitPerceivedValue(b);
         if (b.type === "credit") {
           totalCredits += perceivedMax;
-          usedCredits += Math.min(calculateBenefitUsedValue(b, selectedYear), perceivedMax);
+          usedCredits += Math.min(
+            calculateBenefitUsedValue(b, selectedYear, today, userCard.renewalDate),
+            perceivedMax
+          );
         }
 
         if (kindFilter === "credits" && b.type !== "credit") continue;
@@ -477,7 +551,7 @@ export default function CalendarPage() {
         const isFull =
           b.id in pinnedStatuses
             ? pinnedStatuses[b.id]
-            : isCalendarBenefitComplete(b, selectedYear, selectedMonth);
+            : isCalendarBenefitComplete(b, selectedYear, selectedMonth, today, userCard.renewalDate);
         if (statusFilter === "remaining" && isFull) continue;
         if (statusFilter === "completed" && !isFull) continue;
 
@@ -522,11 +596,23 @@ export default function CalendarPage() {
       const aDone =
         a.benefit.id in pinnedStatuses
           ? pinnedStatuses[a.benefit.id]
-          : isCalendarBenefitComplete(a.benefit, selectedYear, selectedMonth);
+          : isCalendarBenefitComplete(
+              a.benefit,
+              selectedYear,
+              selectedMonth,
+              today ?? undefined,
+              a.userCard?.renewalDate
+            );
       const bDone =
         b.benefit.id in pinnedStatuses
           ? pinnedStatuses[b.benefit.id]
-          : isCalendarBenefitComplete(b.benefit, selectedYear, selectedMonth);
+          : isCalendarBenefitComplete(
+              b.benefit,
+              selectedYear,
+              selectedMonth,
+              today ?? undefined,
+              b.userCard?.renewalDate
+            );
       if (aDone !== bDone) {
         return aDone ? 1 : -1; // incomplete first, completed to the bottom
       }
@@ -674,12 +760,12 @@ export default function CalendarPage() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={handleExportCalendar}
+            onClick={() => void handleExportCalendar()}
             className="min-h-10 sm:min-h-9 gap-1.5 px-3 text-xs font-medium"
             title="Export credit expirations, card renewals, and transfer bonus deadlines to .ics"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Export to Calendar (.ics)</span>
+            <span>Add to Calendar (.ics)</span>
           </Button>
 
           <Button
@@ -688,10 +774,10 @@ export default function CalendarPage() {
             size="sm"
             onClick={() => setResetConfirmOpen(true)}
             className="min-h-10 sm:min-h-9 gap-1.5 px-3 text-xs font-medium"
-            title="Reset benefits to default of 0 used"
+            title="Clear all logged used amounts back to $0"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset Benefits to Default
+            Clear Used Amounts ($0)
           </Button>
         </div>
       </div>
@@ -860,7 +946,12 @@ export default function CalendarPage() {
                 (sum, item) =>
                   sum +
                   Math.min(
-                    calculateBenefitUsedValue(item.benefit, selectedYear),
+                    calculateBenefitUsedValue(
+                      item.benefit,
+                      selectedYear,
+                      today ?? undefined,
+                      item.userCard?.renewalDate
+                    ),
                     getBenefitPerceivedValue(item.benefit)
                   ),
                 0
@@ -903,6 +994,7 @@ export default function CalendarPage() {
                         month={selectedMonth}
                         referenceDate={today ?? undefined}
                         linkCard
+                        disabled={pendingBenefitIds.has(benefit.id)}
                         onEdit={() => handleEditCredit(card, benefit, userCard)}
                         onComplete={(b) => void handleQuickComplete(b, userCard)}
                         onClear={(b) => void handleQuickClear(b, userCard)}
@@ -931,7 +1023,7 @@ export default function CalendarPage() {
         card={selectedBenefitAction?.card}
         userCard={selectedBenefitAction?.userCard}
         year={selectedYear}
-        open={selectedBenefitAction !== null}
+        open={liveBenefitForAction !== null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setSelectedBenefitAction(null);
         }}
@@ -957,9 +1049,9 @@ export default function CalendarPage() {
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
-                <DialogTitle>Reset Benefits to Default?</DialogTitle>
+                <DialogTitle>Clear Used Amounts ($0)?</DialogTitle>
                 <DialogDescription>
-                  Reset credit and perk usage back to the default of 0 used.
+                  Clear all logged credit and perk usage back to $0 used.
                 </DialogDescription>
               </div>
             </div>
@@ -1019,10 +1111,10 @@ export default function CalendarPage() {
               }}
             >
               {isResetting
-                ? "Resetting..."
+                ? "Clearing..."
                 : selectedCard
-                  ? "Reset All Cards"
-                  : "Reset Benefits to 0 Used"}
+                  ? "Clear All Cards"
+                  : "Clear Used Amounts ($0)"}
             </Button>
           </DialogFooter>
         </DialogContent>

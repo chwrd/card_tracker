@@ -23,6 +23,7 @@ import {
   hasCustomPerceivedValue,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
+  isCuratedCatalogCard,
   isSemiAnnualPeriodCompleted,
   MONTH_NAMES,
   QUARTER_DEFINITIONS,
@@ -145,7 +146,7 @@ export function DetailBenefitsTab({
                 type="button"
                 onClick={() => setBenefitTypeFilter(pill.key)}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  "min-h-10 sm:min-h-8 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                   benefitTypeFilter === pill.key
                     ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                     : "bg-muted text-muted-foreground hover:text-foreground"
@@ -165,7 +166,7 @@ export function DetailBenefitsTab({
                 ? "No benefits or perks tracked for this card yet. Add a custom benefit or restore defaults."
                 : "No benefits match the selected category."}
             </p>
-            {benefits.length === 0 && !card.isCustom && (
+            {benefits.length === 0 && isCuratedCatalogCard(card) && (
               <Button variant="outline" size="sm" onClick={onOpenResetCard}>
                 <RotateCcw className="h-3.5 w-3.5" />
                 Restore Default Benefits
@@ -184,7 +185,12 @@ export function DetailBenefitsTab({
               userCard?.renewalDate
             );
             const perceivedMax = getBenefitPerceivedValue(b);
-            const displayedUsed = calculateBenefitUsedValue(b, currentYear);
+            const displayedUsed = calculateBenefitUsedValue(
+              b,
+              currentYear,
+              today,
+              userCard?.renewalDate
+            );
             const customPerceived = hasCustomPerceivedValue(b);
             const pct =
               perceivedMax > 0
@@ -243,7 +249,7 @@ export function DetailBenefitsTab({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <CardArtwork card={card} size="sm" />
-                      <span className="text-sm font-semibold">{b.name}</span>
+                      <span className="text-sm font-semibold [overflow-wrap:anywhere]">{b.name}</span>
                       {getBadge()}
                       <Badge variant="outline">{getBenefitFrequencyBadgeLabel(b)}</Badge>
                       <Badge
@@ -263,7 +269,7 @@ export function DetailBenefitsTab({
                             : b.resetPeriod === "quarterly"
                               ? `Q${currentQuarter + 1} Used`
                               : b.resetPeriod === "semi_annual"
-                                ? `${currentMonth < 6 ? "H1" : "H2"} Used`
+                                ? `${currentMonth < 6 ? "Jan–Jun" : "Jul–Dec"} Used`
                                 : "Used"
                           : dLeft < 0
                             ? `Expired ${Math.abs(dLeft)}d ago`
@@ -298,7 +304,7 @@ export function DetailBenefitsTab({
                     )}
                   </div>
 
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                     {b.resetPeriod === "monthly"
                       ? `${countBenefitCompletedMonths(b, currentYear)} of 12 months used in ${currentYear} • ${detailsText}`
                       : b.resetPeriod === "quarterly"
@@ -321,15 +327,21 @@ export function DetailBenefitsTab({
                 </div>
 
                 <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-1">
-                  <Button size="sm" variant="secondary" onClick={() => onEditBenefit(b)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="min-h-10 sm:min-h-8"
+                    onClick={() => onEditBenefit(b)}
+                  >
                     <Pencil className="mr-1 h-3.5 w-3.5" />
-                    Edit
+                    Log / Edit
                   </Button>
 
                   {!isBenefitComplete && (
                     <Button
                       size="sm"
                       variant="subtle"
+                      className="min-h-10 sm:min-h-8"
                       onClick={() => {
                         if (b.resetPeriod === "monthly") {
                           void onSetBenefitMonthCompletion(b.id, currentYear, currentMonth, true);
@@ -375,6 +387,7 @@ export function DetailBenefitsTab({
                     <Button
                       size="sm"
                       variant="outline"
+                      className="min-h-10 sm:min-h-8"
                       onClick={() => {
                         if (b.resetPeriod === "monthly") {
                           void onSetAllBenefitMonthsCompletion(b.id, currentYear, false);

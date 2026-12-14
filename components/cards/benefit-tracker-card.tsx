@@ -44,6 +44,7 @@ export interface BenefitTrackerCardProps {
   month?: number; // 0-indexed month (0-11)
   referenceDate?: Date;
   linkCard?: boolean;
+  disabled?: boolean;
   className?: string;
   onEdit?: (benefit: Benefit) => void;
   onDelete?: (benefit: Benefit) => void;
@@ -67,6 +68,7 @@ export function BenefitTrackerCard({
   month,
   referenceDate,
   linkCard = false,
+  disabled = false,
   className,
   onEdit,
   onDelete,
@@ -92,7 +94,12 @@ export function BenefitTrackerCard({
     userCard?.renewalDate
   );
 
-  const displayedUsedValue = calculateBenefitUsedValue(benefit, effectiveYear);
+  const displayedUsedValue = calculateBenefitUsedValue(
+    benefit,
+    effectiveYear,
+    now,
+    userCard?.renewalDate
+  );
   const perceivedValue = getBenefitPerceivedValue(benefit);
   const isCustomPerceived = hasCustomPerceivedValue(benefit);
   const rawUsed = isAnnualCredit(benefit)
@@ -149,7 +156,7 @@ export function BenefitTrackerCard({
       : benefit.resetPeriod === "quarterly"
         ? `Q${effectiveQuarter + 1} Used`
         : benefit.resetPeriod === "semi_annual"
-          ? `${effectiveMonth < 6 ? "H1" : "H2"} Used`
+          ? `${effectiveMonth < 6 ? "Jan–Jun" : "Jul–Dec"} Used`
           : "Used"
     : dLeft < 0
       ? `Expired ${Math.abs(dLeft)}d ago`
@@ -216,7 +223,7 @@ export function BenefitTrackerCard({
       : benefit.resetPeriod === "quarterly"
         ? `Undo Q${effectiveQuarter + 1}`
         : benefit.resetPeriod === "semi_annual"
-          ? `Undo ${effectiveMonth < 6 ? "H1" : "H2"}`
+          ? `Undo ${effectiveMonth < 6 ? "Jan–Jun" : "Jul–Dec"}`
           : "Clear $0";
 
   return (
@@ -230,24 +237,24 @@ export function BenefitTrackerCard({
       )}
     >
       <div className="min-w-0 flex-1 space-y-1.5">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-2.5">
             <CardArtwork card={card} size="sm" className="mt-0.5 shrink-0" />
             {linkCard ? (
               <Link
                 href={`/cards/${card.id}`}
-                className="min-w-0 flex-1 break-words rounded-sm text-sm font-semibold leading-snug text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="min-w-0 flex-1 [overflow-wrap:anywhere] rounded-sm text-sm font-semibold leading-snug text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 {benefit.name}
               </Link>
             ) : (
-              <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-foreground">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm font-semibold leading-snug text-foreground">
                 {benefit.name}
               </span>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex flex-wrap shrink-0 items-center gap-1.5">
             <Badge variant="outline" className="whitespace-nowrap">
               {getBenefitFrequencyBadgeLabel(benefit)}
             </Badge>
@@ -258,6 +265,7 @@ export function BenefitTrackerCard({
               <Button
                 variant="ghost"
                 size="icon"
+                disabled={disabled}
                 onClick={() => onDelete(benefit)}
                 className="text-muted-foreground hover:text-crimson"
                 title="Delete credit"
@@ -269,11 +277,11 @@ export function BenefitTrackerCard({
           </div>
         </div>
 
-        <div className="text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
           {card.name} • {card.pointsCurrencyName} • Resets {formatDate(termResetDate)}
         </div>
 
-        <div className="text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
           {benefit.resetPeriod === "monthly"
             ? `${periodCreditValue !== null ? `${formatCurrency(periodCreditValue)}/mo • ` : ""}${countBenefitCompletedMonths(benefit, effectiveYear)} of 12 months used in ${effectiveYear} • ${detailsText}`
             : benefit.resetPeriod === "quarterly"
@@ -305,11 +313,12 @@ export function BenefitTrackerCard({
           <Button
             size="sm"
             variant="secondary"
+            disabled={disabled}
             className="min-h-10 sm:min-h-9"
             onClick={() => onEdit(benefit)}
           >
             <Pencil className="mr-1 h-3.5 w-3.5" />
-            Edit
+            Log / Edit
           </Button>
         )}
 
@@ -317,6 +326,7 @@ export function BenefitTrackerCard({
           <Button
             size="sm"
             variant="subtle"
+            disabled={disabled}
             className="min-h-10 sm:min-h-9"
             onClick={handleComplete}
             title={
@@ -336,6 +346,7 @@ export function BenefitTrackerCard({
           <Button
             size="sm"
             variant="outline"
+            disabled={disabled}
             className="min-h-10 sm:min-h-9"
             onClick={handleClear}
           >

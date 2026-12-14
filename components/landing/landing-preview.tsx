@@ -21,6 +21,7 @@ const SIMULATOR_CARD_IDS = [
   "card-amex-gold",
   "card-chase-sapphire-reserve",
   "card-capital-one-venture-x",
+  "card-chase-freedom-unlimited",
 ] as const;
 
 const SIM_YEAR = 2026;
@@ -213,7 +214,7 @@ export function LandingPreview() {
             See if an annual fee actually pays for itself
           </h2>
           <p className="mt-2 text-sm text-muted-foreground sm:text-base">
-            Pick a flagship card, toggle the statement credits you will realistically use, and
+            Pick a card, toggle any statement credits you will realistically use, and
             adjust your monthly spend to watch your live recovery math.
           </p>
         </div>
@@ -222,7 +223,7 @@ export function LandingPreview() {
         <div
           role="tablist"
           aria-label="Sample cards for break-even simulator"
-          className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3"
+          className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
         >
           {SIMULATOR_CARDS.map((card) => {
             const isSelected = card.id === activeCard.id;
@@ -246,7 +247,9 @@ export function LandingPreview() {
                     {card.name}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {formatCurrency(card.annualFee)}/yr annual fee
+                    {card.annualFee === 0
+                      ? "No Annual Fee"
+                      : `${formatCurrency(card.annualFee)}/yr annual fee`}
                   </p>
                 </div>
               </button>
@@ -267,10 +270,15 @@ export function LandingPreview() {
                       {activeCard.name}
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      {activeCard.pointsCurrencyName} · {formatCurrency(activeCard.annualFee)} annual fee
+                      {activeCard.pointsCurrencyName} ·{" "}
+                      {activeCard.annualFee === 0
+                        ? "No Annual Fee"
+                        : `${formatCurrency(activeCard.annualFee)} annual fee`}
                     </p>
                     <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                      {activeCredits.length} active statement credits tracked
+                      {activeCredits.length === 0
+                        ? "No statement credits — 100% of rewards are net gain"
+                        : `${activeCredits.length} active statement credits tracked`}
                     </p>
                   </div>
                 </div>
@@ -297,7 +305,7 @@ export function LandingPreview() {
                     step={100}
                     value={monthlySpend}
                     onChange={(e) => setMonthlySpend(Number(e.target.value))}
-                    className="h-2 w-full cursor-pointer accent-emerald"
+                    className="h-8 w-full cursor-pointer accent-emerald"
                   />
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>$0/mo</span>
@@ -317,7 +325,12 @@ export function LandingPreview() {
                     </span>
                   </div>
                   <div className="space-y-2">
-                    {activeCredits.map((credit) => {
+                    {activeCredits.length === 0 ? (
+                      <div className="rounded-lg border border-default bg-elevated/40 px-3.5 py-3 text-xs text-muted-foreground">
+                        This card has no annual fee or statement credits — every dollar of points or cash back earned from your spend is pure profit.
+                      </div>
+                    ) : (
+                      activeCredits.map((credit) => {
                       const isEnabled = Boolean(enabledCredits[credit.id]);
                       const value = getBenefitPerceivedValue(credit);
                       return (
@@ -358,7 +371,8 @@ export function LandingPreview() {
                           </span>
                         </button>
                       );
-                    })}
+                    })
+                    )}
                   </div>
                 </div>
               </div>

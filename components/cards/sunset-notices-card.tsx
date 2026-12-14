@@ -56,7 +56,7 @@ export function SunsetNoticesCard({
   const summaryLabel =
     items.length > 0
       ? `${items.length} scheduled ${items.length === 1 ? "notice" : "notices"}`
-      : "Ended benefit summary";
+      : "Discontinued perk summary";
 
   return (
     <div className="rounded-xl border border-amber/25 bg-amber/10 text-xs text-amber-950 dark:text-amber-100">
@@ -70,7 +70,7 @@ export function SunsetNoticesCard({
         <div className="flex min-w-0 items-center gap-2.5">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span className="truncate font-semibold">
-            Scheduled End / Sunset Notices
+            Ending / Discontinued Perks
             {items.length > 0 ? ` (${items.length})` : ""}
           </span>
           {!expanded && (

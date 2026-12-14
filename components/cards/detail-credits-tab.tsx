@@ -10,6 +10,7 @@ import {
   cn,
   formatCurrency,
   getBenefitPerceivedValue,
+  isCuratedCatalogCard,
   isOtherCredit,
 } from "@/lib/utils";
 import type { Benefit, CardWithDetails, UserCard } from "@/lib/types";
@@ -66,7 +67,11 @@ export function DetailCreditsTab({
   const totalCreditValue = credits.reduce((sum, b) => sum + getBenefitPerceivedValue(b), 0);
   const totalCreditUsed = credits.reduce(
     (sum, b) =>
-      sum + Math.min(calculateBenefitUsedValue(b, currentYear), getBenefitPerceivedValue(b)),
+      sum +
+      Math.min(
+        calculateBenefitUsedValue(b, currentYear, today, userCard?.renewalDate),
+        getBenefitPerceivedValue(b)
+      ),
     0
   );
 
@@ -143,7 +148,7 @@ export function DetailCreditsTab({
                   type="button"
                   onClick={() => setCreditFrequencyFilter(pill.key)}
                   className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                    "min-h-10 sm:min-h-8 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     creditFrequencyFilter === pill.key
                       ? "bg-zinc-200 text-zinc-900 font-semibold border border-zinc-300/80 shadow-xs dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
                       : "bg-muted text-muted-foreground hover:text-foreground"
@@ -164,7 +169,7 @@ export function DetailCreditsTab({
                 ? "No statement credits tracked for this card yet. Add a custom credit or restore defaults."
                 : "No credits match the selected filter."}
             </p>
-            {credits.length === 0 && !card.isCustom && (
+            {credits.length === 0 && isCuratedCatalogCard(card) && (
               <Button variant="outline" size="sm" onClick={onOpenResetCard}>
                 <RotateCcw className="h-3.5 w-3.5" />
                 Restore Default Credits
