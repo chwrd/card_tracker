@@ -1,4 +1,6 @@
+import { isValidIsoDateString } from "./input-validation";
 import {
+  exportFileBlob,
   formatBenefitEndNote,
   formatCurrency,
   formatDate,
@@ -77,21 +79,35 @@ export function escapeIcsText(text: string): string {
     .replace(/\r?\n/g, "\\n");
 }
 
+const utf8Encoder = new TextEncoder();
+
 /**
  * Folds lines longer than 75 octets according to RFC 5545 section 3.1.
- * Folded lines are separated by CRLF followed by a single whitespace character.
+ * Iterates Unicode code points so surrogate pairs (e.g. emojis) are never split,
+ * and measures UTF-8 byte lengths so multi-byte sequences stay within 75 octets.
  */
 export function foldIcsLine(line: string): string {
-  if (line.length <= 75) return line;
+  if (utf8Encoder.encode(line).length <= 75) return line;
+  const chars = Array.from(line);
   const chunks: string[] = [];
-  chunks.push(line.slice(0, 75));
-  let remaining = line.slice(75);
-  while (remaining.length > 74) {
-    chunks.push(" " + remaining.slice(0, 74));
-    remaining = remaining.slice(74);
+  let current = "";
+  let currentBytes = 0;
+  let maxBytes = 75;
+
+  for (const ch of chars) {
+    const chBytes = utf8Encoder.encode(ch).length;
+    if (currentBytes + chBytes > maxBytes && current.length > 0) {
+      chunks.push(chunks.length === 0 ? current : " " + current);
+      current = ch;
+      currentBytes = chBytes;
+      maxBytes = 74;
+    } else {
+      current += ch;
+      currentBytes += chBytes;
+    }
   }
-  if (remaining.length > 0) {
-    chunks.push(" " + remaining);
+  if (current.length > 0) {
+    chunks.push(chunks.length === 0 ? current : " " + current);
   }
   return chunks.join("\r\n");
 }
@@ -108,10 +124,10 @@ function toIcsDateOnly(dateStr: string): string {
  * In RFC 5545, DTEND with VALUE=DATE is non-inclusive (the day following the event).
  */
 function getIcsNextDayDateOnly(dateStr: string): string {
-  const d = parseLocalDate(dateStr);
-  if (Number.isNaN(d.getTime())) {
-    return dateStr.replace(/-/g, "").slice(0, 8);
+  if (!isValidIsoDateString(dateStr)) {
+    return toIcsDateOnly(dateStr);
   }
+  const d = parseLocalDate(dateStr);
   d.setDate(d.getDate() + 1);
   return toISODateString(d).replace(/-/g, "");
 }
@@ -127,12 +143,13 @@ function toIcsUtcTimestamp(date: Date): string {
  * Builds an RFC 5545 VEVENT block with folded lines.
  */
 function buildVEvent(event: IcsEventItem): string[] {
+  const safeUid = event.uid.replace(/[\r\n\s]+/g, "-");
   const dtstart = toIcsDateOnly(event.startDate);
   const dtend = getIcsNextDayDateOnly(event.startDate);
 
   const lines = [
     "BEGIN:VEVENT",
-    `UID:${event.uid}`,
+    `UID:${safeUid}`,
     `DTSTAMP:${event.dtstamp}`,
     `DTSTART;VALUE=DATE:${dtstart}`,
     `DTEND;VALUE=DATE:${dtend}`,
@@ -288,9 +305,22 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
         } else if (isAnnualCredit(b)) {
           // Annual credit aligned to card anniversary renewal
           const baseDate = userCard?.renewalDate || b.resetDate;
-          const nextRefreshDate = clampToEndDate(
-            getNextAnnualRefreshDate(baseDate, refDate)
-          );
+          let targetAnniversaryDate: string;
+          if (options.year !== undefined && options.year !== refDate.getFullYear()) {
+            const parsedBase = parseLocalDate(baseDate);
+            if (Number.isNaN(parsedBase.getTime())) continue;
+            const month = parsedBase.getMonth();
+            const day = parsedBase.getDate();
+            const lastDay = new Date(targetYear, month + 1, 0).getDate();
+            targetAnniversaryDate = toISODateString(
+              new Date(targetYear, month, Math.min(day, lastDay))
+            );
+            if (endDate && `${targetYear}-01-01` > endDate) continue;
+          } else {
+            targetAnniversaryDate = getNextAnnualRefreshDate(baseDate, refDate);
+          }
+          const nextRefreshDate = clampToEndDate(targetAnniversaryDate);
+          if (!isValidIsoDateString(nextRefreshDate)) continue;
 
           events.push({
             uid: `credit-${card.id}-${b.id}-${nextRefreshDate}@howcard.app`,
@@ -333,6 +363,7 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
         } else {
           // four_years, one_time, other
           const dateStr = clampToEndDate(b.resetDate || `${targetYear}-12-31`);
+          if (!isValidIsoDateString(dateStr)) continue;
           events.push({
             uid: `credit-${card.id}-${b.id}-${dateStr}@howcard.app`,
             dtstamp,
@@ -358,8 +389,9 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
   // 2. Card Annual Fee Renewal Dates
   if (includeRenewals) {
     for (const { card, userCard } of options.walletCards) {
-      if (!userCard?.renewalDate) continue;
+      if (!userCard?.renewalDate || !isValidIsoDateString(userCard.renewalDate)) continue;
       const renewalDate = getNextAnnualRefreshDate(userCard.renewalDate, refDate);
+      if (!isValidIsoDateString(renewalDate)) continue;
       const feeStr = card.annualFee > 0 ? formatCurrency(card.annualFee) : "$0";
 
       events.push({
@@ -389,7 +421,10 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
     }
 
     const activeOrUpcoming = options.transferBonuses.filter(
-      (b) => b.isActive && b.endDate && b.endDate >= todayStr
+      (b) =>
+        b.isActive &&
+        isValidIsoDateString(b.endDate) &&
+        b.endDate >= todayStr
     );
 
     for (const bonus of activeOrUpcoming) {
@@ -434,31 +469,22 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
 }
 
 /**
- * Triggers a browser download of the generated .ics file.
+ * Triggers a browser download or native Share Sheet export of the generated .ics file.
  */
-export function downloadCalendarIcs(
+export async function downloadCalendarIcs(
   icsContent: string,
   filename = "howcard-calendar.ics"
-): void {
-  if (typeof window === "undefined") return;
-  const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.setAttribute("download", filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+): Promise<"shared" | "downloaded" | "cancelled"> {
+  return exportFileBlob(icsContent, filename, "text/calendar;charset=utf-8");
 }
 
 /**
- * High-level convenience function generating .ics text and triggering a browser download.
+ * High-level convenience function generating .ics text and triggering a browser download/share.
  */
-export function exportCalendarToFile(
+export async function exportCalendarToFile(
   options: IcsExportOptions,
   filename = "howcard-calendar.ics"
-): void {
+): Promise<"shared" | "downloaded" | "cancelled"> {
   const content = generateCalendarIcs(options);
-  downloadCalendarIcs(content, filename);
+  return downloadCalendarIcs(content, filename);
 }

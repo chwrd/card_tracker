@@ -1,7 +1,9 @@
 import { selectBestCategoryRate } from "./optimizer-rates";
 import {
   calculateBenefitUsedValue,
+  getAnnualBenefitCycleYear,
   getBenefitPerceivedValue,
+  isAnnualCredit,
   isBenefitEnded,
   parseLocalDate,
 } from "./utils";
@@ -373,11 +375,18 @@ export function calculateCardBreakEven(
     (sum, b) => sum + getBenefitPerceivedValue(b),
     0
   );
-  const creditsUsed = activeCredits.reduce(
-    (sum, b) =>
-      sum + Math.min(calculateBenefitUsedValue(b, year), getBenefitPerceivedValue(b)),
-    0
-  );
+  const creditsUsed = activeCredits.reduce((sum, b) => {
+    const benefitYear = isAnnualCredit(b)
+      ? getAnnualBenefitCycleYear(b, undefined, referenceDate)
+      : year;
+    return (
+      sum +
+      Math.min(
+        calculateBenefitUsedValue(b, benefitYear, referenceDate),
+        getBenefitPerceivedValue(b)
+      )
+    );
+  }, 0);
 
   let estimatedRewardsYield = 0;
   let hasBudgetData = input.hasBudgetData ?? false;

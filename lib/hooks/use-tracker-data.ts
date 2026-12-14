@@ -183,6 +183,7 @@ export function useTrackerData() {
       resetAllData: actions.resetAllData,
       seedSampleBonusesOnly: actions.seedSampleBonusesOnly,
       loadStarterWalletCards: actions.loadStarterWalletCards,
+      removeStarterWalletCards: actions.removeStarterWalletCards,
       restoreDefaultWalletCards: actions.restoreDefaultWalletCards,
     }),
     [actions, syncMeta, catalog, wallet, benefitSlice, bonusSlice, valuations]

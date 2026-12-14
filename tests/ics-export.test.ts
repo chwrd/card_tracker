@@ -316,3 +316,57 @@ test("card renewal dates and active transfer bonus expirations are exported chro
     "SUMMARY:Sapphire Preferred - Annual Fee Renewal ($95)"
   );
 });
+
+test("sanitizes UIDs, folds UTF-8 emojis without splitting surrogates, skips invalid dates, and honors targetYear", () => {
+  // Surrogate pair emoji repeated so fold boundary lands near multi-byte characters
+  const emojiLine = "SUMMARY:" + "💳".repeat(30) + "Travel Credit";
+  const folded = foldIcsLine(emojiLine);
+  const encoder = new TextEncoder();
+  for (const segment of folded.split("\r\n")) {
+    assert.ok(encoder.encode(segment).length <= 75);
+    assert.equal(segment.includes("\uFFFD"), false);
+  }
+  assert.equal(
+    folded
+      .split("\r\n")
+      .map((s, idx) => (idx === 0 ? s : s.slice(1)))
+      .join(""),
+    emojiLine
+  );
+
+  const wallet = makeWalletCard(
+    { id: "card\r\n inject" },
+    [
+      makeBenefit({
+        id: "b annual\nid",
+        name: "Annual Travel Credit",
+        resetPeriod: "annual",
+        annualValue: 300,
+        resetDate: "2026-03-15",
+      }),
+      makeBenefit({
+        id: "b-bad-date",
+        name: "Bad Date Credit",
+        resetPeriod: "one_time",
+        annualValue: 50,
+        resetDate: "2026-02-31",
+      }),
+    ],
+    { renewalDate: "2026-03-15" }
+  );
+
+  const ics = generateCalendarIcs({
+    walletCards: [wallet],
+    year: 2028,
+    referenceDate: parseLocalDate("2026-06-15"),
+    includeRenewals: false,
+    includeBonuses: false,
+  });
+
+  const lines = unfoldIcs(ics);
+  const uids = lines.filter((l) => l.startsWith("UID:"));
+  assert.equal(uids.length, 1);
+  assert.equal(uids[0].includes(" "), false);
+  assert.ok(lines.includes("DTSTART;VALUE=DATE:20280315"));
+  assert.equal(lines.some((l) => l.includes("Bad Date Credit")), false);
+});

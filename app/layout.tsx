@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   applicationName: "howcard",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "howcard",
   },
   icons: {
@@ -48,9 +48,9 @@ export const viewport: Viewport = {
   ],
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("howcard-theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";if(d){var m=document.createElement("meta");m.name="darkreader-lock";document.head.appendChild(m);}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("howcard-theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.setAttribute("data-theme",d?"dark":"light");r.style.colorScheme=d?"dark":"light";var c=d?"#090a0c":"#fafafa";var tcs=document.querySelectorAll('meta[name="theme-color"]');if(tcs.length){tcs.forEach(function(el){el.setAttribute("content",c);});}else{var tm=document.createElement("meta");tm.name="theme-color";tm.content=c;document.head.appendChild(tm);}if(d){var m=document.createElement("meta");m.name="darkreader-lock";document.head.appendChild(m);}}catch(e){}})();`;
 
-const FIRST_VISIT_REDIRECT_SCRIPT = `(function(){try{if(window.location.pathname==="/"&&localStorage.getItem("howcard_has_visited")!=="1"){var r=document.documentElement;r.style.visibility="hidden";if(typeof indexedDB!=="undefined"&&typeof indexedDB.databases==="function"){indexedDB.databases().then(function(dbs){if(!dbs.some(function(db){return db.name==="HowCardDB";})){window.location.replace("/landing");}}).catch(function(){r.style.visibility="";});}}}catch(e){try{document.documentElement.style.visibility="";}catch(_){}}})();`;
+const FIRST_VISIT_REDIRECT_SCRIPT = `(function(){try{if(window.location.pathname!=="/")return;var isStandalone=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;if(isStandalone)return;var pk="__hc_probe__";localStorage.setItem(pk,"1");var ok=localStorage.getItem(pk)==="1";localStorage.removeItem(pk);if(!ok)return;if(localStorage.getItem("howcard_has_visited")==="1")return;if(typeof indexedDB==="undefined"||typeof indexedDB.databases!=="function")return;var r=document.documentElement;r.style.visibility="hidden";var timer=setTimeout(function(){r.style.visibility="";},1500);indexedDB.databases().then(function(dbs){clearTimeout(timer);if(dbs.some(function(db){return db.name==="HowCardDB";})){r.style.visibility="";}else{window.location.replace("/landing");}}).catch(function(){clearTimeout(timer);r.style.visibility="";});}catch(e){try{document.documentElement.style.visibility="";}catch(_){}}})();`;
 
 export default function RootLayout({
   children,
@@ -87,7 +87,7 @@ export default function RootLayout({
                 </React.Suspense>
                 <React.Suspense
                   fallback={
-                    <main className="min-w-0 flex-1 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pt-0 lg:pb-0">
+                    <main className="min-w-0 flex-1 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:pt-0 lg:pb-0">
                       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
                         {children}
                       </div>

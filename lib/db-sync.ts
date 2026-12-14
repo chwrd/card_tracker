@@ -103,6 +103,7 @@ export async function mergeDailySnapshotIntoDb(payload: {
     ],
     async () => {
       if (payload.fetchedAt) {
+        const catalogCards = allCards.filter((c) => !c.isCustom);
         for (const candidate of payload.cards) {
           const matched = matchCandidateToExistingCard(
             {
@@ -111,16 +112,23 @@ export async function mergeDailySnapshotIntoDb(payload: {
               id: candidate.card.id,
               issuer: candidate.card.issuer,
             },
-            allCards
+            catalogCards
           );
 
           const canonicalId = candidate.slug ? CARDAPI_SLUG_TO_CARD_ID[candidate.slug] : undefined;
           const finalCardId = matched ? matched.id : (canonicalId ?? candidate.card.id);
+          const rawAnnualFee = Number(candidate.card.annualFee);
+          const safeAnnualFee =
+            Number.isFinite(rawAnnualFee) && rawAnnualFee >= 0
+              ? rawAnnualFee
+              : matched
+                ? matched.annualFee
+                : 0;
 
           if (matched) {
             updatedCount++;
             await db.cards.update(matched.id, {
-              annualFee: candidate.card.annualFee,
+              annualFee: safeAnnualFee,
               externalSlug: candidate.slug,
               signupBonus: candidate.card.signupBonus,
               signupBonusPoints: candidate.card.signupBonusPoints,
@@ -135,17 +143,35 @@ export async function mergeDailySnapshotIntoDb(payload: {
             const newCard = {
               ...candidate.card,
               id: finalCardId,
+              annualFee: safeAnnualFee,
               externalSlug: candidate.slug,
             };
             await db.cards.put(newCard);
             allCards.push(newCard);
+            catalogCards.push(newCard);
           }
 
           if (candidate.earnRates.length > 0 && (!matched || matched.id.startsWith("cardapi-"))) {
+            const validEarnRates = candidate.earnRates
+              .filter((r) => Number.isFinite(r.multiplier) && r.multiplier > 0)
+              .map((r) => {
+                const hasValidCap =
+                  typeof r.capAmount === "number" &&
+                  Number.isFinite(r.capAmount) &&
+                  r.capAmount > 0;
+                return {
+                  id: r.id,
+                  cardId: finalCardId,
+                  category: r.category,
+                  categoryLabel: r.categoryLabel,
+                  multiplier: r.multiplier,
+                  ...(hasValidCap ? { capAmount: r.capAmount, capPeriod: r.capPeriod } : {}),
+                };
+              });
             await db.earnRates.where("cardId").equals(finalCardId).delete();
-            await db.earnRates.bulkPut(
-              candidate.earnRates.map((r) => ({ ...r, cardId: finalCardId }))
-            );
+            if (validEarnRates.length > 0) {
+              await db.earnRates.bulkPut(validEarnRates);
+            }
           }
         }
 

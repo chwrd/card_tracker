@@ -355,6 +355,9 @@ export async function restoreCachedDefaultStateToDb(): Promise<DefaultStateCache
           key: "optimizerMonthlySpend",
           value: JSON.stringify(EMPTY_MONTHLY_SPEND),
         },
+        { key: "monthlyDefaultZeroReset_v1", value: "true" },
+        { key: "quarterlyDefaultZeroReset_v1", value: "true" },
+        { key: "optimizerDefaultZeroReset_v1", value: "true" },
         ...(cached.snapshotFetchedAt
           ? [{ key: "lastDailySyncAt", value: cached.snapshotFetchedAt }]
           : []),

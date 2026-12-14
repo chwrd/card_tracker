@@ -143,6 +143,9 @@ export const TARGET_CARD_IDS = [
 
 export const TARGET_CARD_ID_SET = new Set<string>(TARGET_CARD_IDS);
 
+export const STARTER_USER_CARD_IDS = TARGET_CARD_IDS;
+export const STARTER_USER_CARD_ID_SET = TARGET_CARD_ID_SET;
+
 const CARD_ECOSYSTEM_BINDINGS: Record<string, { ecosystemId: string; transferRatioScale?: number }> = {
   [CARD_IDS.CSP]: { ecosystemId: ECOSYSTEM_IDS.CHASE_UR },
   [CARD_IDS.CSR]: { ecosystemId: ECOSYSTEM_IDS.CHASE_UR },

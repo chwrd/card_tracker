@@ -308,6 +308,33 @@ export function resolveEffectiveWalletCardValuation(
   const base = cardValuationsMap.get(card.id) ?? resolveFallback?.(card);
 
   if (card.pointsCurrency !== "cash_back") {
+    const isUnpairedChaseUr =
+      card.pointsCurrency === "ultimate_rewards" && !card.ecosystemId;
+    const isReducedCitiTy =
+      card.pointsCurrency === "thankyou_points" && (card.transferRatioScale ?? 1) < 1;
+
+    if (isUnpairedChaseUr || isReducedCitiTy) {
+      const hasTransferableHub = walletCards.some(
+        (other) =>
+          other.id !== card.id &&
+          other.pointsCurrency === card.pointsCurrency &&
+          Boolean(other.ecosystemId) &&
+          (other.transferRatioScale ?? 1) >= 1
+      );
+      if (!hasTransferableHub) {
+        return base
+          ? { ...base, centsPerPoint: 1.0 }
+          : {
+              key: `currency::${card.pointsCurrency}`,
+              kind: "currency",
+              currency: card.pointsCurrency,
+              label: card.pointsCurrencyName || card.pointsCurrency,
+              centsPerPoint: 1.0,
+              tpgValuationCpp: null,
+              isCustomized: false,
+            };
+      }
+    }
     return base;
   }
 

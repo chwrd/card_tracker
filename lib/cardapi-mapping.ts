@@ -1,4 +1,4 @@
-import type { CardIssuer, CreditCard } from "@/lib/types";
+import type { CardIssuer, CreditCard } from "./types";
 
 /**
  * Authoritative mapping from CardAPI slugs (and common alias variants)

@@ -46,6 +46,7 @@ export interface CreditCard {
   name: string;
   fullName?: string;
   issuer: CardIssuer;
+  customIssuerName?: string;
   network: 'visa' | 'mastercard' | 'amex' | 'discover';
   pointsCurrency: PointsCurrency;
   pointsCurrencyName: string;

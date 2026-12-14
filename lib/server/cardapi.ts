@@ -268,6 +268,7 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
   const cardId = canonicalId ?? `cardapi-${raw.slug}`;
   const nowIso = new Date().toISOString();
 
+  const rawAnnualFee = Number(raw.annual_fee ?? 0);
   const card: CreditCard = {
     id: cardId,
     name: raw.name.replace(/[®™]/g, "").trim(),
@@ -275,7 +276,7 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
     network,
     pointsCurrency,
     pointsCurrencyName,
-    annualFee: Number(raw.annual_fee ?? 0),
+    annualFee: Number.isFinite(rawAnnualFee) && rawAnnualFee >= 0 ? rawAnnualFee : 0,
     isCustom: false,
     color: getIssuerColor(issuer),
     iconEmoji: chooseEmoji(raw, pointsCurrency),
@@ -293,7 +294,9 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
   const rawRates = raw.reward_rates ?? [];
   rawRates.forEach((r, idx) => {
     const mult = Number(r.rate_multiplier ?? 0);
-    if (mult <= 0) return;
+    if (!Number.isFinite(mult) || mult <= 0) return;
+    const capAmount = Number(r.cap_amount);
+    const hasValidCap = Number.isFinite(capAmount) && capAmount > 0;
     const cats = r.categories && r.categories.length > 0 ? r.categories : [r.category_slug ?? "other"];
     // Create earn rate for primary mapped category (and distinct secondary ones if combo category like gas+dining)
     const seenMapped = new Set<SpendCategory>();
@@ -307,8 +310,8 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
         category: mapped,
         categoryLabel: formatRateLabel(r),
         multiplier: mult,
-        ...(r.cap_amount ? { capAmount: Number(r.cap_amount) } : {}),
-        ...(r.cap_amount && mapCapPeriod(r.cap_period)
+        ...(hasValidCap ? { capAmount } : {}),
+        ...(hasValidCap && mapCapPeriod(r.cap_period)
           ? { capPeriod: mapCapPeriod(r.cap_period) }
           : {}),
       });

@@ -4,11 +4,18 @@
  * Safe to import in both Server and Client Components.
  */
 
+import { isSafeHttpUrl } from "./input-validation";
+
+function safeEnvUrl(raw: string | undefined): string {
+  const trimmed = raw?.trim() || "";
+  return isSafeHttpUrl(trimmed) ? trimmed : "";
+}
+
 export const SUPPORT_CONFIG = {
-  buyMeACoffeeUrl: process.env.NEXT_PUBLIC_BUY_ME_A_COFFEE_URL || "",
-  githubSponsorsUrl: process.env.NEXT_PUBLIC_GITHUB_SPONSORS_URL || "",
-  kofiUrl: process.env.NEXT_PUBLIC_KOFI_URL || "",
-  customSupportUrl: process.env.NEXT_PUBLIC_SUPPORT_URL || "",
+  buyMeACoffeeUrl: safeEnvUrl(process.env.NEXT_PUBLIC_BUY_ME_A_COFFEE_URL),
+  githubSponsorsUrl: safeEnvUrl(process.env.NEXT_PUBLIC_GITHUB_SPONSORS_URL),
+  kofiUrl: safeEnvUrl(process.env.NEXT_PUBLIC_KOFI_URL),
+  customSupportUrl: safeEnvUrl(process.env.NEXT_PUBLIC_SUPPORT_URL),
 };
 
 export const FTC_DISCLOSURE_FULL =
@@ -21,15 +28,15 @@ export const STORAGE_KEY_USER_REFERRALS = "howcard-user-referral-links";
 
 // Default/built-in environment variable map
 export const DEFAULT_CARD_REFERRALS: Record<string, string> = {
-  "card-chase-sapphire-preferred": process.env.NEXT_PUBLIC_REF_CSP || "",
-  "card-chase-sapphire-reserve": process.env.NEXT_PUBLIC_REF_CSR || "",
-  "card-capital-one-venture-x": process.env.NEXT_PUBLIC_REF_VX || "",
-  "card-amex-platinum": process.env.NEXT_PUBLIC_REF_AMEX_PLAT || "",
-  "card-amex-gold": process.env.NEXT_PUBLIC_REF_AMEX_GOLD || "",
-  "card-hilton-honors-surpass": process.env.NEXT_PUBLIC_REF_HILTON_SURPASS || "",
-  "card-delta-skymiles-platinum": process.env.NEXT_PUBLIC_REF_DELTA_PLAT || "",
-  "card-united-explorer": process.env.NEXT_PUBLIC_REF_UNITED_EXPLORER || "",
-  "card-bilt-mastercard": process.env.NEXT_PUBLIC_REF_BILT || "",
+  "card-chase-sapphire-preferred": safeEnvUrl(process.env.NEXT_PUBLIC_REF_CSP),
+  "card-chase-sapphire-reserve": safeEnvUrl(process.env.NEXT_PUBLIC_REF_CSR),
+  "card-capital-one-venture-x": safeEnvUrl(process.env.NEXT_PUBLIC_REF_VX),
+  "card-amex-platinum": safeEnvUrl(process.env.NEXT_PUBLIC_REF_AMEX_PLAT),
+  "card-amex-gold": safeEnvUrl(process.env.NEXT_PUBLIC_REF_AMEX_GOLD),
+  "card-amex-hilton-surpass": safeEnvUrl(process.env.NEXT_PUBLIC_REF_HILTON_SURPASS),
+  "card-amex-delta-platinum": safeEnvUrl(process.env.NEXT_PUBLIC_REF_DELTA_PLAT),
+  "card-chase-united-explorer": safeEnvUrl(process.env.NEXT_PUBLIC_REF_UNITED_EXPLORER),
+  "card-bilt-mastercard": safeEnvUrl(process.env.NEXT_PUBLIC_REF_BILT),
 };
 
 /**

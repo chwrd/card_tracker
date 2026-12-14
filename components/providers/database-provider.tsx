@@ -11,7 +11,6 @@ import { loadSeedCatalog } from "@/lib/data-loaders";
 import {
   DEFAULT_MONTHLY_SPEND,
   EMPTY_MONTHLY_SPEND,
-  clearLocalDatabase,
   ensureDefaultStateCache,
   restoreCachedDefaultStateToDb,
 } from "@/lib/default-cache";
@@ -20,10 +19,11 @@ import {
   calculateBenefitUsedValue,
   cn,
   convertPerceivedUsedToRawUsed,
-  DEFAULT_CATALOG_CARD_COUNT,
+  CURATED_CATALOG_CARD_COUNT,
   formatCurrency,
   generateId,
   getAnnualAnniversaryCycle,
+  getAnnualBenefitCycleYear,
   getBenefitMonthKey,
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
@@ -116,11 +116,18 @@ export interface ToastItem {
   action?: ToastAction;
 }
 
+const MAX_ACTIVE_TOASTS = 4;
 let activeToasts: ToastItem[] = [];
 const toastListeners = new Set<() => void>();
+const toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function showToast(toast: Omit<ToastItem, "id"> & { id?: string }): string {
   const id = toast.id || Math.random().toString(36).slice(2, 9);
+  const existingTimer = toastTimers.get(id);
+  if (existingTimer) {
+    clearTimeout(existingTimer);
+    toastTimers.delete(id);
+  }
   const newToast: ToastItem = {
     id,
     title: toast.title,
@@ -129,18 +136,39 @@ export function showToast(toast: Omit<ToastItem, "id"> & { id?: string }): strin
     duration: toast.duration ?? 6000,
     action: toast.action,
   };
-  activeToasts = [...activeToasts, newToast];
+  const filtered = activeToasts.filter((t) => t.id !== id);
+  const next = [...filtered, newToast];
+  if (next.length > MAX_ACTIVE_TOASTS) {
+    const evicted = next.slice(0, next.length - MAX_ACTIVE_TOASTS);
+    for (const item of evicted) {
+      const timer = toastTimers.get(item.id);
+      if (timer) {
+        clearTimeout(timer);
+        toastTimers.delete(item.id);
+      }
+    }
+    activeToasts = next.slice(next.length - MAX_ACTIVE_TOASTS);
+  } else {
+    activeToasts = next;
+  }
   toastListeners.forEach((fn) => fn());
 
   if (newToast.duration && newToast.duration > 0) {
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      toastTimers.delete(id);
       dismissToast(id);
     }, newToast.duration);
+    toastTimers.set(id, timer);
   }
   return id;
 }
 
 export function dismissToast(id: string): void {
+  const timer = toastTimers.get(id);
+  if (timer) {
+    clearTimeout(timer);
+    toastTimers.delete(id);
+  }
   activeToasts = activeToasts.filter((t) => t.id !== id);
   toastListeners.forEach((fn) => fn());
 }
@@ -176,7 +204,7 @@ function ToastContainer() {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 flex flex-col gap-2 pointer-events-none sm:left-auto sm:right-5 sm:w-[380px] sm:max-w-[calc(100vw-2.5rem)] lg:bottom-5"
+      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] z-50 flex flex-col gap-2 pointer-events-none sm:left-auto sm:right-[max(1.25rem,env(safe-area-inset-right))] sm:w-[380px] sm:max-w-[calc(100vw-2.5rem)] lg:bottom-[max(1.25rem,env(safe-area-inset-bottom))]"
     >
       {toasts.map((toast) => {
         const isSuccess = toast.type === "success";
@@ -233,7 +261,7 @@ function ToastContainer() {
                       void action.onClick();
                     }
                   }}
-                  className="inline-flex min-h-8 items-center justify-center rounded-lg border border-default bg-elevated px-2.5 text-xs font-medium text-foreground transition-colors hover:border-emerald/40 hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-10 lg:min-h-8 items-center justify-center rounded-lg border border-default bg-elevated px-2.5 text-xs font-medium text-foreground transition-colors hover:border-emerald/40 hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {toast.action.label}
                 </button>
@@ -241,7 +269,7 @@ function ToastContainer() {
               <button
                 type="button"
                 onClick={() => dismissToast(toast.id)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:w-8"
+                className="flex h-11 w-11 lg:h-8 lg:w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Dismiss toast"
               >
                 <X className="h-3.5 w-3.5" />
@@ -275,9 +303,16 @@ export async function checkAndResetExpiredBenefits(): Promise<{
     ]);
 
     const cardMap = new Map(allCards.map((c) => [c.id, c]));
-    const ownedCardIds = new Set(
-      userCards.filter((u) => u.isActive !== false).map((u) => u.cardId)
-    );
+    const userCardRenewalMap = new Map<string, string>();
+    const ownedCardIds = new Set<string>();
+    for (const u of userCards) {
+      if (u.isActive !== false) {
+        ownedCardIds.add(u.cardId);
+      }
+      if (u.renewalDate) {
+        userCardRenewalMap.set(u.cardId, u.renewalDate);
+      }
+    }
 
     // Strict statement credit isolation per knowledgeai.md: b.type === 'credit'
     const credits = allBenefits.filter((b) => b.type === "credit");
@@ -294,20 +329,54 @@ export async function checkAndResetExpiredBenefits(): Promise<{
       // Do not auto-reset non-recurring one-time credits or permanently ended credits
       if (b.resetPeriod === "one_time") continue;
       if (isBenefitEnded(b, today)) continue;
-      if (!b.resetDate || b.resetDate >= todayStr) continue;
+      const isAnn = isAnnualCredit(b);
+      if (!b.resetDate || (isAnn ? b.resetDate > todayStr : b.resetDate >= todayStr)) continue;
 
-      // resetDate is strictly in the past: advance resetDate until it reaches today or future
+      const renewalDate = isAnn ? userCardRenewalMap.get(b.cardId) : undefined;
       let nextResetDate = b.resetDate;
-      let safety = 0;
-      while (nextResetDate < todayStr && safety < 120) {
-        nextResetDate = advanceResetDate(nextResetDate, b.resetPeriod);
-        safety++;
+      if (isAnn && renewalDate) {
+        nextResetDate = getNextAnnualRefreshDate(renewalDate, today);
+      } else {
+        // resetDate is strictly in the past (or anniversary day for annual): advance resetDate
+        let safety = 0;
+        while ((isAnn ? nextResetDate <= todayStr : nextResetDate < todayStr) && safety < 120) {
+          nextResetDate = advanceResetDate(nextResetDate, b.resetPeriod);
+          safety++;
+        }
+      }
+
+      let updatedUsedValue = 0;
+      let updatedAnnualCompletion = b.annualCompletion;
+      if (b.resetPeriod === "monthly" || b.resetPeriod === "quarterly") {
+        updatedUsedValue = calculateBenefitUsedValue(b, today.getFullYear());
+      } else if (isAnn) {
+        const parsedOldReset = parseLocalDate(b.resetDate);
+        const oldRefDate = Number.isNaN(parsedOldReset.getTime())
+          ? today
+          : new Date(
+              parsedOldReset.getFullYear(),
+              parsedOldReset.getMonth(),
+              parsedOldReset.getDate() - 1
+            );
+        const oldCycleStartYear = getAnnualBenefitCycleYear(b, renewalDate, oldRefDate);
+        const newCycleStartYear = getAnnualBenefitCycleYear(b, renewalDate, today);
+        if (
+          oldCycleStartYear !== newCycleStartYear &&
+          b.annualCompletion &&
+          Object.prototype.hasOwnProperty.call(b.annualCompletion, String(newCycleStartYear))
+        ) {
+          updatedAnnualCompletion = { ...b.annualCompletion };
+          delete updatedAnnualCompletion[String(newCycleStartYear)];
+        }
       }
 
       const updatedBenefit: Benefit = {
         ...b,
-        usedValue: 0,
+        usedValue: updatedUsedValue,
         resetDate: nextResetDate,
+        ...(updatedAnnualCompletion !== undefined
+          ? { annualCompletion: updatedAnnualCompletion }
+          : {}),
       };
       benefitsToUpdate.push(updatedBenefit);
 
@@ -578,7 +647,9 @@ async function runSeedMissingDefaults(
         const isOneTimeDateUpdated =
           b.resetPeriod === "one_time" && existing.resetDate !== b.resetDate;
         const isAnnualRenewalMisaligned = Boolean(
-          isAnnualCredit(b) && cardRenewalDate && existing.resetDate !== cardRenewalDate
+          isAnnualCredit(b) &&
+            cardRenewalDate &&
+            existing.resetDate !== getNextAnnualRefreshDate(cardRenewalDate)
         );
         const shouldUpdateResetDate =
           isPeriodUpdated || isOneTimeDateUpdated || isAnnualRenewalMisaligned;
@@ -909,6 +980,7 @@ export interface CatalogDataSlice {
 export interface CreateCustomCardInput {
   name: string;
   issuer: CardIssuer;
+  customIssuerName?: string;
   network: CreditCard["network"];
   pointsCurrency: PointsCurrency;
   pointsCurrencyName: string;
@@ -1041,6 +1113,7 @@ export interface DatabaseActionsValue {
   resetAllData: () => Promise<void>;
   seedSampleBonusesOnly: () => Promise<void>;
   loadStarterWalletCards: () => Promise<void>;
+  removeStarterWalletCards: () => Promise<void>;
   restoreDefaultWalletCards: () => Promise<void>;
 }
 
@@ -1176,15 +1249,21 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         const clearedSetting = await db.appSettings.get("localDataCleared");
         if (clearedSetting?.value === "true") return;
 
-        const [lastSync, legacyLastSync, lastTransferDb, currentCardCount] = await Promise.all([
-          db.appSettings.get("lastDailySyncAt"),
-          db.appSettings.get("lastWeeklySyncAt"),
-          db.appSettings.get("lastTransferDbUpdatedAt"),
-          db.cards.count(),
-        ]);
+        const [lastSync, legacyLastSync, lastTransferDb, currentCardCount, hasCardApiCount] =
+          await Promise.all([
+            db.appSettings.get("lastDailySyncAt"),
+            db.appSettings.get("lastWeeklySyncAt"),
+            db.appSettings.get("lastTransferDbUpdatedAt"),
+            db.cards.count(),
+            db.cards.filter((c) => c.id.startsWith("cardapi-")).count(),
+          ]);
         const lastSyncValue = lastSync?.value ?? legacyLastSync?.value;
+        const hasCardApiCards = hasCardApiCount > 0;
+        const snapshotHasCardApi = snapshot.cards.some((c) => c.card?.id?.startsWith("cardapi-"));
         const missingSnapshotCards =
-          snapshot.cards.length > 0 && currentCardCount < DEFAULT_CATALOG_CARD_COUNT;
+          snapshot.cards.length > 0 &&
+          (currentCardCount < CURATED_CATALOG_CARD_COUNT ||
+            (snapshotHasCardApi && !hasCardApiCards));
         const sameSnapshot =
           !snapshot.fetchedAt ||
           (lastSyncValue === snapshot.fetchedAt && !missingSnapshotCards);
@@ -1491,12 +1570,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           ).every((k) => nextSpend[k] === DEFAULT_MONTHLY_SPEND[k]);
           if (spendSetting?.value && matchesLegacySampleDefault) {
             nextSpend = { ...EMPTY_MONTHLY_SPEND };
-            void db.appSettings.put({
+            await db.appSettings.put({
               key: "optimizerMonthlySpend",
               value: JSON.stringify(EMPTY_MONTHLY_SPEND),
             });
           }
-          void db.appSettings.put({ key: "optimizerDefaultZeroReset_v1", value: "true" });
+          await db.appSettings.put({ key: "optimizerDefaultZeroReset_v1", value: "true" });
         }
 
         // Ensure monthly and quarterly credits have default progress of 0 and completions initialized
@@ -1535,13 +1614,13 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           }
         }
         if (needsZeroMigration) {
-          void db.appSettings.put({ key: "monthlyDefaultZeroReset_v1", value: "true" });
+          await db.appSettings.put({ key: "monthlyDefaultZeroReset_v1", value: "true" });
         }
         if (needsQuarterlyZeroMigration) {
-          void db.appSettings.put({ key: "quarterlyDefaultZeroReset_v1", value: "true" });
+          await db.appSettings.put({ key: "quarterlyDefaultZeroReset_v1", value: "true" });
         }
         if (benefitsToPersist.length > 0) {
-          void db.benefits.bulkPut(benefitsToPersist);
+          await db.benefits.bulkPut(benefitsToPersist);
         }
 
         if (!cancelled) {
@@ -1633,16 +1712,18 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   const benefitsByCard = React.useMemo(() => {
     const userCardRenewalMap = new Map(userCards.map((u) => [u.cardId, u.renewalDate]));
+    const refDate = todayStr ? parseLocalDate(todayStr) : null;
     const map = new Map<string, Benefit[]>();
     for (const benefit of benefits) {
       let b = benefit;
       const cardRenewal = userCardRenewalMap.get(benefit.cardId);
-      if (cardRenewal && isAnnualCredit(benefit)) {
-        const cycle = getAnnualAnniversaryCycle(cardRenewal);
+      if (cardRenewal && isAnnualCredit(benefit) && refDate) {
+        const cycle = getAnnualAnniversaryCycle(cardRenewal, refDate);
         const currentCycleUsed = getBenefitRawAnnualValueUsed(
           benefit,
           cycle.cycleStartYear,
-          cardRenewal
+          cardRenewal,
+          refDate
         );
         b = { ...benefit, resetDate: cycle.nextAnniversaryDate, usedValue: currentCycleUsed };
       }
@@ -1651,7 +1732,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       map.set(benefit.cardId, list);
     }
     return map;
-  }, [benefits, userCards]);
+  }, [benefits, userCards, todayStr]);
 
   const { joinedCardTransfers, transfersByCard } = React.useMemo(() => {
     const ecoMap = new Map<string, TransferEcosystem>();
@@ -1816,7 +1897,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     for (const card of allCardsWithDetails) {
       cvMap.set(card.id, resolveCardVal(card));
     }
-    const visible = getVisibleCardValuations(cardsWithDetails, valuationCtx);
+    const visible = getVisibleCardValuations(allCardsWithDetails, valuationCtx);
     return {
       valuationsMap: vMap,
       cardValuationsMap: cvMap,
@@ -1828,7 +1909,6 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     transferPartners,
     transferEcosystems,
     allCardsWithDetails,
-    cardsWithDetails,
   ]);
 
   const { activeBonuses, upcomingBonuses, expiredBonuses } = React.useMemo(() => {
@@ -1859,82 +1939,130 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   // ─── Stable Refs for Zero-Dependency Action Callbacks ──────────────────────
 
   const cardsWithDetailsRef = React.useRef(cardsWithDetails);
+  const allCardsWithDetailsRef = React.useRef(allCardsWithDetails);
   const transferPartnersRef = React.useRef(transferPartners);
   const transferEcosystemsRef = React.useRef(transferEcosystems);
 
   React.useEffect(() => {
     cardsWithDetailsRef.current = cardsWithDetails;
+    allCardsWithDetailsRef.current = allCardsWithDetails;
     transferPartnersRef.current = transferPartners;
     transferEcosystemsRef.current = transferEcosystems;
-  }, [cardsWithDetails, transferPartners, transferEcosystems]);
+  }, [cardsWithDetails, allCardsWithDetails, transferPartners, transferEcosystems]);
+
+  const addCardInFlightRef = React.useRef<Map<string, Promise<void>>>(new Map());
 
   // ─── Mutations (Targeted Slice Updates + Bulk Refreshes) ──────────────────
 
   const addCardToWallet = React.useCallback(
     async (cardId: string, renewalDate?: string, notes = "") => {
-      const [cardCount, clearedSetting] = await Promise.all([
-        db.cards.count(),
-        db.appSettings.get("localDataCleared"),
-      ]);
-      const needsRestore = clearedSetting?.value === "true" || cardCount === 0;
-      if (needsRestore) {
-        await restoreCachedDefaultStateToDb();
-      }
-      const existing = await db.userCards.where("cardId").equals(cardId).first();
-      const now = new Date();
-      const baseDate = renewalDate || toISODateString(now);
-      let savedUserCard: UserCard;
-      if (existing) {
-        const patch = {
-          isActive: true,
-          ...(renewalDate ? { renewalDate } : {}),
-          ...(notes ? { notes } : {}),
-        };
-        await db.userCards.update(existing.id, patch);
-        savedUserCard = { ...existing, ...patch };
-      } else {
-        savedUserCard = {
-          id: generateId(),
-          cardId,
-          addedDate: toISODateString(now),
-          renewalDate: baseDate,
-          isActive: true,
-          notes,
-        };
-        await db.userCards.add(savedUserCard);
-      }
-      const nextRefresh = getNextAnnualRefreshDate(baseDate);
-      const cardBenefits = await db.benefits.where("cardId").equals(cardId).toArray();
-      const annualCredits = cardBenefits.filter(isAnnualCredit);
-      if (annualCredits.length > 0) {
-        await db.benefits.bulkPut(
-          annualCredits.map((b) => ({
-            ...b,
-            resetDate: nextRefresh,
-          }))
-        );
-      }
-      await db.appSettings.delete("localDataCleared");
-
-      if (needsRestore) {
-        refresh();
-        return;
+      const inFlight = addCardInFlightRef.current.get(cardId);
+      if (inFlight) {
+        return inFlight;
       }
 
-      setUserCards((prev) => {
-        const idx = prev.findIndex((u) => u.id === savedUserCard.id);
-        if (idx >= 0) {
-          const next = [...prev];
-          next[idx] = savedUserCard;
-          return next;
+      const promise = (async () => {
+        const [existingCards, clearedSetting] = await Promise.all([
+          db.cards.toArray(),
+          db.appSettings.get("localDataCleared"),
+        ]);
+        const catalogMissing =
+          clearedSetting?.value === "true" || !existingCards.some((c) => !c.isCustom);
+        if (catalogMissing) {
+          await seedMissingDefaults({
+            includeWallet: false,
+            includeBonuses: true,
+            includeValuations: true,
+          });
+          await db.appSettings.delete("localDataCleared");
         }
-        return [...prev, savedUserCard];
-      });
-      if (annualCredits.length > 0) {
-        const updatedIds = new Set(annualCredits.map((b) => b.id));
-        setBenefits((prev) =>
-          prev.map((b) => (updatedIds.has(b.id) ? { ...b, resetDate: nextRefresh } : b))
+
+        const now = new Date();
+        const baseDate = renewalDate || toISODateString(now);
+        const nextRefresh = getNextAnnualRefreshDate(baseDate);
+        let savedUserCard!: UserCard;
+        let wasNewlyAdded = false;
+        let annualCredits: Benefit[] = [];
+
+        await db.transaction(
+          "rw",
+          [db.userCards, db.benefits, db.appSettings],
+          async () => {
+            const existing = await db.userCards.where("cardId").equals(cardId).first();
+            if (existing) {
+              const patch = {
+                isActive: true,
+                ...(renewalDate ? { renewalDate } : {}),
+                ...(notes ? { notes } : {}),
+              };
+              await db.userCards.update(existing.id, patch);
+              savedUserCard = { ...existing, ...patch };
+            } else {
+              wasNewlyAdded = true;
+              savedUserCard = {
+                id: generateId(),
+                cardId,
+                addedDate: toISODateString(now),
+                renewalDate: baseDate,
+                isActive: true,
+                notes,
+              };
+              await db.userCards.add(savedUserCard);
+            }
+
+            const cardBenefits = await db.benefits.where("cardId").equals(cardId).toArray();
+            annualCredits = cardBenefits.filter(isAnnualCredit);
+            if (annualCredits.length > 0) {
+              await db.benefits.bulkPut(
+                annualCredits.map((b) => ({
+                  ...b,
+                  resetDate: nextRefresh,
+                }))
+              );
+            }
+            await db.appSettings.delete("localDataCleared");
+          }
         );
+
+        if (wasNewlyAdded && !renewalDate) {
+          const card = await db.cards.get(cardId);
+          if (card && card.annualFee > 0) {
+            showToast({
+              type: "info",
+              message: `Added ${card.name} — renewal date set to today. Edit in My Cards if opened earlier.`,
+            });
+          }
+        }
+
+        if (catalogMissing) {
+          refresh();
+          return;
+        }
+
+        setUserCards((prev) => {
+          const idx = prev.findIndex(
+            (u) => u.id === savedUserCard.id || u.cardId === savedUserCard.cardId
+          );
+          if (idx >= 0) {
+            const next = [...prev];
+            next[idx] = savedUserCard;
+            return next;
+          }
+          return [...prev, savedUserCard];
+        });
+        if (annualCredits.length > 0) {
+          const updatedIds = new Set(annualCredits.map((b) => b.id));
+          setBenefits((prev) =>
+            prev.map((b) => (updatedIds.has(b.id) ? { ...b, resetDate: nextRefresh } : b))
+          );
+        }
+      })();
+
+      addCardInFlightRef.current.set(cardId, promise);
+      try {
+        await promise;
+      } finally {
+        addCardInFlightRef.current.delete(cardId);
       }
     },
     [refresh]
@@ -1992,6 +2120,9 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             id: cardId,
             name: input.name.trim(),
             issuer: input.issuer,
+            ...(input.issuer === "custom" && input.customIssuerName?.trim()
+              ? { customIssuerName: input.customIssuerName.trim() }
+              : {}),
             network: input.network,
             pointsCurrency: input.pointsCurrency,
             pointsCurrencyName: input.pointsCurrencyName.trim() || "Points",
@@ -2152,7 +2283,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           currentYear
         );
       } else if (benefit && isAnnualCredit(benefit)) {
-        const targetYear = year ?? new Date().getFullYear();
+        const userCard = await db.userCards.where("cardId").equals(benefit.cardId).first();
+        const targetYear = year ?? getAnnualBenefitCycleYear(benefit, userCard?.renewalDate);
         const annualCompletion = {
           ...(benefit.annualCompletion || {}),
           [String(targetYear)]: rawUsed,
@@ -2339,14 +2471,19 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       const defaultCard = cached.cards.find((c) => c.id === cardId);
 
       if (defaultCard) {
+        const userCard = await db.userCards.where("cardId").equals(cardId).first();
         const defaultBenefits = cached.benefits
           .filter((b) => b.cardId === cardId)
           .map((b) => ({
             ...b,
             usedValue: 0,
-            resetDate: getNextResetDate(b.resetPeriod),
+            resetDate:
+              isAnnualCredit(b) && userCard?.renewalDate
+                ? getNextAnnualRefreshDate(userCard.renewalDate)
+                : getNextResetDate(b.resetPeriod),
             monthlyCompletion: {},
             quarterlyCompletion: {},
+            annualCompletion: {},
           }));
         const defaultEarnRates = cached.earnRates.filter((r) => r.cardId === cardId);
         const defaultTransfers = cached.cardTransfers.filter((t) => t.cardId === cardId);
@@ -2778,7 +2915,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
-      const entries = getVisibleCardValuations(cardsWithDetailsRef.current, {
+      const entries = getVisibleCardValuations(allCardsWithDetailsRef.current, {
         pointValuations: sourceVals,
         programValuations: {},
         transferPartners: transferPartnersRef.current,
@@ -2940,7 +3077,20 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           if (d.ecosystemTransfers?.length) await db.ecosystemTransfers.bulkPut(d.ecosystemTransfers);
           if (d.cardTransfers?.length) await db.cardTransfers.bulkPut(d.cardTransfers);
           if (d.transferBonuses?.length) await db.transferBonuses.bulkPut(d.transferBonuses);
-          if (d.userCards?.length) await db.userCards.bulkPut(d.userCards);
+          if (d.userCards?.length) {
+            if (mode === "merge") {
+              const existingUserCards = await db.userCards.toArray();
+              const existingByCardId = new Map(existingUserCards.map((u) => [u.cardId, u]));
+              const dedupedByCardId = new Map<string, UserCard>();
+              for (const uc of d.userCards) {
+                const existing = existingByCardId.get(uc.cardId);
+                dedupedByCardId.set(uc.cardId, existing ? { ...uc, id: existing.id } : uc);
+              }
+              await db.userCards.bulkPut(Array.from(dedupedByCardId.values()));
+            } else {
+              await db.userCards.bulkPut(d.userCards);
+            }
+          }
           if (d.pointValuations?.length) await db.pointValuations.bulkPut(d.pointValuations);
           if (d.appSettings?.length) await db.appSettings.bulkPut(d.appSettings);
           if (d.cards?.length || d.userCards?.length) {
@@ -2963,7 +3113,18 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const resetAllData = React.useCallback(async () => {
-    await clearLocalDatabase();
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("howcard_dismiss_posting_tip");
+        localStorage.removeItem("howcard_minimize_posting_tip");
+      } catch {}
+      window.dispatchEvent(
+        new CustomEvent<Record<SpendCategory, number>>(OPTIMIZER_SPEND_CHANGE_EVENT, {
+          detail: { ...EMPTY_MONTHLY_SPEND },
+        })
+      );
+    }
+    await restoreCachedDefaultStateToDb();
     refresh();
   }, [refresh]);
 
@@ -2974,14 +3135,21 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const loadStarterWalletCards = React.useCallback(async () => {
-    const [{ getStarterUserCards }, cardCount, clearedSetting] = await Promise.all([
+    const [{ getStarterUserCards }, existingCards, clearedSetting] = await Promise.all([
       loadSeedCatalog(),
-      db.cards.count(),
+      db.cards.toArray(),
       db.appSettings.get("localDataCleared"),
     ]);
 
-    if (clearedSetting?.value === "true" || cardCount === 0) {
-      await restoreCachedDefaultStateToDb();
+    const catalogMissing =
+      clearedSetting?.value === "true" || !existingCards.some((c) => !c.isCustom);
+    if (catalogMissing) {
+      await seedMissingDefaults({
+        includeWallet: false,
+        includeBonuses: true,
+        includeValuations: true,
+      });
+      await db.appSettings.delete("localDataCleared");
     }
 
     const starterCards = getStarterUserCards();
@@ -2993,6 +3161,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     }
     refresh();
   }, [refresh]);
+
+  const removeStarterWalletCards = React.useCallback(async () => {
+    const starterIds = Array.from(TARGET_CARD_ID_SET);
+    const matching = await db.userCards.where("cardId").anyOf(starterIds).toArray();
+    if (matching.length > 0) {
+      await db.userCards.bulkDelete(matching.map((u) => u.id));
+      const deletedIds = new Set(matching.map((u) => u.id));
+      setUserCards((prev) => prev.filter((u) => !deletedIds.has(u.id)));
+    }
+  }, []);
 
   // ─── Memoized Context Values ───────────────────────────────────────────────
 
@@ -3051,6 +3229,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       resetAllData,
       seedSampleBonusesOnly,
       loadStarterWalletCards,
+      removeStarterWalletCards,
       restoreDefaultWalletCards: loadStarterWalletCards,
     }),
     [
@@ -3094,6 +3273,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       resetAllData,
       seedSampleBonusesOnly,
       loadStarterWalletCards,
+      removeStarterWalletCards,
     ]
   );
 

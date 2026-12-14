@@ -7,7 +7,7 @@ import {
 
 async function getCachedTransferDatabase() {
   "use cache";
-  cacheLife("max");
+  cacheLife("days");
   return getServerTransferDatabase();
 }
 

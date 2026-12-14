@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { isSafeHttpUrl } from "./input-validation";
 import {
   SUPPORT_CONFIG,
   FTC_DISCLOSURE_FULL,
@@ -32,18 +33,33 @@ function emitChange() {
 let cachedSnapshot: Record<string, string> | null = null;
 let lastRawJson: string | null = null;
 
+function sanitizeReferralMap(rawValue: unknown): Record<string, string> {
+  if (!rawValue || typeof rawValue !== "object" || Array.isArray(rawValue)) {
+    return {};
+  }
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(rawValue as Record<string, unknown>)) {
+    if (typeof value !== "string") continue;
+    const trimmed = value.trim();
+    if (isSafeHttpUrl(trimmed)) {
+      result[key] = trimmed;
+    }
+  }
+  return result;
+}
+
 function getClientSnapshot(): Record<string, string> {
-  if (typeof window === "undefined") return {};
+  if (typeof window === "undefined") return SERVER_SNAPSHOT;
   try {
     const raw = localStorage.getItem(STORAGE_KEY_USER_REFERRALS);
     if (raw === lastRawJson && cachedSnapshot !== null) {
       return cachedSnapshot;
     }
     lastRawJson = raw;
-    cachedSnapshot = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    cachedSnapshot = raw ? sanitizeReferralMap(JSON.parse(raw)) : {};
     return cachedSnapshot;
   } catch {
-    return {};
+    return SERVER_SNAPSHOT;
   }
 }
 
@@ -85,12 +101,14 @@ export function useReferralLinks() {
   const getCardReferralUrl = React.useCallback(
     (cardId: string): string | undefined => {
       // 1. User localStorage override takes priority
-      if (userReferrals[cardId]?.trim()) {
-        return userReferrals[cardId].trim();
+      const userUrl = userReferrals[cardId]?.trim();
+      if (userUrl && isSafeHttpUrl(userUrl)) {
+        return userUrl;
       }
       // 2. Default/env mapping
-      if (DEFAULT_CARD_REFERRALS[cardId]?.trim()) {
-        return DEFAULT_CARD_REFERRALS[cardId].trim();
+      const defaultUrl = DEFAULT_CARD_REFERRALS[cardId]?.trim();
+      if (defaultUrl && isSafeHttpUrl(defaultUrl)) {
+        return defaultUrl;
       }
       return undefined;
     },
@@ -104,11 +122,14 @@ export function useReferralLinks() {
       const updated = { ...current };
       const trimmed = url.trim();
       if (trimmed) {
+        if (!isSafeHttpUrl(trimmed)) return;
         updated[cardId] = trimmed;
       } else {
         delete updated[cardId];
       }
-      localStorage.setItem(STORAGE_KEY_USER_REFERRALS, JSON.stringify(updated));
+      const json = JSON.stringify(updated);
+      localStorage.setItem(STORAGE_KEY_USER_REFERRALS, json);
+      lastRawJson = json;
       cachedSnapshot = updated;
       emitChange();
     } catch (e) {
@@ -122,7 +143,9 @@ export function useReferralLinks() {
       const current = getClientSnapshot();
       const updated = { ...current };
       delete updated[cardId];
-      localStorage.setItem(STORAGE_KEY_USER_REFERRALS, JSON.stringify(updated));
+      const json = JSON.stringify(updated);
+      localStorage.setItem(STORAGE_KEY_USER_REFERRALS, json);
+      lastRawJson = json;
       cachedSnapshot = updated;
       emitChange();
     } catch (e) {
@@ -134,6 +157,7 @@ export function useReferralLinks() {
     if (typeof window === "undefined") return;
     try {
       localStorage.removeItem(STORAGE_KEY_USER_REFERRALS);
+      lastRawJson = null;
       cachedSnapshot = {};
       emitChange();
     } catch (e) {

@@ -132,9 +132,7 @@ async function readSnapshotFromDisk(): Promise<DailyCatalogSnapshot | null> {
   const diskMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
   if (
     globalStore.__howCardSnapshotCache &&
-    (diskMtimeMs === null ||
-      globalStore.__howCardSnapshotMtimeMs === diskMtimeMs ||
-      isSnapshotFresh(globalStore.__howCardSnapshotCache))
+    (diskMtimeMs === null || globalStore.__howCardSnapshotMtimeMs === diskMtimeMs)
   ) {
     return globalStore.__howCardSnapshotCache;
   }

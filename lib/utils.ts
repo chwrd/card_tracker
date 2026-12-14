@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { Benefit, BenefitResetPeriod, SpendCategory } from "./types";
+import type { Benefit, BenefitResetPeriod, CreditCard, SpendCategory } from "./types";
+import { sanitizeHexColor } from "./input-validation";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -28,6 +29,16 @@ export function formatCurrency(amount: number): string {
     currency: 'USD',
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+export function formatCurrencyExact(amount: number): string {
+  if (!Number.isFinite(amount)) return "$0.00";
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(amount);
 }
 
@@ -659,7 +670,13 @@ export function getBenefitTermResetInfo(
 }
 
 export function advanceResetDate(currentDateStr: string, period: BenefitResetPeriod): string {
+  if (!currentDateStr) {
+    return getNextResetDate(period);
+  }
   const current = parseLocalDate(currentDateStr);
+  if (Number.isNaN(current.getTime())) {
+    return getNextResetDate(period);
+  }
   const year = current.getFullYear();
   const month = current.getMonth();
 
@@ -683,6 +700,9 @@ export function advanceResetDate(currentDateStr: string, period: BenefitResetPer
     case 'four_years': {
       const daysInTargetMonth = new Date(year + 4, month + 1, 0).getDate();
       return toISODateString(new Date(year + 4, month, Math.min(current.getDate(), daysInTargetMonth)));
+    }
+    case 'one_time': {
+      return toISODateString(current);
     }
     case 'cardmember_year':
     case 'annual':
@@ -900,10 +920,11 @@ export function isLightHexColor(hex: string): boolean {
  * Builds a tonal gradient background matching the card's color while preserving text contrast.
  */
 export function getCardSurfaceGradient(color: string): string {
-  if (isLightHexColor(color)) {
-    return `linear-gradient(135deg, color-mix(in srgb, ${color} 82%, white) 0%, ${color} 55%, color-mix(in srgb, ${color} 80%, #18181b) 100%)`;
+  const safeColor = sanitizeHexColor(color);
+  if (isLightHexColor(safeColor)) {
+    return `linear-gradient(135deg, color-mix(in srgb, ${safeColor} 82%, white) 0%, ${safeColor} 55%, color-mix(in srgb, ${safeColor} 80%, #18181b) 100%)`;
   }
-  return `linear-gradient(135deg, color-mix(in srgb, ${color} 86%, white) 0%, ${color} 45%, color-mix(in srgb, ${color} 78%, #09090b) 100%)`;
+  return `linear-gradient(135deg, color-mix(in srgb, ${safeColor} 86%, white) 0%, ${safeColor} 45%, color-mix(in srgb, ${safeColor} 78%, #09090b) 100%)`;
 }
 
 /**
@@ -1115,27 +1136,68 @@ export function getSemiAnnualCompletionTargetRaw(
 }
 
 /**
+ * Resolves the active cycle year for a benefit: for annual/cardmember-year credits,
+ * returns the anniversary cycle's `cycleStartYear`; otherwise returns the calendar year.
+ */
+export function getAnnualBenefitCycleYear(
+  benefit: Pick<Benefit, 'type' | 'resetPeriod' | 'resetDate'>,
+  renewalDate?: string,
+  referenceDate: Date = new Date()
+): number {
+  if (isAnnualCredit(benefit)) {
+    const effectiveBaseDate = renewalDate || benefit.resetDate;
+    return getAnnualAnniversaryCycle(effectiveBaseDate, referenceDate).cycleStartYear;
+  }
+  return referenceDate.getFullYear();
+}
+
+/**
  * Calculates the total perceived used value for a benefit based on its completion state.
  * For monthly benefits, computes completed months * perceived monthly credit value, capped at perceived annual value.
  * For quarterly benefits, computes completed quarters * perceived quarterly credit value, capped at perceived annual value.
  * For annual and other benefits, scales raw face-relative usage proportionally to perceived annual value.
  */
-export function calculateBenefitUsedValue(benefit: Benefit, year: number = 2026): number {
+export function calculateBenefitUsedValue(
+  benefit: Benefit,
+  year: number = 2026,
+  referenceDate?: Date,
+  renewalDate?: string
+): number {
   const perceivedMax = getBenefitPerceivedValue(benefit);
   if (benefit.resetPeriod === 'monthly') {
     const monthlyVal = getBenefitMonthlyValue(benefit);
     const completedCount = countBenefitCompletedMonths(benefit, year);
+    if (monthlyVal === 0 && perceivedMax > 0 && completedCount > 0) {
+      return Math.min(perceivedMax, Math.max(1, Math.round((completedCount / 12) * perceivedMax)));
+    }
     return Math.min(perceivedMax, completedCount * monthlyVal);
   }
   if (benefit.resetPeriod === 'quarterly') {
     const quarterlyVal = getBenefitQuarterlyValue(benefit);
     const completedCount = countBenefitCompletedQuarters(benefit, year);
+    if (quarterlyVal === 0 && perceivedMax > 0 && completedCount > 0) {
+      return Math.min(perceivedMax, Math.max(1, Math.round((completedCount / 4) * perceivedMax)));
+    }
     return Math.min(perceivedMax, completedCount * quarterlyVal);
   }
   if (isAnnualCredit(benefit)) {
-    return getBenefitAnnualValueUsed(benefit, year);
+    return getBenefitAnnualValueUsed(
+      benefit,
+      year,
+      renewalDate || benefit.resetDate,
+      referenceDate
+    );
   }
   return scaleRawUsedToPerceived(benefit, benefit.usedValue);
+}
+
+/**
+ * Returns true if a card is part of the curated seed catalog (not custom and not CardAPI-synced).
+ */
+export function isCuratedCatalogCard(
+  card: Pick<CreditCard, 'id' | 'isCustom'>
+): boolean {
+  return !card.isCustom && !card.id.startsWith('cardapi-');
 }
 
 /**
@@ -1156,7 +1218,56 @@ export function getCardFullName(
   return card.name;
 }
 
-export const DEFAULT_CATALOG_CARD_COUNT = 217;
+export const CURATED_CATALOG_CARD_COUNT = 68;
+export const DEFAULT_CATALOG_CARD_COUNT = 447;
+
+/**
+ * Exports a file in the browser, preferring the native Share Sheet on touch/standalone
+ * PWAs (with AbortError cancellation handling) and falling back to `<a download>`.
+ */
+export async function exportFileBlob(
+  content: string | Blob,
+  filename: string,
+  mimeType: string
+): Promise<"shared" | "downloaded" | "cancelled"> {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
+
+  const isTouchOrStandalone =
+    typeof window !== "undefined" &&
+    (window.matchMedia?.("(pointer: coarse)")?.matches ||
+      window.matchMedia?.("(display-mode: standalone)")?.matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true);
+
+  if (
+    isTouchOrStandalone &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function"
+  ) {
+    try {
+      const file = new File([blob], filename, { type: mimeType });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
+        return "shared";
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        return "cancelled";
+      }
+      // Fall through to anchor download for unsupported share targets
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return "downloaded";
+}
 
 /**
  * Returns the total number of cards in the catalog, optionally falling back

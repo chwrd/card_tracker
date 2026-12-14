@@ -383,3 +383,148 @@ test("summarizeBackupPreview warns when backup contains 0 wallet cards", () => {
   assert.equal(summary.walletCardsCount, 0);
   assert.ok(summary.warnings.some((w) => w.includes("0 wallet cards")));
 });
+
+test("rejects >10MB payloads, negative bounds, malformed completion maps, and duplicate IDs", () => {
+  const oversized = " ".repeat(10 * 1024 * 1024 + 1);
+  const sizeRes = validateBackupPayload(oversized);
+  assert.equal(sizeRes.valid, false);
+  assert.match(sizeRes.error ?? "", /10 MB/i);
+
+  const badBoundsRes = validateBackupPayload({
+    schemaVersion: 3,
+    data: {
+      cards: [makeCard({ annualFee: -1 })],
+      earnRates: [
+        {
+          id: "er-1",
+          cardId: "card-test-1",
+          category: "dining",
+          categoryLabel: "Dining",
+          multiplier: 0,
+        },
+      ],
+      benefits: [
+        makeBenefit({
+          id: "b-neg",
+          annualValue: -10,
+          monthlyCompletion: { "2026-13": true },
+          quarterlyCompletion: { "2026-Q5": true },
+          annualCompletion: { "2026": -5 },
+        }),
+      ],
+      pointValuations: [makeValuation({ centsPerPoint: 0 })],
+      transferBonuses: [makeBonus({ bonusPercent: 0 })],
+    },
+  });
+  assert.equal(badBoundsRes.valid, false);
+  assert.ok(badBoundsRes.errors.some((e) => e.includes("cards[0]")));
+  assert.ok(badBoundsRes.errors.some((e) => e.includes("earnRates[0]")));
+  assert.ok(badBoundsRes.errors.some((e) => e.includes("benefits[0]")));
+  assert.ok(badBoundsRes.errors.some((e) => e.includes("pointValuations[0]")));
+  assert.ok(badBoundsRes.errors.some((e) => e.includes("transferBonuses[0]")));
+
+  const dupIdsRes = validateBackupPayload({
+    schemaVersion: 3,
+    data: {
+      cards: [makeCard({ id: "dup-1" }), makeCard({ id: "dup-1" })],
+    },
+  });
+  assert.equal(dupIdsRes.valid, false);
+  assert.ok(dupIdsRes.errors.some((e) => e.includes("Duplicate identifier")));
+});
+
+test("preserves allowlisted fields, cardTransfers disabled tombstones, safe colors/URLs, and scrubs localDataCleared", () => {
+  const rawJson = JSON.stringify({
+    schemaVersion: 3,
+    data: {
+      cards: [
+        {
+          ...makeCard({
+            id: "custom-1",
+            issuer: "custom",
+            customIssuerName: "My Credit Union",
+            color: "#abc",
+            imageUrl: "javascript:alert(1)",
+          }),
+          extraEvilKey: "should-be-dropped",
+        },
+      ],
+      userCards: [
+        makeUserCard({
+          id: "uc-1",
+          cardId: "custom-1",
+          lastPaymentDate: "2026-02-01",
+          openDate: "2024-02-01",
+        }),
+      ],
+      cardTransfers: [
+        {
+          id: "ct-tombstone",
+          cardId: "custom-1",
+          partnerId: "partner-hyatt",
+          pointsCurrency: "ultimate_rewards",
+          ratio: 0,
+          disabled: true,
+          ratioDisplay: "Disabled",
+        },
+      ],
+      transferPartners: [makePartner({ tpgValuationCpp: 1.7 })],
+      appSettings: [
+        { key: "localDataCleared", value: "true" },
+        { key: "seedVersion", value: "261207" },
+      ],
+    },
+  });
+
+  const res = validateBackupPayload(rawJson);
+  assert.equal(res.valid, true);
+  if (!res.valid) return;
+
+  const card = res.payload.data.cards[0];
+  assert.equal(card.customIssuerName, "My Credit Union");
+  assert.equal(card.color, "#aabbcc");
+  assert.equal(card.imageUrl, undefined);
+  assert.equal("extraEvilKey" in card, false);
+
+  const uc = res.payload.data.userCards[0];
+  assert.equal(uc.lastPaymentDate, "2026-02-01");
+  assert.equal(uc.openDate, "2024-02-01");
+
+  const ct = res.payload.data.cardTransfers[0] as {
+    disabled?: boolean;
+    ratio: number;
+    ratioDisplay?: string;
+  };
+  assert.equal(ct.disabled, true);
+  assert.equal(ct.ratio, 0);
+  assert.equal(ct.ratioDisplay, "Disabled");
+
+  assert.equal(res.payload.data.transferPartners[0].tpgValuationCpp, 1.7);
+  const appSettings = res.payload.data.appSettings ?? [];
+  assert.equal(
+    appSettings.some((s) => s.key === "localDataCleared"),
+    false
+  );
+  assert.equal(
+    appSettings.some((s) => s.key === "seedVersion"),
+    true
+  );
+
+  const badZeroTransfer = validateBackupPayload({
+    schemaVersion: 3,
+    data: {
+      cards: [makeCard()],
+      cardTransfers: [
+        {
+          id: "ct-invalid-zero",
+          cardId: "card-test-1",
+          partnerId: "partner-hyatt",
+          pointsCurrency: "ultimate_rewards",
+          ratio: 0,
+          disabled: false,
+        },
+      ],
+    },
+  });
+  assert.equal(badZeroTransfer.valid, false);
+});

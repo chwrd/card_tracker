@@ -7,11 +7,34 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 
 export const HAS_VISITED_STORAGE_KEY = "howcard_has_visited";
 
+let inMemoryVisited = false;
+
+function isStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia?.("(display-mode: standalone)")?.matches === true ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+function isLocalStorageWritable(): boolean {
+  try {
+    const probeKey = "__hc_probe__";
+    localStorage.setItem(probeKey, "1");
+    const ok = localStorage.getItem(probeKey) === "1";
+    localStorage.removeItem(probeKey);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Marks the browser as having visited/entered howcard so first-visit
  * onboarding does not redirect away from `/` on subsequent loads.
  */
 export function markHowcardVisited(): void {
+  inMemoryVisited = true;
   try {
     localStorage.setItem(HAS_VISITED_STORAGE_KEY, "1");
   } catch {
@@ -23,6 +46,7 @@ export function markHowcardVisited(): void {
  * Checks whether the first-visit marker is already stored.
  */
 export function hasVisitedHowcard(): boolean {
+  if (inMemoryVisited) return true;
   try {
     return localStorage.getItem(HAS_VISITED_STORAGE_KEY) === "1";
   } catch {
@@ -86,7 +110,7 @@ export function FirstVisitGate(): null {
       document.documentElement.style.visibility = "";
       return;
     }
-    if (hasVisitedHowcard()) {
+    if (isStandalonePwa() || hasVisitedHowcard() || !isLocalStorageWritable()) {
       document.documentElement.style.visibility = "";
       return;
     }
