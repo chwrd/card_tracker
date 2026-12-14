@@ -10,6 +10,7 @@ import { WalletReferenceTable } from "@/components/cards/wallet-reference-table"
 import { SelectedCardChanges } from "@/components/cards/selected-card-changes";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
+import { SampleCardsBanner } from "@/components/cards/sample-cards-banner";
 import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
@@ -137,7 +138,6 @@ export default function CardsPage() {
   const [deselectedIssuers, setDeselectedIssuers] = React.useState<Set<string>>(() => new Set());
   const [feeFilter, setFeeFilter] = React.useState("all");
   const [customDialogOpen, setCustomDialogOpen] = React.useState(false);
-  const [isRemovingSamples, setIsRemovingSamples] = React.useState(false);
   const [cardToRemove, setCardToRemove] = React.useState<{
     userCardId: string;
     cardName: string;
@@ -313,29 +313,7 @@ export default function CardsPage() {
       </div>
 
       {hasAllSampleCards && (
-        <div className="flex flex-col gap-2 rounded-xl border border-default bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">Sample Cards Loaded:</span>{" "}
-            Exploring with the 5 sample cards? Remove them anytime without affecting your own cards.
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isRemovingSamples}
-            className="min-h-10 shrink-0 sm:min-h-8"
-            onClick={async () => {
-              setIsRemovingSamples(true);
-              try {
-                await removeStarterWalletCards();
-              } finally {
-                setIsRemovingSamples(false);
-              }
-            }}
-          >
-            {isRemovingSamples ? "Removing..." : "Remove Sample Cards"}
-          </Button>
-        </div>
+        <SampleCardsBanner onRemoveSamples={removeStarterWalletCards} />
       )}
 
       {walletCards.length > 0 && (

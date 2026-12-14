@@ -143,7 +143,7 @@ export const KpiRow = React.memo(function KpiRow() {
       <Card className="flex flex-col justify-between p-5">
         <div className="flex min-h-[20px] items-center justify-between gap-2">
           <span className="text-sm font-medium text-muted-foreground">
-            Credits vs. Annual Fees (Credits Only)
+            Credits vs. Annual Fees
           </span>
           <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
         </div>

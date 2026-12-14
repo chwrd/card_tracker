@@ -22,6 +22,7 @@ import { PartnerLogo } from "@/components/partners/partner-logo";
 import { WalletReferenceTable } from "@/components/cards/wallet-reference-table";
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
+import { SampleCardsBanner } from "@/components/cards/sample-cards-banner";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import {
   collectBenefitSunsetNotices,
@@ -74,7 +75,6 @@ export default function DashboardPage() {
   const [bonusesTab, setBonusesTab] = React.useState<"active" | "past">("active");
   const [bonusesView, setBonusesView] = React.useState<"grid" | "table">("grid");
   const [addingCardIds, setAddingCardIds] = React.useState<Set<string>>(() => new Set());
-  const [isRemovingSamples, setIsRemovingSamples] = React.useState(false);
   const [fallbackCatalog, setFallbackCatalog] = React.useState<{
     cards: CreditCardType[];
     earnRates: EarnRate[];
@@ -337,29 +337,7 @@ export default function DashboardPage() {
       ) : (
         <>
           {hasAllSampleCards && (
-            <div className="flex flex-col gap-2 rounded-xl border border-default bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">Sample Cards Loaded:</span>{" "}
-                Exploring with the 5 sample cards? Remove them anytime without affecting your own cards.
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isRemovingSamples}
-                className="min-h-10 shrink-0 sm:min-h-8"
-                onClick={async () => {
-                  setIsRemovingSamples(true);
-                  try {
-                    await removeStarterWalletCards();
-                  } finally {
-                    setIsRemovingSamples(false);
-                  }
-                }}
-              >
-                {isRemovingSamples ? "Removing..." : "Remove Sample Cards"}
-              </Button>
-            </div>
+            <SampleCardsBanner onRemoveSamples={removeStarterWalletCards} />
           )}
 
           {/* KPI Summary Grid — Uniform 3-row flex anatomy */}
