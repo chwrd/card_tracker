@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { BenefitDescriptionEditor } from "@/components/cards/benefit-description-editor";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { parseBoundedNumber } from "@/lib/input-validation";
 import {
   convertPerceivedUsedToRawUsed,
   formatBenefitEndNote,
@@ -26,7 +27,9 @@ import {
   getBenefitAnnualValueUsed,
   getBenefitPerceivedValue,
   getBenefitRawAnnualValueUsed,
+  getBenefitTermResetInfo,
   hasCustomPerceivedValue,
+  isAnnualCredit,
   cn,
 } from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
@@ -80,21 +83,25 @@ export function AnnualBenefitDialog({
   const { updateBenefit } = useTrackerData();
   const handleUpdateBenefit = onUpdateBenefit ?? updateBenefit;
 
-  const [selectedYear, setSelectedYear] = React.useState<number>(year);
-  const [prevYear, setPrevYear] = React.useState<number>(year);
-  if (prevYear !== year) {
-    setPrevYear(year);
-    setSelectedYear(year);
-  }
-
   const effectiveBaseDate = userCard?.renewalDate || benefit?.resetDate;
   const cycle = React.useMemo(
     () => getAnnualAnniversaryCycle(effectiveBaseDate),
     [effectiveBaseDate]
   );
 
+  const isAnniversaryCredit = benefit ? isAnnualCredit(benefit) : false;
+  const defaultYear = isAnniversaryCredit ? cycle.cycleStartYear : year;
+
+  const [selectedYear, setSelectedYear] = React.useState<number>(defaultYear);
+  const [prevYear, setPrevYear] = React.useState<number>(defaultYear);
+  if (prevYear !== defaultYear) {
+    setPrevYear(defaultYear);
+    setSelectedYear(defaultYear);
+  }
+
   const [prevTrackKey, setPrevTrackKey] = React.useState<string>("");
   const [customAmount, setCustomAmount] = React.useState<string>("");
+  const [usageError, setUsageError] = React.useState<string | null>(null);
 
   const currentTrackKey = `${open}-${benefit?.id ?? ""}-${selectedYear}-${benefit?.perceivedValue ?? ""}-${benefit?.annualValue ?? ""}`;
   if (prevTrackKey !== currentTrackKey) {
@@ -103,16 +110,19 @@ export function AnnualBenefitDialog({
       ? getBenefitAnnualValueUsed(benefit, selectedYear, effectiveBaseDate)
       : 0;
     setCustomAmount(benefit ? String(initialUsed) : "");
+    setUsageError(null);
   }
 
   const perceivedSyncKey = `${open}-${benefit?.id ?? ""}-${benefit?.perceivedValue ?? ""}-${benefit?.annualValue ?? ""}`;
   const [prevPerceivedSyncKey, setPrevPerceivedSyncKey] = React.useState<string>("");
   const [perceivedInput, setPerceivedInput] = React.useState<string>("");
+  const [perceivedError, setPerceivedError] = React.useState<string | null>(null);
   const [isSavingPerceived, setIsSavingPerceived] = React.useState(false);
 
   if (prevPerceivedSyncKey !== perceivedSyncKey) {
     setPrevPerceivedSyncKey(perceivedSyncKey);
     setPerceivedInput(benefit ? String(getBenefitPerceivedValue(benefit)) : "");
+    setPerceivedError(null);
   }
 
   if (!benefit) return null;
@@ -135,7 +145,12 @@ export function AnnualBenefitDialog({
       : isCompleted
         ? 100
         : 0;
-  const daysLeft = cycle.daysUntilNextRefresh;
+  const now = new Date();
+  const termInfo = isAnniversaryCredit
+    ? { dateStr: cycle.nextAnniversaryDate, daysLeft: cycle.daysUntilNextRefresh }
+    : getBenefitTermResetInfo(benefit, selectedYear, now.getMonth(), now, userCard?.renewalDate);
+  const daysLeft = termInfo.daysLeft;
+  const nextResetDisplayDate = termInfo.dateStr;
   const endBannerText = formatBenefitEndNote(benefit);
   const showPerceivedEditor = benefit.type === "credit" || benefit.annualValue > 0;
 
@@ -153,21 +168,23 @@ export function AnnualBenefitDialog({
   };
 
   const handleSetUsage = async (newPerceivedVal: number) => {
+    setUsageError(null);
+    const nextResetDateArg = isAnniversaryCredit ? cycle.nextAnniversaryDate : undefined;
     if (newPerceivedVal <= 0) {
       setCustomAmount("0");
-      await onUpdateUsage(benefit.id, 0, cycle.nextAnniversaryDate, selectedYear);
+      await onUpdateUsage(benefit.id, 0, nextResetDateArg, selectedYear);
       return;
     }
     if (totalValue === 0) {
       const rawTarget = benefit.annualValue > 0 ? benefit.annualValue : Math.max(1, newPerceivedVal);
       setCustomAmount("0");
-      await onUpdateUsage(benefit.id, rawTarget, cycle.nextAnniversaryDate, selectedYear);
+      await onUpdateUsage(benefit.id, rawTarget, nextResetDateArg, selectedYear);
       return;
     }
     const clamped = Math.min(totalValue, Math.max(0, newPerceivedVal));
     const rawTarget = convertPerceivedUsedToRawUsed(benefit, clamped);
     setCustomAmount(String(clamped));
-    await onUpdateUsage(benefit.id, rawTarget, cycle.nextAnniversaryDate, selectedYear);
+    await onUpdateUsage(benefit.id, rawTarget, nextResetDateArg, selectedYear);
   };
 
   const handleAddIncrement = async (increment: number) => {
@@ -180,13 +197,23 @@ export function AnnualBenefitDialog({
 
   const handleSaveCustomAmount = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = Math.max(0, Number(customAmount) || 0);
-    await handleSetUsage(parsed);
+    const parsedResult = parseBoundedNumber(customAmount, {
+      min: 0,
+      max: 100000,
+      label: "Used amount",
+    });
+    if (!parsedResult.ok) {
+      setUsageError(parsedResult.reason);
+      return;
+    }
+    setUsageError(null);
+    await handleSetUsage(parsedResult.value);
   };
 
   const handleSavePerceivedValue = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = perceivedInput.trim();
+    setPerceivedError(null);
     setIsSavingPerceived(true);
     try {
       if (trimmed === "") {
@@ -194,9 +221,16 @@ export function AnnualBenefitDialog({
         setPerceivedInput(String(benefit.annualValue));
         return;
       }
-      const parsed = Number(trimmed);
-      if (!Number.isFinite(parsed) || parsed < 0) return;
-      const normalized = Math.max(0, parsed);
+      const parsedResult = parseBoundedNumber(trimmed, {
+        min: 0,
+        max: 100000,
+        label: "Perceived value",
+      });
+      if (!parsedResult.ok) {
+        setPerceivedError(parsedResult.reason);
+        return;
+      }
+      const normalized = parsedResult.value;
       if (normalized === benefit.annualValue) {
         await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
       } else {
@@ -208,6 +242,7 @@ export function AnnualBenefitDialog({
   };
 
   const handleResetPerceivedValue = async () => {
+    setPerceivedError(null);
     setIsSavingPerceived(true);
     try {
       await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
@@ -332,7 +367,7 @@ export function AnnualBenefitDialog({
 
             <div className="flex items-center gap-1.5">
               <CalendarClock className="h-3 w-3" />
-              <span>Resets {formatDate(cycle.nextAnniversaryDate)}</span>
+              <span>Resets {formatDate(nextResetDisplayDate)}</span>
               <Badge
                 variant={
                   isCompleted
@@ -354,12 +389,28 @@ export function AnnualBenefitDialog({
             </div>
           </div>
 
-          <div className="text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-border/40">
-            <span>
-              Anniversary cycle: <span className="font-medium text-foreground">{cycle.cycleLabel}</span>
-            </span>
-            <span>Refreshes every year after anniversary</span>
-          </div>
+          {isAnniversaryCredit ? (
+            <div className="text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-border/40">
+              <span>
+                Anniversary cycle: <span className="font-medium text-foreground">{cycle.cycleLabel}</span>
+              </span>
+              <span>Refreshes every year after anniversary</span>
+            </div>
+          ) : (
+            <div className="text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-border/40">
+              <span>
+                {benefit.resetPeriod === "semi_annual"
+                  ? "Semi-annual schedule (Jan–Jun / Jul–Dec)"
+                  : benefit.resetPeriod === "calendar_year"
+                    ? "Calendar year schedule (Jan 1 – Dec 31)"
+                    : benefit.resetPeriod === "four_years"
+                      ? "Every 4 years schedule"
+                      : benefit.resetPeriod === "one_time"
+                        ? "One-time benefit"
+                        : "Recurring benefit"}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Year Navigator & Primary One-Touch Toggle (Matching Monthly/Quarterly UX) */}
@@ -394,7 +445,7 @@ export function AnnualBenefitDialog({
               size="sm"
               variant={isCompleted ? "outline" : "subtle"}
               className={cn(
-                "px-3 text-xs font-medium transition-colors",
+                "min-h-10 sm:min-h-8 px-3 text-xs font-medium transition-colors",
                 isCompleted &&
                   "border-emerald/40 bg-emerald/15 text-emerald-700 hover:bg-emerald/25 dark:text-emerald-300"
               )}
@@ -409,12 +460,12 @@ export function AnnualBenefitDialog({
                 "Mark Used"
               )}
             </Button>
-            {isCompleted && (
+            {(isCompleted || currentUsed > 0 || rawUsed > 0) && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="text-xs px-2.5 text-muted-foreground hover:text-foreground"
+                className="min-h-10 sm:min-h-8 text-xs px-2.5 text-muted-foreground hover:text-foreground"
                 onClick={() => handleSetUsage(0)}
               >
                 <RotateCcw className="h-3.5 w-3.5 mr-1" />
@@ -477,6 +528,7 @@ export function AnnualBenefitDialog({
 
             {/* Custom Amount Form */}
             <form
+              noValidate
               onSubmit={handleSaveCustomAmount}
               className="flex items-center gap-2 pt-1.5 border-t border-border/60"
             >
@@ -486,18 +538,27 @@ export function AnnualBenefitDialog({
                 </span>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="any"
                   value={customAmount}
-                  onChange={(e) => setCustomAmount(e.target.value)}
+                  onChange={(e) => {
+                    setCustomAmount(e.target.value);
+                    if (usageError) setUsageError(null);
+                  }}
                   placeholder="Custom used amount"
-                  className="h-7 pl-6 text-xs"
+                  className="h-10 sm:h-7 pl-6 text-base sm:text-xs"
                 />
               </div>
-              <Button type="submit" size="sm" variant="secondary" className="h-7 text-xs px-3">
+              <Button type="submit" size="sm" variant="secondary" className="min-h-10 sm:min-h-7 text-xs px-3">
                 Update
               </Button>
             </form>
+            {usageError && (
+              <p className="text-xs text-crimson" role="alert">
+                {usageError}
+              </p>
+            )}
           </div>
         )}
 
@@ -529,20 +590,24 @@ export function AnnualBenefitDialog({
                 </Button>
               )}
             </div>
-            <form onSubmit={handleSavePerceivedValue} className="flex items-center gap-2">
+            <form noValidate onSubmit={handleSavePerceivedValue} className="flex items-center gap-2">
               <div className="relative flex-1">
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
                   $
                 </span>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="any"
                   aria-label="Perceived annual value in dollars"
                   value={perceivedInput}
-                  onChange={(e) => setPerceivedInput(e.target.value)}
+                  onChange={(e) => {
+                    setPerceivedInput(e.target.value);
+                    if (perceivedError) setPerceivedError(null);
+                  }}
                   placeholder={String(benefit.annualValue)}
-                  className="h-7 pl-6 text-xs"
+                  className="h-10 sm:h-7 pl-6 text-base sm:text-xs"
                 />
               </div>
               <Button
@@ -550,11 +615,16 @@ export function AnnualBenefitDialog({
                 size="sm"
                 variant="secondary"
                 disabled={isSavingPerceived}
-                className="h-7 px-3 text-xs"
+                className="min-h-10 sm:min-h-7 px-3 text-xs"
               >
                 Apply
               </Button>
             </form>
+            {perceivedError && (
+              <p className="text-xs text-crimson" role="alert">
+                {perceivedError}
+              </p>
+            )}
             <p className="text-[11px] text-muted-foreground">
               Defaults to {formatCurrency(benefit.annualValue)} face value. Adjusting this updates break-even and utilization totals.
             </p>
@@ -566,6 +636,7 @@ export function AnnualBenefitDialog({
             type="button"
             variant="default"
             size="sm"
+            className="min-h-10 sm:min-h-8"
             onClick={() => onOpenChange(false)}
           >
             Done

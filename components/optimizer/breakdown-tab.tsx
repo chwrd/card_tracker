@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, formatCurrencyExact } from "@/lib/utils";
 import type { CardWithDetails, SpendCategory } from "@/lib/types";
 import { EVERYDAY_SPEND_CATEGORIES, type RankedCategoryCard } from "./overview-tab";
 import { Award } from "lucide-react";
@@ -65,11 +65,12 @@ export function BreakdownTab({
   );
 
   const topPick = rankedForSelected[0];
-  const spendNum = Math.max(0, Number(purchaseAmount) || 0);
+  const rawSpend = Number(purchaseAmount);
+  const spendNum = Number.isFinite(rawSpend) ? Math.min(10_000_000, Math.max(0, rawSpend)) : 0;
   const selectedCatInfo = EVERYDAY_SPEND_CATEGORIES.find((c) => c.value === selectedCategory);
 
   const chartData = React.useMemo(() => {
-    const maxLen = isSmallScreen ? 16 : 26;
+    const maxLen = isSmallScreen ? 13 : 26;
     return rankedForSelected.slice(0, 7).map((item, idx) => ({
       name:
         item.card.name.length > maxLen
@@ -103,9 +104,11 @@ export function BreakdownTab({
                 </span>
                 <Input
                   type="number"
-                  min="1"
+                  inputMode="decimal"
+                  min="0"
+                  max="10000000"
                   aria-label="Purchase amount in dollars"
-                  className="h-8 w-full pl-6 text-xs appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
+                  className="h-9 sm:h-8 w-full pl-6 text-base sm:text-xs appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
                   value={purchaseAmount}
                   onChange={(e) => onPurchaseAmountChange(e.target.value)}
                 />
@@ -198,8 +201,8 @@ export function BreakdownTab({
                   On a {formatCurrency(spendNum)} purchase:
                 </span>
                 <span className="font-semibold text-foreground">
-                  {Math.round(spendNum * topPick.multiplier).toLocaleString()} pts (≈ $
-                  {(spendNum * (topPick.effectiveReturnPct / 100)).toFixed(2)})
+                  {Math.round(spendNum * topPick.multiplier).toLocaleString()} pts (≈{" "}
+                  {formatCurrencyExact(spendNum * (topPick.effectiveReturnPct / 100))})
                 </span>
               </div>
 
@@ -247,13 +250,18 @@ export function BreakdownTab({
                       <YAxis
                         type="category"
                         dataKey="name"
-                        width={isSmallScreen ? 112 : 155}
+                        width={isSmallScreen ? 96 : 155}
                         tick={{ fontSize: 11, fill: "var(--foreground)" }}
                         axisLine={{ stroke: "var(--border-default)" }}
                         tickLine={false}
                       />
                       <Tooltip
                         cursor={{ fill: "var(--bg-hover)", opacity: 0.4 }}
+                        allowEscapeViewBox={{ x: false, y: false }}
+                        wrapperStyle={{
+                          maxWidth: "min(280px, calc(100vw - 32px))",
+                          zIndex: 20,
+                        }}
                         contentStyle={{
                           backgroundColor: "var(--bg-elevated)",
                           borderColor: "var(--border-default)",
@@ -352,7 +360,7 @@ export function BreakdownTab({
                       Value / {formatCurrency(spendNum)}
                     </div>
                     <div className="text-sm font-semibold">
-                      ${(spendNum * (item.effectiveReturnPct / 100)).toFixed(2)}
+                      {formatCurrencyExact(spendNum * (item.effectiveReturnPct / 100))}
                     </div>
                   </div>
                 </div>

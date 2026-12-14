@@ -18,6 +18,7 @@ import {
   daysUntil,
   formatCurrency,
   formatDate,
+  getAnnualBenefitCycleYear,
   getBenefitAnnualLabel,
   getBenefitMonthKey,
   getBenefitMonthlyValue,
@@ -33,7 +34,6 @@ import {
   isBenefitEnded,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
-  isOtherCredit,
   parseLocalDate,
   trackAnnualCreditRenewal,
 } from "@/lib/utils";
@@ -71,6 +71,7 @@ type UpcomingItem =
       termValue: number;
       isRecurring: boolean;
       isMarkedDone: boolean;
+      cycleYear: number;
       resetPeriod: BenefitResetPeriod;
       annualValue: number;
       faceAnnualValue: number;
@@ -113,7 +114,9 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
     setBenefitQuarterCompletion,
   } = useDatabaseActions();
 
-  const [upcomingSort, setUpcomingSort] = React.useState<UpcomingSortMode>("value");
+  const [upcomingSort, setUpcomingSort] = React.useState<UpcomingSortMode>("date");
+  const [pendingBenefitIds, setPendingBenefitIds] = React.useState<Set<string>>(() => new Set());
+  const pendingBenefitIdsRef = React.useRef<Set<string>>(new Set());
   const [optimisticBenefits, setOptimisticBenefits] = React.useState<
     Record<string, OptimisticEntry>
   >({});
@@ -196,7 +199,13 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           benefit.resetPeriod === "quarterly" ||
           benefit.resetPeriod === "semi_annual";
 
-        const perceivedUsed = calculateBenefitUsedValue(benefit, currentYear);
+        const cycleYear = getAnnualBenefitCycleYear(benefit, userCard.renewalDate, today);
+        const perceivedUsed = calculateBenefitUsedValue(
+          benefit,
+          cycleYear,
+          today,
+          userCard.renewalDate
+        );
         let termDate = benefit.resetDate;
         let d = daysUntil(benefit.resetDate, today);
         let termValue = perceivedValue;
@@ -266,6 +275,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
             termValue,
             isRecurring,
             isMarkedDone,
+            cycleYear,
             resetPeriod: benefit.resetPeriod,
             annualValue: benefit.annualValue,
             faceAnnualValue: benefit.annualValue,
@@ -291,12 +301,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
   ]);
 
   const sortedUpcomingItems = React.useMemo(() => {
-    const filtered =
-      upcomingSort === "value"
-        ? upcomingItems.filter((item) => item.kind === "benefit" && !isOtherCredit(item.benefit))
-        : upcomingItems;
-
-    return [...filtered]
+    return [...upcomingItems]
       .sort((a, b) => {
         if (upcomingSort === "date") {
           return a.days - b.days || getUpcomingItemValue(b) - getUpcomingItemValue(a);
@@ -332,6 +337,14 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
       item: Extract<UpcomingItem, { kind: "benefit" }>,
       snapshotOverride?: OptimisticBenefitOverride
     ) => {
+      if (pendingBenefitIdsRef.current.has(item.id)) return;
+      pendingBenefitIdsRef.current.add(item.id);
+      setPendingBenefitIds((prev) => {
+        const next = new Set(prev);
+        next.add(item.id);
+        return next;
+      });
+
       const snapshot = snapshotOverride ?? undoSnapshots[item.id] ?? { usedValue: 0 };
 
       setOptimisticBenefits((prev) => ({
@@ -356,10 +369,11 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
         } else if (item.resetPeriod === "quarterly") {
           await setBenefitQuarterCompletion(item.id, currentYear, currentQuarter, false);
         } else {
+          const targetYear = isAnnualCredit(item.benefit) ? item.cycleYear : currentYear;
           const prevRawUsed = isAnnualCredit(item.benefit)
-            ? (snapshot.annualCompletion?.[String(currentYear)] ?? snapshot.usedValue)
+            ? (snapshot.annualCompletion?.[String(targetYear)] ?? snapshot.usedValue)
             : snapshot.usedValue;
-          await updateBenefitUsage(item.id, prevRawUsed, undefined, currentYear, "face");
+          await updateBenefitUsage(item.id, prevRawUsed, undefined, targetYear, "face");
         }
         markOptimisticSettled(item.id);
       } catch {
@@ -369,6 +383,13 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           type: "warning",
           title: "Undo failed",
           message: `Could not revert ${item.title}.`,
+        });
+      } finally {
+        pendingBenefitIdsRef.current.delete(item.id);
+        setPendingBenefitIds((prev) => {
+          const next = new Set(prev);
+          next.delete(item.id);
+          return next;
         });
       }
     },
@@ -388,7 +409,16 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
 
   const handleMarkBenefitUsed = React.useCallback(
     async (item: Extract<UpcomingItem, { kind: "benefit" }>) => {
+      if (pendingBenefitIdsRef.current.has(item.id)) return;
+      pendingBenefitIdsRef.current.add(item.id);
+      setPendingBenefitIds((prev) => {
+        const next = new Set(prev);
+        next.add(item.id);
+        return next;
+      });
+
       const { benefit } = item;
+      const targetYear = isAnnualCredit(benefit) ? item.cycleYear : currentYear;
       const prevSnapshot: OptimisticBenefitOverride = {
         usedValue: benefit.usedValue,
         monthlyCompletion: benefit.monthlyCompletion
@@ -434,7 +464,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
         const annualCompletion = isAnnualCredit(benefit)
           ? {
               ...(benefit.annualCompletion || {}),
-              [String(currentYear)]: targetRawUsed,
+              [String(targetYear)]: targetRawUsed,
             }
           : prevSnapshot.annualCompletion;
         nextOverride = {
@@ -458,7 +488,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
         } else if (item.resetPeriod === "quarterly") {
           await setBenefitQuarterCompletion(item.id, currentYear, currentQuarter, true);
         } else {
-          await updateBenefitUsage(item.id, targetRawUsed, undefined, currentYear, "face");
+          await updateBenefitUsage(item.id, targetRawUsed, undefined, targetYear, "face");
         }
 
         markOptimisticSettled(item.id);
@@ -489,6 +519,13 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           title: "Update failed",
           message: `Could not mark ${item.title} as used.`,
         });
+      } finally {
+        pendingBenefitIdsRef.current.delete(item.id);
+        setPendingBenefitIds((prev) => {
+          const next = new Set(prev);
+          next.delete(item.id);
+          return next;
+        });
       }
     },
     [
@@ -512,7 +549,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           <CardTitle>Upcoming Expirations &amp; Renewals</CardTitle>
           <CardDescription>
             {upcomingSort === "value"
-              ? `Top ${sortedUpcomingItems.length > 10 ? 15 : 10} highest-value expiring credits.`
+              ? `Top ${sortedUpcomingItems.length > 10 ? 15 : 10} highest-value expiring credits and renewals.`
               : `Next ${sortedUpcomingItems.length > 10 ? 15 : 10} expiring credits and upcoming card renewals.`}
           </CardDescription>
         </div>
@@ -662,7 +699,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                           <span className="font-semibold text-foreground">
                             {item.annualFee > 0
                               ? `${formatCurrency(item.annualFee)}/yr`
-                              : "No AF"}
+                              : "No Annual Fee"}
                           </span>{" "}
                           <span className="text-muted-foreground">
                             &bull; {formatDate(item.date)}
@@ -674,6 +711,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                       <Button
                         size="sm"
                         variant="subtle"
+                        disabled={pendingBenefitIds.has(item.id)}
                         className="min-h-10 shrink-0 sm:min-h-9"
                         onClick={() => {
                           if (item.isMarkedDone) {

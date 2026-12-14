@@ -43,6 +43,38 @@ export function ValuationNumberInput({
   const [focused, setFocused] = React.useState(false);
   const [draft, setDraft] = React.useState(() => formatFixed(value));
 
+  const latestRef = React.useRef({
+    focused,
+    draft,
+    value,
+    onValueChange,
+    min,
+    max,
+  });
+  React.useEffect(() => {
+    latestRef.current = { focused, draft, value, onValueChange, min, max };
+  }, [focused, draft, value, onValueChange, min, max]);
+
+  React.useEffect(() => {
+    return () => {
+      const cur = latestRef.current;
+      if (!cur.focused) return;
+      if (cur.draft.trim() === "") {
+        if (cur.min === 0 && Math.abs(0 - cur.value) > 1e-6) {
+          cur.onValueChange(0);
+        }
+        return;
+      }
+      const parsed = Number(cur.draft);
+      if (Number.isFinite(parsed)) {
+        const clamped = Math.max(cur.min, Math.min(cur.max, parsed));
+        if (Math.abs(clamped - cur.value) > 1e-6) {
+          cur.onValueChange(clamped);
+        }
+      }
+    };
+  }, []);
+
   const resolvedPrefix =
     prefix !== undefined
       ? prefix
@@ -68,12 +100,13 @@ export function ValuationNumberInput({
       )}
       <Input
         type="number"
+        inputMode="decimal"
         step={step}
         min={min}
         max={max}
         aria-label={ariaLabel}
         className={cn(
-          "font-sans text-sm appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]",
+          "font-sans text-base sm:text-sm appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]",
           resolvedPrefix && "pl-7",
           resolvedSuffix && "pr-7",
           className
@@ -82,6 +115,11 @@ export function ValuationNumberInput({
         onFocus={() => {
           setDraft(formatFixed(value));
           setFocused(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.currentTarget.blur();
+          }
         }}
         onChange={(e) => {
           const raw = e.target.value;

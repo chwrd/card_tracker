@@ -25,11 +25,12 @@ import {
 } from "@/components/ui/dialog";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
+import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
+import { parseBoundedNumber } from "@/lib/input-validation";
 import { cn, daysUntil, formatDate, formatRatio } from "@/lib/utils";
 import type {
   CardTransfer,
   CreditCard,
-  EcosystemTransfer,
   PartnerType,
   PointsCurrency,
   TransferBonus,
@@ -50,8 +51,8 @@ interface MatrixColumn {
   ecosystemId?: string;
   ecosystem?: TransferEcosystem;
   tpgValuationCpp?: number | null;
-  card?: CreditCard;
-  cards?: CreditCard[];
+  card?: CreditCard & { transfers: (CardTransfer & { partner: TransferPartner })[] };
+  cards?: (CreditCard & { transfers: (CardTransfer & { partner: TransferPartner })[] })[];
   inWallet?: boolean;
 }
 
@@ -94,7 +95,6 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
   const {
     transferPartners,
     transferEcosystems,
-    ecosystemTransfers,
     cardTransfers,
     cardMap,
   } = useCatalogData();
@@ -123,6 +123,8 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
   const [npEmoji, setNpEmoji] = React.useState("✈️");
   const [npCardIds, setNpCardIds] = React.useState<Set<string>>(() => new Set());
   const [npRatio, setNpRatio] = React.useState("1");
+  const [addPartnerError, setAddPartnerError] = React.useState<string | null>(null);
+  const [isAddingPartner, setIsAddingPartner] = React.useState(false);
 
   // Edit cell ratio modal
   const [editCell, setEditCell] = React.useState<{
@@ -134,33 +136,23 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
   } | null>(null);
   const [editRatio, setEditRatio] = React.useState("1");
   const [editMinTransfer, setEditMinTransfer] = React.useState("");
+  const [cellError, setCellError] = React.useState<string | null>(null);
+  const [isSavingCell, setIsSavingCell] = React.useState(false);
 
   const [linkToRemove, setLinkToRemove] = React.useState<{
     id: string;
     cardName: string;
     partnerName: string;
   } | null>(null);
+  const [isRemovingLink, setIsRemovingLink] = React.useState(false);
 
   const transferByCardAndPartner = React.useMemo(() => {
     const map = new Map<string, CardTransfer>();
     for (const tr of cardTransfers) {
-      if (tr.disabled) continue;
       map.set(`${tr.cardId}::${tr.partnerId}`, tr);
     }
     return map;
   }, [cardTransfers]);
-
-  const transferByEcoAndPartner = React.useMemo(() => {
-    const map = new Map<string, EcosystemTransfer>();
-    const list =
-      ecosystemTransfers && ecosystemTransfers.length > 0
-        ? ecosystemTransfers
-        : (transferCatalog?.getDefaultEcosystemTransfers() ?? []);
-    for (const et of list) {
-      map.set(`${et.ecosystemId}::${et.partnerId}`, et);
-    }
-    return map;
-  }, [ecosystemTransfers, transferCatalog]);
 
   const bonusByCardAndPartner = React.useMemo(() => {
     const map = new Map<string, TransferBonus>();
@@ -208,8 +200,8 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
     const groups = new Map<
       string,
       {
-        highestCard: CreditCard;
-        allCards: CreditCard[];
+        highestCard: CreditCard & { transfers: (CardTransfer & { partner: TransferPartner })[] };
+        allCards: (CreditCard & { transfers: (CardTransfer & { partner: TransferPartner })[] })[];
         ecoId?: string;
       }
     >();
@@ -308,50 +300,50 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
   const getTransferCellInfo = React.useCallback(
     (col: MatrixColumn, partner: TransferPartner) => {
       if (col.card) {
-        let tr = transferByCardAndPartner.get(`${col.card.id}::${partner.id}`);
-        if (!tr && col.cards && col.cards.length > 0) {
-          for (const otherCard of col.cards) {
-            tr = transferByCardAndPartner.get(`${otherCard.id}::${partner.id}`);
-            if (tr) break;
-          }
-        }
-
         const bonus =
           bonusByCardAndPartner.get(`${col.card.id}::${partner.id}`) ??
           (col.ecosystemId
             ? bonusByEcoAndPartner.get(`${col.ecosystemId}::${partner.id}`)
             : undefined);
 
-        if (!tr && col.ecosystemId) {
-          const et = transferByEcoAndPartner.get(`${col.ecosystemId}::${partner.id}`);
-          if (et) {
-            return {
-              isLinked: true,
-              ratio: et.ratio,
-              ratioDisplay: et.ratioDisplay,
-              minTransfer: et.minTransfer,
-              bonus,
-              matchedCard: col.card,
-            };
+        // Respect explicit tombstones & transferRatioScale via col.card.transfers (already joined in DatabaseProvider)
+        const explicitPrimary = transferByCardAndPartner.get(`${col.card.id}::${partner.id}`);
+        let joinedTransfer =
+          explicitPrimary?.disabled
+            ? undefined
+            : col.card.transfers.find((t) => t.partnerId === partner.id);
+        let matchedCard = col.card;
+
+        if (!joinedTransfer && col.cards && col.cards.length > 0) {
+          for (const otherCard of col.cards) {
+            if (otherCard.id === col.card.id) continue;
+            const explicitOther = transferByCardAndPartner.get(`${otherCard.id}::${partner.id}`);
+            if (explicitOther?.disabled) continue;
+            const found = otherCard.transfers.find((t) => t.partnerId === partner.id);
+            if (found) {
+              joinedTransfer = found;
+              matchedCard = otherCard;
+              break;
+            }
           }
         }
 
-        if (tr) {
+        if (joinedTransfer) {
           return {
             isLinked: true,
-            ratio: tr.ratio,
-            ratioDisplay: tr.ratioDisplay ?? formatRatio(tr.ratio),
-            minTransfer: tr.minTransfer,
+            ratio: joinedTransfer.ratio,
+            ratioDisplay: joinedTransfer.ratioDisplay ?? formatRatio(joinedTransfer.ratio),
+            minTransfer: joinedTransfer.minTransfer,
             bonus,
-            cardTransfer: tr,
-            matchedCard: col.card,
+            cardTransfer: joinedTransfer,
+            matchedCard,
           };
         }
       }
 
       return { isLinked: false, ratio: 0, ratioDisplay: "—" };
     },
-    [bonusByCardAndPartner, bonusByEcoAndPartner, transferByCardAndPartner, transferByEcoAndPartner]
+    [bonusByCardAndPartner, bonusByEcoAndPartner, transferByCardAndPartner]
   );
 
   const availablePartnerRows = React.useMemo(() => {
@@ -478,85 +470,165 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
     const defaultCardId = activeWalletCards[0]?.card.id;
     setNpCardIds(defaultCardId ? new Set([defaultCardId]) : new Set());
     setNpRatio("1");
+    setAddPartnerError(null);
     setAddPartnerOpen(true);
   };
 
   const handleAddPartner = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!npName.trim()) return;
-    const newPartnerId = await addTransferPartner({
-      name: npName.trim(),
-      program: npProgram.trim() || npName.trim(),
-      type: npType,
-      alliance: npAlliance.trim() || undefined,
-      logoEmoji: npEmoji.trim() || "✈️",
-    });
-
-    if (npCardIds.size > 0) {
-      const parsedRatio = parseFloat(npRatio);
-      const ratio = Number.isFinite(parsedRatio) && parsedRatio > 0 ? parsedRatio : 1;
-      for (const cid of npCardIds) {
-        const card = cardMap?.get(cid);
-        if (!card) continue;
-        await upsertCardTransfer({
-          cardId: cid,
-          partnerId: newPartnerId,
-          pointsCurrency: card.pointsCurrency,
-          ratio,
-        });
-      }
+    if (isAddingPartner) return;
+    if (!npName.trim()) {
+      setAddPartnerError("Partner name is required.");
+      return;
     }
 
-    setAddPartnerOpen(false);
-    setNpName("");
-    setNpProgram("");
-    setNpAlliance("");
-    setNpCardIds(new Set());
-    setNpRatio("1");
+    let ratio = 1;
+    if (npCardIds.size > 0) {
+      const ratioResult = parseBoundedNumber(npRatio, {
+        min: 0,
+        exclusiveMin: true,
+        max: 100,
+        label: "Transfer ratio",
+      });
+      if (!ratioResult.ok) {
+        setAddPartnerError(ratioResult.reason);
+        return;
+      }
+      ratio = ratioResult.value;
+    }
+
+    setAddPartnerError(null);
+    setIsAddingPartner(true);
+    try {
+      const newPartnerId = await addTransferPartner({
+        name: npName.trim(),
+        program: npProgram.trim() || npName.trim(),
+        type: npType,
+        alliance: npAlliance.trim() || undefined,
+        logoEmoji: npEmoji.trim() || "✈️",
+      });
+
+      if (npCardIds.size > 0) {
+        for (const cid of npCardIds) {
+          const card = cardMap?.get(cid);
+          if (!card) continue;
+          await upsertCardTransfer({
+            cardId: cid,
+            partnerId: newPartnerId,
+            pointsCurrency: card.pointsCurrency,
+            ratio,
+          });
+        }
+      }
+
+      setAddPartnerOpen(false);
+      setNpName("");
+      setNpProgram("");
+      setNpAlliance("");
+      setNpCardIds(new Set());
+      setNpRatio("1");
+    } finally {
+      setIsAddingPartner(false);
+    }
   };
 
   const handleCellClick = (col: MatrixColumn, partner: TransferPartner) => {
     if (!col.card) return;
     const info = getTransferCellInfo(col, partner);
+    const targetCard = info.matchedCard ?? col.card;
+    setCellError(null);
     setEditCell({
       partner,
-      cardId: col.card.id,
-      cardName: col.card.name,
-      pointsCurrency: col.card.pointsCurrency,
+      cardId: targetCard.id,
+      cardName: targetCard.name,
+      pointsCurrency: targetCard.pointsCurrency,
       existing: info.cardTransfer,
     });
-    setEditRatio(info.cardTransfer ? String(info.cardTransfer.ratio) : "1");
+    setEditRatio(
+      info.cardTransfer
+        ? String(info.cardTransfer.ratio)
+        : info.isLinked
+          ? String(info.ratio)
+          : "1"
+    );
     setEditMinTransfer(info.minTransfer ? String(info.minTransfer) : "");
   };
 
   const handleSaveCellRatio = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editCell) return;
-    const r = parseFloat(editRatio);
-    if (!Number.isFinite(r) || r <= 0) return;
-    const mt = editMinTransfer.trim() ? parseInt(editMinTransfer, 10) : undefined;
-
-    await upsertCardTransfer({
-      cardId: editCell.cardId,
-      partnerId: editCell.partner.id,
-      pointsCurrency: editCell.pointsCurrency,
-      ratio: r,
-      minTransfer: Number.isFinite(mt) ? mt : undefined,
+    if (!editCell || isSavingCell) return;
+    const ratioResult = parseBoundedNumber(editRatio, {
+      min: 0,
+      exclusiveMin: true,
+      max: 100,
+      label: "Transfer ratio",
     });
-    setEditCell(null);
+    if (!ratioResult.ok) {
+      setCellError(ratioResult.reason);
+      return;
+    }
+
+    let mt: number | undefined;
+    if (editMinTransfer.trim()) {
+      const mtResult = parseBoundedNumber(editMinTransfer, {
+        min: 1,
+        max: 10000000,
+        integer: true,
+        label: "Minimum transfer",
+      });
+      if (!mtResult.ok) {
+        setCellError(mtResult.reason);
+        return;
+      }
+      mt = mtResult.value;
+    }
+
+    setCellError(null);
+    setIsSavingCell(true);
+    try {
+      await upsertCardTransfer({
+        cardId: editCell.cardId,
+        partnerId: editCell.partner.id,
+        pointsCurrency: editCell.pointsCurrency,
+        ratio: ratioResult.value,
+        minTransfer: mt,
+      });
+      setEditCell(null);
+    } finally {
+      setIsSavingCell(false);
+    }
   };
 
   const handleRemoveCellTransfer = () => {
-    if (!editCell?.existing) return;
+    if (!editCell) return;
+    const targetId =
+      editCell.existing?.id ?? `joined::${editCell.cardId}::${editCell.partner.id}`;
     setLinkToRemove({
-      id: editCell.existing.id,
+      id: targetId,
       cardName: editCell.cardName,
       partnerName: editCell.partner.name,
     });
   };
 
+  const isCashBackWalletOnly =
+    activeWalletCards.length > 0 &&
+    activeWalletCards.every(({ card }) => card.transfers.length === 0);
+
   return (
     <div className="space-y-6">
+      {isCashBackWalletOnly && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
+          <span>
+            Your current wallet cards earn cash back or non-transferable rewards without airline/hotel transfer partners.
+          </span>
+          <Link href="/transfer-partners?view=all_ecosystems">
+            <Button type="button" size="sm" variant="outline" className="min-h-9 sm:min-h-7 text-xs">
+              Explore All Ecosystems
+            </Button>
+          </Link>
+        </div>
+      )}
+
       {/* Controls */}
       <Card>
         <CardContent className="p-4 space-y-4">
@@ -643,7 +715,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                 placeholder="Search partner, loyalty program, or alliance..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="pl-9 text-base sm:text-sm"
               />
             </div>
             <Select
@@ -667,8 +739,11 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base">
-                Showing {rows.length} Transfer Partner{rows.length === 1 ? "" : "s"}
+              <CardTitle className="flex items-center gap-1.5 text-base">
+                <span>
+                  Showing {rows.length} Transfer Partner{rows.length === 1 ? "" : "s"}
+                </span>
+                <TpgValuationHelp align="left" />
               </CardTitle>
               <CardDescription>
                 {showAllPartners
@@ -683,7 +758,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-20">
               <tr className="border-y border-border bg-muted text-left text-xs text-muted-foreground">
-                <th className="sticky left-0 top-0 z-30 min-w-[148px] bg-muted px-3 py-3 text-xs font-medium text-muted-foreground sm:min-w-[220px] sm:px-4">
+                <th className="sticky left-0 top-0 z-30 min-w-[148px] max-w-[168px] sm:min-w-[220px] sm:max-w-[280px] bg-muted px-3 py-3 text-xs font-medium text-muted-foreground shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] sm:px-4">
                   Transfer Partner
                 </th>
                 {selectedColumns.map((col) => (
@@ -770,7 +845,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                     >
                       <td
                         className={cn(
-                          "sticky left-0 z-10 min-w-[148px] px-3 py-2.5 transition-colors sm:min-w-[220px] sm:px-4",
+                          "sticky left-0 z-10 min-w-[148px] max-w-[168px] sm:min-w-[220px] sm:max-w-[280px] px-3 py-2.5 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] transition-colors sm:px-4",
                           isShared
                             ? "bg-[#ecfdf5] group-hover:bg-[#d1fae5] dark:bg-[#10231c] dark:group-hover:bg-[#152e25]"
                             : "bg-surface group-hover:bg-hover"
@@ -814,7 +889,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                                   : undefined
                               }
                               className={cn(
-                                "inline-flex flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                "inline-flex min-h-11 min-w-11 flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 cell.isLinked
                                   ? "bg-emerald/12 text-emerald-800 hover:bg-emerald/20 dark:text-emerald-200 dark:hover:bg-emerald/25"
                                   : "text-muted-foreground/70 hover:bg-hover hover:text-foreground"
@@ -888,7 +963,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
               <span>{editCell?.partner.name}</span>
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSaveCellRatio} className="space-y-4">
+          <form noValidate onSubmit={handleSaveCellRatio} className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -896,10 +971,16 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                 </label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   step="any"
                   min="0.0001"
+                  max="100"
                   value={editRatio}
-                  onChange={(e) => setEditRatio(e.target.value)}
+                  onChange={(e) => {
+                    setEditRatio(e.target.value);
+                    if (cellError) setCellError(null);
+                  }}
+                  className="text-base sm:text-sm"
                   required
                 />
               </div>
@@ -909,26 +990,38 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                 </label>
                 <Input
                   type="number"
-                  min="0"
+                  inputMode="numeric"
+                  min="1"
                   placeholder="e.g. 1000"
                   value={editMinTransfer}
-                  onChange={(e) => setEditMinTransfer(e.target.value)}
+                  onChange={(e) => {
+                    setEditMinTransfer(e.target.value);
+                    if (cellError) setCellError(null);
+                  }}
+                  className="text-base sm:text-sm"
                 />
               </div>
             </div>
+            {cellError && (
+              <p className="text-xs font-medium text-destructive" role="alert">
+                {cellError}
+              </p>
+            )}
             <DialogFooter className="flex-wrap justify-between">
               {editCell?.existing ? (
-                <Button type="button" variant="destructive" onClick={handleRemoveCellTransfer}>
+                <Button type="button" variant="destructive" onClick={handleRemoveCellTransfer} disabled={isSavingCell}>
                   Remove Link
                 </Button>
               ) : (
                 <span />
               )}
               <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setEditCell(null)}>
+                <Button type="button" variant="outline" onClick={() => setEditCell(null)} disabled={isSavingCell}>
                   Cancel
                 </Button>
-                <Button type="submit">Save Ratio</Button>
+                <Button type="submit" disabled={isSavingCell}>
+                  {isSavingCell ? "Saving..." : "Save Ratio"}
+                </Button>
               </div>
             </DialogFooter>
           </form>
@@ -945,7 +1038,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
               Add a new airline, hotel, or rail loyalty program to the transfer matrix.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleAddPartner} className="space-y-3">
+          <form noValidate onSubmit={handleAddPartner} className="space-y-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Partner Name *
@@ -954,7 +1047,10 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                 required
                 placeholder="e.g., Virgin Red / Breeze"
                 value={npName}
-                onChange={(e) => setNpName(e.target.value)}
+                onChange={(e) => {
+                  setNpName(e.target.value);
+                  if (addPartnerError) setAddPartnerError(null);
+                }}
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1020,11 +1116,16 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                     <span className="text-xs text-muted-foreground">Ratio</span>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       step="any"
                       min="0.0001"
+                      max="100"
                       value={npRatio}
-                      onChange={(e) => setNpRatio(e.target.value)}
-                      className="h-7 w-20 text-xs"
+                      onChange={(e) => {
+                        setNpRatio(e.target.value);
+                        if (addPartnerError) setAddPartnerError(null);
+                      }}
+                      className="h-9 sm:h-7 w-20 text-base sm:text-xs"
                     />
                   </div>
                 </div>
@@ -1052,11 +1153,18 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                 </div>
               </div>
             )}
+            {addPartnerError && (
+              <p className="text-xs font-medium text-destructive" role="alert">
+                {addPartnerError}
+              </p>
+            )}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAddPartnerOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setAddPartnerOpen(false)} disabled={isAddingPartner}>
                 Cancel
               </Button>
-              <Button type="submit">Add Partner</Button>
+              <Button type="submit" disabled={isAddingPartner}>
+                {isAddingPartner ? "Adding..." : "Add Partner"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1104,15 +1212,21 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
             <Button
               type="button"
               variant="destructive"
+              disabled={isRemovingLink}
               onClick={async () => {
-                if (linkToRemove) {
-                  await deleteCardTransfer(linkToRemove.id);
-                  setLinkToRemove(null);
-                  setEditCell(null);
+                if (linkToRemove && !isRemovingLink) {
+                  setIsRemovingLink(true);
+                  try {
+                    await deleteCardTransfer(linkToRemove.id);
+                    setLinkToRemove(null);
+                    setEditCell(null);
+                  } finally {
+                    setIsRemovingLink(false);
+                  }
                 }
               }}
             >
-              Remove Link
+              {isRemovingLink ? "Removing..." : "Remove Link"}
             </Button>
           </DialogFooter>
         </DialogContent>

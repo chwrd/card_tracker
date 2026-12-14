@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { BenefitDescriptionEditor } from "@/components/cards/benefit-description-editor";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { parseBoundedNumber } from "@/lib/input-validation";
 import {
   calculateBenefitUsedValue,
   formatBenefitEndNote,
@@ -86,11 +87,13 @@ export function QuarterlyBenefitDialog({
   const perceivedSyncKey = `${open}-${benefit?.id ?? ""}-${benefit?.perceivedValue ?? ""}-${benefit?.annualValue ?? ""}`;
   const [prevPerceivedSyncKey, setPrevPerceivedSyncKey] = React.useState<string>("");
   const [perceivedInput, setPerceivedInput] = React.useState<string>("");
+  const [perceivedError, setPerceivedError] = React.useState<string | null>(null);
   const [isSavingPerceived, setIsSavingPerceived] = React.useState(false);
 
   if (prevPerceivedSyncKey !== perceivedSyncKey) {
     setPrevPerceivedSyncKey(perceivedSyncKey);
     setPerceivedInput(benefit ? String(getBenefitPerceivedValue(benefit)) : "");
+    setPerceivedError(null);
   }
 
   if (!benefit) return null;
@@ -103,10 +106,36 @@ export function QuarterlyBenefitDialog({
   const usedDollars = calculateBenefitUsedValue(benefit, selectedYear);
   const endBannerText = formatBenefitEndNote(benefit);
   const showPerceivedEditor = benefit.type === "credit" || benefit.annualValue > 0;
+  const normalizedEndDate = benefit.endDate?.trim().split("T")[0];
+  const isValidEndDate = Boolean(normalizedEndDate && /^\d{4}-\d{2}-\d{2}$/.test(normalizedEndDate));
+  const isQuarterPostEnd = (qIdx: number) =>
+    Boolean(
+      isValidEndDate &&
+        normalizedEndDate &&
+        `${selectedYear}-${String(qIdx * 3 + 1).padStart(2, "0")}-01` > normalizedEndDate
+    );
+  const activeQuarterIndices = QUARTER_DEFINITIONS.map((q) => q.index).filter(
+    (qIdx) => !isQuarterPostEnd(qIdx)
+  );
+  const allQuartersPostEnd = activeQuarterIndices.length === 0;
+
+  const handleMarkAllActiveUsed = () => {
+    if (allQuartersPostEnd) return;
+    if (activeQuarterIndices.length === 4) {
+      onSetAllQuarters(benefit.id, selectedYear, true);
+      return;
+    }
+    for (const qIdx of activeQuarterIndices) {
+      if (!isBenefitQuarterCompleted(benefit, selectedYear, qIdx)) {
+        onToggleQuarter(benefit.id, selectedYear, qIdx, true);
+      }
+    }
+  };
 
   const handleSavePerceivedValue = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = perceivedInput.trim();
+    setPerceivedError(null);
     setIsSavingPerceived(true);
     try {
       if (trimmed === "") {
@@ -114,9 +143,16 @@ export function QuarterlyBenefitDialog({
         setPerceivedInput(String(benefit.annualValue));
         return;
       }
-      const parsed = Number(trimmed);
-      if (!Number.isFinite(parsed) || parsed < 0) return;
-      const normalized = Math.max(0, parsed);
+      const parsedResult = parseBoundedNumber(trimmed, {
+        min: 0,
+        max: 100000,
+        label: "Perceived value",
+      });
+      if (!parsedResult.ok) {
+        setPerceivedError(parsedResult.reason);
+        return;
+      }
+      const normalized = parsedResult.value;
       if (normalized === benefit.annualValue) {
         await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
       } else {
@@ -128,6 +164,7 @@ export function QuarterlyBenefitDialog({
   };
 
   const handleResetPerceivedValue = async () => {
+    setPerceivedError(null);
     setIsSavingPerceived(true);
     try {
       await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
@@ -251,17 +288,20 @@ export function QuarterlyBenefitDialog({
               type="button"
               variant="subtle"
               size="sm"
-              className="text-xs"
-              onClick={() => onSetAllQuarters(benefit.id, selectedYear, true)}
+              disabled={allQuartersPostEnd}
+              className="min-h-10 sm:min-h-8 text-xs"
+              onClick={handleMarkAllActiveUsed}
             >
               <Check className="h-3.5 w-3.5 mr-1 text-emerald" />
-              Mark All 4 Used
+              {activeQuarterIndices.length < 4 && activeQuarterIndices.length > 0
+                ? `Mark ${activeQuarterIndices.length} Active Used`
+                : "Mark All 4 Used"}
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="min-h-10 sm:min-h-8 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => onSetAllQuarters(benefit.id, selectedYear, false)}
             >
               <RotateCcw className="h-3 w-3 mr-1" />
@@ -278,15 +318,18 @@ export function QuarterlyBenefitDialog({
               selectedYear,
               q.index
             );
+            const isPostEnd = isQuarterPostEnd(q.index);
 
             return (
               <div
                 key={q.name}
                 className={cn(
                   "flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors",
-                  isCompleted
-                    ? "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20"
-                    : "border-border bg-muted/10 hover:bg-muted/30"
+                  isPostEnd
+                    ? "border-border/50 bg-muted/20 opacity-60"
+                    : isCompleted
+                      ? "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20"
+                      : "border-border bg-muted/10 hover:bg-muted/30"
                 )}
               >
                 <div className="min-w-0 flex-1">
@@ -297,6 +340,11 @@ export function QuarterlyBenefitDialog({
                     <span className="text-[11px] text-muted-foreground">
                       ({formatCurrency(quarterlyValue)})
                     </span>
+                    {isPostEnd && (
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                        Ended
+                      </Badge>
+                    )}
                   </div>
                   <div className="mt-1 text-[11px] text-muted-foreground">
                     {q.longMonths}
@@ -306,18 +354,21 @@ export function QuarterlyBenefitDialog({
                 <Button
                   type="button"
                   size="sm"
+                  disabled={isPostEnd}
                   variant={isCompleted ? "outline" : "subtle"}
                   className={cn(
-                    "shrink-0 px-2.5 text-xs font-medium transition-colors",
+                    "min-h-10 sm:min-h-8 shrink-0 px-2.5 text-xs font-medium transition-colors",
                     isCompleted &&
                       "border-emerald/40 bg-emerald/15 text-emerald-700 hover:bg-emerald/25 dark:text-emerald-300"
                   )}
                   onClick={() =>
                     onToggleQuarter(benefit.id, selectedYear, q.index, !isCompleted)
                   }
-                  title={isCompleted ? "Mark unused" : "Mark used"}
+                  title={isPostEnd ? "Benefit ended before this quarter" : isCompleted ? "Mark unused" : "Mark used"}
                 >
-                  {isCompleted ? (
+                  {isPostEnd ? (
+                    "Ended"
+                  ) : isCompleted ? (
                     <>
                       <Check className="h-3.5 w-3.5 mr-1" />
                       Used
@@ -359,20 +410,24 @@ export function QuarterlyBenefitDialog({
                 </Button>
               )}
             </div>
-            <form onSubmit={handleSavePerceivedValue} className="flex items-center gap-2">
+            <form noValidate onSubmit={handleSavePerceivedValue} className="flex items-center gap-2">
               <div className="relative flex-1">
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
                   $
                 </span>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="any"
                   aria-label="Perceived annual value in dollars"
                   value={perceivedInput}
-                  onChange={(e) => setPerceivedInput(e.target.value)}
+                  onChange={(e) => {
+                    setPerceivedInput(e.target.value);
+                    if (perceivedError) setPerceivedError(null);
+                  }}
                   placeholder={String(benefit.annualValue)}
-                  className="h-7 pl-6 text-xs"
+                  className="h-10 sm:h-7 pl-6 text-base sm:text-xs"
                 />
               </div>
               <Button
@@ -380,11 +435,16 @@ export function QuarterlyBenefitDialog({
                 size="sm"
                 variant="secondary"
                 disabled={isSavingPerceived}
-                className="h-7 px-3 text-xs"
+                className="min-h-10 sm:min-h-7 px-3 text-xs"
               >
                 Apply
               </Button>
             </form>
+            {perceivedError && (
+              <p className="text-xs text-crimson" role="alert">
+                {perceivedError}
+              </p>
+            )}
             <p className="text-[11px] text-muted-foreground">
               Counts as {formatCurrency(quarterlyValue)}/quarter toward utilization and break-even (face value: {formatCurrency(benefit.annualValue)}/yr).
             </p>
@@ -396,6 +456,7 @@ export function QuarterlyBenefitDialog({
             type="button"
             variant="default"
             size="sm"
+            className="min-h-10 sm:min-h-8"
             onClick={() => onOpenChange(false)}
           >
             Done

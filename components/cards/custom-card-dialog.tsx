@@ -17,11 +17,15 @@ import { Badge } from "@/components/ui/badge";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
+  getCardIssuerDisplayLabel,
+  isValidIsoDateString,
+  parseBoundedNumber,
+} from "@/lib/input-validation";
+import {
   formatCurrency,
   generateId,
   getCategoryLabel,
   getCurrencyLabel,
-  getIssuerLabel,
   getNextResetDate,
   getResetPeriodLabel,
   SPEND_CATEGORIES,
@@ -51,6 +55,7 @@ export interface CustomCardDialogProps {
   onCreateCustomCard?: (input: {
     name: string;
     issuer: CardIssuer;
+    customIssuerName?: string;
     network: CreditCard["network"];
     pointsCurrency: PointsCurrency;
     pointsCurrencyName: string;
@@ -206,6 +211,17 @@ export function CustomCardDialog({
   // Toast / status notification
   const [toast, setToast] = React.useState<ToastNotification | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [hasSubmittedSuccess, setHasSubmittedSuccess] = React.useState(false);
+  const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Clear pending close timer on unmount
+  React.useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   // Auto-dismiss toast timer
   React.useEffect(() => {
@@ -336,11 +352,30 @@ export function CustomCardDialog({
     setEarnRates([{ id: "row-1", category: "dining", multiplier: "3" }]);
     setCredits([]);
     setToast(null);
+    setHasSubmittedSuccess(false);
+  };
+
+  // Render-time reset when dialog transitions to open (React 19 compliant)
+  const [prevOpen, setPrevOpen] = React.useState(open);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) {
+      resetForm();
+    }
+  }
+
+  const handleClose = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    onOpenChange(false);
   };
 
   // Form submission with comprehensive validation
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || hasSubmittedSuccess) return;
 
     // 1. Validate Card Name
     const trimmedName = name.trim();
@@ -354,18 +389,23 @@ export function CustomCardDialog({
     }
 
     // 2. Validate Annual Fee
-    const parsedFee = Number(annualFee);
-    if (isNaN(parsedFee) || parsedFee < 0) {
+    const feeResult = parseBoundedNumber(annualFee, {
+      min: 0,
+      max: 100000,
+      label: "Annual fee",
+    });
+    if (!feeResult.ok) {
       setToast({
         type: "error",
         title: "Invalid Annual Fee",
-        message: "Annual fee must be a valid non-negative dollar amount.",
+        message: feeResult.reason,
       });
       return;
     }
+    const parsedFee = feeResult.value;
 
     // 3. Validate Renewal Date
-    if (addToWallet && !renewalDate) {
+    if (addToWallet && !isValidIsoDateString(renewalDate)) {
       setToast({
         type: "error",
         title: "Renewal Date Required",
@@ -384,22 +424,46 @@ export function CustomCardDialog({
     }[] = [];
 
     for (const rate of earnRates) {
-      const mult = Number(rate.multiplier);
-      if (isNaN(mult) || mult <= 0) {
+      const multResult = parseBoundedNumber(rate.multiplier, {
+        min: 0,
+        exclusiveMin: true,
+        max: 100,
+        label: `${getCategoryLabel(rate.category)} multiplier`,
+      });
+      if (!multResult.ok) {
         setToast({
           type: "error",
           title: "Invalid Earn Rate Multiplier",
-          message: `The multiplier for ${getCategoryLabel(rate.category)} must be greater than 0.`,
+          message: multResult.reason,
         });
         return;
       }
+
+      let parsedCap: number | undefined;
+      if (rate.capAmount?.trim()) {
+        const capResult = parseBoundedNumber(rate.capAmount, {
+          min: 1,
+          max: 10000000,
+          label: `${getCategoryLabel(rate.category)} spend cap`,
+        });
+        if (!capResult.ok) {
+          setToast({
+            type: "error",
+            title: "Invalid Spend Cap",
+            message: capResult.reason,
+          });
+          return;
+        }
+        parsedCap = capResult.value;
+      }
+
       compiledRates.push({
         category: rate.category,
         categoryLabel: getCategoryLabel(rate.category),
-        multiplier: mult,
-        ...(Number(rate.capAmount) > 0
+        multiplier: multResult.value,
+        ...(parsedCap !== undefined
           ? {
-              capAmount: Number(rate.capAmount),
+              capAmount: parsedCap,
               capPeriod: rate.capPeriod || "annual",
             }
           : {}),
@@ -409,11 +473,24 @@ export function CustomCardDialog({
     // Include base rate for "other" if not already present
     const hasOther = compiledRates.some((r) => r.category === "other");
     if (!hasOther) {
-      const baseMult = Number(baseMultiplier) || 1;
+      const baseResult = parseBoundedNumber(baseMultiplier, {
+        min: 0,
+        exclusiveMin: true,
+        max: 100,
+        label: "Base multiplier",
+      });
+      if (!baseResult.ok) {
+        setToast({
+          type: "error",
+          title: "Invalid Base Multiplier",
+          message: baseResult.reason,
+        });
+        return;
+      }
       compiledRates.push({
         category: "other",
         categoryLabel: "Everything Else",
-        multiplier: baseMult,
+        multiplier: baseResult.value,
       });
     }
 
@@ -432,51 +509,74 @@ export function CustomCardDialog({
 
     for (const cred of credits) {
       const credName = cred.name.trim();
-      const credVal = Number(cred.annualValue);
+      const annualRaw = cred.annualValue.trim();
       const perceivedRaw = cred.perceivedValue?.trim() ?? "";
+      const descRaw = cred.description?.trim() ?? "";
+      const trimmedEndDate = cred.endDate?.trim() || undefined;
+      const trimmedEndNote = cred.endNote?.trim() || undefined;
+      const hasAnyField = Boolean(
+        credName || annualRaw || perceivedRaw || descRaw || trimmedEndDate || trimmedEndNote
+      );
 
-      if (!credName && credVal > 0) {
+      if (!credName && hasAnyField) {
         setToast({
           type: "error",
           title: "Benefit Name Missing",
-          message: "Please provide a name for each statement credit with a dollar value.",
+          message: "Please provide a name for each statement credit row with entered details.",
         });
         return;
       }
 
       if (credName) {
-        if (isNaN(credVal) || credVal <= 0) {
+        const valResult = parseBoundedNumber(annualRaw, {
+          min: 0,
+          exclusiveMin: true,
+          max: 100000,
+          label: `Annual value for "${credName}"`,
+        });
+        if (!valResult.ok) {
           setToast({
             type: "error",
             title: "Invalid Statement Credit Amount",
-            message: `Statement credit "${credName}" must have an annual value greater than $0.`,
+            message: valResult.reason,
+          });
+          return;
+        }
+        const credVal = valResult.value;
+
+        let parsedPerceived: number | undefined;
+        if (perceivedRaw !== "") {
+          const perceivedResult = parseBoundedNumber(perceivedRaw, {
+            min: 0,
+            max: 100000,
+            label: `Perceived value for "${credName}"`,
+          });
+          if (!perceivedResult.ok) {
+            setToast({
+              type: "error",
+              title: "Invalid Perceived Value",
+              message: perceivedResult.reason,
+            });
+            return;
+          }
+          if (perceivedResult.value !== credVal) {
+            parsedPerceived = perceivedResult.value;
+          }
+        }
+
+        if (trimmedEndDate && !isValidIsoDateString(trimmedEndDate)) {
+          setToast({
+            type: "error",
+            title: "Invalid Credit End Date",
+            message: `End date for "${credName}" must be a valid calendar date.`,
           });
           return;
         }
 
-        let parsedPerceived: number | undefined;
-        if (perceivedRaw !== "") {
-          const numPerceived = Number(perceivedRaw);
-          if (isNaN(numPerceived) || numPerceived < 0) {
-            setToast({
-              type: "error",
-              title: "Invalid Perceived Value",
-              message: `Perceived value for "${credName}" must be $0 or greater.`,
-            });
-            return;
-          }
-          if (numPerceived !== credVal) {
-            parsedPerceived = numPerceived;
-          }
-        }
-
-        const trimmedEndDate = cred.endDate?.trim() || undefined;
-        const trimmedEndNote = cred.endNote?.trim() || undefined;
-
         compiledCredits.push({
           name: credName,
           description:
-            cred.description?.trim() ||
+            descRaw ||
             `Annual ${formatCurrency(credVal)} ${getResetPeriodLabel(cred.resetPeriod).toLowerCase()} credit`,
           type: "credit",
           annualValue: credVal,
@@ -491,15 +591,17 @@ export function CustomCardDialog({
 
     // Resolve final display name and issuer
     const effectiveIssuer: CardIssuer = issuer;
+    const trimmedCustomIssuer = issuer === "custom" ? customIssuerName.trim() || undefined : undefined;
     const finalCurrencyName =
       pointsCurrencyName.trim() ||
-      (issuer === "custom" && customIssuerName ? `${customIssuerName} Points` : "Points");
+      (trimmedCustomIssuer ? `${trimmedCustomIssuer} Points` : "Points");
 
     setIsSubmitting(true);
     try {
       const newCardId = await createCardFn({
         name: trimmedName,
         issuer: effectiveIssuer,
+        customIssuerName: trimmedCustomIssuer,
         network,
         pointsCurrency,
         pointsCurrencyName: finalCurrencyName,
@@ -512,6 +614,8 @@ export function CustomCardDialog({
         benefits: compiledCredits.length > 0 ? compiledCredits : undefined,
       });
 
+      setHasSubmittedSuccess(true);
+
       // Show success toast
       setToast({
         type: "success",
@@ -523,7 +627,11 @@ export function CustomCardDialog({
       onSuccess?.(newCardId);
 
       // Gracefully close dialog after toast display
-      setTimeout(() => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null;
         resetForm();
         onOpenChange(false);
       }, 1200);
@@ -544,10 +652,24 @@ export function CustomCardDialog({
     return null;
   }
 
+  const todayStr = toISODateString(new Date());
+  const duplicateCategories = (() => {
+    const counts = new Map<string, number>();
+    for (const r of earnRates) {
+      counts.set(r.category, (counts.get(r.category) ?? 0) + 1);
+    }
+    return earnRates
+      .filter((r) => (counts.get(r.category) ?? 0) > 1)
+      .map((r) => getCategoryLabel(r.category));
+  })();
+  const hasPastEndDate = credits.some(
+    (c) => c.endDate?.trim() && isValidIsoDateString(c.endDate.trim()) && c.endDate.trim() < todayStr
+  );
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} className="max-w-3xl">
-      <DialogContent className="relative max-h-[85vh] overflow-y-auto p-4 sm:p-6">
-        <DialogClose onClose={() => onOpenChange(false)} />
+    <Dialog open={open} onOpenChange={handleClose} className="max-w-3xl">
+      <DialogContent className="relative p-4 sm:p-6">
+        <DialogClose onClose={handleClose} />
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-elevated text-foreground">
@@ -594,7 +716,7 @@ export function CustomCardDialog({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit} className="space-y-6">
           {/* Section 1: Basic Card Information */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -677,11 +799,13 @@ export function CustomCardDialog({
                 </label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="1"
                   placeholder="0"
                   value={annualFee}
                   onChange={(e) => setAnnualFee(e.target.value)}
+                  className="text-base sm:text-sm"
                 />
               </div>
 
@@ -719,7 +843,7 @@ export function CustomCardDialog({
                         type="button"
                         onClick={() => setColor(preset.hex)}
                         title={preset.name}
-                        className={`h-8 w-8 rounded-full border-2 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        className={`h-10 w-10 sm:h-8 sm:w-8 rounded-full border-2 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           color === preset.hex
                             ? "scale-110 border-foreground shadow-sm ring-2 ring-primary/40 ring-offset-2"
                             : "border-transparent hover:scale-105"
@@ -741,7 +865,7 @@ export function CustomCardDialog({
                         key={em}
                         type="button"
                         onClick={() => setIconEmoji(em)}
-                        className={`flex h-9 w-9 items-center justify-center rounded-md border text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        className={`flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-md border text-base sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           iconEmoji === em
                             ? "border-border-strong bg-elevated text-foreground font-bold shadow-xs"
                             : "border-default hover:bg-hover"
@@ -774,7 +898,7 @@ export function CustomCardDialog({
                       {name.trim() || "Card Name"}
                     </p>
                     <div className="mt-1 flex items-center justify-between text-[11px] text-white/80">
-                      <span>{issuer === "custom" && customIssuerName ? customIssuerName : getIssuerLabel(issuer)}</span>
+                      <span>{getCardIssuerDisplayLabel({ issuer, customIssuerName })}</span>
                       <span>{Number(annualFee) === 0 ? "No AF" : `${formatCurrency(Number(annualFee) || 0)}/yr`}</span>
                     </div>
                   </div>
@@ -799,12 +923,21 @@ export function CustomCardDialog({
                 variant="outline"
                 size="sm"
                 onClick={handleAddEarnRate}
-                className="h-8 gap-1 text-xs"
+                className="min-h-10 sm:min-h-8 gap-1 text-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Category
               </Button>
             </div>
+
+            {duplicateCategories.length > 0 && (
+              <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Duplicate categories detected ({Array.from(new Set(duplicateCategories)).join(", ")}). Consider keeping one row per category.
+                </span>
+              </div>
+            )}
 
             {/* Base Everything Else Rate */}
             <div className="grid grid-cols-12 items-center gap-2 rounded-lg border border-border/80 bg-muted/40 p-2.5 text-xs">
@@ -815,11 +948,12 @@ export function CustomCardDialog({
               <div className="col-span-6 sm:col-span-5 flex items-center gap-1.5 justify-end">
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min="0.5"
                   step="0.5"
                   value={baseMultiplier}
                   onChange={(e) => setBaseMultiplier(e.target.value)}
-                  className="h-8 w-20 text-right font-medium"
+                  className="h-10 sm:h-8 w-20 text-right text-base sm:text-xs font-medium"
                 />
                 <span className="text-muted-foreground font-semibold">x</span>
               </div>
@@ -832,7 +966,7 @@ export function CustomCardDialog({
                   key={rate.id}
                   className="grid grid-cols-12 items-center gap-2 rounded-lg border border-border p-2.5 transition-colors hover:bg-muted/20"
                 >
-                  <div className="col-span-6 sm:col-span-5">
+                  <div className="col-span-12 sm:col-span-5">
                     <Select
                       options={SPEND_CATEGORIES.filter((c) => c.value !== "other").map((c) => ({
                         value: c.value,
@@ -844,13 +978,14 @@ export function CustomCardDialog({
                           category: e.target.value as SpendCategory,
                         })
                       }
-                      className="h-8 text-xs"
+                      className="h-10 sm:h-8 text-base sm:text-xs"
                     />
                   </div>
 
-                  <div className="col-span-4 sm:col-span-3 flex items-center gap-1">
+                  <div className="col-span-5 sm:col-span-3 flex items-center gap-1">
                     <Input
                       type="number"
+                      inputMode="decimal"
                       min="1"
                       step="0.5"
                       placeholder="e.g. 3"
@@ -858,22 +993,23 @@ export function CustomCardDialog({
                       onChange={(e) =>
                         handleUpdateEarnRate(rate.id, { multiplier: e.target.value })
                       }
-                      className="h-8 text-right text-xs font-semibold"
+                      className="h-10 sm:h-8 text-right text-base sm:text-xs font-semibold"
                     />
                     <span className="text-xs font-semibold text-muted-foreground">x</span>
                   </div>
 
-                  <div className="col-span-2 sm:col-span-3 hidden sm:block">
+                  <div className="col-span-5 sm:col-span-3">
                     <Input
                       type="number"
+                      inputMode="numeric"
                       min="0"
                       step="100"
-                      placeholder="Cap ($ optional)"
+                      placeholder="Cap ($ opt.)"
                       value={rate.capAmount || ""}
                       onChange={(e) =>
                         handleUpdateEarnRate(rate.id, { capAmount: e.target.value })
                       }
-                      className="h-8 text-xs"
+                      className="h-10 sm:h-8 text-base sm:text-xs"
                     />
                   </div>
 
@@ -883,7 +1019,7 @@ export function CustomCardDialog({
                       variant="ghost"
                       size="icon"
                       onClick={() => handleRemoveEarnRate(rate.id)}
-                      className="text-muted-foreground hover:bg-crimson/15 hover:text-crimson"
+                      className="min-h-10 min-w-10 sm:min-h-8 sm:min-w-8 text-muted-foreground hover:bg-crimson/15 hover:text-crimson"
                       aria-label="Remove earn rate"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -910,12 +1046,21 @@ export function CustomCardDialog({
                 variant="outline"
                 size="sm"
                 onClick={handleAddCredit}
-                className="h-8 gap-1 text-xs"
+                className="min-h-10 sm:min-h-8 gap-1 text-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Credit
               </Button>
             </div>
+
+            {hasPastEndDate && (
+              <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  One or more statement credits have an end date in the past and will be treated as expired.
+                </span>
+              </div>
+            )}
 
             {credits.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border py-4 text-center text-xs text-muted-foreground">
@@ -934,13 +1079,14 @@ export function CustomCardDialog({
                           placeholder="Credit Name (e.g. Dining Credit)"
                           value={cred.name}
                           onChange={(e) => handleUpdateCredit(cred.id, { name: e.target.value })}
-                          className="h-8 text-xs font-medium"
+                          className="h-10 sm:h-8 text-base sm:text-xs font-medium"
                         />
                       </div>
 
                       <div className="col-span-6 sm:col-span-3">
                         <Input
                           type="number"
+                          inputMode="decimal"
                           min="1"
                           step="1"
                           placeholder="Face Value ($)"
@@ -948,7 +1094,7 @@ export function CustomCardDialog({
                           onChange={(e) =>
                             handleUpdateCredit(cred.id, { annualValue: e.target.value })
                           }
-                          className="h-8 text-xs font-semibold"
+                          className="h-10 sm:h-8 text-base sm:text-xs font-semibold"
                         />
                       </div>
 
@@ -961,7 +1107,7 @@ export function CustomCardDialog({
                               resetPeriod: e.target.value as BenefitResetPeriod,
                             })
                           }
-                          className="h-8 text-xs"
+                          className="h-10 sm:h-8 text-base sm:text-xs"
                         />
                       </div>
 
@@ -971,7 +1117,7 @@ export function CustomCardDialog({
                           variant="ghost"
                           size="icon"
                           onClick={() => handleRemoveCredit(cred.id)}
-                          className="text-muted-foreground hover:bg-crimson/15 hover:text-crimson"
+                          className="min-h-10 min-w-10 sm:min-h-8 sm:min-w-8 text-muted-foreground hover:bg-crimson/15 hover:text-crimson"
                           aria-label="Remove credit"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -986,6 +1132,7 @@ export function CustomCardDialog({
                         </label>
                         <Input
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           step="any"
                           placeholder="Same as face"
@@ -993,7 +1140,7 @@ export function CustomCardDialog({
                           onChange={(e) =>
                             handleUpdateCredit(cred.id, { perceivedValue: e.target.value })
                           }
-                          className="h-8 text-xs"
+                          className="h-10 sm:h-8 text-base sm:text-xs"
                         />
                       </div>
 
@@ -1007,7 +1154,7 @@ export function CustomCardDialog({
                           onChange={(e) =>
                             handleUpdateCredit(cred.id, { endDate: e.target.value })
                           }
-                          className="h-8 text-xs"
+                          className="h-10 sm:h-8 text-base sm:text-xs"
                         />
                       </div>
 
@@ -1021,7 +1168,7 @@ export function CustomCardDialog({
                           onChange={(e) =>
                             handleUpdateCredit(cred.id, { endNote: e.target.value })
                           }
-                          className="h-8 text-xs"
+                          className="h-10 sm:h-8 text-base sm:text-xs"
                         />
                       </div>
                     </div>
@@ -1048,13 +1195,18 @@ export function CustomCardDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={handleClose}
               disabled={isSubmitting}
+              className="min-h-10 sm:min-h-8"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting || !name.trim()}>
-              {isSubmitting ? "Creating..." : "Save Custom Card"}
+            <Button
+              type="submit"
+              disabled={isSubmitting || hasSubmittedSuccess || !name.trim()}
+              className="min-h-10 sm:min-h-8"
+            >
+              {isSubmitting ? "Creating..." : hasSubmittedSuccess ? "Saved!" : "Save Custom Card"}
             </Button>
           </DialogFooter>
         </form>

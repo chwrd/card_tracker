@@ -26,6 +26,7 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { IssuerLogo } from "@/components/partners/issuer-logo";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
+import { parseBoundedNumber } from "@/lib/input-validation";
 import { cn, daysUntil, formatDate, formatRatio } from "@/lib/utils";
 import type {
   CardTransfer,
@@ -103,6 +104,8 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
   const [npEmoji, setNpEmoji] = React.useState("✈️");
   const [npCardIds, setNpCardIds] = React.useState<Set<string>>(() => new Set());
   const [npRatio, setNpRatio] = React.useState("1");
+  const [addPartnerError, setAddPartnerError] = React.useState<string | null>(null);
+  const [isAddingPartner, setIsAddingPartner] = React.useState(false);
 
   // Ecosystem detail dialog
   const [detailCell, setDetailCell] = React.useState<{
@@ -128,12 +131,15 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
   } | null>(null);
   const [editRatio, setEditRatio] = React.useState("1");
   const [editMinTransfer, setEditMinTransfer] = React.useState("");
+  const [cellError, setCellError] = React.useState<string | null>(null);
+  const [isSavingCell, setIsSavingCell] = React.useState(false);
 
   const [linkToRemove, setLinkToRemove] = React.useState<{
     id: string;
     cardName: string;
     partnerName: string;
   } | null>(null);
+  const [isRemovingLink, setIsRemovingLink] = React.useState(false);
 
   const ecosystemsList = React.useMemo(() => {
     if (transferEcosystems && transferEcosystems.length > 0) return transferEcosystems;
@@ -433,41 +439,66 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
     const defaultCardId = activeWalletCards[0]?.card.id;
     setNpCardIds(defaultCardId ? new Set([defaultCardId]) : new Set());
     setNpRatio("1");
+    setAddPartnerError(null);
     setAddPartnerOpen(true);
   };
 
   const handleAddPartner = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!npName.trim()) return;
-    const newPartnerId = await addTransferPartner({
-      name: npName.trim(),
-      program: npProgram.trim() || npName.trim(),
-      type: npType,
-      alliance: npAlliance.trim() || undefined,
-      logoEmoji: npEmoji.trim() || "✈️",
-    });
-
-    if (npCardIds.size > 0) {
-      const parsedRatio = parseFloat(npRatio);
-      const ratio = Number.isFinite(parsedRatio) && parsedRatio > 0 ? parsedRatio : 1;
-      for (const cid of npCardIds) {
-        const card = cardMap?.get(cid);
-        if (!card) continue;
-        await upsertCardTransfer({
-          cardId: cid,
-          partnerId: newPartnerId,
-          pointsCurrency: card.pointsCurrency,
-          ratio,
-        });
-      }
+    if (isAddingPartner) return;
+    if (!npName.trim()) {
+      setAddPartnerError("Partner name is required.");
+      return;
     }
 
-    setAddPartnerOpen(false);
-    setNpName("");
-    setNpProgram("");
-    setNpAlliance("");
-    setNpCardIds(new Set());
-    setNpRatio("1");
+    let ratio = 1;
+    if (npCardIds.size > 0) {
+      const ratioResult = parseBoundedNumber(npRatio, {
+        min: 0,
+        exclusiveMin: true,
+        max: 100,
+        label: "Transfer ratio",
+      });
+      if (!ratioResult.ok) {
+        setAddPartnerError(ratioResult.reason);
+        return;
+      }
+      ratio = ratioResult.value;
+    }
+
+    setAddPartnerError(null);
+    setIsAddingPartner(true);
+    try {
+      const newPartnerId = await addTransferPartner({
+        name: npName.trim(),
+        program: npProgram.trim() || npName.trim(),
+        type: npType,
+        alliance: npAlliance.trim() || undefined,
+        logoEmoji: npEmoji.trim() || "✈️",
+      });
+
+      if (npCardIds.size > 0) {
+        for (const cid of npCardIds) {
+          const card = cardMap?.get(cid);
+          if (!card) continue;
+          await upsertCardTransfer({
+            cardId: cid,
+            partnerId: newPartnerId,
+            pointsCurrency: card.pointsCurrency,
+            ratio,
+          });
+        }
+      }
+
+      setAddPartnerOpen(false);
+      setNpName("");
+      setNpProgram("");
+      setNpAlliance("");
+      setNpCardIds(new Set());
+      setNpRatio("1");
+    } finally {
+      setIsAddingPartner(false);
+    }
   };
 
   const handleCellClick = (col: EcosystemMatrixColumn, partner: TransferPartner) => {
@@ -487,25 +518,55 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
 
   const handleSaveCellRatio = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editCell) return;
-    const r = parseFloat(editRatio);
-    if (!Number.isFinite(r) || r <= 0) return;
-    const mt = editMinTransfer.trim() ? parseInt(editMinTransfer, 10) : undefined;
-
-    await upsertCardTransfer({
-      cardId: editCell.cardId,
-      partnerId: editCell.partner.id,
-      pointsCurrency: editCell.pointsCurrency,
-      ratio: r,
-      minTransfer: Number.isFinite(mt) ? mt : undefined,
+    if (!editCell || isSavingCell) return;
+    const ratioResult = parseBoundedNumber(editRatio, {
+      min: 0,
+      exclusiveMin: true,
+      max: 100,
+      label: "Transfer ratio",
     });
-    setEditCell(null);
+    if (!ratioResult.ok) {
+      setCellError(ratioResult.reason);
+      return;
+    }
+
+    let mt: number | undefined;
+    if (editMinTransfer.trim()) {
+      const mtResult = parseBoundedNumber(editMinTransfer, {
+        min: 1,
+        max: 10000000,
+        integer: true,
+        label: "Minimum transfer",
+      });
+      if (!mtResult.ok) {
+        setCellError(mtResult.reason);
+        return;
+      }
+      mt = mtResult.value;
+    }
+
+    setCellError(null);
+    setIsSavingCell(true);
+    try {
+      await upsertCardTransfer({
+        cardId: editCell.cardId,
+        partnerId: editCell.partner.id,
+        pointsCurrency: editCell.pointsCurrency,
+        ratio: ratioResult.value,
+        minTransfer: mt,
+      });
+      setEditCell(null);
+    } finally {
+      setIsSavingCell(false);
+    }
   };
 
   const handleRemoveCellTransfer = () => {
-    if (!editCell?.existing) return;
+    if (!editCell) return;
+    const targetId =
+      editCell.existing?.id ?? `joined::${editCell.cardId}::${editCell.partner.id}`;
     setLinkToRemove({
-      id: editCell.existing.id,
+      id: targetId,
       cardName: editCell.cardName,
       partnerName: editCell.partner.name,
     });
@@ -582,7 +643,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                 placeholder="Search partner, loyalty program, or alliance..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="pl-9 text-base sm:text-sm"
               />
             </div>
 
@@ -657,7 +718,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-20">
               <tr className="border-y border-border bg-muted text-left text-xs text-muted-foreground">
-                <th className="sticky left-0 top-0 z-30 min-w-[148px] bg-muted px-3 py-3 text-xs font-medium text-muted-foreground sm:min-w-[220px] sm:px-4">
+                <th className="sticky left-0 top-0 z-30 min-w-[148px] max-w-[168px] sm:min-w-[220px] sm:max-w-[280px] bg-muted px-3 py-3 text-xs font-medium text-muted-foreground shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] sm:px-4">
                   Transfer Partner
                 </th>
                 {selectedColumns.map((col) => (
@@ -744,7 +805,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                     >
                       <td
                         className={cn(
-                          "sticky left-0 z-10 min-w-[148px] px-3 py-2.5 transition-colors sm:min-w-[220px] sm:px-4",
+                          "sticky left-0 z-10 min-w-[148px] max-w-[168px] sm:min-w-[220px] sm:max-w-[280px] px-3 py-2.5 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] transition-colors sm:px-4",
                           isShared
                             ? "bg-[#ecfdf5] group-hover:bg-[#d1fae5] dark:bg-[#10231c] dark:group-hover:bg-[#152e25]"
                             : "bg-surface group-hover:bg-hover"
@@ -788,7 +849,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                                   : undefined
                               }
                               className={cn(
-                                "inline-flex flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                "inline-flex min-h-11 min-w-11 flex-col items-center justify-center rounded-md px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 cell.isLinked
                                   ? "bg-emerald/12 text-emerald-800 hover:bg-emerald/20 dark:text-emerald-200 dark:hover:bg-emerald/25"
                                   : "text-muted-foreground/70 hover:bg-hover hover:text-foreground"
@@ -953,13 +1014,26 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                   const card = detailCell.matchedCard!;
                   const p = detailCell.partner;
                   const existingTr = transferByCardAndPartner.get(`${card.id}::${p.id}`);
+                  const joinedFallback: CardTransfer | undefined =
+                    existingTr ??
+                    (detailCell.ratio > 0
+                      ? {
+                          id: `joined::${card.id}::${p.id}`,
+                          cardId: card.id,
+                          partnerId: p.id,
+                          pointsCurrency: card.pointsCurrency,
+                          ratio: detailCell.ratio,
+                          minTransfer: detailCell.minTransfer,
+                        }
+                      : undefined);
                   setDetailCell(null);
+                  setCellError(null);
                   setEditCell({
                     partner: p,
                     cardId: card.id,
                     cardName: card.name,
                     pointsCurrency: card.pointsCurrency,
-                    existing: existingTr,
+                    existing: joinedFallback,
                   });
                   setEditRatio(
                     existingTr ? String(existingTr.ratio) : String(detailCell.ratio || 1)
@@ -999,7 +1073,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
               <span>{editCell?.partner.name}</span>
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSaveCellRatio} className="space-y-4">
+          <form noValidate onSubmit={handleSaveCellRatio} className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -1007,10 +1081,16 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                 </label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   step="any"
                   min="0.0001"
+                  max="100"
                   value={editRatio}
-                  onChange={(e) => setEditRatio(e.target.value)}
+                  onChange={(e) => {
+                    setEditRatio(e.target.value);
+                    if (cellError) setCellError(null);
+                  }}
+                  className="text-base sm:text-sm"
                   required
                 />
               </div>
@@ -1020,26 +1100,38 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                 </label>
                 <Input
                   type="number"
-                  min="0"
+                  inputMode="numeric"
+                  min="1"
                   placeholder="e.g. 1000"
                   value={editMinTransfer}
-                  onChange={(e) => setEditMinTransfer(e.target.value)}
+                  onChange={(e) => {
+                    setEditMinTransfer(e.target.value);
+                    if (cellError) setCellError(null);
+                  }}
+                  className="text-base sm:text-sm"
                 />
               </div>
             </div>
+            {cellError && (
+              <p className="text-xs font-medium text-destructive" role="alert">
+                {cellError}
+              </p>
+            )}
             <DialogFooter className="flex-wrap justify-between">
               {editCell?.existing ? (
-                <Button type="button" variant="destructive" onClick={handleRemoveCellTransfer}>
+                <Button type="button" variant="destructive" onClick={handleRemoveCellTransfer} disabled={isSavingCell}>
                   Remove Link
                 </Button>
               ) : (
                 <span />
               )}
               <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setEditCell(null)}>
+                <Button type="button" variant="outline" onClick={() => setEditCell(null)} disabled={isSavingCell}>
                   Cancel
                 </Button>
-                <Button type="submit">Save Ratio</Button>
+                <Button type="submit" disabled={isSavingCell}>
+                  {isSavingCell ? "Saving..." : "Save Ratio"}
+                </Button>
               </div>
             </DialogFooter>
           </form>
@@ -1056,7 +1148,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
               Add a new airline, hotel, or rail loyalty program to the transfer matrix.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleAddPartner} className="space-y-3">
+          <form noValidate onSubmit={handleAddPartner} className="space-y-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Partner Name *
@@ -1065,7 +1157,10 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                 required
                 placeholder="e.g., Virgin Red / Breeze"
                 value={npName}
-                onChange={(e) => setNpName(e.target.value)}
+                onChange={(e) => {
+                  setNpName(e.target.value);
+                  if (addPartnerError) setAddPartnerError(null);
+                }}
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1131,11 +1226,16 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                     <span className="text-xs text-muted-foreground">Ratio</span>
                     <Input
                       type="number"
+                      inputMode="decimal"
                       step="any"
                       min="0.0001"
+                      max="100"
                       value={npRatio}
-                      onChange={(e) => setNpRatio(e.target.value)}
-                      className="h-7 w-20 text-xs"
+                      onChange={(e) => {
+                        setNpRatio(e.target.value);
+                        if (addPartnerError) setAddPartnerError(null);
+                      }}
+                      className="h-9 sm:h-7 w-20 text-base sm:text-xs"
                     />
                   </div>
                 </div>
@@ -1171,11 +1271,18 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                 </div>
               </div>
             )}
+            {addPartnerError && (
+              <p className="text-xs font-medium text-destructive" role="alert">
+                {addPartnerError}
+              </p>
+            )}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAddPartnerOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setAddPartnerOpen(false)} disabled={isAddingPartner}>
                 Cancel
               </Button>
-              <Button type="submit">Add Partner</Button>
+              <Button type="submit" disabled={isAddingPartner}>
+                {isAddingPartner ? "Adding..." : "Add Partner"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1223,15 +1330,21 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
             <Button
               type="button"
               variant="destructive"
+              disabled={isRemovingLink}
               onClick={async () => {
-                if (linkToRemove) {
-                  await deleteCardTransfer(linkToRemove.id);
-                  setLinkToRemove(null);
-                  setEditCell(null);
+                if (linkToRemove && !isRemovingLink) {
+                  setIsRemovingLink(true);
+                  try {
+                    await deleteCardTransfer(linkToRemove.id);
+                    setLinkToRemove(null);
+                    setEditCell(null);
+                  } finally {
+                    setIsRemovingLink(false);
+                  }
                 }
               }}
             >
-              Remove Link
+              {isRemovingLink ? "Removing..." : "Remove Link"}
             </Button>
           </DialogFooter>
         </DialogContent>

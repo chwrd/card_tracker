@@ -26,6 +26,7 @@ import {
 import { TransferBonusesTable } from "@/components/bonuses/transfer-bonuses-table";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
+import { isValidIsoDateString, parseBoundedNumber } from "@/lib/input-validation";
 import { cn, daysUntil, formatDate, formatRatio, toISODateString } from "@/lib/utils";
 import type { TransferBonus } from "@/lib/types";
 import {
@@ -85,6 +86,8 @@ export function BonusesTab() {
   const [bonusNotes, setBonusNotes] = React.useState("");
   const [bonusIsActive, setBonusIsActive] = React.useState(true);
   const [bonusDateError, setBonusDateError] = React.useState<string | null>(null);
+  const [isSavingBonus, setIsSavingBonus] = React.useState(false);
+  const [isDeletingBonus, setIsDeletingBonus] = React.useState(false);
 
   const openNewBonusModal = (prefill?: TransferBonus) => {
     setBonusDateError(null);
@@ -158,10 +161,20 @@ export function BonusesTab() {
 
   const handleSaveBonus = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bonusCardId || !bonusPartnerId) return;
+    if (!bonusCardId || !bonusPartnerId || isSavingBonus) return;
 
-    if (!bonusStartDate.trim() || !bonusEndDate.trim()) {
-      setBonusDateError("Start date and end date are required.");
+    const pctResult = parseBoundedNumber(bonusPercent, {
+      min: 1,
+      max: 500,
+      label: "Bonus percentage",
+    });
+    if (!pctResult.ok) {
+      setBonusDateError(pctResult.reason);
+      return;
+    }
+
+    if (!isValidIsoDateString(bonusStartDate) || !isValidIsoDateString(bonusEndDate)) {
+      setBonusDateError("Please enter valid start and end calendar dates.");
       return;
     }
 
@@ -170,24 +183,29 @@ export function BonusesTab() {
       return;
     }
     setBonusDateError(null);
+    setIsSavingBonus(true);
 
-    const payload = {
-      cardId: bonusCardId,
-      partnerId: bonusPartnerId,
-      bonusPercent: Math.max(1, Number(bonusPercent) || 0),
-      startDate: bonusStartDate,
-      endDate: bonusEndDate,
-      notes: bonusNotes.trim(),
-      isActive: bonusIsActive,
-    };
+    try {
+      const payload = {
+        cardId: bonusCardId,
+        partnerId: bonusPartnerId,
+        bonusPercent: pctResult.value,
+        startDate: bonusStartDate,
+        endDate: bonusEndDate,
+        notes: bonusNotes.trim(),
+        isActive: bonusIsActive,
+      };
 
-    if (editingBonus) {
-      await updateTransferBonus(editingBonus.id, payload);
-    } else {
-      await addTransferBonus(payload);
+      if (editingBonus) {
+        await updateTransferBonus(editingBonus.id, payload);
+      } else {
+        await addTransferBonus(payload);
+      }
+      setBonusModalOpen(false);
+      setEditingBonus(null);
+    } finally {
+      setIsSavingBonus(false);
     }
-    setBonusModalOpen(false);
-    setEditingBonus(null);
   };
 
   const filterBonusList = React.useCallback(
@@ -223,25 +241,40 @@ export function BonusesTab() {
     [expiredBonuses, filterBonusList]
   );
 
-  const handleToggleBonusActive = (bonus: TransferBonus, makeActive: boolean) => {
+  const handleToggleBonusActive = (
+    bonus: TransferBonus,
+    makeActive: boolean,
+    activateNow = false
+  ) => {
     const today = toISODateString(new Date());
     if (!makeActive) {
       void updateTransferBonus(bonus.id, { isActive: false });
     } else {
       const future = new Date();
       future.setDate(future.getDate() + 30);
+      const nextStart = activateNow
+        ? today
+        : bonus.endDate < today
+          ? today
+          : bonus.startDate;
+      const nextEnd = bonus.endDate < nextStart ? toISODateString(future) : bonus.endDate;
       void updateTransferBonus(bonus.id, {
         isActive: true,
-        startDate: bonus.endDate < today ? today : bonus.startDate,
-        endDate: bonus.endDate < today ? toISODateString(future) : bonus.endDate,
+        startDate: nextStart,
+        endDate: nextEnd,
       });
     }
   };
 
   const handleDeleteBonusConfirmed = async () => {
-    if (!bonusToDelete) return;
-    await deleteTransferBonus(bonusToDelete.id);
-    setBonusToDelete(null);
+    if (!bonusToDelete || isDeletingBonus) return;
+    setIsDeletingBonus(true);
+    try {
+      await deleteTransferBonus(bonusToDelete.id);
+      setBonusToDelete(null);
+    } finally {
+      setIsDeletingBonus(false);
+    }
   };
 
   const renderBonusCard = (bonus: TransferBonus, mode: "active" | "upcoming" | "expired") => {
@@ -344,7 +377,7 @@ export function BonusesTab() {
               type="button"
               size="sm"
               variant="ghost"
-              className="h-11 md:h-9 min-h-9 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="h-11 lg:h-9 min-h-9 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
               onClick={() => openNewBonusModal(bonus)}
               title="Edit bonus"
             >
@@ -352,32 +385,59 @@ export function BonusesTab() {
               Edit
             </Button>
 
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-11 md:h-9 min-h-9 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
-              onClick={() => handleToggleBonusActive(bonus, mode !== "active")}
-              title={mode === "active" ? "End promotion early" : "Reactivate promotion"}
-            >
-              {mode === "active" ? (
-                <>
+            {mode === "upcoming" ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-11 lg:h-9 min-h-9 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  onClick={() => handleToggleBonusActive(bonus, true, true)}
+                  title="Start promotion today"
+                >
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
+                  Activate Now
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-11 lg:h-9 min-h-9 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  onClick={() => handleToggleBonusActive(bonus, false)}
+                  title="End promotion"
+                >
                   <Power className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
                   End
-                </>
-              ) : (
-                <>
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
-                  Reactivate
-                </>
-              )}
-            </Button>
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-11 lg:h-9 min-h-9 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+                onClick={() => handleToggleBonusActive(bonus, mode !== "active")}
+                title={mode === "active" ? "End promotion early" : "Reactivate promotion"}
+              >
+                {mode === "active" ? (
+                  <>
+                    <Power className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
+                    End
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
+                    Reactivate
+                  </>
+                )}
+              </Button>
+            )}
 
             <Button
               type="button"
               size="icon"
               variant="ghost"
-              className="h-11 w-11 md:h-9 md:w-9 p-0 text-muted-foreground hover:bg-crimson/15 hover:text-red-500 dark:hover:text-red-400"
+              className="h-11 w-11 lg:h-9 lg:w-9 p-0 text-muted-foreground hover:bg-crimson/15 hover:text-red-500 dark:hover:text-red-400"
               onClick={() => setBonusToDelete(bonus)}
               title="Delete bonus"
               aria-label="Delete bonus"
@@ -442,7 +502,7 @@ export function BonusesTab() {
               placeholder="Filter partner or card..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-9 pl-8 text-xs sm:text-sm"
+              className="h-9 pl-8 text-base sm:text-sm"
             />
           </div>
         </div>
@@ -658,7 +718,7 @@ export function BonusesTab() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSaveBonus} className="space-y-4">
+          <form noValidate onSubmit={handleSaveBonus} className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Card / Points Program
@@ -706,11 +766,16 @@ export function BonusesTab() {
                 </label>
                 <Input
                   type="number"
+                  inputMode="numeric"
                   min="1"
-                  max="200"
+                  max="500"
                   required
                   value={bonusPercent}
-                  onChange={(e) => setBonusPercent(e.target.value)}
+                  onChange={(e) => {
+                    setBonusPercent(e.target.value);
+                    if (bonusDateError) setBonusDateError(null);
+                  }}
+                  className="text-base sm:text-sm"
                 />
               </div>
               <div>
@@ -779,10 +844,12 @@ export function BonusesTab() {
             </label>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setBonusModalOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setBonusModalOpen(false)} disabled={isSavingBonus}>
                 Cancel
               </Button>
-              <Button type="submit">{editingBonus ? "Save Changes" : "Add Bonus"}</Button>
+              <Button type="submit" disabled={isSavingBonus}>
+                {isSavingBonus ? "Saving..." : editingBonus ? "Save Changes" : "Add Bonus"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -836,11 +903,11 @@ export function BonusesTab() {
           })()}
 
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => setBonusToDelete(null)}>
+            <Button type="button" variant="outline" onClick={() => setBonusToDelete(null)} disabled={isDeletingBonus}>
               Cancel
             </Button>
-            <Button type="button" variant="destructive" onClick={handleDeleteBonusConfirmed}>
-              Delete Promotion
+            <Button type="button" variant="destructive" onClick={handleDeleteBonusConfirmed} disabled={isDeletingBonus}>
+              {isDeletingBonus ? "Deleting..." : "Delete Promotion"}
             </Button>
           </DialogFooter>
         </DialogContent>

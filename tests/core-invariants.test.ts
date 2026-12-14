@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  advanceResetDate,
   calculateBenefitUsedValue,
+  formatCurrencyExact,
+  getAnnualBenefitCycleYear,
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
   getBenefitQuarterlyValue,
@@ -9,6 +12,7 @@ import {
   getSemiAnnualCompletionTargetRaw,
   isBenefitEnded,
   isBenefitEndedForMonth,
+  isCuratedCatalogCard,
   isSemiAnnualPeriodCompleted,
   parseLocalDate,
   toISODateString,
@@ -547,4 +551,63 @@ test("break-even: monthly spend updates yield dynamically when budget changes fr
     updated1000.summary.estimatedRewardsYield,
     updated500.summary.estimatedRewardsYield * 2
   );
+});
+
+test("advanceResetDate guards invalid dates without returning NaN-NaN-NaN", () => {
+  const fromEmpty = advanceResetDate("", "monthly");
+  assert.match(fromEmpty, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(fromEmpty.includes("NaN"), false);
+
+  const fromGarbage = advanceResetDate("not-a-date", "annual");
+  assert.match(fromGarbage, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(fromGarbage.includes("NaN"), false);
+
+  assert.equal(advanceResetDate("2026-05-01", "one_time"), "2026-05-01");
+});
+
+test("calculateBenefitUsedValue handles <$6 monthly and <$2 quarterly rounding fallbacks", () => {
+  const lowMonthly = makeTestBenefit({
+    annualValue: 4,
+    perceivedValue: 4,
+    resetPeriod: "monthly",
+    monthlyCompletion: { "2026-01": true, "2026-02": true, "2026-03": true },
+  });
+  assert.equal(getBenefitMonthlyValue(lowMonthly), 0);
+  assert.equal(calculateBenefitUsedValue(lowMonthly, 2026), 1);
+
+  const lowQuarterly = makeTestBenefit({
+    annualValue: 1,
+    perceivedValue: 1,
+    resetPeriod: "quarterly",
+    quarterlyCompletion: { "2026-Q1": true },
+  });
+  assert.equal(getBenefitQuarterlyValue(lowQuarterly), 0);
+  assert.equal(calculateBenefitUsedValue(lowQuarterly, 2026), 1);
+});
+
+test("annual benefit cycle resolves cycleStartYear !== currentYear and reads matching annualCompletion", () => {
+  const refDate = parseLocalDate("2026-06-15");
+  const renewalDate = "2025-11-15";
+  const annualBenefit = makeTestBenefit({
+    annualValue: 300,
+    resetPeriod: "cardmember_year",
+    resetDate: "2026-11-15",
+    annualCompletion: { "2025": 150, "2026": 0 },
+  });
+
+  const cycleYear = getAnnualBenefitCycleYear(annualBenefit, renewalDate, refDate);
+  assert.equal(cycleYear, 2025);
+  assert.equal(
+    calculateBenefitUsedValue(annualBenefit, cycleYear, refDate, renewalDate),
+    150
+  );
+});
+
+test("isCuratedCatalogCard and formatCurrencyExact enforce catalog and currency invariants", () => {
+  assert.equal(isCuratedCatalogCard({ id: "card-chase-sapphire-preferred", isCustom: false }), true);
+  assert.equal(isCuratedCatalogCard({ id: "custom-123", isCustom: true }), false);
+  assert.equal(isCuratedCatalogCard({ id: "cardapi-amex-gold", isCustom: false }), false);
+
+  assert.equal(formatCurrencyExact(12.345), "$12.35");
+  assert.equal(formatCurrencyExact(NaN), "$0.00");
 });

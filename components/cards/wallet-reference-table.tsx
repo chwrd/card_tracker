@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CardArtwork } from "@/components/cards/card-artwork";
+import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import {
   calculateBenefitUsedValue,
   cleanBenefitDescription,
@@ -12,6 +13,7 @@ import {
   formatBenefitEndNote,
   formatCurrency,
   formatDate,
+  getAnnualBenefitCycleYear,
   getBenefitAnnualLabel,
   getBenefitPerceivedValue,
   getNextAnnualRefreshDate,
@@ -31,9 +33,10 @@ interface WalletReferenceTableProps {
 
 export function calculateCardStats(
   card: WalletCardWithDetails["card"],
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  renewalDate?: string
 ) {
-  const currentYear = referenceDate.getFullYear();
+  const safeFee = Math.max(0, Number.isFinite(card.annualFee) ? card.annualFee : 0);
   const credits = card.benefits.filter(
     (b) =>
       b.type === "credit" &&
@@ -41,12 +44,19 @@ export function calculateCardStats(
       (b.annualValue > 0 || getBenefitPerceivedValue(b) > 0)
   );
   const totalValue = credits.reduce((s, b) => s + getBenefitPerceivedValue(b), 0);
-  const usedValue = credits.reduce(
-    (s, b) => s + calculateBenefitUsedValue(b, currentYear),
-    0
-  );
-  const netUsed = usedValue - card.annualFee;
-  return { totalValue, usedValue, netUsed };
+  const usedValue = credits.reduce((s, b) => {
+    const cycleYear = getAnnualBenefitCycleYear(b, renewalDate, referenceDate);
+    const perceived = getBenefitPerceivedValue(b);
+    return (
+      s +
+      Math.min(
+        calculateBenefitUsedValue(b, cycleYear, referenceDate, renewalDate),
+        perceived
+      )
+    );
+  }, 0);
+  const netUsed = usedValue - safeFee;
+  return { totalValue, usedValue, netUsed, safeFee };
 }
 
 export function WalletReferenceTable({
@@ -60,21 +70,24 @@ export function WalletReferenceTable({
     "all"
   );
   const today = React.useMemo(() => referenceDate ?? new Date(), [referenceDate]);
-  const currentYear = today.getFullYear();
 
   const totals = React.useMemo(() => {
     let annualFees = 0;
     let totalBenefitValue = 0;
     let totalUsedValue = 0;
+    let activeCount = 0;
 
-    for (const { card } of walletCards) {
-      annualFees += card.annualFee;
-      const stats = calculateCardStats(card, today);
+    for (const { userCard, card } of walletCards) {
+      if (!userCard.isActive) continue;
+      activeCount++;
+      const stats = calculateCardStats(card, today, userCard.renewalDate);
+      annualFees += stats.safeFee;
       totalBenefitValue += stats.totalValue;
       totalUsedValue += stats.usedValue;
     }
 
     return {
+      activeCount,
       annualFees,
       totalBenefitValue,
       totalUsedValue,
@@ -150,7 +163,7 @@ export function WalletReferenceTable({
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-y border-border bg-surface text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <th className="sticky top-0 left-0 z-30 min-w-[160px] sm:min-w-[210px] border-b border-border bg-surface px-4 py-3">
+                <th className="sticky top-0 left-0 z-30 min-w-[160px] max-w-[168px] sm:min-w-[210px] sm:max-w-[280px] border-b border-border bg-surface px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)]">
                   Card
                 </th>
                 <th className="sticky top-0 z-20 border-b border-border bg-surface px-3 py-3 text-right whitespace-nowrap">
@@ -174,7 +187,11 @@ export function WalletReferenceTable({
 
             <tbody className="divide-y divide-border">
               {walletCards.map(({ userCard, card }) => {
-                const { totalValue, usedValue, netUsed } = calculateCardStats(card, today);
+                const { totalValue, usedValue, netUsed, safeFee } = calculateCardStats(
+                  card,
+                  today,
+                  userCard.renewalDate
+                );
 
                 const activeBenefits = card.benefits.filter((b) => !isBenefitEnded(b, today));
                 const cardCredits = activeBenefits.filter((b) => b.type === "credit");
@@ -196,47 +213,53 @@ export function WalletReferenceTable({
 
                 const renderCreditBadge = (b: WalletCardWithDetails["card"]["benefits"][number]) => {
                   const perceived = getBenefitPerceivedValue(b);
-                  const used = calculateBenefitUsedValue(b, currentYear);
+                  const cycleYear = getAnnualBenefitCycleYear(b, userCard.renewalDate, today);
+                  const used = Math.min(
+                    calculateBenefitUsedValue(b, cycleYear, today, userCard.renewalDate),
+                    perceived
+                  );
                   const isFull =
                     perceived > 0
                       ? used >= perceived
                       : b.annualValue > 0 && b.usedValue >= b.annualValue;
                   const hasEnd = Boolean(b.endDate || b.endNote);
                   return (
-                    <Badge
-                      key={b.id}
-                      variant={isFull ? "success" : "secondary"}
-                      className={cn(
-                        "font-normal text-[11px]",
-                        hasEnd && "border border-amber-300/80 dark:border-amber-700/60"
-                      )}
-                      title={buildBenefitTooltip(b)}
-                    >
-                      {hasEnd && (
-                        <Clock className="mr-1 h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
-                      )}
-                      {b.name}
-                    </Badge>
+                    <Link key={b.id} href={`/cards/${card.id}`}>
+                      <Badge
+                        variant={isFull ? "success" : "secondary"}
+                        className={cn(
+                          "font-normal text-[11px] hover:opacity-85 transition-opacity",
+                          hasEnd && "border border-amber-300/80 dark:border-amber-700/60"
+                        )}
+                        title={buildBenefitTooltip(b)}
+                      >
+                        {hasEnd && (
+                          <Clock className="mr-1 h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                        )}
+                        {b.name}
+                      </Badge>
+                    </Link>
                   );
                 };
 
                 const renderPerkBadge = (b: WalletCardWithDetails["card"]["benefits"][number]) => {
                   const hasEnd = Boolean(b.endDate || b.endNote);
                   return (
-                    <Badge
-                      key={b.id}
-                      variant="outline"
-                      className={cn(
-                        "font-normal text-[11px] bg-muted/40",
-                        hasEnd && "border-amber-300/80 dark:border-amber-700/60"
-                      )}
-                      title={buildBenefitTooltip(b)}
-                    >
-                      {hasEnd && (
-                        <Clock className="mr-1 h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
-                      )}
-                      {b.name}
-                    </Badge>
+                    <Link key={b.id} href={`/cards/${card.id}`}>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "font-normal text-[11px] bg-muted/40 hover:bg-muted/70 transition-colors",
+                          hasEnd && "border-amber-300/80 dark:border-amber-700/60"
+                        )}
+                        title={buildBenefitTooltip(b)}
+                      >
+                        {hasEnd && (
+                          <Clock className="mr-1 h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                        )}
+                        {b.name}
+                      </Badge>
+                    </Link>
                   );
                 };
 
@@ -248,18 +271,18 @@ export function WalletReferenceTable({
                       !userCard.isActive && "opacity-60"
                     )}
                   >
-                    <td className="sticky left-0 z-10 min-w-[160px] sm:min-w-[210px] bg-surface px-4 py-3 transition-colors group-hover:bg-elevated">
+                    <td className="sticky left-0 z-10 min-w-[160px] max-w-[168px] sm:min-w-[210px] sm:max-w-[280px] bg-surface px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] transition-colors group-hover:bg-elevated">
                       <div className="flex items-start gap-2.5">
-                        <CardArtwork card={card} size="sm" className="mt-0.5" />
+                        <CardArtwork card={card} size="sm" className="mt-0.5 shrink-0" />
                         <div className="min-w-0">
                           <Link
                             href={`/cards/${card.id}`}
-                            className="font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                            className="line-clamp-2 font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                           >
                             {card.name}
                           </Link>
-                          <div className="text-xs text-muted-foreground">
-                            {card.pointsCurrencyName}
+                          <div className="truncate text-xs text-muted-foreground">
+                            {getCardIssuerDisplayLabel(card)} • {card.pointsCurrencyName}
                           </div>
                           {!userCard.isActive && (
                             <Badge variant="outline" className="mt-1 text-[11px]">
@@ -271,7 +294,7 @@ export function WalletReferenceTable({
                     </td>
 
                     <td className="px-3 py-3 text-right font-semibold whitespace-nowrap">
-                      {card.annualFee === 0 ? "$0" : formatCurrency(card.annualFee)}
+                      {safeFee === 0 ? "$0" : formatCurrency(safeFee)}
                     </td>
 
                     <td className="px-4 py-3">
@@ -309,6 +332,11 @@ export function WalletReferenceTable({
                         </div>
                       ) : (
                         <div className="space-y-2">
+                          {cardCredits.length === 0 && cardPerks.length === 0 && (
+                            <span className="text-xs text-muted-foreground italic">
+                              None
+                            </span>
+                          )}
                           {cardCredits.length > 0 && (
                             <div>
                               <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -387,8 +415,8 @@ export function WalletReferenceTable({
 
             <tfoot>
               <tr className="border-t border-border bg-elevated font-semibold">
-                <td className="sticky left-0 z-10 bg-elevated px-4 py-3">
-                  Total ({walletCards.length} card{walletCards.length === 1 ? "" : "s"})
+                <td className="sticky left-0 z-10 max-w-[168px] sm:max-w-[280px] bg-elevated px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)]">
+                  Total ({totals.activeCount} active card{totals.activeCount === 1 ? "" : "s"})
                 </td>
                 <td className="px-3 py-3 text-right">
                   {formatCurrency(totals.annualFees)}/yr
