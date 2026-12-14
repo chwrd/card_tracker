@@ -12,6 +12,7 @@ import {
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { loadTransferCatalog } from "@/lib/data-loaders";
 import { Badge } from "@/components/ui/badge";
+import { DynamicTabErrorBoundary } from "@/components/ui/dynamic-tab-error-boundary";
 import { cn } from "@/lib/utils";
 import { CreditCard as CreditCardIcon, Globe, Sparkles } from "lucide-react";
 
@@ -71,6 +72,35 @@ function TransferPartnersContent() {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const conn = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (
+      conn?.saveData ||
+      conn?.effectiveType === "2g" ||
+      conn?.effectiveType === "slow-2g"
+    ) {
+      return;
+    }
+
+    const prewarm = () => {
+      void import("@/components/transfers/bonuses-tab");
+      void import("@/components/transfers/matrix-tab");
+      void import("@/components/transfers/ecosystems-tab");
+    };
+
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(prewarm, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(prewarm, 1200);
+    return () => clearTimeout(timer);
   }, []);
 
   const [prevUrlParam, setPrevUrlParam] = React.useState(urlParam);
@@ -165,13 +195,13 @@ function TransferPartnersContent() {
       </div>
 
       {/* 3-Way Top Toggle: Transfer Bonuses | Transfer Partners | All Ecosystems */}
-      <div className="flex items-center">
-        <div className="inline-flex w-full sm:w-auto items-center justify-between sm:justify-start rounded-lg border border-border bg-muted/40 p-1">
+      <div className="flex items-center overflow-x-auto pb-1">
+        <div className="inline-flex min-w-max items-center rounded-lg border border-border bg-muted/40 p-1">
           <button
             type="button"
             onClick={() => handleViewChange("bonuses")}
             className={cn(
-              "flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
+              "inline-flex min-h-10 sm:min-h-9 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
               viewMode === "bonuses"
                 ? "bg-background text-foreground shadow-xs font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -187,7 +217,7 @@ function TransferPartnersContent() {
             type="button"
             onClick={() => handleViewChange("wallet_cards")}
             className={cn(
-              "flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
+              "inline-flex min-h-10 sm:min-h-9 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
               viewMode === "wallet_cards"
                 ? "bg-background text-foreground shadow-xs font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -203,7 +233,7 @@ function TransferPartnersContent() {
             type="button"
             onClick={() => handleViewChange("all_ecosystems")}
             className={cn(
-              "flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
+              "inline-flex min-h-10 sm:min-h-9 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
               viewMode === "all_ecosystems"
                 ? "bg-background text-foreground shadow-xs font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -219,9 +249,21 @@ function TransferPartnersContent() {
       </div>
 
       {/* Lazy-Loaded Tab Content */}
-      {viewMode === "bonuses" && <BonusesTab />}
-      {viewMode === "wallet_cards" && <MatrixTab transferCatalog={transferCatalog} />}
-      {viewMode === "all_ecosystems" && <EcosystemsTab transferCatalog={transferCatalog} />}
+      {viewMode === "bonuses" && (
+        <DynamicTabErrorBoundary tabName="Transfer Bonuses">
+          <BonusesTab />
+        </DynamicTabErrorBoundary>
+      )}
+      {viewMode === "wallet_cards" && (
+        <DynamicTabErrorBoundary tabName="Transfer Partners">
+          <MatrixTab transferCatalog={transferCatalog} />
+        </DynamicTabErrorBoundary>
+      )}
+      {viewMode === "all_ecosystems" && (
+        <DynamicTabErrorBoundary tabName="All Ecosystems">
+          <EcosystemsTab transferCatalog={transferCatalog} />
+        </DynamicTabErrorBoundary>
+      )}
     </div>
   );
 }

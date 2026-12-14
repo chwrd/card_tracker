@@ -11,8 +11,10 @@ import {
 } from "@/lib/hooks/use-tracker-data";
 import { useBreakEven } from "@/lib/hooks/use-break-even";
 import { Button } from "@/components/ui/button";
+import { DynamicTabErrorBoundary } from "@/components/ui/dynamic-tab-error-boundary";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
+import { Info } from "lucide-react";
 import {
   OverviewTab,
   EVERYDAY_SPEND_CATEGORIES,
@@ -366,6 +368,35 @@ export default function OptimizerPage() {
     [setActiveTab]
   );
 
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const conn = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (
+      conn?.saveData ||
+      conn?.effectiveType === "2g" ||
+      conn?.effectiveType === "slow-2g"
+    ) {
+      return;
+    }
+
+    const prewarm = () => {
+      void import("@/components/optimizer/breakdown-tab");
+      void import("@/components/optimizer/cheatsheet-tab");
+      void import("@/components/optimizer/valuations-tab");
+    };
+
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(prewarm, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(prewarm, 1200);
+    return () => clearTimeout(timer);
+  }, []);
+
   if (loading) {
     return <div className="h-96 animate-pulse rounded-xl bg-muted" />;
   }
@@ -390,20 +421,43 @@ export default function OptimizerPage() {
             onClick={() => setIncludePortalRates((prev) => !prev)}
             aria-pressed={includePortalRates}
             className={cn(
-              "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex min-h-10 sm:min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               includePortalRates
                 ? "border-emerald/40 bg-emerald/12 text-emerald-700 dark:text-emerald-300"
                 : "border-default bg-elevated text-muted-foreground hover:text-foreground"
             )}
-            title="Toggle portal-only travel and single-merchant promo multipliers"
+            title={
+              includePortalRates
+                ? "Currently including travel-portal-only and single-merchant promo multipliers. Click to show general everyday rates only."
+                : "General Everyday Rates excludes travel-portal-only and single-merchant promo multipliers. Click to include them."
+            }
           >
             <span>{includePortalRates ? "Portals & Promos: Included" : "General Everyday Rates"}</span>
+            <Info className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
           </button>
           <div className="text-xs font-medium text-muted-foreground">
             Comparing {candidateCards.length} saved wallet {candidateCards.length === 1 ? "card" : "cards"}
           </div>
         </div>
       </div>
+
+      {candidateCards.length > 0 && visibleCardValuations.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-default bg-elevated/60 px-4 py-2.5 text-xs text-muted-foreground">
+          <span>
+            <strong className="font-medium text-foreground">How returns are ranked:</strong>{" "}
+            Cash-back cards use 1.00¢/pt (e.g. 2% = 2¢ per $1). Travel points use TPG travel
+            benchmarks by default — switch to Conservative or customize any card in{" "}
+            <button
+              type="button"
+              onClick={() => setActiveTab("valuations")}
+              className="font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300"
+            >
+              Valuations (¢/pt)
+            </button>
+            .
+          </span>
+        </div>
+      )}
 
       {candidateCards.length > 0 && visibleCardValuations.length === 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber/40 bg-amber/10 px-4 py-3 text-xs text-foreground">
@@ -447,43 +501,49 @@ export default function OptimizerPage() {
 
         {/* Tab 2: Breakdown */}
         <TabsContent value="breakdown" className="mt-4 space-y-6">
-          <BreakdownTab
-            candidateCards={candidateCards}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-            purchaseAmount={purchaseAmount}
-            onPurchaseAmountChange={setPurchaseAmount}
-            rankedForSelected={rankedForSelected}
-            hasCustomValuations={hasCustomValuations}
-            onRestoreDefaultWalletCards={restoreDefaultWalletCards}
-          />
+          <DynamicTabErrorBoundary tabName="Breakdown">
+            <BreakdownTab
+              candidateCards={candidateCards}
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+              purchaseAmount={purchaseAmount}
+              onPurchaseAmountChange={setPurchaseAmount}
+              rankedForSelected={rankedForSelected}
+              hasCustomValuations={hasCustomValuations}
+              onRestoreDefaultWalletCards={restoreDefaultWalletCards}
+            />
+          </DynamicTabErrorBoundary>
         </TabsContent>
 
         {/* Tab 3: Monthly Wallet Cheat Sheet */}
         <TabsContent value="portfolio" className="mt-4 space-y-6">
-          <CheatsheetTab
-            candidateCards={candidateCards}
-            portfolioRows={portfolioRows}
-            portfolioTotals={portfolioTotals}
-            breakEvenSummary={breakEvenSummary}
-            breakEvenMode={breakEvenMode}
-            onBreakEvenModeChange={setBreakEvenMode}
-            onMonthlySpendChange={handleMonthlySpendChange}
-            onResetMonthlySpend={resetOptimizerMonthlySpend}
-            onRestoreDefaultWalletCards={restoreDefaultWalletCards}
-          />
+          <DynamicTabErrorBoundary tabName="Monthly Budget">
+            <CheatsheetTab
+              candidateCards={candidateCards}
+              portfolioRows={portfolioRows}
+              portfolioTotals={portfolioTotals}
+              breakEvenSummary={breakEvenSummary}
+              breakEvenMode={breakEvenMode}
+              onBreakEvenModeChange={setBreakEvenMode}
+              onMonthlySpendChange={handleMonthlySpendChange}
+              onResetMonthlySpend={resetOptimizerMonthlySpend}
+              onRestoreDefaultWalletCards={restoreDefaultWalletCards}
+            />
+          </DynamicTabErrorBoundary>
         </TabsContent>
 
         {/* Tab 4: Point Valuations */}
         <TabsContent value="valuations" className="mt-4 space-y-4">
-          <ValuationsTab
-            candidateCards={candidateCards}
-            walletCardValuations={walletCardValuations}
-            visibleCardValuations={visibleCardValuations}
-            onUpdateCardValuation={updateCardValuation}
-            onApplyValuationPreset={applyValuationPreset}
-            onRestoreDefaultWalletCards={restoreDefaultWalletCards}
-          />
+          <DynamicTabErrorBoundary tabName="Valuations">
+            <ValuationsTab
+              candidateCards={candidateCards}
+              walletCardValuations={walletCardValuations}
+              visibleCardValuations={visibleCardValuations}
+              onUpdateCardValuation={updateCardValuation}
+              onApplyValuationPreset={applyValuationPreset}
+              onRestoreDefaultWalletCards={restoreDefaultWalletCards}
+            />
+          </DynamicTabErrorBoundary>
         </TabsContent>
       </Tabs>
     </div>

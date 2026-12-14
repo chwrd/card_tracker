@@ -74,12 +74,12 @@ export function LandingHero({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-default bg-sidebar/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-6">
+      <header className="sticky top-0 z-40 border-b border-default bg-sidebar/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-6">
             <Link
               href="/landing"
-              className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-w-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5"
             >
               <Image
                 src="/icon-192.png"
@@ -88,11 +88,12 @@ export function LandingHero({
                 height={32}
                 className="h-8 w-8 shrink-0 rounded-lg object-cover"
                 priority
+                unoptimized
               />
-              <span className="text-base font-semibold tracking-tight text-foreground">
+              <span className="truncate text-base font-semibold tracking-tight text-foreground">
                 howcard
               </span>
-              <span className="rounded-md border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              <span className="hidden min-[425px]:inline-flex rounded-md border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                 beta
               </span>
             </Link>
@@ -122,7 +123,7 @@ export function LandingHero({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <Button
               type="button"
               variant="outline"
@@ -130,7 +131,7 @@ export function LandingHero({
               onClick={toggleTheme}
               aria-label={isHydrated ? (isDark ? "Switch to light theme" : "Switch to dark theme") : "Toggle theme"}
               title={isHydrated ? (isDark ? "Switch to light mode" : "Switch to dark mode") : "Toggle theme"}
-              className="h-9 w-9"
+              className="h-11 w-11 lg:h-9 lg:w-9"
             >
               {isHydrated ? (
                 isDark ? (
@@ -146,7 +147,7 @@ export function LandingHero({
             <Link
               href="/"
               onClick={() => markHowcardVisited()}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-zinc-200 px-3 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-300 dark:border-transparent dark:bg-primary dark:text-primary-foreground dark:hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+              className="inline-flex h-11 lg:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-300 bg-zinc-200 px-2.5 sm:px-3 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-300 dark:border-transparent dark:bg-primary dark:text-primary-foreground dark:hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
             >
               <span>Open Dashboard</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -165,16 +166,16 @@ export function LandingHero({
               </Badge>
 
               <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl sm:leading-[1.1]">
-                Track every statement credit.{" "}
+                Maximize every card.{" "}
                 <span className="text-emerald-700 dark:text-emerald-300">
-                  Break even on every annual fee.
+                  Track cash back, credits &amp; points.
                 </span>
               </h1>
 
               <p className="max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Manage monthly, quarterly, and annual card credits, compare transfer partners
-                and live bonuses, and optimize every purchase category — stored 100% locally in
-                your browser with zero sign-up.
+                Compare cash-back &amp; travel multipliers, track monthly and annual statement
+                credits, explore transfer partners, and see if annual-fee cards pay for
+                themselves — stored 100% locally in your browser with zero sign-up.
               </p>
 
               <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
@@ -192,7 +193,7 @@ export function LandingHero({
                     </>
                   ) : (
                     <>
-                      <span>Start With Empty Wallet</span>
+                      <span>Start With My Cards</span>
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -209,12 +210,12 @@ export function LandingHero({
                   {isLaunchingStarter ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Loading Starter Wallet...</span>
+                      <span>Loading Sample Cards...</span>
                     </>
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4" />
-                      <span>Load Starter Wallet</span>
+                      <span>Try 5 Sample Cards</span>
                     </>
                   )}
                 </Button>

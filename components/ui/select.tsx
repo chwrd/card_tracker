@@ -85,23 +85,29 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       if (!trigger) return;
 
       const rect = trigger.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      const vv = window.visualViewport;
+      const vw = vv?.width ?? window.innerWidth;
+      const vh = vv?.height ?? window.innerHeight;
+      const offsetTop = vv?.offsetTop ?? 0;
+      const offsetLeft = vv?.offsetLeft ?? 0;
       const margin = 8;
       const gap = 6;
       const desiredMaxH = 256;
 
-      const spaceBelow = vh - rect.bottom - margin - gap;
-      const spaceAbove = rect.top - margin - gap;
+      const spaceBelow = offsetTop + vh - rect.bottom - margin - gap;
+      const spaceAbove = rect.top - offsetTop - margin - gap;
       const openUpward = spaceBelow < 220 && spaceAbove > spaceBelow;
 
       const maxWidth = Math.max(140, vw - margin * 2);
       const minWidth = Math.min(Math.max(rect.width, 180), maxWidth);
-      const left = Math.max(margin, Math.min(rect.left, vw - minWidth - margin));
+      const left = Math.max(
+        offsetLeft + margin,
+        Math.min(rect.left, offsetLeft + vw - minWidth - margin)
+      );
 
       setPopoverStyle({
         ...(openUpward
-          ? { bottom: vh - rect.top + gap, maxHeight: Math.max(120, Math.min(desiredMaxH, spaceAbove)) }
+          ? { bottom: window.innerHeight - rect.top + gap, maxHeight: Math.max(120, Math.min(desiredMaxH, spaceAbove)) }
           : { top: rect.bottom + gap, maxHeight: Math.max(120, Math.min(desiredMaxH, spaceBelow)) }),
         left,
         minWidth,
@@ -216,12 +222,16 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       document.addEventListener("keydown", handleKeyDown, true);
       window.addEventListener("resize", handleReposition);
       window.addEventListener("scroll", handleReposition, true);
+      window.visualViewport?.addEventListener("resize", handleReposition);
+      window.visualViewport?.addEventListener("scroll", handleReposition);
 
       return () => {
         document.removeEventListener("pointerdown", handlePointerDown, true);
         document.removeEventListener("keydown", handleKeyDown, true);
         window.removeEventListener("resize", handleReposition);
         window.removeEventListener("scroll", handleReposition, true);
+        window.visualViewport?.removeEventListener("resize", handleReposition);
+        window.visualViewport?.removeEventListener("scroll", handleReposition);
       };
     }, [closeMenu, computePosition, handleSelect, highlightedIndex, open, options]);
 
@@ -298,7 +308,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                 maxWidth: popoverStyle.maxWidth,
                 maxHeight: popoverStyle.maxHeight,
               }}
-              className="z-[60] overflow-y-auto rounded-xl border border-default bg-surface p-1 font-sans shadow-lg"
+              className="z-[60] overflow-y-auto overscroll-contain rounded-xl border border-default bg-surface p-1 font-sans shadow-lg"
             >
               {options.map((opt, idx) => {
                 const isSelected = opt.value === currentValue;
@@ -316,7 +326,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     onClick={() => handleSelect(opt.value)}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 sm:py-1.5 text-left font-sans transition-colors focus-visible:outline-none",
+                      "flex min-h-11 sm:min-h-8 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 sm:py-1.5 text-left font-sans transition-colors focus-visible:outline-none",
                       isCompactText ? "text-xs" : "text-sm",
                       isSelected
                         ? "bg-elevated font-medium text-foreground"

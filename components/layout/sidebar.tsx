@@ -128,6 +128,7 @@ export function Sidebar() {
             height={36}
             className="h-9 w-9 shrink-0 rounded-lg object-cover"
             priority
+            unoptimized
           />
           <div className={cn("min-w-0", collapsed && "sr-only")}>
             <div className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-foreground leading-tight">
@@ -291,10 +292,10 @@ export function Sidebar() {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-default bg-sidebar/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-default bg-sidebar/95 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-4 lg:hidden">
         <Link
           href="/"
-          className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title="howcard Dashboard"
           aria-label="howcard Dashboard"
         >
@@ -305,11 +306,12 @@ export function Sidebar() {
             height={32}
             className="h-8 w-8 shrink-0 rounded-lg object-cover"
             priority
+            unoptimized
           />
-          <div className="min-w-0 leading-tight">
+          <div className="sr-only min-w-0 leading-tight min-[375px]:not-sr-only">
             <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-foreground">
               <span>howcard</span>
-              <span className="rounded-md border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              <span className="hidden min-[425px]:inline-flex rounded-md border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                 beta
               </span>
             </div>
@@ -317,7 +319,7 @@ export function Sidebar() {
           </div>
         </Link>
 
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
@@ -327,6 +329,19 @@ export function Sidebar() {
           >
             <Search className="h-4 w-4" />
           </button>
+          <Link
+            href="/cards/changes"
+            className={cn(
+              "flex h-11 w-11 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isActiveRoute(pathname, "/cards/changes")
+                ? "border-default bg-elevated text-foreground font-semibold"
+                : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground"
+            )}
+            title="Card Changes"
+            aria-label="Card Changes"
+          >
+            <History className="h-4 w-4" />
+          </Link>
           <button
             type="button"
             onClick={toggleTheme}
@@ -367,7 +382,7 @@ export function Sidebar() {
 
       {/* Mobile bottom navigation bar */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 flex lg:hidden border-t border-default bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md supports-[backdrop-filter]:bg-sidebar/80"
+        className="fixed inset-x-0 bottom-0 z-40 flex lg:hidden border-t border-default bg-sidebar/95 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md supports-[backdrop-filter]:bg-sidebar/80"
         role="navigation"
         aria-label="Mobile navigation"
       >
@@ -420,7 +435,7 @@ export function AppMainShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <main className="min-w-0 flex-1 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pt-0 lg:pb-0">
+    <main className="min-w-0 flex-1 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pl-0 lg:pr-0 lg:pt-0 lg:pb-0">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {children}
       </div>

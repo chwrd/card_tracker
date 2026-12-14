@@ -63,23 +63,29 @@ export function MultiSelect({
     if (!trigger) return;
 
     const rect = trigger.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const vv = window.visualViewport;
+    const vw = vv?.width ?? window.innerWidth;
+    const vh = vv?.height ?? window.innerHeight;
+    const offsetTop = vv?.offsetTop ?? 0;
+    const offsetLeft = vv?.offsetLeft ?? 0;
     const margin = 8;
     const gap = 6;
     const desiredMaxH = 320;
 
-    const spaceBelow = vh - rect.bottom - margin - gap;
-    const spaceAbove = rect.top - margin - gap;
+    const spaceBelow = offsetTop + vh - rect.bottom - margin - gap;
+    const spaceAbove = rect.top - offsetTop - margin - gap;
     const openUpward = spaceBelow < 240 && spaceAbove > spaceBelow;
 
     const maxWidth = Math.max(180, vw - margin * 2);
     const width = Math.min(Math.max(rect.width, minWidth), maxWidth);
-    const left = Math.max(margin, Math.min(rect.left, vw - width - margin));
+    const left = Math.max(
+      offsetLeft + margin,
+      Math.min(rect.left, offsetLeft + vw - width - margin)
+    );
 
     setPopoverStyle({
       ...(openUpward
-        ? { bottom: vh - rect.top + gap, maxHeight: Math.max(150, Math.min(desiredMaxH, spaceAbove)) }
+        ? { bottom: window.innerHeight - rect.top + gap, maxHeight: Math.max(150, Math.min(desiredMaxH, spaceAbove)) }
         : { top: rect.bottom + gap, maxHeight: Math.max(150, Math.min(desiredMaxH, spaceBelow)) }),
       left,
       width,
@@ -138,12 +144,16 @@ export function MultiSelect({
     document.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("resize", handleReposition);
     window.addEventListener("scroll", handleReposition, true);
+    window.visualViewport?.addEventListener("resize", handleReposition);
+    window.visualViewport?.addEventListener("scroll", handleReposition);
 
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("resize", handleReposition);
       window.removeEventListener("scroll", handleReposition, true);
+      window.visualViewport?.removeEventListener("resize", handleReposition);
+      window.visualViewport?.removeEventListener("scroll", handleReposition);
     };
   }, [closeMenu, computePosition, open]);
 
@@ -214,13 +224,13 @@ export function MultiSelect({
               </>
             )}
 
-            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain">
               {options.map((opt) => {
                 const checked = !deselectedIds.has(opt.value);
                 return (
                   <label
                     key={opt.value}
-                    className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-2 sm:py-1.5 text-xs hover:bg-hover"
+                    className="flex min-h-11 sm:min-h-8 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-2 sm:py-1.5 text-xs hover:bg-hover"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <input

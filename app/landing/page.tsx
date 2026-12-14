@@ -21,7 +21,7 @@ export default function LandingPage() {
   const walletCardCount = isHydrated ? walletCards.length : 0;
 
   return (
-    <div className="min-h-screen bg-canvas text-foreground">
+    <div className="min-h-[100dvh] bg-canvas text-foreground">
       <LandingHero
         allCardsWithDetails={allCardsWithDetails}
         walletCardCount={walletCardCount}
@@ -37,7 +37,7 @@ export default function LandingPage() {
         restoreDefaultWalletCards={restoreDefaultWalletCards}
       />
 
-      <footer className="border-t border-default bg-sidebar/50 py-8">
+      <footer className="border-t border-default bg-sidebar/50 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-foreground">howcard</span>

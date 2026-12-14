@@ -18,9 +18,9 @@ const buttonVariants = {
   },
   size: {
     default: "h-10 px-4 py-2 text-sm",
-    sm: "h-9 px-3 text-sm",
+    sm: "h-10 lg:h-9 px-3 text-sm",
     lg: "h-12 px-6 text-base",
-    icon: "h-11 w-11 md:h-9 md:w-9",
+    icon: "h-11 w-11 lg:h-9 lg:w-9",
   },
 };
 

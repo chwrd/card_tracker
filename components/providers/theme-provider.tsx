@@ -83,6 +83,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute("data-theme", resolvedTheme);
     document.documentElement.style.colorScheme = resolvedTheme;
 
+    const themeColor = isDark ? "#090a0c" : "#fafafa";
+    let themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!themeMeta) {
+      themeMeta = document.createElement("meta");
+      themeMeta.name = "theme-color";
+      document.head.appendChild(themeMeta);
+    }
+    themeMeta.content = themeColor;
+
     const existingLock = document.querySelector('meta[name="darkreader-lock"]');
     if (isDark) {
       if (!existingLock) {

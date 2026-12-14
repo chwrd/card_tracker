@@ -17,33 +17,39 @@ export function TpgValuationHelp({
   align = "left",
 }: TpgValuationHelpProps) {
   const [open, setOpen] = React.useState(false);
-  const [coords, setCoords] = React.useState<{ top: number; left: number } | null>(null);
+  const [coords, setCoords] = React.useState<{ top: number; left: number; width: number } | null>(null);
+  const [portalTarget, setPortalTarget] = React.useState<HTMLElement | null>(null);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const popoverRef = React.useRef<HTMLDivElement>(null);
 
   const updatePosition = React.useCallback(() => {
     if (!buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
-    const popoverWidth = 288; // w-72
+    const vv = window.visualViewport;
+    const vw = vv?.width ?? window.innerWidth;
+    const vh = vv?.height ?? window.innerHeight;
+    const offsetTop = vv?.offsetTop ?? 0;
+    const offsetLeft = vv?.offsetLeft ?? 0;
     const margin = 12;
+    const popoverWidth = Math.min(288, Math.max(200, vw - margin * 2));
 
     let left = align === "right" ? rect.right - popoverWidth : rect.left;
-    left = Math.max(margin, Math.min(left, window.innerWidth - popoverWidth - margin));
+    left = Math.max(offsetLeft + margin, Math.min(left, offsetLeft + vw - popoverWidth - margin));
 
     const estimatedHeight = 148;
-    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceBelow = offsetTop + vh - rect.bottom;
     const top =
-      spaceBelow >= estimatedHeight + 12 || rect.top < estimatedHeight + 12
-        ? rect.bottom + 8
-        : rect.top - estimatedHeight - 8;
+      spaceBelow >= estimatedHeight + 12 || rect.top - offsetTop < estimatedHeight + 12
+        ? Math.min(rect.bottom + 8, offsetTop + vh - estimatedHeight - margin)
+        : Math.max(offsetTop + margin, rect.top - estimatedHeight - 8);
 
-    setCoords({ top, left });
+    setCoords({ top, left, width: popoverWidth });
   }, [align]);
 
   React.useEffect(() => {
     if (!open) return;
 
-    const handlePointerDown = (e: MouseEvent) => {
+    const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
       if (
         buttonRef.current?.contains(target) ||
@@ -55,20 +61,28 @@ export function TpgValuationHelp({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
     };
 
     const handleReposition = () => updatePosition();
 
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("scroll", handleReposition, true);
     window.addEventListener("resize", handleReposition);
+    window.visualViewport?.addEventListener("resize", handleReposition);
+    window.visualViewport?.addEventListener("scroll", handleReposition);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("scroll", handleReposition, true);
       window.removeEventListener("resize", handleReposition);
+      window.visualViewport?.removeEventListener("resize", handleReposition);
+      window.visualViewport?.removeEventListener("scroll", handleReposition);
     };
   }, [open, updatePosition]);
 
@@ -81,6 +95,8 @@ export function TpgValuationHelp({
           e.preventDefault();
           e.stopPropagation();
           if (!open) {
+            const hostDialog = buttonRef.current?.closest("dialog");
+            setPortalTarget((hostDialog as HTMLElement | null) ?? document.body);
             updatePosition();
           }
           setOpen((prev) => !prev);
@@ -88,22 +104,22 @@ export function TpgValuationHelp({
         aria-expanded={open}
         aria-label="What is TPG valuation?"
         title="What is TPG valuation?"
-        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors before:absolute before:-inset-3.5 before:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <HelpCircle className="h-3.5 w-3.5" />
       </button>
 
       {open &&
         coords &&
-        typeof document !== "undefined" &&
+        portalTarget &&
         createPortal(
           <div
             ref={popoverRef}
             role="dialog"
             aria-label="TPG Valuation Explanation"
-            style={{ top: coords.top, left: coords.left }}
+            style={{ top: coords.top, left: coords.left, width: coords.width }}
             onClick={(e) => e.stopPropagation()}
-            className="fixed z-[9999] w-72 rounded-xl border border-default bg-surface p-3.5 text-left text-xs text-foreground shadow-xl"
+            className="fixed z-[9999] rounded-xl border border-default bg-surface p-3.5 text-left text-xs text-foreground shadow-xl"
           >
             <div className="font-semibold text-foreground">
               What is TPG Valuation?
@@ -116,7 +132,7 @@ export function TpgValuationHelp({
                 href={TPG_VALUATIONS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-emerald hover:underline"
+                className="inline-flex min-h-9 sm:min-h-0 items-center gap-1 font-medium text-emerald hover:underline"
               >
                 <span>View TPG Valuations</span>
                 <ExternalLink className="h-3 w-3" />
@@ -127,14 +143,14 @@ export function TpgValuationHelp({
                   setOpen(false);
                   window.dispatchEvent(new CustomEvent("howcard:open-valuations-tab"));
                 }}
-                className="inline-flex items-center gap-1 font-medium text-foreground hover:text-emerald hover:underline"
+                className="inline-flex min-h-9 sm:min-h-0 items-center gap-1 font-medium text-foreground hover:text-emerald hover:underline"
               >
                 <span>Change valuation</span>
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
           </div>,
-          document.body
+          portalTarget
         )}
     </span>
   );

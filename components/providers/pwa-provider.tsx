@@ -1,21 +1,33 @@
 "use client";
 
 import * as React from "react";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+export type InstallHintMode =
+  | "installed"
+  | "native-prompt"
+  | "ios-safari"
+  | "ios-other-browser"
+  | "browser-menu";
+
 interface PwaContextValue {
   canInstall: boolean;
   isInstalled: boolean;
+  isOnline: boolean;
+  installHintMode: InstallHintMode;
   promptInstall: () => Promise<boolean>;
 }
 
 const PwaContext = React.createContext<PwaContextValue>({
   canInstall: false,
   isInstalled: false,
+  isOnline: true,
+  installHintMode: "browser-menu",
   promptInstall: async () => false,
 });
 
@@ -44,7 +56,37 @@ function getInstalledServerSnapshot(): boolean {
   return false;
 }
 
+function subscribeOnline(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+function getOnlineSnapshot(): boolean {
+  return navigator.onLine;
+}
+
+function getOnlineServerSnapshot(): boolean {
+  return true;
+}
+
+function detectIosBrowserKind(): "ios-safari" | "ios-other-browser" | null {
+  if (typeof navigator === "undefined") return null;
+  const ua = navigator.userAgent || "";
+  const isIos =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!isIos) return null;
+  const isOtherIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);
+  const isSafari = !isOtherIosBrowser && /Safari/.test(ua);
+  return isSafari ? "ios-safari" : "ios-other-browser";
+}
+
 export function PwaProvider({ children }: { children: React.ReactNode }) {
+  const hydrated = useHydrated();
   const [deferredPrompt, setDeferredPrompt] = React.useState<BeforeInstallPromptEvent | null>(null);
   const [installedViaEvent, setInstalledViaEvent] = React.useState(false);
 
@@ -52,6 +94,12 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     subscribeInstalled,
     getInstalledSnapshot,
     getInstalledServerSnapshot
+  );
+
+  const isOnline = React.useSyncExternalStore(
+    subscribeOnline,
+    getOnlineSnapshot,
+    getOnlineServerSnapshot
   );
 
   React.useEffect(() => {
@@ -91,11 +139,24 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     return false;
   }, [deferredPrompt]);
 
+  const isInstalled = standaloneMode || installedViaEvent;
+  const installHintMode: InstallHintMode = React.useMemo(() => {
+    if (isInstalled) return "installed";
+    if (deferredPrompt !== null) return "native-prompt";
+    if (hydrated) {
+      const iosKind = detectIosBrowserKind();
+      if (iosKind) return iosKind;
+    }
+    return "browser-menu";
+  }, [deferredPrompt, hydrated, isInstalled]);
+
   return (
     <PwaContext.Provider
       value={{
         canInstall: deferredPrompt !== null,
-        isInstalled: standaloneMode || installedViaEvent,
+        isInstalled,
+        isOnline,
+        installHintMode,
         promptInstall,
       }}
     >
