@@ -84,9 +84,9 @@ Manage your personal card portfolio with complete visibility:
 - **Card Detail View (`/cards/[id]`):** High-contrast dark-graphite hero banner displaying official card artwork and deduplicated issuer/network badges.
 - **Segregated Benefits:** Dedicated sections for **Statement Credits** (monetary value) and **Card Benefits & Perks** (lounge passes, travel protections, status) with frequency and type filters, automatically hiding items past their scheduled `endDate` (with a collapsible `SunsetNoticesCard` showing active end notices and hidden ended counts).
 - **Interactive Tracking Dialogs:**
-  - `MonthlyBenefitDialog`: 12-month interactive grid to mark monthly credits used month by month, edit benefit descriptions inline (`BenefitDescriptionEditor`), customize **Perceived Value ($)**, and inspect scheduled end-date notices.
-  - `QuarterlyBenefitDialog`: 4-quarter interactive grid (Q1 Jan–Mar, Q2 Apr–Jun, Q3 Jul–Sep, Q4 Oct–Dec) with inline description editing, **Perceived Value ($)** customization, and sunset advisories.
-  - `AnnualBenefitDialog`: Cardmember-year anniversary tracking based on Last Annual Payment or Card Open Date, with one-click full use, custom spend logging, quick presets, inline description editing, sunset banners, and **Perceived Value ($)** overrides.
+  - `MonthlyBenefitDialog`: 12-month interactive grid to mark monthly credits used month by month, edit benefit descriptions inline (`BenefitDescriptionEditor`), auto-save **Perceived Value ($)** overrides (`BenefitPerceivedValueEditor`), track trial/promo **Activation Date** (`BenefitActivationEditor`), and inspect scheduled end-date notices.
+  - `QuarterlyBenefitDialog`: 4-quarter interactive grid (Q1 Jan–Mar, Q2 Apr–Jun, Q3 Jul–Sep, Q4 Oct–Dec) with inline description editing, auto-saving **Perceived Value ($)** customization, activation-date tracking, and sunset advisories.
+  - `AnnualBenefitDialog`: Cardmember-year anniversary tracking based on Last Annual Payment or Card Open Date, with one-click full use, custom spend logging, quick presets, inline description editing, activation-date expiration, sunset banners, and **Perceived Value ($)** overrides.
 - **Custom Benefit Fields:** Add custom credits and benefits with optional **Perceived Value ($)**, **End Date**, and **End / Sunset Note** metadata on `/cards/[id]`.
 - **Selected Card Changes Widget:** Embedded feed showing recent policy, fee, and ratio updates affecting your active cards with direct article links.
 - **Referral Offer Integration:** Elevated "Apply with Referral" CTA button on the hero banner when a referral link is configured, with built-in FTC affiliate disclosure cards.
@@ -186,7 +186,7 @@ The local database seeds curated, high-accuracy data (`SEED_VERSION = 261207`):
 flowchart TB
   subgraph Client["Client Browser (0ms Local-First)"]
     direction TB
-    Shell["Next.js 16 Static Shell & SW (howcard-v2)<br/>Prerendered App Router · next/dynamic · Asset SWR"]
+    Shell["Next.js 16 Static Shell & SW (howcard-shell-v3)<br/>Prerendered App Router · next/dynamic · Asset SWR"]
     Hooks["Split Context Selectors (use-tracker-data.ts)<br/>Read/Write Isolation · Optimistic UI"]
     Dexie[("Dexie.js IndexedDB (HowCardDB v3)<br/>11 Stores: cards, benefits, userCards, transfers")]
     Merge["Non-Destructive Merge (lib/db-sync.ts)<br/>Updates catalog metadata, preserves user data"]
@@ -230,7 +230,7 @@ flowchart TB
 | **Client Storage** | IndexedDB (`HowCardDB` v3) via Dexie.js 4.4.7 |
 | **PWA & Offline** | Web App Manifest (`app/manifest.ts`), Service Worker (`public/sw.js`) |
 | **Calendar Sync** | Universal iCalendar `.ics` generator (`lib/ics-export.ts`) |
-| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 24 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
+| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 45 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
 | **Server Sync** | Node.js `instrumentation.ts`, CardAPI client, Window Seats Club bonus feed |
 
 ### Request Budget & Privacy Invariants
@@ -334,7 +334,7 @@ components/
   providers/              # Split read/write DatabaseProvider (with Undo toast support), Theme & PWA providers
   referral/               # Affiliate disclosure banners, referral buttons & creator support card
   transfers/              # Lazy-loaded Transfer Hub tabs (bonuses, wallet matrix, all ecosystems)
-  ui/                     # Accessible UI primitives (buttons, tabs, selects, multi-selects, emerald progress bars, badges, inputs)
+  ui/                     # Accessible UI primitives (buttons, keyboard-navigable tabs, confirm dialogs, error boundaries, selects, multi-selects, badges, inputs)
   valuations/             # Decimal-safe cents-per-point inputs with embedded ¢/$ adornments
 lib/
   hooks/                  # useHydrated, useBreakEven, useTrackerData & granular context slice hooks
@@ -353,7 +353,7 @@ lib/
   optimizer-rates.ts      # Category rate matching excluding rotating, entertainment, and portal/promo multipliers
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
-  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261207)
+  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261208)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 208 links, Dec 2026 TPG valuations
   types.ts                # TypeScript interfaces and type definitions
   utils.ts                # Date parsing, reset intervals, semi-annual/credit math, contrast calculations, formatters
