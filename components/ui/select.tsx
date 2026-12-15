@@ -107,8 +107,14 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
 
       setPopoverStyle({
         ...(openUpward
-          ? { bottom: window.innerHeight - rect.top + gap, maxHeight: Math.max(120, Math.min(desiredMaxH, spaceAbove)) }
-          : { top: rect.bottom + gap, maxHeight: Math.max(120, Math.min(desiredMaxH, spaceBelow)) }),
+          ? {
+              bottom: Math.max(0, window.innerHeight - rect.top + gap),
+              maxHeight: Math.max(120, Math.min(desiredMaxH, spaceAbove)),
+            }
+          : {
+              top: rect.bottom + gap,
+              maxHeight: Math.max(120, Math.min(desiredMaxH, spaceBelow)),
+            }),
         left,
         minWidth,
         maxWidth,

@@ -12,6 +12,8 @@
   --bg-elevated: #181b21;
   --bg-subtle: #14171c;
   --bg-hover: #1e222a;
+  --bg-shared-row: #10231c;
+  --bg-shared-row-hover: #152e25;
 
   /* Hairline borders */
   --border-subtle: rgba(255, 255, 255, 0.06);
@@ -47,10 +49,16 @@
   --bg-elevated: #f4f4f5;
   --bg-subtle: #f4f4f5;
   --bg-hover: #eceef2;
+  --bg-shared-row: #ecfdf5;
+  --bg-shared-row-hover: #d1fae5;
 
   --border-subtle: rgba(24, 24, 27, 0.06);
   --border-default: rgba(24, 24, 27, 0.11);
   --border-strong: rgba(24, 24, 27, 0.18);
+
+  --emerald: #047857;
+  --amber: #b45309;
+  --crimson: #dc2626;
 
   --background: var(--bg-canvas);
   --foreground: #111827;
@@ -73,12 +81,15 @@
   --color-elevated: var(--bg-elevated);
   --color-subtle: var(--bg-subtle);
   --color-hover: var(--bg-hover);
+  --color-shared-row: var(--bg-shared-row);
+  --color-shared-row-hover: var(--bg-shared-row-hover);
   --color-default: var(--border-default);
   --color-border-subtle: var(--border-subtle);
   --color-border-strong: var(--border-strong);
   --color-emerald: var(--emerald);
   --color-amber: var(--amber);
   --color-crimson: var(--crimson);
+  --color-destructive: var(--crimson);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -92,6 +103,7 @@
   --color-border: var(--border);
   --color-ring: var(--ring);
   --font-sans: var(--font-geist-sans), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html {
@@ -154,6 +166,9 @@ option {
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.14);
   border-radius: 3px;
+}
+[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: rgba(24, 24, 27, 0.18);
 }
 @media (hover: hover) {
   ::-webkit-scrollbar-thumb:hover {

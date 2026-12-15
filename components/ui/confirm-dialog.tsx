@@ -52,10 +52,10 @@ export function ConfirmDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange} className="max-w-md">
+    <Dialog open={open} onOpenChange={handleOpenChange} preventClose={isConfirming} className="max-w-md">
       <DialogContent className="relative">
         <DialogClose onClose={() => handleOpenChange(false)} disabled={isConfirming} />
-        <DialogHeader className="pr-8">
+        <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>

@@ -85,8 +85,14 @@ export function MultiSelect({
 
     setPopoverStyle({
       ...(openUpward
-        ? { bottom: window.innerHeight - rect.top + gap, maxHeight: Math.max(150, Math.min(desiredMaxH, spaceAbove)) }
-        : { top: rect.bottom + gap, maxHeight: Math.max(150, Math.min(desiredMaxH, spaceBelow)) }),
+        ? {
+            bottom: Math.max(0, window.innerHeight - rect.top + gap),
+            maxHeight: Math.max(150, Math.min(desiredMaxH, spaceAbove)),
+          }
+        : {
+            top: rect.bottom + gap,
+            maxHeight: Math.max(150, Math.min(desiredMaxH, spaceBelow)),
+          }),
       left,
       width,
     });
@@ -113,9 +119,27 @@ export function MultiSelect({
   React.useEffect(() => {
     if (!open) return;
 
+    const focusFrame = requestAnimationFrame(() => {
+      const menu = menuRef.current;
+      if (!menu) return;
+      const firstInteractive = menu.querySelector<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'
+      );
+      (firstInteractive ?? menu).focus({ preventScroll: true });
+    });
+
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) {
+        return;
+      }
+      closeMenu(false);
+    };
+
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) {
         return;
       }
       closeMenu(false);
@@ -141,6 +165,7 @@ export function MultiSelect({
     };
 
     document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("focusin", handleFocusIn, true);
     document.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("resize", handleReposition);
     window.addEventListener("scroll", handleReposition, true);
@@ -148,7 +173,9 @@ export function MultiSelect({
     window.visualViewport?.addEventListener("scroll", handleReposition);
 
     return () => {
+      cancelAnimationFrame(focusFrame);
       document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("focusin", handleFocusIn, true);
       document.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("resize", handleReposition);
       window.removeEventListener("scroll", handleReposition, true);
@@ -162,7 +189,7 @@ export function MultiSelect({
       <button
         ref={triggerRef}
         type="button"
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         aria-controls={listboxId}
         aria-expanded={open}
         aria-label={ariaLabel}
@@ -188,8 +215,10 @@ export function MultiSelect({
           <div
             ref={menuRef}
             id={listboxId}
-            role="group"
+            role="dialog"
+            aria-modal="false"
             aria-label={ariaLabel}
+            tabIndex={-1}
             style={{
               position: "fixed",
               top: popoverStyle.top,
@@ -198,7 +227,7 @@ export function MultiSelect({
               width: popoverStyle.width,
               maxHeight: popoverStyle.maxHeight,
             }}
-            className="z-[60] flex flex-col overflow-hidden rounded-xl border border-default bg-surface p-1.5 font-sans shadow-lg"
+            className="z-[60] flex flex-col overflow-hidden rounded-xl border border-default bg-surface p-1.5 font-sans shadow-lg focus-visible:outline-none"
           >
             {presets && presets.length > 0 && (
               <>
@@ -224,7 +253,11 @@ export function MultiSelect({
               </>
             )}
 
-            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain">
+            <div
+              role="group"
+              aria-label={ariaLabel}
+              className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain"
+            >
               {options.map((opt) => {
                 const checked = !deselectedIds.has(opt.value);
                 return (

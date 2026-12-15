@@ -1,12 +1,10 @@
-"use client";
-
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = {
   variant: {
     default:
-      "border border-zinc-300 bg-zinc-200 text-zinc-900 hover:bg-zinc-300 dark:border-transparent dark:bg-primary dark:text-primary-foreground dark:hover:opacity-90",
+      "border border-transparent bg-primary text-primary-foreground hover:opacity-90",
     secondary: "border border-border-subtle bg-elevated text-foreground hover:bg-hover",
     outline: "border border-default bg-transparent text-foreground hover:bg-hover",
     ghost: "text-foreground hover:bg-hover",
@@ -24,21 +22,44 @@ const buttonVariants = {
   },
 };
 
+type ButtonVariant = keyof typeof buttonVariants.variant;
+type ButtonSize = keyof typeof buttonVariants.size;
+
+interface GetButtonClassesOptions {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+}
+
+const BUTTON_BASE_CLASSES =
+  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50";
+
+/**
+ * Builds button styling classes so links and custom triggers can share Button's design tokens.
+ */
+function getButtonClasses({
+  variant = "default",
+  size = "default",
+  className,
+}: GetButtonClassesOptions = {}): string {
+  return cn(
+    BUTTON_BASE_CLASSES,
+    buttonVariants.variant[variant],
+    buttonVariants.size[size],
+    className
+  );
+}
+
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: keyof typeof buttonVariants.variant;
-  size?: keyof typeof buttonVariants.size;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "default", size = "default", ...props }, ref) => {
     return (
       <button
-        className={cn(
-          "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
-          buttonVariants.variant[variant],
-          buttonVariants.size[size],
-          className
-        )}
+        className={getButtonClasses({ variant, size, className })}
         ref={ref}
         {...props}
       />
@@ -47,4 +68,12 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = "Button";
 
-export { Button, type ButtonProps };
+export {
+  Button,
+  buttonVariants,
+  getButtonClasses,
+  type ButtonProps,
+  type ButtonVariant,
+  type ButtonSize,
+  type GetButtonClassesOptions,
+};

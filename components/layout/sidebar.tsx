@@ -72,6 +72,9 @@ export function Sidebar() {
   const searchShortcutLabel = isWindows ? "Ctrl K" : "⌘K";
 
   const isLanding = pathname === "/landing";
+  const aboutActive = isActiveRoute(pathname, "/about");
+  const settingsActive = isActiveRoute(pathname, "/settings");
+  const changesActive = isActiveRoute(pathname, "/cards/changes");
 
   React.useEffect(() => {
     if (isLanding) return;
@@ -160,7 +163,7 @@ export function Sidebar() {
               <span className={cn("truncate", collapsed && "sr-only")}>Quick Search</span>
             </span>
             {!collapsed && (
-              <kbd className="rounded border border-default bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+              <kbd className="shrink-0 rounded border border-default bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                 {searchShortcutLabel}
               </kbd>
             )}
@@ -173,6 +176,7 @@ export function Sidebar() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
                       "group flex min-h-9 items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       active
@@ -214,6 +218,8 @@ export function Sidebar() {
               collapsed && "justify-center px-2"
             )}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
           >
             {collapsed ? (
               <ChevronRight className="h-4 w-4 shrink-0" />
@@ -241,9 +247,10 @@ export function Sidebar() {
 
           <Link
             href="/about"
+            aria-current={aboutActive ? "page" : undefined}
             className={cn(
               "flex min-h-9 w-full items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isActiveRoute(pathname, "/about")
+              aboutActive
                 ? "border-default bg-elevated text-foreground font-semibold shadow-xs"
                 : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
               collapsed && "justify-center px-2"
@@ -257,9 +264,10 @@ export function Sidebar() {
 
           <Link
             href="/settings"
+            aria-current={settingsActive ? "page" : undefined}
             className={cn(
               "flex min-h-9 w-full items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isActiveRoute(pathname, "/settings")
+              settingsActive
                 ? "border-default bg-elevated text-foreground font-semibold shadow-xs"
                 : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
               collapsed && "justify-center px-2"
@@ -292,10 +300,10 @@ export function Sidebar() {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-default bg-sidebar/95 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-4 lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b border-default bg-sidebar/95 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-4 lg:hidden">
         <Link
           href="/"
-          className="flex min-w-0 items-center gap-2.5 rounded-lg px-1 py-1 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg px-1 py-1 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5"
           title="howcard Dashboard"
           aria-label="howcard Dashboard"
         >
@@ -315,7 +323,9 @@ export function Sidebar() {
                 beta
               </span>
             </div>
-            <div className="text-[11px] text-muted-foreground">card tracker</div>
+            <div className="hidden text-[11px] text-muted-foreground min-[425px]:block">
+              card tracker
+            </div>
           </div>
         </Link>
 
@@ -323,7 +333,7 @@ export function Sidebar() {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11"
             title="Search cards"
             aria-label="Search cards"
           >
@@ -331,9 +341,10 @@ export function Sidebar() {
           </button>
           <Link
             href="/cards/changes"
+            aria-current={changesActive ? "page" : undefined}
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isActiveRoute(pathname, "/cards/changes")
+              "flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11",
+              changesActive
                 ? "border-default bg-elevated text-foreground font-semibold"
                 : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
@@ -345,7 +356,7 @@ export function Sidebar() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11"
             title={themeLabel}
             aria-label={themeLabel}
           >
@@ -353,9 +364,10 @@ export function Sidebar() {
           </button>
           <Link
             href="/about"
+            aria-current={aboutActive ? "page" : undefined}
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isActiveRoute(pathname, "/about")
+              "flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11",
+              aboutActive
                 ? "border-default bg-elevated text-foreground font-semibold"
                 : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
@@ -366,9 +378,10 @@ export function Sidebar() {
           </Link>
           <Link
             href="/settings"
+            aria-current={settingsActive ? "page" : undefined}
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isActiveRoute(pathname, "/settings")
+              "flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11",
+              settingsActive
                 ? "border-default bg-elevated text-foreground font-semibold"
                 : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground"
             )}
@@ -393,6 +406,7 @@ export function Sidebar() {
               <li key={item.href} className="relative flex-1">
                 <Link
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active

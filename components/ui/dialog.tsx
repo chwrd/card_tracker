@@ -4,15 +4,48 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface DialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  children: React.ReactNode;
-  className?: string;
+interface DialogContextValue {
+  defaultTitleId: string;
+  registerTitleId: (id: string, mounted: boolean) => void;
 }
 
-function Dialog({ open, onOpenChange, children, className }: DialogProps) {
+const DialogContext = React.createContext<DialogContextValue | null>(null);
+
+interface DialogProps
+  extends Omit<React.DialogHTMLAttributes<HTMLDialogElement>, "open"> {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  preventClose?: boolean;
+  children: React.ReactNode;
+}
+
+function Dialog({
+  open,
+  onOpenChange,
+  preventClose = false,
+  children,
+  className,
+  onCancel,
+  onClose,
+  onClick,
+  "aria-labelledby": ariaLabelledBy,
+  ...props
+}: DialogProps) {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const defaultTitleId = React.useId();
+  const [activeTitleId, setActiveTitleId] = React.useState<string | undefined>(undefined);
+
+  const registerTitleId = React.useCallback((id: string, mounted: boolean) => {
+    setActiveTitleId((prev) => {
+      if (mounted) return prev === id ? prev : id;
+      return prev === id ? undefined : prev;
+    });
+  }, []);
+
+  const contextValue = React.useMemo(
+    () => ({ defaultTitleId, registerTitleId }),
+    [defaultTitleId, registerTitleId]
+  );
 
   React.useEffect(() => {
     const dialog = dialogRef.current;
@@ -26,19 +59,35 @@ function Dialog({ open, onOpenChange, children, className }: DialogProps) {
   }, [open]);
 
   return (
-    <dialog
-      ref={dialogRef}
-      className={cn(
-        "fixed inset-0 z-50 m-auto max-h-[88dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain rounded-xl border border-default bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/55",
-        className
-      )}
-      onClose={() => onOpenChange(false)}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) onOpenChange(false);
-      }}
-    >
-      {open && children}
-    </dialog>
+    <DialogContext.Provider value={contextValue}>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={ariaLabelledBy ?? activeTitleId}
+        className={cn(
+          "fixed inset-0 z-50 m-auto max-h-[88dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain rounded-xl border border-default bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/55",
+          className
+        )}
+        onCancel={(e) => {
+          if (preventClose) e.preventDefault();
+          onCancel?.(e);
+        }}
+        onClose={(e) => {
+          if (!preventClose) {
+            onOpenChange(false);
+          }
+          onClose?.(e);
+        }}
+        onClick={(e) => {
+          if (!preventClose && e.target === dialogRef.current) {
+            onOpenChange(false);
+          }
+          onClick?.(e);
+        }}
+        {...props}
+      >
+        {open && children}
+      </dialog>
+    </DialogContext.Provider>
   );
 }
 
@@ -51,11 +100,22 @@ function DialogContent({ className, children, ...props }: React.HTMLAttributes<H
 }
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mb-4 flex flex-col space-y-2", className)} {...props} />;
+  return <div className={cn("mb-4 flex flex-col space-y-2 pr-10", className)} {...props} />;
 }
 
-function DialogTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn("text-lg font-semibold", className)} {...props} />;
+function DialogTitle({ id, className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
+  const ctx = React.useContext(DialogContext);
+  const fallbackId = React.useId();
+  const titleId = id ?? ctx?.defaultTitleId ?? fallbackId;
+
+  const titleRef = React.useCallback(
+    (node: HTMLHeadingElement | null) => {
+      ctx?.registerTitleId(titleId, Boolean(node));
+    },
+    [ctx, titleId]
+  );
+
+  return <h2 ref={titleRef} id={titleId} className={cn("text-lg font-semibold", className)} {...props} />;
 }
 
 function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
