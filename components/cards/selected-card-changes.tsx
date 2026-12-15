@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { getButtonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import {
@@ -110,14 +110,19 @@ export function SelectedCardChanges({
         </div>
 
         {/* Link to Full Changes Page */}
-        <Link href="/cards/changes" className="shrink-0">
-          <Button variant="outline" size="sm" className="gap-1.5 font-medium group">
-            <span>View All Card Changes</span>
-            <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground group-hover:bg-accent">
-              {totalChangesCount}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-          </Button>
+        <Link
+          href="/cards/changes"
+          className={getButtonClasses({
+            variant: "outline",
+            size: "sm",
+            className: "shrink-0 gap-1.5 font-medium group",
+          })}
+        >
+          <span>View All Card Changes</span>
+          <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground group-hover:bg-accent">
+            {totalChangesCount}
+          </span>
+          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
         </Link>
       </CardHeader>
 

@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useBreakEven } from "@/lib/hooks/use-break-even";
 import { CreditCardTile } from "@/components/cards/credit-card-tile";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
@@ -15,7 +16,7 @@ import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -39,7 +40,6 @@ import {
   formatCurrency,
   formatDate,
   getBenefitPerceivedValue,
-  getIssuerLabel,
   getNextAnnualRefreshDate,
   getTotalCatalogCardCount,
   isBenefitEnded,
@@ -100,11 +100,12 @@ export default function CardsPage() {
     removeStarterWalletCards,
   } = useTrackerData();
 
+  const isHydrated = useHydrated();
   const today = React.useMemo(
-    () => (todayStr ? parseLocalDate(todayStr) : null),
-    [todayStr]
+    () => (todayStr ? parseLocalDate(todayStr) : isHydrated ? new Date() : null),
+    [isHydrated, todayStr]
   );
-  const currentYear = today ? today.getFullYear() : 2026;
+  const currentYear = today?.getFullYear();
 
   const {
     mode: breakEvenMode,
@@ -137,6 +138,7 @@ export default function CardsPage() {
   const [search, setSearch] = React.useState("");
   const [deselectedIssuers, setDeselectedIssuers] = React.useState<Set<string>>(() => new Set());
   const [feeFilter, setFeeFilter] = React.useState("all");
+  const [cardsView, setCardsView] = React.useState<"grid" | "table">("grid");
   const [customDialogOpen, setCustomDialogOpen] = React.useState(false);
   const [cardToRemove, setCardToRemove] = React.useState<{
     userCardId: string;
@@ -220,12 +222,14 @@ export default function CardsPage() {
         const perceivedMax = getBenefitPerceivedValue(benefit);
         totalCreditValue += perceivedMax;
         totalUsedValue += Math.min(
-          calculateBenefitUsedValue(
-            benefit,
-            currentYear,
-            today ?? undefined,
-            userCard.renewalDate
-          ),
+          currentYear !== undefined
+            ? calculateBenefitUsedValue(
+                benefit,
+                currentYear,
+                today ?? undefined,
+                userCard.renewalDate
+              )
+            : 0,
           perceivedMax
         );
       }
@@ -285,11 +289,16 @@ export default function CardsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/cards/browse">
-            <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
-              <Search className="h-4 w-4" />
-              Browse Catalog
-            </Button>
+          <Link
+            href="/cards/browse"
+            className={getButtonClasses({
+              variant: "outline",
+              size: "sm",
+              className: "min-h-10 sm:min-h-9",
+            })}
+          >
+            <Search className="h-4 w-4" />
+            Browse Catalog
           </Link>
           <Button
             type="button"
@@ -319,7 +328,7 @@ export default function CardsPage() {
       {walletCards.length > 0 && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="flex flex-col justify-between p-5">
+            <Card className="flex flex-col justify-between border-default bg-surface p-5">
               <div className="flex min-h-[20px] items-center justify-between gap-2">
                 <span className="text-sm font-medium text-muted-foreground">
                   Credits Available
@@ -327,7 +336,7 @@ export default function CardsPage() {
                 <DollarSign className="h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
               <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-                <span className="text-2xl font-bold tracking-tight text-foreground">
+                <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
                   {formatCurrency(walletSummary.totalCreditValue)}
                 </span>
               </div>
@@ -336,7 +345,7 @@ export default function CardsPage() {
               </p>
             </Card>
 
-            <Card className="flex flex-col justify-between p-5">
+            <Card className="flex flex-col justify-between border-default bg-surface p-5">
               <div className="flex min-h-[20px] items-center justify-between gap-2">
                 <span className="text-sm font-medium text-muted-foreground">
                   Credits Used
@@ -344,10 +353,10 @@ export default function CardsPage() {
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
               <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-                <span className="text-2xl font-bold tracking-tight text-foreground">
+                <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
                   {formatCurrency(walletSummary.totalUsedValue)}
                 </span>
-                <span className="text-sm font-normal text-muted-foreground">
+                <span className="text-sm font-normal text-muted-foreground tabular-nums">
                   / {formatCurrency(walletSummary.totalCreditValue)}
                 </span>
               </div>
@@ -355,14 +364,17 @@ export default function CardsPage() {
                 <Progress
                   value={walletSummary.totalUsedValue}
                   max={Math.max(1, walletSummary.totalCreditValue)}
+                  indicatorClassName={walletSummary.totalUsedValue > 0 ? "min-w-1.5" : undefined}
                 />
-                <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                  {walletSummary.utilizationPct}%
+                <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                  {walletSummary.totalUsedValue > 0 && walletSummary.utilizationPct === 0
+                    ? "<1%"
+                    : `${walletSummary.utilizationPct}%`}
                 </span>
               </div>
             </Card>
 
-            <Card className="flex flex-col justify-between p-5">
+            <Card className="flex flex-col justify-between border-default bg-surface p-5">
               <div className="flex min-h-[20px] items-center justify-between gap-2">
                 <span className="text-sm font-medium text-muted-foreground">
                   Remaining Credits
@@ -370,7 +382,7 @@ export default function CardsPage() {
                 <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
               </div>
               <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-                <span className="text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
+                <span className="text-2xl font-bold tracking-tight text-emerald-700 tabular-nums dark:text-emerald-400">
                   {formatCurrency(walletSummary.remainingValue)}
                 </span>
               </div>
@@ -379,7 +391,7 @@ export default function CardsPage() {
               </p>
             </Card>
 
-            <Card className="flex flex-col justify-between p-5">
+            <Card className="flex flex-col justify-between border-default bg-surface p-5">
               <div className="flex min-h-[20px] items-center justify-between gap-2">
                 <span className="text-sm font-medium text-muted-foreground">
                   Break-Even Net Value
@@ -389,7 +401,7 @@ export default function CardsPage() {
               <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
                 <span
                   className={cn(
-                    "text-2xl font-bold tracking-tight",
+                    "text-2xl font-bold tracking-tight tabular-nums",
                     breakEvenSummary.netValue >= 0
                       ? "text-emerald-700 dark:text-emerald-400"
                       : "text-amber-700 dark:text-amber-400"
@@ -400,7 +412,7 @@ export default function CardsPage() {
                     : formatCurrency(breakEvenSummary.netValue)}
                 </span>
               </div>
-              <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
+              <p className="mt-auto pt-1.5 text-xs text-muted-foreground tabular-nums">
                 {breakEvenSummary.status === "zero-fee" ||
                 breakEvenSummary.recoveryPercent === null
                   ? "$0 total annual fees"
@@ -495,55 +507,98 @@ export default function CardsPage() {
           }
         />
       ) : (
-        <div className="space-y-6">
-          <div
-            className={cn(
-              "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
-              filteredWallet.length >= 6 && "xl:grid-cols-4"
-            )}
-          >
-            {filteredWallet.map(({ userCard, card }) => (
-              <div key={userCard.id} className={!userCard.isActive ? "opacity-65" : undefined}>
-                <CreditCardTile
-                  card={card}
-                  userCard={userCard}
-                  breakEven={getCardBreakEven(card)}
-                  actions={
-                    <>
-                      {!userCard.isActive && <Badge variant="outline">Inactive</Badge>}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => openEditWallet(userCard, card.name)}
-                        title="Edit last annual payment, card open date, or notes"
-                        aria-label={`Edit ${card.name} settings`}
-                        className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground dark:hover:bg-black/45 dark:hover:text-white"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() =>
-                          setCardToRemove({ userCardId: userCard.id, cardName: card.name })
-                        }
-                        title="Remove from wallet"
-                        aria-label={`Remove ${card.name} from wallet`}
-                        className="h-11 w-11 md:h-9 md:w-9 text-crimson hover:bg-crimson/15 hover:text-red-700 dark:hover:bg-crimson/25 dark:hover:text-red-200 focus-visible:ring-crimson/60"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </>
-                  }
-                />
-              </div>
-            ))}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              Wallet Cards <span className="tabular-nums text-muted-foreground">({filteredWallet.length})</span>
+            </h2>
+            <div
+              role="group"
+              aria-label="Wallet cards view"
+              className="inline-flex max-w-full overflow-x-auto rounded-lg border border-default bg-subtle p-0.5 text-xs"
+            >
+              <button
+                type="button"
+                aria-pressed={cardsView === "grid"}
+                onClick={() => setCardsView("grid")}
+                className={cn(
+                  "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
+                  cardsView === "grid"
+                    ? "bg-elevated text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Cards
+              </button>
+              <button
+                type="button"
+                aria-pressed={cardsView === "table"}
+                onClick={() => setCardsView("table")}
+                className={cn(
+                  "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
+                  cardsView === "table"
+                    ? "bg-elevated text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Reference Table
+              </button>
+            </div>
           </div>
 
-          <WalletReferenceTable
-            walletCards={filteredWallet}
-            referenceDate={today ?? undefined}
-          />
+          {cardsView === "grid" ? (
+            <div
+              className={cn(
+                "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
+                filteredWallet.length >= 6 &&
+                  !(filteredWallet.length <= 9 && filteredWallet.length % 3 === 0) &&
+                  "xl:grid-cols-4"
+              )}
+            >
+              {filteredWallet.map(({ userCard, card }) => (
+                <div key={userCard.id} className={!userCard.isActive ? "opacity-65" : undefined}>
+                  <CreditCardTile
+                    card={card}
+                    userCard={userCard}
+                    showPerksCount={false}
+                    breakEven={getCardBreakEven(card)}
+                    actions={
+                      <>
+                        {!userCard.isActive && <Badge variant="outline">Inactive</Badge>}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => openEditWallet(userCard, card.name)}
+                          title="Edit last annual payment, card open date, or notes"
+                          aria-label={`Edit ${card.name} settings`}
+                          className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground dark:hover:bg-black/45 dark:hover:text-white"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() =>
+                            setCardToRemove({ userCardId: userCard.id, cardName: card.name })
+                          }
+                          title="Remove from wallet"
+                          aria-label={`Remove ${card.name} from wallet`}
+                          className="h-11 w-11 md:h-9 md:w-9 text-crimson hover:bg-crimson/15 hover:text-red-700 dark:hover:bg-crimson/25 dark:hover:text-red-200 focus-visible:ring-crimson/60"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <WalletReferenceTable
+              walletCards={filteredWallet}
+              referenceDate={today ?? undefined}
+            />
+          )}
         </div>
       )}
 
@@ -581,10 +636,14 @@ export default function CardsPage() {
           </DialogHeader>
           <form onSubmit={handleSaveWalletEdit} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor="edit-wallet-renewal-date"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Last Annual Payment / Card Open Date
               </label>
               <Input
+                id="edit-wallet-renewal-date"
                 type="date"
                 value={editRenewalDate}
                 onChange={(e) => setEditRenewalDate(e.target.value)}
@@ -602,18 +661,23 @@ export default function CardsPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor="edit-wallet-notes"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Personal Notes (e.g., retention offer, downgrade plan, last 4 digits)
               </label>
               <Input
+                id="edit-wallet-notes"
                 value={editNotes}
                 onChange={(e) => setEditNotes(e.target.value)}
                 placeholder="Optional notes..."
               />
             </div>
 
-            <label className="flex items-center gap-2 text-sm">
+            <label htmlFor="edit-wallet-active" className="flex items-center gap-2 text-sm">
               <input
+                id="edit-wallet-active"
                 type="checkbox"
                 checked={editActive}
                 onChange={(e) => setEditActive(e.target.checked)}

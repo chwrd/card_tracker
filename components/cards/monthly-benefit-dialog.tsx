@@ -18,6 +18,7 @@ import { BenefitDescriptionEditor } from "@/components/cards/benefit-description
 import { BenefitActivationEditor } from "@/components/cards/benefit-activation-editor";
 import { BenefitPerceivedValueEditor } from "@/components/cards/benefit-perceived-value-editor";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
   calculateBenefitUsedValue,
   formatBenefitEndNote,
@@ -28,6 +29,7 @@ import {
   hasCustomPerceivedValue,
   isBenefitMonthCompleted,
   countBenefitCompletedMonths,
+  parseLocalDate,
   cn,
 } from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
@@ -82,24 +84,31 @@ interface MonthlyBenefitDialogProps {
 export function MonthlyBenefitDialog({
   benefit,
   card,
-  year = 2026,
+  year,
   open,
   onOpenChange,
   onToggleMonth,
   onSetAllMonths,
   onUpdateBenefit,
 }: MonthlyBenefitDialogProps) {
-  const { updateBenefit } = useTrackerData();
+  const isHydrated = useHydrated();
+  const { updateBenefit, todayStr } = useTrackerData();
   const handleUpdateBenefit = onUpdateBenefit ?? updateBenefit;
 
-  const [selectedYear, setSelectedYear] = React.useState<number>(year);
-  const [prevYear, setPrevYear] = React.useState<number>(year);
-  if (prevYear !== year) {
-    setPrevYear(year);
-    setSelectedYear(year);
+  const fallbackYear = React.useMemo(() => {
+    if (todayStr) return parseLocalDate(todayStr).getFullYear();
+    return isHydrated ? new Date().getFullYear() : null;
+  }, [todayStr, isHydrated]);
+  const resolvedYear = year ?? fallbackYear;
+
+  const [selectedYear, setSelectedYear] = React.useState<number | null>(resolvedYear);
+  const [prevYear, setPrevYear] = React.useState<number | null>(resolvedYear);
+  if (prevYear !== resolvedYear) {
+    setPrevYear(resolvedYear);
+    setSelectedYear(resolvedYear);
   }
 
-  if (!benefit) return null;
+  if (!benefit || selectedYear === null) return null;
 
   const perceivedValue = getBenefitPerceivedValue(benefit);
   const isCustomPerceived = hasCustomPerceivedValue(benefit);
@@ -215,7 +224,7 @@ export function MonthlyBenefitDialog({
               variant="outline"
               size="icon"
               aria-label="Previous year"
-              onClick={() => setSelectedYear((y) => y - 1)}
+              onClick={() => setSelectedYear((y) => (y === null ? null : y - 1))}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -227,7 +236,7 @@ export function MonthlyBenefitDialog({
               variant="outline"
               size="icon"
               aria-label="Next year"
-              onClick={() => setSelectedYear((y) => y + 1)}
+              onClick={() => setSelectedYear((y) => (y === null ? null : y + 1))}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>

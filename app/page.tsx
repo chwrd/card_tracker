@@ -12,7 +12,7 @@ import {
 import { loadSeedCatalog } from "@/lib/data-loaders";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CreditCardTile } from "@/components/cards/credit-card-tile";
@@ -268,11 +268,16 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/optimizer">
-            <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
-              <Zap className="h-4 w-4" />
-              Spend Optimizer
-            </Button>
+          <Link
+            href="/optimizer"
+            className={getButtonClasses({
+              variant: "outline",
+              size: "sm",
+              className: "min-h-10 sm:min-h-9",
+            })}
+          >
+            <Zap className="h-4 w-4" />
+            Spend Optimizer
           </Link>
           <Button
             onClick={() => openCardSearchDialog()}
@@ -300,11 +305,16 @@ export default function DashboardPage() {
                     Popular picks across $0-annual-fee cash-back cards, dining, and travel rewards.
                   </p>
                 </div>
-                <Link href="/cards/browse">
-                  <Button variant="ghost" size="sm" className="min-h-10 text-xs sm:min-h-9">
-                    Browse All Cards
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
+                <Link
+                  href="/cards/browse"
+                  className={getButtonClasses({
+                    variant: "ghost",
+                    size: "sm",
+                    className: "min-h-10 text-xs sm:min-h-9",
+                  })}
+                >
+                  Browse All Cards
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -399,7 +409,9 @@ export default function DashboardPage() {
               <div
                 className={cn(
                   "grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3",
-                  activeWalletCards.length >= 6 && "xl:grid-cols-4"
+                  activeWalletCards.length >= 6 &&
+                    !(activeWalletCards.length <= 9 && activeWalletCards.length % 3 === 0) &&
+                    "xl:grid-cols-4"
                 )}
               >
                 {activeWalletCards.map(({ userCard, card }) => (
@@ -480,11 +492,16 @@ export default function DashboardPage() {
                     </button>
                   </div>
                 )}
-                <Link href="/transfer-partners">
-                  <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
-                    Manage Bonuses
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
+                <Link
+                  href="/transfer-partners"
+                  className={getButtonClasses({
+                    variant: "outline",
+                    size: "sm",
+                    className: "min-h-10 sm:min-h-9",
+                  })}
+                >
+                  Manage Bonuses
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </CardHeader>

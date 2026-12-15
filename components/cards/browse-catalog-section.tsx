@@ -13,7 +13,7 @@ import {
   Plus,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { CardFilterBar, filterCards } from "@/components/cards/card-filter-bar";
@@ -27,6 +27,7 @@ import {
   getTotalCatalogCardCount,
   isBenefitEnded,
   isCuratedCatalogCard,
+  isLightHexColor,
   parseLocalDate,
 } from "@/lib/utils";
 
@@ -249,6 +250,8 @@ export function BrowseCatalogSection({
                   .sort((a, b) => b.multiplier - a.multiplier)
                   .slice(0, 3);
 
+                const isLightCard = isLightHexColor(card.color);
+
                 return (
                   <div
                     key={card.id}
@@ -266,11 +269,16 @@ export function BrowseCatalogSection({
                       }}
                     >
                       <div
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 via-transparent to-black/35 dark:from-black/55 dark:via-black/15 dark:to-black/70"
+                        className={cn(
+                          "pointer-events-none absolute inset-0 bg-gradient-to-b",
+                          isLightCard
+                            ? "from-black/60 via-black/35 to-black/75"
+                            : "from-black/35 via-transparent to-black/55 dark:from-black/55 dark:via-black/15 dark:to-black/70"
+                        )}
                         aria-hidden="true"
                       />
 
-                      <div className="relative z-10 flex items-start justify-between gap-2">
+                      <div className="relative z-10 flex items-start justify-between gap-2 drop-shadow-xs">
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="truncate text-xs font-semibold uppercase tracking-wider text-white/90">
                             {getCardIssuerDisplayLabel(card)}
@@ -293,18 +301,18 @@ export function BrowseCatalogSection({
                       <div className="relative z-10 my-2 flex items-center justify-center">
                         <CardArtwork
                           card={card}
-                          size="sm"
-                          className="w-28 transition-transform duration-300 group-hover:scale-105"
+                          size="md"
+                          className="w-28 rounded-lg ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-105"
                         />
                       </div>
 
-                      <div className="relative z-10">
+                      <div className="relative z-10 drop-shadow-xs">
                         <h3 className="line-clamp-1 text-base font-semibold leading-snug tracking-tight text-white">
                           {card.name}
                         </h3>
-                        <div className="mt-1 flex items-center justify-between text-xs text-white/85">
+                        <div className="mt-1 flex items-center justify-between text-xs text-white/90">
                           <span className="truncate">{card.pointsCurrencyName}</span>
-                          <span className="shrink-0 font-semibold">
+                          <span className="shrink-0 font-semibold tabular-nums">
                             {card.annualFee === 0 ? "No Annual Fee" : `${formatCurrency(card.annualFee)}/yr`}
                           </span>
                         </div>
@@ -529,10 +537,11 @@ export function BrowseCatalogSection({
                             <Check className="h-3 w-3" />
                             <span>In Wallet</span>
                           </Badge>
-                          <Link href={`/cards/${card.id}`}>
-                            <Button variant="outline" size="sm">
-                              Manage
-                            </Button>
+                          <Link
+                            href={`/cards/${card.id}`}
+                            className={getButtonClasses({ variant: "outline", size: "sm" })}
+                          >
+                            Manage
                           </Link>
                         </>
                       ) : (

@@ -18,9 +18,137 @@ import {
   getIssuerLabel,
   getNextAnnualRefreshDate,
   isBenefitEnded,
+  isLightHexColor,
 } from "@/lib/utils";
-import type { CardWithDetails, UserCard } from "@/lib/types";
+import type { CardWithDetails, EarnRate, UserCard } from "@/lib/types";
 import { Calendar, ArrowUpRight } from "lucide-react";
+
+function EarnRatePills({ rates }: { rates: EarnRate[] }) {
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const mirrorRef = React.useRef<HTMLDivElement>(null);
+  const ratesKey = React.useMemo(
+    () => rates.map((r) => `${r.id}:${r.multiplier}:${r.categoryLabel}`).join("|"),
+    [rates]
+  );
+
+  const [visibleCount, setVisibleCount] = React.useState(rates.length);
+  const [prevRatesKey, setPrevRatesKey] = React.useState(ratesKey);
+  if (prevRatesKey !== ratesKey) {
+    setPrevRatesKey(ratesKey);
+    setVisibleCount(rates.length);
+  }
+
+  React.useEffect(() => {
+    const container = containerRef.current;
+    const mirror = mirrorRef.current;
+    if (!container || !mirror || rates.length === 0) return;
+
+    const measure = () => {
+      const children = Array.from(mirror.children) as HTMLElement[];
+      const pillNodes = children.slice(0, rates.length);
+      const ellipsisNode = children[rates.length];
+      if (pillNodes.length === 0) return;
+
+      const containerWidth = mirror.clientWidth;
+      if (containerWidth <= 0) return;
+
+      const firstRowTop = pillNodes[0].offsetTop;
+      let secondRowTop: number | null = null;
+      let firstOverflowIndex = rates.length;
+
+      for (let i = 0; i < pillNodes.length; i++) {
+        const top = pillNodes[i].offsetTop;
+        if (top <= firstRowTop + 2) continue;
+        if (secondRowTop === null) {
+          secondRowTop = top;
+        } else if (top > secondRowTop + 2) {
+          firstOverflowIndex = i;
+          break;
+        }
+      }
+
+      if (firstOverflowIndex === rates.length) {
+        setVisibleCount((prev) => (prev === rates.length ? prev : rates.length));
+        return;
+      }
+
+      const gapPx = 6;
+      const ellipsisWidth = ellipsisNode?.offsetWidth ?? 24;
+      let nextCount = firstOverflowIndex;
+
+      while (nextCount > 1) {
+        const lastPill = pillNodes[nextCount - 1];
+        const onSecondRow = secondRowTop !== null && lastPill.offsetTop > firstRowTop + 2;
+        if (!onSecondRow) break;
+        if (
+          lastPill.offsetLeft + lastPill.offsetWidth + gapPx + ellipsisWidth <=
+          containerWidth + 1
+        ) {
+          break;
+        }
+        nextCount--;
+      }
+
+      setVisibleCount((prev) => (prev === nextCount ? prev : nextCount));
+    };
+
+    const observer = new ResizeObserver(() => {
+      measure();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [rates.length, ratesKey]);
+
+  const displayedRates = rates.slice(0, visibleCount);
+  const hiddenRates = rates.slice(visibleCount);
+
+  return (
+    <div ref={containerRef} className="relative min-h-[46px] max-h-[46px] overflow-hidden">
+      {/* Invisible full list mirror to measure exact 2-row pill fit on any width */}
+      <div
+        ref={mirrorRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute inset-x-0 top-0 flex flex-wrap content-start gap-1.5"
+      >
+        {rates.map((rate) => (
+          <span
+            key={rate.id}
+            className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] leading-4 font-medium"
+          >
+            <span className="font-semibold">{rate.multiplier}x</span>
+            <span className="max-w-[110px] truncate">{rate.categoryLabel}</span>
+          </span>
+        ))}
+        <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-[11px] leading-4 font-medium">
+          ...
+        </span>
+      </div>
+
+      <div className="flex flex-wrap content-start gap-1.5">
+        {displayedRates.map((rate) => (
+          <span
+            key={rate.id}
+            className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] leading-4 font-medium text-foreground"
+          >
+            <span className="font-semibold">{rate.multiplier}x</span>
+            <span className="max-w-[110px] truncate text-muted-foreground">
+              {rate.categoryLabel}
+            </span>
+          </span>
+        ))}
+        {hiddenRates.length > 0 && (
+          <span
+            className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-[11px] leading-4 font-medium text-muted-foreground"
+            title={hiddenRates.map((r) => `${r.multiplier}x ${r.categoryLabel}`).join(" • ")}
+            aria-label={`${hiddenRates.length} more earn ${hiddenRates.length === 1 ? "rate" : "rates"}`}
+          >
+            ...
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface CreditCardTileProps {
   card: CardWithDetails;
@@ -40,7 +168,7 @@ export function CreditCardTile({
   compact = false,
   actions,
   showEarnRates = true,
-  showPerksCount = true,
+  showPerksCount = false,
   showCreditsUsed = true,
   referenceDate,
   breakEven,
@@ -60,7 +188,10 @@ export function CreditCardTile({
   );
   const utilization =
     totalCreditValue > 0 ? Math.round((totalUsedValue / totalCreditValue) * 100) : 0;
+  const utilizationDisplay =
+    totalUsedValue > 0 && utilization === 0 ? "<1%" : `${utilization}%`;
   const hasCustomPerceived = faceCreditValue !== totalCreditValue;
+  const isLightCard = isLightHexColor(card.color);
 
   const resolvedBreakEven =
     breakEven ??
@@ -75,8 +206,7 @@ export function CreditCardTile({
   const topEarnRates = card.earnRates
     .filter((r) => r.multiplier > 1)
     .slice()
-    .sort((a, b) => b.multiplier - a.multiplier)
-    .slice(0, 3);
+    .sort((a, b) => b.multiplier - a.multiplier);
 
   return (
     <div className="group flex h-full flex-col overflow-hidden rounded-xl border border-default bg-surface shadow-sm transition-all hover:shadow-md">
@@ -89,11 +219,16 @@ export function CreditCardTile({
         }}
       >
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 via-transparent to-black/35 dark:from-black/55 dark:via-black/15 dark:to-black/70"
+          className={cn(
+            "pointer-events-none absolute inset-0 bg-gradient-to-b",
+            isLightCard
+              ? "from-black/60 via-black/35 to-black/75"
+              : "from-black/35 via-transparent to-black/55 dark:from-black/55 dark:via-black/15 dark:to-black/70"
+          )}
           aria-hidden="true"
         />
 
-        <div className="relative z-10 flex items-start justify-between gap-2">
+        <div className="relative z-10 flex items-start justify-between gap-2 drop-shadow-xs">
           <div className="flex items-center gap-2 min-w-0">
             <span className="truncate text-xs font-medium uppercase tracking-wider text-white/90">
               {getIssuerLabel(card.issuer)}
@@ -110,18 +245,18 @@ export function CreditCardTile({
         <div className="relative z-10 my-2 flex items-center justify-center">
           <CardArtwork
             card={card}
-            size="sm"
-            className="w-56 sm:w-60 max-w-full transition-transform duration-300 group-hover:scale-[1.03]"
+            size="lg"
+            className="w-56 sm:w-60 max-w-full rounded-xl ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03]"
           />
         </div>
 
-        <div className="relative z-10">
+        <div className="relative z-10 drop-shadow-xs">
           <h3 className="text-base font-semibold leading-snug tracking-tight text-white line-clamp-1">
             {card.name}
           </h3>
-          <div className="mt-1 flex items-center justify-between text-xs text-white/85">
+          <div className="mt-1 flex items-center justify-between text-xs text-white/90">
             <span className="truncate">{card.pointsCurrencyName}</span>
-            <span className="font-semibold shrink-0">
+            <span className="font-semibold shrink-0 tabular-nums">
               {card.annualFee === 0 ? "No AF" : `${formatCurrency(card.annualFee)}/yr`}
             </span>
           </div>
@@ -136,22 +271,8 @@ export function CreditCardTile({
           compact ? "gap-2" : "gap-2.5"
         )}
       >
-        {/* Top earn rates (hidden in compact mode or when showEarnRates is false) */}
-        {showEarnRates && !compact && (
-          <div className="flex min-h-[46px] flex-wrap content-start gap-1.5">
-            {topEarnRates.map((rate) => (
-              <span
-                key={rate.id}
-                className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground"
-              >
-                <span className="font-semibold">{rate.multiplier}x</span>
-                <span className="text-muted-foreground truncate max-w-[110px]">
-                  {rate.categoryLabel}
-                </span>
-              </span>
-            ))}
-          </div>
-        )}
+        {/* Top earn rates capped to max 2 rows with ellipsis truncation (hidden in compact mode or when showEarnRates is false) */}
+        {showEarnRates && !compact && <EarnRatePills rates={topEarnRates} />}
 
         {/* Break-even & perks summary */}
         {showCreditsUsed &&
@@ -175,12 +296,16 @@ export function CreditCardTile({
                 <>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">Credits Used</span>
-                    <span className="font-medium">
+                    <span className="font-medium tabular-nums">
                       {formatCurrency(totalUsedValue)} / {formatCurrency(totalCreditValue)}{" "}
-                      <span className="text-muted-foreground">({utilization}%)</span>
+                      <span className="text-muted-foreground">({utilizationDisplay})</span>
                     </span>
                   </div>
-                  <Progress value={totalUsedValue} max={Math.max(1, totalCreditValue)} />
+                  <Progress
+                    value={totalUsedValue}
+                    max={Math.max(1, totalCreditValue)}
+                    indicatorClassName={totalUsedValue > 0 ? "min-w-1.5" : undefined}
+                  />
                 </>
               ) : (
                 <>

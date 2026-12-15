@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClasses } from "@/components/ui/button";
 import { BrowseCatalogSection } from "@/components/cards/browse-catalog-section";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
 import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
@@ -124,23 +124,27 @@ export default function BrowseCardsPage() {
             <Search className="h-3.5 w-3.5" />
             <span>Modal Search</span>
           </Button>
-          <Link href="/cards">
-            <Button variant="default" className="min-h-10 sm:min-h-9 gap-1.5 text-xs font-medium">
-              <CreditCard className="h-3.5 w-3.5" />
-              <span>My Wallet ({walletCards.length})</span>
-            </Button>
+          <Link
+            href="/cards"
+            className={getButtonClasses({
+              variant: "default",
+              className: "min-h-10 sm:min-h-9 gap-1.5 text-xs font-medium",
+            })}
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            <span>My Wallet ({walletCards.length})</span>
           </Link>
         </div>
       </div>
 
       {/* KPI Stats Overview */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className="rounded-xl border border-default bg-surface p-3.5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Total Catalog</span>
             <Sparkles className="h-4 w-4 text-primary" />
           </div>
-          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">
             {catalogStats.total}
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
@@ -150,14 +154,14 @@ export default function BrowseCardsPage() {
 
         <Link
           href="/cards"
-          className="rounded-xl border border-border bg-card p-3.5 shadow-sm transition-colors hover:border-primary/50"
+          className="rounded-xl border border-default bg-surface p-3.5 shadow-sm transition-colors hover:border-border-strong"
           title="Click to view your wallet cards"
         >
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>In Your Wallet</span>
             <CreditCard className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">
             {catalogStats.inWallet}
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
@@ -181,7 +185,7 @@ export default function BrowseCardsPage() {
             <span>No Annual Fee ($0)</span>
             <DollarSign className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">
             {catalogStats.zeroFeeCount}
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">
@@ -189,12 +193,12 @@ export default function BrowseCardsPage() {
           </div>
         </button>
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className="rounded-xl border border-default bg-surface p-3.5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Statement Credits</span>
             <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           </div>
-          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+          <div className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">
             {catalogStats.creditsCount}
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground">

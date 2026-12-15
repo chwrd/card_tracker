@@ -52,16 +52,15 @@ export function DashboardCardTile({
     totalCreditValue > 0
       ? Math.round((totalUsedValue / totalCreditValue) * 100)
       : 0;
+  const utilizationDisplay =
+    totalUsedValue > 0 && utilization === 0 ? "<1%" : `${utilization}%`;
   const hasCustomPerceived = faceCreditValue !== totalCreditValue;
 
   const netValue = totalUsedValue - card.annualFee;
   const breakEvenVariant = netValue >= 0 ? "success" : "warning";
+  const formattedNet = `${netValue >= 0 ? "+" : ""}${formatCurrency(netValue)} net`;
   const breakEvenLabel =
-    card.annualFee === 0 && totalCreditValue === 0
-      ? "No AF"
-      : netValue >= 0
-        ? `+${formatCurrency(netValue)}`
-        : formatCurrency(netValue);
+    card.annualFee === 0 && totalCreditValue === 0 ? "No AF" : formattedNet;
 
   return (
     <div
@@ -85,7 +84,7 @@ export function DashboardCardTile({
           <CardArtwork
             card={card}
             size="lg"
-            className="w-56 sm:w-60 max-w-full transition-transform duration-300 group-hover:scale-[1.03]"
+            className="w-56 sm:w-60 max-w-full rounded-xl ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03]"
           />
         </div>
       </Link>
@@ -96,22 +95,24 @@ export function DashboardCardTile({
           <div className="min-w-0">
             <Link
               href={`/cards/${card.id}`}
-              className="block truncate text-sm font-semibold text-foreground transition-colors hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-sm"
+              className="block truncate rounded-sm text-sm font-semibold text-foreground transition-colors hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               title={card.name}
             >
               {card.name}
             </Link>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {getIssuerLabel(card.issuer)} &bull;{" "}
-              {card.annualFee === 0
-                ? "No AF"
-                : `${formatCurrency(card.annualFee)}/yr`}
+              <span className="tabular-nums">
+                {card.annualFee === 0
+                  ? "No AF"
+                  : `${formatCurrency(card.annualFee)}/yr`}
+              </span>
             </p>
           </div>
 
           <Badge
             variant={breakEvenVariant}
-            className="shrink-0 text-[11px]"
+            className="shrink-0 text-[11px] tabular-nums"
             title={
               card.annualFee === 0 && totalCreditValue === 0
                 ? "No annual fee"
@@ -141,7 +142,7 @@ export function DashboardCardTile({
             </span>
             <span
               className={cn(
-                "font-medium",
+                "font-medium tabular-nums",
                 hasCredits ? "text-foreground" : "text-muted-foreground/80"
               )}
             >
@@ -149,7 +150,7 @@ export function DashboardCardTile({
                 <>
                   {formatCurrency(totalUsedValue)} /{" "}
                   {formatCurrency(totalCreditValue)}{" "}
-                  <span className="text-muted-foreground">({utilization}%)</span>
+                  <span className="text-muted-foreground">({utilizationDisplay})</span>
                 </>
               ) : (
                 "0%"
@@ -160,6 +161,7 @@ export function DashboardCardTile({
             value={hasCredits ? totalUsedValue : 0}
             max={hasCredits ? Math.max(1, totalCreditValue) : 1}
             className={hasCredits ? undefined : "opacity-45"}
+            indicatorClassName={hasCredits && totalUsedValue > 0 ? "min-w-1.5" : undefined}
           />
         </div>
       </div>

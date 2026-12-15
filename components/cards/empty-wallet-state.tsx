@@ -14,7 +14,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClasses } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
 
@@ -85,11 +85,12 @@ export function EmptyWalletState({
         <p className="mt-2 max-w-md text-sm text-muted-foreground">{resolvedDescription}</p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {extraActions}
-          <Link href="/cards/browse">
-            <Button className="min-h-10 sm:min-h-9">
-              <Search className="h-4 w-4" />
-              Browse Catalog
-            </Button>
+          <Link
+            href="/cards/browse"
+            className={getButtonClasses({ className: "min-h-10 sm:min-h-9" })}
+          >
+            <Search className="h-4 w-4" />
+            Browse Catalog
           </Link>
           <Button
             variant="outline"

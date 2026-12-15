@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -72,22 +73,43 @@ const MONTH_NAMES = [
 ];
 
 const TIP_DISMISS_KEY = "howcard_dismiss_posting_tip";
+const TIP_CHANGE_EVENT = "howcard-posting-tip-change";
+let memoryTipOpen: boolean | null = null;
 
 function subscribeTip(callback: () => void) {
   window.addEventListener("storage", callback);
-  return () => window.removeEventListener("storage", callback);
+  window.addEventListener(TIP_CHANGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(TIP_CHANGE_EVENT, callback);
+  };
 }
 
-function getTipDismissedSnapshot(): boolean {
+function getTipOpenSnapshot(): boolean {
   try {
-    return localStorage.getItem(TIP_DISMISS_KEY) === "true";
+    const stored = localStorage.getItem(TIP_DISMISS_KEY);
+    if (stored === "false") return true;
+    if (stored === "true") return false;
+    return memoryTipOpen ?? false;
   } catch {
-    return false;
+    return memoryTipOpen ?? false;
   }
 }
 
 function getTipServerSnapshot(): boolean {
   return false;
+}
+
+function persistTipOpen(nextOpen: boolean) {
+  try {
+    localStorage.setItem(TIP_DISMISS_KEY, nextOpen ? "false" : "true");
+    memoryTipOpen = null;
+  } catch {
+    memoryTipOpen = nextOpen;
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(TIP_CHANGE_EVENT));
+  }
 }
 
 function isCalendarBenefitComplete(
@@ -128,13 +150,14 @@ export default function CalendarPage() {
     transferPartners,
   } = useTrackerData();
 
+  const isHydrated = useHydrated();
   const today = React.useMemo(
-    () => (todayStr ? parseLocalDate(todayStr) : null),
-    [todayStr]
+    () => (todayStr ? parseLocalDate(todayStr) : isHydrated ? new Date() : null),
+    [todayStr, isHydrated]
   );
   const [selectedYearOverride, setSelectedYearOverride] = React.useState<number | null>(null);
   const [selectedMonthOverride, setSelectedMonthOverride] = React.useState<number | null>(null);
-  const selectedYear = selectedYearOverride ?? (today ? today.getFullYear() : 2026);
+  const selectedYear = selectedYearOverride ?? (today ? today.getFullYear() : 0);
   const selectedMonth = selectedMonthOverride ?? (today ? today.getMonth() : 0);
   const [cardFilter, setCardFilter] = React.useState("all");
   const [kindFilterOverride, setKindFilterOverride] = React.useState<
@@ -172,38 +195,20 @@ export default function CalendarPage() {
   const [resetConfirmOpen, setResetConfirmOpen] = React.useState(false);
   const [isResetting, setIsResetting] = React.useState(false);
 
-  const tipDismissedFromStorage = React.useSyncExternalStore(
+  const isTipOpen = React.useSyncExternalStore(
     subscribeTip,
-    getTipDismissedSnapshot,
+    getTipOpenSnapshot,
     getTipServerSnapshot
   );
-  const [tipDismissedLocal, setTipDismissedLocal] = React.useState<boolean | null>(null);
-  const tipDismissed = tipDismissedLocal !== null ? tipDismissedLocal : tipDismissedFromStorage;
+  const tipDismissed = !isTipOpen;
 
   const handleDismissTip = React.useCallback(() => {
-    setTipDismissedLocal(true);
-    try {
-      if (typeof window !== "undefined") {
-        localStorage.setItem(TIP_DISMISS_KEY, "true");
-        window.dispatchEvent(new Event("storage"));
-      }
-    } catch {
-      // ignore
-    }
+    persistTipOpen(false);
   }, []);
 
   const handleToggleTip = React.useCallback(() => {
-    const nextDismissed = !tipDismissed;
-    setTipDismissedLocal(nextDismissed);
-    try {
-      if (typeof window !== "undefined") {
-        localStorage.setItem(TIP_DISMISS_KEY, String(nextDismissed));
-        window.dispatchEvent(new Event("storage"));
-      }
-    } catch {
-      // ignore
-    }
-  }, [tipDismissed]);
+    persistTipOpen(!isTipOpen);
+  }, [isTipOpen]);
 
   const handleExportCalendar = React.useCallback(async () => {
     try {
@@ -695,13 +700,56 @@ export default function CalendarPage() {
   }, [allCredits, pinnedStatuses, selectedMonth, selectedYear, today]);
 
   const navigateMonth = (delta: number) => {
-    const d = new Date(selectedYear, selectedMonth + delta, 1);
+    const baseYear = selectedYear || new Date().getFullYear();
+    const d = new Date(baseYear, selectedMonth + delta, 1);
     setSelectedYearOverride(d.getFullYear());
     setSelectedMonthOverride(d.getMonth());
   };
 
-  if (loading) {
-    return <div className="h-96 animate-pulse rounded-xl bg-muted" />;
+  if (!isHydrated || loading || !today) {
+    return (
+      <div className="space-y-6" aria-busy="true" aria-label="Loading benefit calendar">
+        {/* Header skeleton */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-2">
+            <div className="h-8 w-52 animate-pulse rounded-lg bg-muted" />
+            <div className="h-4 w-80 max-w-full animate-pulse rounded bg-muted" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="h-9 w-20 animate-pulse rounded-lg bg-muted" />
+            <div className="h-9 w-40 animate-pulse rounded-lg bg-muted" />
+            <div className="h-9 w-44 animate-pulse rounded-lg bg-muted" />
+          </div>
+        </div>
+
+        {/* Filter bar skeleton */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          <div className="h-10 animate-pulse rounded-lg bg-muted" />
+          <div className="h-10 animate-pulse rounded-lg bg-muted" />
+          <div className="h-10 animate-pulse rounded-lg bg-muted" />
+          <div className="h-10 animate-pulse rounded-lg bg-muted sm:col-span-3 xl:col-span-1" />
+        </div>
+
+        {/* Main tracker card + 2-column grid skeleton */}
+        <div className="rounded-xl border border-default bg-surface p-6 space-y-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-2">
+              <div className="h-6 w-60 animate-pulse rounded-md bg-muted" />
+              <div className="h-4 w-72 max-w-full animate-pulse rounded bg-muted" />
+            </div>
+            <div className="h-10 w-80 max-w-full animate-pulse rounded-lg bg-muted" />
+          </div>
+          <div className="space-y-3">
+            <div className="h-5 w-40 animate-pulse rounded bg-muted" />
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-40 animate-pulse rounded-lg bg-muted" />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (activeWalletCards.length === 0) {
@@ -868,7 +916,7 @@ export default function CalendarPage() {
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="min-w-[112px] text-center text-xs font-semibold text-foreground">
+            <span className="min-w-[112px] text-center text-xs font-semibold tabular-nums text-foreground">
               {MONTH_NAMES[selectedMonth]} {selectedYear}
             </span>
             <Button
@@ -908,20 +956,20 @@ export default function CalendarPage() {
             {kindFilter !== "benefits" && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-default bg-elevated px-3 py-2.5 text-xs">
                 <div>
-                  <span className="text-muted-foreground">Active Credits ({selectedYear}): </span>
-                  <span className="font-semibold text-foreground">
+                  <span className="text-muted-foreground">Active Credits (<span className="tabular-nums">{selectedYear}</span>): </span>
+                  <span className="font-semibold tabular-nums text-foreground">
                     {formatCurrency(calendarSummary.totalCredits)}
                   </span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Used: </span>
-                  <span className="font-semibold text-foreground">
+                  <span className="font-semibold tabular-nums text-foreground">
                     {formatCurrency(calendarSummary.usedCredits)} ({calendarSummary.utilizationPct}%)
                   </span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Remaining: </span>
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
                     {formatCurrency(calendarSummary.remainingCredits)}
                   </span>
                 </div>
@@ -964,20 +1012,20 @@ export default function CalendarPage() {
                       <h3 className="text-sm font-semibold tracking-tight text-foreground">
                         {section.title}
                       </h3>
-                      <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-medium">
+                      <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-medium tabular-nums">
                         {section.items.length}
                       </Badge>
                     </div>
                     {creditItems.length > 0 ? (
                       <span className="text-xs text-muted-foreground">
                         Used / Value:{" "}
-                        <span className="font-medium text-foreground">
+                        <span className="font-medium tabular-nums text-foreground">
                           {formatCurrency(sectionUsed)} / {formatCurrency(sectionTotal)}
                           {section.id === "other" ? "" : "/yr"}
                         </span>
                       </span>
                     ) : (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs tabular-nums text-muted-foreground">
                         {section.items.length} benefit{section.items.length === 1 ? "" : "s"}
                       </span>
                     )}
@@ -1032,6 +1080,7 @@ export default function CalendarPage() {
       {/* Reset Benefits Confirmation Dialog */}
       <Dialog
         open={resetConfirmOpen}
+        preventClose={isResetting}
         onOpenChange={(open) => {
           if (!isResetting) setResetConfirmOpen(open);
         }}

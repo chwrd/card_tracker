@@ -19,12 +19,14 @@ import { BenefitDescriptionEditor } from "@/components/cards/benefit-description
 import { BenefitActivationEditor } from "@/components/cards/benefit-activation-editor";
 import { BenefitPerceivedValueEditor } from "@/components/cards/benefit-perceived-value-editor";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { parseBoundedNumber } from "@/lib/input-validation";
 import {
   convertPerceivedUsedToRawUsed,
   formatBenefitEndNote,
   formatCurrency,
   formatDate,
+  formatDaysCountdown,
   getAnnualAnniversaryCycle,
   getBenefitAnnualValueUsed,
   getBenefitPerceivedValue,
@@ -32,6 +34,7 @@ import {
   getBenefitTermResetInfo,
   hasCustomPerceivedValue,
   isAnnualCredit,
+  parseLocalDate,
   cn,
 } from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
@@ -76,26 +79,33 @@ export function AnnualBenefitDialog({
   benefit,
   card,
   userCard,
-  year = 2026,
+  year,
   open,
   onOpenChange,
   onUpdateUsage,
   onUpdateBenefit,
 }: AnnualBenefitDialogProps) {
-  const { updateBenefit } = useTrackerData();
+  const isHydrated = useHydrated();
+  const { updateBenefit, todayStr } = useTrackerData();
   const handleUpdateBenefit = onUpdateBenefit ?? updateBenefit;
+
+  const referenceDate = React.useMemo(
+    () => (todayStr ? parseLocalDate(todayStr) : isHydrated ? new Date() : null),
+    [todayStr, isHydrated]
+  );
 
   const effectiveBaseDate = userCard?.renewalDate || benefit?.resetDate;
   const cycle = React.useMemo(
-    () => getAnnualAnniversaryCycle(effectiveBaseDate),
-    [effectiveBaseDate]
+    () => (referenceDate ? getAnnualAnniversaryCycle(effectiveBaseDate, referenceDate) : null),
+    [effectiveBaseDate, referenceDate]
   );
 
   const isAnniversaryCredit = benefit ? isAnnualCredit(benefit) : false;
-  const defaultYear = isAnniversaryCredit ? cycle.cycleStartYear : year;
+  const fallbackYear = year ?? (referenceDate ? referenceDate.getFullYear() : null);
+  const defaultYear = isAnniversaryCredit ? (cycle?.cycleStartYear ?? fallbackYear) : fallbackYear;
 
-  const [selectedYear, setSelectedYear] = React.useState<number>(defaultYear);
-  const [prevYear, setPrevYear] = React.useState<number>(defaultYear);
+  const [selectedYear, setSelectedYear] = React.useState<number | null>(defaultYear);
+  const [prevYear, setPrevYear] = React.useState<number | null>(defaultYear);
   if (prevYear !== defaultYear) {
     setPrevYear(defaultYear);
     setSelectedYear(defaultYear);
@@ -105,22 +115,33 @@ export function AnnualBenefitDialog({
   const [customAmount, setCustomAmount] = React.useState<string>("");
   const [usageError, setUsageError] = React.useState<string | null>(null);
 
-  const currentTrackKey = `${open}-${benefit?.id ?? ""}-${selectedYear}-${benefit?.perceivedValue ?? ""}-${benefit?.annualValue ?? ""}`;
+  const currentTrackKey = `${open}-${benefit?.id ?? ""}-${selectedYear ?? ""}-${Boolean(referenceDate)}-${benefit?.perceivedValue ?? ""}-${benefit?.annualValue ?? ""}`;
   if (prevTrackKey !== currentTrackKey) {
     setPrevTrackKey(currentTrackKey);
-    const initialUsed = benefit
-      ? getBenefitAnnualValueUsed(benefit, selectedYear, effectiveBaseDate)
-      : 0;
+    const initialUsed =
+      benefit && selectedYear !== null && referenceDate
+        ? getBenefitAnnualValueUsed(benefit, selectedYear, effectiveBaseDate, referenceDate)
+        : 0;
     setCustomAmount(benefit ? String(initialUsed) : "");
     setUsageError(null);
   }
 
-  if (!benefit) return null;
+  if (!benefit || selectedYear === null || !referenceDate || !cycle) return null;
 
   const perceivedValue = getBenefitPerceivedValue(benefit);
   const isCustomPerceived = hasCustomPerceivedValue(benefit);
-  const currentUsed = getBenefitAnnualValueUsed(benefit, selectedYear, effectiveBaseDate);
-  const rawUsed = getBenefitRawAnnualValueUsed(benefit, selectedYear, effectiveBaseDate);
+  const currentUsed = getBenefitAnnualValueUsed(
+    benefit,
+    selectedYear,
+    effectiveBaseDate,
+    referenceDate
+  );
+  const rawUsed = getBenefitRawAnnualValueUsed(
+    benefit,
+    selectedYear,
+    effectiveBaseDate,
+    referenceDate
+  );
   const totalValue = perceivedValue;
   const remaining = Math.max(0, totalValue - currentUsed);
   const isCompleted =
@@ -135,10 +156,15 @@ export function AnnualBenefitDialog({
       : isCompleted
         ? 100
         : 0;
-  const now = new Date();
   const termInfo = isAnniversaryCredit
     ? { dateStr: cycle.nextAnniversaryDate, daysLeft: cycle.daysUntilNextRefresh }
-    : getBenefitTermResetInfo(benefit, selectedYear, now.getMonth(), now, userCard?.renewalDate);
+    : getBenefitTermResetInfo(
+        benefit,
+        selectedYear,
+        referenceDate.getMonth(),
+        referenceDate,
+        userCard?.renewalDate
+      );
   const daysLeft = termInfo.daysLeft;
   const nextResetDisplayDate = termInfo.dateStr;
   const endBannerText = formatBenefitEndNote(benefit);
@@ -320,7 +346,7 @@ export function AnnualBenefitDialog({
                 {isCompleted
                   ? "Cycle Complete"
                   : daysLeft > 0
-                    ? `${daysLeft}d left`
+                    ? `${formatDaysCountdown(daysLeft)} left`
                     : "Resets Today"}
               </Badge>
             </div>
@@ -358,7 +384,7 @@ export function AnnualBenefitDialog({
               variant="outline"
               size="icon"
               aria-label="Previous year"
-              onClick={() => setSelectedYear((y) => y - 1)}
+              onClick={() => setSelectedYear((y) => (y === null ? null : y - 1))}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -370,7 +396,7 @@ export function AnnualBenefitDialog({
               variant="outline"
               size="icon"
               aria-label="Next year"
-              onClick={() => setSelectedYear((y) => y + 1)}
+              onClick={() => setSelectedYear((y) => (y === null ? null : y + 1))}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
@@ -424,7 +450,7 @@ export function AnnualBenefitDialog({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8 sm:h-7 px-2.5 text-xs"
+                  className="h-9 min-h-9 sm:min-h-0 sm:h-7 lg:h-7 px-2.5 text-xs"
                   onClick={() => handleSetUsage(Math.round(totalValue / 2))}
                 >
                   Half ({formatCurrency(Math.round(totalValue / 2))})
@@ -435,7 +461,7 @@ export function AnnualBenefitDialog({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 sm:h-7 px-2.5 text-xs"
+                      className="h-9 min-h-9 sm:min-h-0 sm:h-7 lg:h-7 px-2.5 text-xs"
                       onClick={() => handleAddIncrement(50)}
                     >
                       + $50
@@ -444,7 +470,7 @@ export function AnnualBenefitDialog({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 sm:h-7 px-2.5 text-xs"
+                      className="h-9 min-h-9 sm:min-h-0 sm:h-7 lg:h-7 px-2.5 text-xs"
                       onClick={() => handleAddIncrement(100)}
                     >
                       + $100
@@ -455,7 +481,7 @@ export function AnnualBenefitDialog({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8 sm:h-7 px-2.5 text-xs"
+                  className="h-9 min-h-9 sm:min-h-0 sm:h-7 lg:h-7 px-2.5 text-xs"
                   onClick={() => handleSetUsage(totalValue)}
                 >
                   Full ({formatCurrency(totalValue)})

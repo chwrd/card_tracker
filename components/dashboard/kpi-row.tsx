@@ -9,6 +9,7 @@ import {
   useTransferBonuses,
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
   calculateBenefitUsedValue,
   cn,
@@ -26,12 +27,13 @@ export const KpiRow = React.memo(function KpiRow() {
   const { activeWalletCards } = useWalletCards();
   const { activeBonuses } = useTransferBonuses();
   const { todayStr } = useSyncMetadata();
+  const isHydrated = useHydrated();
 
   const today = React.useMemo(
-    () => (todayStr ? parseLocalDate(todayStr) : null),
-    [todayStr]
+    () => (todayStr ? parseLocalDate(todayStr) : isHydrated ? new Date() : null),
+    [isHydrated, todayStr]
   );
-  const currentYear = today ? today.getFullYear() : 2026;
+  const currentYear = today?.getFullYear();
 
   const activeWalletCardIds = React.useMemo(
     () => new Set(activeWalletCards.map((c) => c.card.id)),
@@ -56,7 +58,9 @@ export const KpiRow = React.memo(function KpiRow() {
         const perceivedValue = getBenefitPerceivedValue(benefit);
         totalCreditValue += perceivedValue;
         totalUsedValue += Math.min(
-          calculateBenefitUsedValue(benefit, currentYear, today ?? undefined, userCard.renewalDate),
+          currentYear !== undefined
+            ? calculateBenefitUsedValue(benefit, currentYear, today ?? undefined, userCard.renewalDate)
+            : 0,
           perceivedValue
         );
       }
@@ -77,6 +81,11 @@ export const KpiRow = React.memo(function KpiRow() {
     };
   }, [activeWalletCards, currentYear, today]);
 
+  const utilizationLabel =
+    stats.totalUsedValue > 0 && stats.utilizationPct === 0
+      ? "<1%"
+      : `${stats.utilizationPct}%`;
+
   return (
     <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Card className="flex flex-col justify-between p-5">
@@ -87,13 +96,13 @@ export const KpiRow = React.memo(function KpiRow() {
           <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
         </div>
         <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-          <span className="text-2xl font-bold tracking-tight text-foreground">
+          <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
             {activeWalletCards.length}
           </span>
         </div>
         <div className="mt-auto pt-1.5 text-xs text-muted-foreground">
           Total Annual Fees:{" "}
-          <span className="font-semibold text-foreground">
+          <span className="font-semibold text-foreground tabular-nums">
             {formatCurrency(stats.totalAnnualFees)}/yr
           </span>
         </div>
@@ -105,10 +114,10 @@ export const KpiRow = React.memo(function KpiRow() {
           <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
         </div>
         <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-          <span className="text-2xl font-bold tracking-tight text-foreground">
+          <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
             {formatCurrency(stats.totalUsedValue)}
           </span>
-          <span className="text-sm font-normal text-muted-foreground">
+          <span className="text-sm font-normal text-muted-foreground tabular-nums">
             / {formatCurrency(stats.totalCreditValue)}
           </span>
         </div>
@@ -116,9 +125,10 @@ export const KpiRow = React.memo(function KpiRow() {
           <Progress
             value={stats.totalUsedValue}
             max={Math.max(1, stats.totalCreditValue)}
+            indicatorClassName={stats.totalUsedValue > 0 ? "min-w-1.5" : undefined}
           />
-          <span className="shrink-0 text-xs font-medium text-muted-foreground">
-            {stats.utilizationPct}%
+          <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+            {utilizationLabel}
           </span>
         </div>
       </Card>
@@ -131,11 +141,11 @@ export const KpiRow = React.memo(function KpiRow() {
           <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
         </div>
         <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-          <span className="text-2xl font-bold tracking-tight text-foreground">
+          <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
             {walletActiveBonusesCount}
           </span>
         </div>
-        <div className="mt-auto pt-1.5 text-xs text-muted-foreground">
+        <div className="mt-auto pt-1.5 text-xs text-muted-foreground tabular-nums">
           For wallet cards ({activeBonuses.length} total across issuers)
         </div>
       </Card>
@@ -150,7 +160,7 @@ export const KpiRow = React.memo(function KpiRow() {
         <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
           <span
             className={cn(
-              "text-2xl font-bold tracking-tight",
+              "text-2xl font-bold tracking-tight tabular-nums",
               stats.netUsed >= 0
                 ? "text-emerald-700 dark:text-emerald-400"
                 : "text-amber-700 dark:text-amber-400"
@@ -163,7 +173,7 @@ export const KpiRow = React.memo(function KpiRow() {
         </div>
         <div className="mt-auto pt-1.5 text-xs text-muted-foreground">
           Max potential:{" "}
-          <span className="font-medium text-foreground">
+          <span className="font-medium text-foreground tabular-nums">
             {stats.netPotential >= 0
               ? `+${formatCurrency(stats.netPotential)}`
               : formatCurrency(stats.netPotential)}

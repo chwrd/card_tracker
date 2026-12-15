@@ -59,6 +59,8 @@ export function calculateCardStats(
   return { totalValue, usedValue, netUsed, safeFee };
 }
 
+const PERKS_ROW_CAP = 3;
+
 export function WalletReferenceTable({
   walletCards,
   title = "Wallet Reference Table",
@@ -69,7 +71,27 @@ export function WalletReferenceTable({
   const [benefitSelection, setBenefitSelection] = React.useState<"all" | "credits" | "benefits">(
     "all"
   );
+  const [expandedPerksIds, setExpandedPerksIds] = React.useState<Set<string>>(() => new Set());
+  const [expandedCreditsIds, setExpandedCreditsIds] = React.useState<Set<string>>(() => new Set());
   const today = React.useMemo(() => referenceDate ?? new Date(), [referenceDate]);
+
+  const togglePerksExpanded = React.useCallback((userCardId: string) => {
+    setExpandedPerksIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(userCardId)) next.delete(userCardId);
+      else next.add(userCardId);
+      return next;
+    });
+  }, []);
+
+  const toggleCreditsExpanded = React.useCallback((userCardId: string) => {
+    setExpandedCreditsIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(userCardId)) next.delete(userCardId);
+      else next.add(userCardId);
+      return next;
+    });
+  }, []);
 
   const totals = React.useMemo(() => {
     let annualFees = 0;
@@ -196,6 +218,15 @@ export function WalletReferenceTable({
                 const activeBenefits = card.benefits.filter((b) => !isBenefitEnded(b, today));
                 const cardCredits = activeBenefits.filter((b) => b.type === "credit");
                 const cardPerks = activeBenefits.filter((b) => b.type !== "credit");
+                const isPerksExpanded = expandedPerksIds.has(userCard.id);
+                const isCreditsExpanded = expandedCreditsIds.has(userCard.id);
+                const creditsPreviewLimit = benefitSelection === "credits" ? 6 : 4;
+                const visibleCredits = isCreditsExpanded
+                  ? cardCredits
+                  : cardCredits.slice(0, creditsPreviewLimit);
+                const visiblePerks = isPerksExpanded
+                  ? cardPerks
+                  : cardPerks.slice(0, PERKS_ROW_CAP);
 
                 const buildBenefitTooltip = (b: WalletCardWithDetails["card"]["benefits"][number]) => {
                   const base = cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b);
@@ -293,20 +324,25 @@ export function WalletReferenceTable({
                       </div>
                     </td>
 
-                    <td className="px-3 py-3 text-right font-semibold whitespace-nowrap">
+                    <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums">
                       {safeFee === 0 ? "$0" : formatCurrency(safeFee)}
                     </td>
 
                     <td className="px-4 py-3">
                       {benefitSelection === "credits" ? (
                         <div className="flex flex-wrap gap-1.5">
-                          {cardCredits.slice(0, 6).map(renderCreditBadge)}
-                          {cardCredits.length > 6 && (
-                            <Link href={`/cards/${card.id}`}>
-                              <Badge variant="outline" className="text-[11px]">
-                                +{cardCredits.length - 6} more
-                              </Badge>
-                            </Link>
+                          {visibleCredits.map(renderCreditBadge)}
+                          {cardCredits.length > creditsPreviewLimit && (
+                            <button
+                              type="button"
+                              aria-expanded={isCreditsExpanded}
+                              onClick={() => toggleCreditsExpanded(userCard.id)}
+                              className="inline-flex items-center rounded-full border border-default bg-transparent px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              {isCreditsExpanded
+                                ? "Show less"
+                                : `+${cardCredits.length - creditsPreviewLimit} more`}
+                            </button>
                           )}
                           {cardCredits.length === 0 && (
                             <span className="text-xs text-muted-foreground italic">
@@ -316,13 +352,18 @@ export function WalletReferenceTable({
                         </div>
                       ) : benefitSelection === "benefits" ? (
                         <div className="flex flex-wrap gap-1.5">
-                          {cardPerks.slice(0, 6).map(renderPerkBadge)}
-                          {cardPerks.length > 6 && (
-                            <Link href={`/cards/${card.id}`}>
-                              <Badge variant="outline" className="text-[11px]">
-                                +{cardPerks.length - 6} more
-                              </Badge>
-                            </Link>
+                          {visiblePerks.map(renderPerkBadge)}
+                          {cardPerks.length > PERKS_ROW_CAP && (
+                            <button
+                              type="button"
+                              aria-expanded={isPerksExpanded}
+                              onClick={() => togglePerksExpanded(userCard.id)}
+                              className="inline-flex items-center rounded-full border border-default bg-transparent px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              {isPerksExpanded
+                                ? "Show less"
+                                : `+${cardPerks.length - PERKS_ROW_CAP} more`}
+                            </button>
                           )}
                           {cardPerks.length === 0 && (
                             <span className="text-xs text-muted-foreground italic">
@@ -343,13 +384,18 @@ export function WalletReferenceTable({
                                 Credits ({cardCredits.length})
                               </div>
                               <div className="mt-1 flex flex-wrap gap-1">
-                                {cardCredits.slice(0, 4).map(renderCreditBadge)}
-                                {cardCredits.length > 4 && (
-                                  <Link href={`/cards/${card.id}`}>
-                                    <Badge variant="outline" className="text-[11px]">
-                                      +{cardCredits.length - 4} more
-                                    </Badge>
-                                  </Link>
+                                {visibleCredits.map(renderCreditBadge)}
+                                {cardCredits.length > creditsPreviewLimit && (
+                                  <button
+                                    type="button"
+                                    aria-expanded={isCreditsExpanded}
+                                    onClick={() => toggleCreditsExpanded(userCard.id)}
+                                    className="inline-flex items-center rounded-full border border-default bg-transparent px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  >
+                                    {isCreditsExpanded
+                                      ? "Show less"
+                                      : `+${cardCredits.length - creditsPreviewLimit} more`}
+                                  </button>
                                 )}
                               </div>
                             </div>
@@ -361,13 +407,18 @@ export function WalletReferenceTable({
                                 Benefits ({cardPerks.length})
                               </div>
                               <div className="mt-1 flex flex-wrap gap-1">
-                                {cardPerks.slice(0, 4).map(renderPerkBadge)}
-                                {cardPerks.length > 4 && (
-                                  <Link href={`/cards/${card.id}`}>
-                                    <Badge variant="outline" className="text-[11px]">
-                                      +{cardPerks.length - 4} more
-                                    </Badge>
-                                  </Link>
+                                {visiblePerks.map(renderPerkBadge)}
+                                {cardPerks.length > PERKS_ROW_CAP && (
+                                  <button
+                                    type="button"
+                                    aria-expanded={isPerksExpanded}
+                                    onClick={() => togglePerksExpanded(userCard.id)}
+                                    className="inline-flex items-center rounded-full border border-default bg-transparent px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  >
+                                    {isPerksExpanded
+                                      ? "Show less"
+                                      : `+${cardPerks.length - PERKS_ROW_CAP} more`}
+                                  </button>
                                 )}
                               </div>
                             </div>
@@ -380,7 +431,7 @@ export function WalletReferenceTable({
                       <ul className="space-y-0.5 text-xs">
                         {card.earnRates.map((rate) => (
                           <li key={rate.id} className="leading-snug">
-                            <span className="font-semibold text-foreground">{rate.multiplier}x</span>{" "}
+                            <span className="font-semibold text-foreground tabular-nums">{rate.multiplier}x</span>{" "}
                             <span className="text-muted-foreground">{rate.categoryLabel}</span>
                           </li>
                         ))}
@@ -388,12 +439,12 @@ export function WalletReferenceTable({
                     </td>
 
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="font-semibold">
+                      <div className="font-semibold tabular-nums">
                         {formatCurrency(usedValue)} / {formatCurrency(totalValue)}
                       </div>
                       <div
                         className={cn(
-                          "text-xs font-medium",
+                          "text-xs font-medium tabular-nums",
                           netUsed >= 0
                             ? "text-emerald-600 dark:text-emerald-400"
                             : "text-amber-600 dark:text-amber-400"
@@ -418,19 +469,19 @@ export function WalletReferenceTable({
                 <td className="sticky left-0 z-10 max-w-[168px] sm:max-w-[280px] bg-elevated px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)]">
                   Total ({totals.activeCount} active card{totals.activeCount === 1 ? "" : "s"})
                 </td>
-                <td className="px-3 py-3 text-right">
+                <td className="px-3 py-3 text-right tabular-nums">
                   {formatCurrency(totals.annualFees)}/yr
                 </td>
                 <td className="px-4 py-3 text-xs text-muted-foreground font-normal">
                   Potential net if all statement credits used:{" "}
-                  <span className="font-semibold text-foreground">
+                  <span className="font-semibold text-foreground tabular-nums">
                     {totals.netPotential >= 0
                       ? `+${formatCurrency(totals.netPotential)}`
                       : formatCurrency(totals.netPotential)}
                   </span>
                 </td>
                 <td className="px-4 py-3" />
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-3 text-right tabular-nums">
                   <div>
                     {formatCurrency(totals.totalUsedValue)} / {formatCurrency(totals.totalBenefitValue)}
                   </div>

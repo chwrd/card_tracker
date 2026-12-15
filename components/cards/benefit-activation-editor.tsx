@@ -5,6 +5,8 @@ import { CalendarCheck, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { useSyncMetadata } from "@/lib/hooks/use-tracker-data";
 import { isValidIsoDateString } from "@/lib/input-validation";
 import { cn, formatDate, getBenefitEffectiveEndDate, toISODateString } from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
@@ -41,6 +43,8 @@ export function BenefitActivationEditor({
   onSave,
   className,
 }: BenefitActivationEditorProps) {
+  const isHydrated = useHydrated();
+  const { todayStr } = useSyncMetadata();
   const isRelevant = benefitNeedsActivationDate(benefit);
   const current = benefit.activatedDate ?? "";
   const syncKey = `${open}-${benefit.id}-${current}`;
@@ -57,8 +61,11 @@ export function BenefitActivationEditor({
 
   if (!isRelevant) return null;
 
+  const effectiveTodayStr = todayStr || (isHydrated ? toISODateString(new Date()) : "");
   const effectiveEndDate = current ? getBenefitEffectiveEndDate(benefit) : undefined;
-  const isExpired = Boolean(effectiveEndDate && toISODateString(new Date()) > effectiveEndDate);
+  const isExpired = Boolean(
+    effectiveEndDate && effectiveTodayStr && effectiveTodayStr > effectiveEndDate
+  );
 
   const commitDate = async (nextValue: string | undefined) => {
     if (nextValue !== undefined && !isValidIsoDateString(nextValue)) {
@@ -115,11 +122,11 @@ export function BenefitActivationEditor({
               size="sm"
               disabled={isSaving}
               onClick={() => {
-                const today = toISODateString(new Date());
+                const today = todayStr || toISODateString(new Date());
                 setDraft(today);
                 void commitDate(today);
               }}
-              className="h-7 px-2.5 text-xs font-medium"
+              className="h-9 min-h-9 sm:min-h-0 sm:h-7 lg:h-7 px-2.5 text-xs font-medium"
             >
               Set Today
             </Button>
@@ -134,7 +141,7 @@ export function BenefitActivationEditor({
                 setDraft("");
                 void commitDate(undefined);
               }}
-              className="h-7 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="h-9 min-h-9 sm:min-h-0 sm:h-7 lg:h-7 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
               <X className="mr-1 h-3.5 w-3.5" />
               Clear

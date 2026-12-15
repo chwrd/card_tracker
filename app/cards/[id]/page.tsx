@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { useBreakEven } from "@/lib/hooks/use-break-even";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClasses } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DynamicTabErrorBoundary } from "@/components/ui/dynamic-tab-error-boundary";
 import { Input } from "@/components/ui/input";
@@ -273,11 +273,9 @@ function CardDetailContent() {
         <p className="text-sm text-muted-foreground">
           This card may have been deleted or does not exist in your local database.
         </p>
-        <Link href="/cards">
-          <Button variant="outline">
-            <ArrowLeft className="h-4 w-4" />
-            Back to My Cards
-          </Button>
+        <Link href="/cards" className={getButtonClasses({ variant: "outline" })}>
+          <ArrowLeft className="h-4 w-4" />
+          Back to My Cards
         </Link>
       </div>
     );
@@ -615,10 +613,14 @@ function CardDetailContent() {
               </p>
             )}
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor="card-benefit-name"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 {dialogKind === "credit" ? "Credit Name *" : "Benefit Name *"}
               </label>
               <Input
+                id="card-benefit-name"
                 required
                 placeholder={
                   dialogKind === "credit"
@@ -630,10 +632,14 @@ function CardDetailContent() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor="card-benefit-description"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Description
               </label>
               <Input
+                id="card-benefit-description"
                 placeholder={
                   dialogKind === "credit"
                     ? "e.g., Up to $10/month statement credit on dining purchases"
@@ -645,8 +651,14 @@ function CardDetailContent() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">Type</label>
+                <label
+                  htmlFor="card-benefit-type"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
+                  Type
+                </label>
                 <Select
+                  id="card-benefit-type"
                   wrapperClassName="w-full"
                   options={
                     dialogKind === "credit"
@@ -666,10 +678,14 @@ function CardDetailContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-benefit-value"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   {dialogKind === "credit" ? "Annual Value ($)" : "Est. Annual Value ($ optional)"}
                 </label>
                 <Input
+                  id="card-benefit-value"
                   type="number"
                   inputMode="decimal"
                   min="0"
@@ -678,10 +694,14 @@ function CardDetailContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-benefit-perceived-value"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Perceived Value ($ optional)
                 </label>
                 <Input
+                  id="card-benefit-perceived-value"
                   type="number"
                   inputMode="decimal"
                   min="0"
@@ -692,10 +712,14 @@ function CardDetailContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-benefit-reset-period"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Reset Period
                 </label>
                 <Select
+                  id="card-benefit-reset-period"
                   wrapperClassName="w-full"
                   options={[
                     { value: "monthly", label: "Monthly" },
@@ -721,30 +745,42 @@ function CardDetailContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-benefit-reset-date"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Reset Date
                 </label>
                 <Input
+                  id="card-benefit-reset-date"
                   type="date"
                   value={bResetDate}
                   onChange={(e) => setBResetDate(e.target.value)}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-benefit-end-date"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   End Date (optional)
                 </label>
                 <Input
+                  id="card-benefit-end-date"
                   type="date"
                   value={bEndDate}
                   onChange={(e) => setBEndDate(e.target.value)}
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-benefit-end-note"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   End / Sunset Note (optional)
                 </label>
                 <Input
+                  id="card-benefit-end-note"
                   placeholder="e.g., Ends Dec 31, 2027 (partner promo)"
                   value={bEndNote}
                   onChange={(e) => setBEndNote(e.target.value)}
@@ -778,10 +814,14 @@ function CardDetailContent() {
             )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-earn-category"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Category
                 </label>
                 <Select
+                  id="card-earn-category"
                   wrapperClassName="w-full"
                   options={SPEND_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))}
                   value={eCategory}
@@ -793,10 +833,14 @@ function CardDetailContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-earn-multiplier"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Multiplier (x)
                 </label>
                 <Input
+                  id="card-earn-multiplier"
                   type="number"
                   inputMode="decimal"
                   step="0.25"
@@ -806,20 +850,28 @@ function CardDetailContent() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-earn-label"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Display Label
                 </label>
                 <Input
+                  id="card-earn-label"
                   value={eLabel}
                   onChange={(e) => setELabel(e.target.value)}
                   placeholder="e.g., U.S. Supermarkets"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-earn-cap-amount"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Spend Cap ($ optional)
                 </label>
                 <Input
+                  id="card-earn-cap-amount"
                   type="number"
                   inputMode="numeric"
                   min="0"
@@ -829,10 +881,14 @@ function CardDetailContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-earn-cap-period"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Cap Period
                 </label>
                 <Select
+                  id="card-earn-cap-period"
                   wrapperClassName="w-full"
                   options={[
                     { value: "monthly", label: "Monthly" },
@@ -871,10 +927,14 @@ function CardDetailContent() {
               </p>
             )}
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor="card-partner-id"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Transfer Partner
               </label>
               <Select
+                id="card-partner-id"
                 wrapperClassName="w-full"
                 options={transferPartners
                   .slice()
@@ -890,10 +950,14 @@ function CardDetailContent() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-partner-ratio"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Partner Ratio per 1 Point (e.g. 1 = 1:1, 2 = 1:2)
                 </label>
                 <Input
+                  id="card-partner-ratio"
                   type="number"
                   inputMode="decimal"
                   step="0.1"
@@ -903,10 +967,14 @@ function CardDetailContent() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor="card-partner-min"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Min Transfer (optional)
                 </label>
                 <Input
+                  id="card-partner-min"
                   type="number"
                   inputMode="numeric"
                   min="0"
@@ -957,10 +1025,14 @@ function CardDetailContent() {
               </p>
             )}
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor="card-wallet-renewal"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Last Annual Payment / Card Open Date
               </label>
               <Input
+                id="card-wallet-renewal"
                 type="date"
                 required
                 value={wRenewal}
@@ -977,8 +1049,14 @@ function CardDetailContent() {
               )}
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Notes</label>
+              <label
+                htmlFor="card-wallet-notes"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
+                Notes
+              </label>
               <Input
+                id="card-wallet-notes"
                 value={wNotes}
                 onChange={(e) => setWNotes(e.target.value)}
                 placeholder="Retention offers, downgrade plans, etc."
@@ -1009,12 +1087,16 @@ function CardDetailContent() {
       {/* Delete Benefit / Credit Warning Dialog */}
       <Dialog
         open={benefitToDelete !== null}
+        preventClose={isDeletingBenefit}
         onOpenChange={(isOpen) => {
           if (!isOpen && !isDeletingBenefit) setBenefitToDelete(null);
         }}
       >
         <DialogContent className="relative max-w-md">
-          <DialogClose onClose={() => !isDeletingBenefit && setBenefitToDelete(null)} />
+          <DialogClose
+            onClose={() => !isDeletingBenefit && setBenefitToDelete(null)}
+            disabled={isDeletingBenefit}
+          />
           <DialogHeader>
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400">
@@ -1122,12 +1204,16 @@ function CardDetailContent() {
       {/* Reset Card to Default Confirmation Dialog */}
       <Dialog
         open={resetCardConfirmOpen}
+        preventClose={isResettingCard}
         onOpenChange={(isOpen) => {
           if (!isOpen && !isResettingCard) setResetCardConfirmOpen(false);
         }}
       >
         <DialogContent className="relative max-w-md">
-          <DialogClose onClose={() => !isResettingCard && setResetCardConfirmOpen(false)} />
+          <DialogClose
+            onClose={() => !isResettingCard && setResetCardConfirmOpen(false)}
+            disabled={isResettingCard}
+          />
           <DialogHeader>
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">

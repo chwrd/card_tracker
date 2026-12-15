@@ -365,6 +365,7 @@ export function CustomCardDialog({
   }
 
   const handleClose = () => {
+    if (isSubmitting) return;
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -667,9 +668,9 @@ export function CustomCardDialog({
   );
 
   return (
-    <Dialog open={open} onOpenChange={handleClose} className="max-w-3xl">
+    <Dialog open={open} onOpenChange={handleClose} preventClose={isSubmitting} className="max-w-3xl">
       <DialogContent className="relative p-4 sm:p-6">
-        <DialogClose onClose={handleClose} />
+        <DialogClose onClose={handleClose} disabled={isSubmitting} />
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-elevated text-foreground">

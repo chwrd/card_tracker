@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { CalendarClock, Check } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import {
@@ -12,12 +12,14 @@ import {
   useSyncMetadata,
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
   calculateBenefitUsedValue,
   cn,
   daysUntil,
   formatCurrency,
   formatDate,
+  formatDaysCountdown,
   getAnnualBenefitCycleYear,
   getBenefitAnnualLabel,
   getBenefitMonthKey,
@@ -39,7 +41,8 @@ import {
 } from "@/lib/utils";
 import type { Benefit, BenefitResetPeriod } from "@/lib/types";
 
-type UpcomingSortMode = "date" | "value";
+type UpcomingSortMode = "soonest" | "value" | "all";
+const URGENT_WINDOW_DAYS = 45;
 
 type OptimisticBenefitOverride = {
   usedValue: number;
@@ -114,7 +117,8 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
     setBenefitQuarterCompletion,
   } = useDatabaseActions();
 
-  const [upcomingSort, setUpcomingSort] = React.useState<UpcomingSortMode>("date");
+  const [upcomingSort, setUpcomingSort] = React.useState<UpcomingSortMode>("soonest");
+  const isHydrated = useHydrated();
   const [pendingBenefitIds, setPendingBenefitIds] = React.useState<Set<string>>(() => new Set());
   const pendingBenefitIdsRef = React.useRef<Set<string>>(new Set());
   const [optimisticBenefits, setOptimisticBenefits] = React.useState<
@@ -156,10 +160,10 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
   }, [activeWalletCards, optimisticBenefits]);
 
   const today = React.useMemo(
-    () => (todayStr ? parseLocalDate(todayStr) : null),
-    [todayStr]
+    () => (todayStr ? parseLocalDate(todayStr) : isHydrated ? new Date() : null),
+    [isHydrated, todayStr]
   );
-  const currentYear = today ? today.getFullYear() : 2026;
+  const currentYear = today ? today.getFullYear() : 0;
   const currentMonth = today ? today.getMonth() : 0;
   const currentQuarter = Math.floor(currentMonth / 3);
 
@@ -300,20 +304,28 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
     today,
   ]);
 
+  const filteredUpcomingItems = React.useMemo(
+    () =>
+      upcomingSort === "soonest"
+        ? upcomingItems.filter((item) => item.days <= URGENT_WINDOW_DAYS)
+        : upcomingItems,
+    [upcomingItems, upcomingSort]
+  );
+
   const sortedUpcomingItems = React.useMemo(() => {
-    return [...upcomingItems]
+    return [...filteredUpcomingItems]
       .sort((a, b) => {
-        if (upcomingSort === "date") {
-          return a.days - b.days || getUpcomingItemValue(b) - getUpcomingItemValue(a);
+        if (upcomingSort === "value") {
+          return (
+            getUpcomingItemValue(b) - getUpcomingItemValue(a) ||
+            a.days - b.days ||
+            a.cardName.localeCompare(b.cardName)
+          );
         }
-        return (
-          getUpcomingItemValue(b) - getUpcomingItemValue(a) ||
-          a.days - b.days ||
-          a.cardName.localeCompare(b.cardName)
-        );
+        return a.days - b.days || getUpcomingItemValue(b) - getUpcomingItemValue(a);
       })
       .slice(0, 15);
-  }, [upcomingItems, upcomingSort]);
+  }, [filteredUpcomingItems, upcomingSort]);
 
   const clearOptimisticOverride = React.useCallback((benefitId: string) => {
     setOptimisticBenefits((prev) => {
@@ -542,16 +554,42 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
     ]
   );
 
+  const shownCount = sortedUpcomingItems.length;
+  const totalFilteredCount = filteredUpcomingItems.length;
+  const descriptionText = React.useMemo(() => {
+    if (shownCount === 0) {
+      if (upcomingSort === "soonest") {
+        return upcomingItems.length > 0
+          ? `No credits or renewals due within ${URGENT_WINDOW_DAYS} days (${upcomingItems.length} later upcoming).`
+          : `No credits or renewals due within ${URGENT_WINDOW_DAYS} days.`;
+      }
+      return "Expiring statement credits and upcoming card renewals.";
+    }
+
+    const itemNoun = shownCount === 1 ? "credit or renewal" : "credits & renewals";
+    if (upcomingSort === "soonest") {
+      if (totalFilteredCount > shownCount) {
+        return `Showing ${shownCount} of ${totalFilteredCount} credits & renewals due within ${URGENT_WINDOW_DAYS} days.`;
+      }
+      return `${shownCount} ${itemNoun} due within ${URGENT_WINDOW_DAYS} days.`;
+    }
+
+    if (totalFilteredCount > shownCount) {
+      return upcomingSort === "value"
+        ? `Showing top ${shownCount} of ${totalFilteredCount} upcoming credits & renewals.`
+        : `Showing next ${shownCount} of ${totalFilteredCount} upcoming credits & renewals.`;
+    }
+    return upcomingSort === "value"
+      ? `Top ${shownCount} highest-value upcoming ${itemNoun}.`
+      : `Next ${shownCount} upcoming ${itemNoun}.`;
+  }, [shownCount, totalFilteredCount, upcomingItems.length, upcomingSort]);
+
   return (
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>Upcoming Expirations &amp; Renewals</CardTitle>
-          <CardDescription>
-            {upcomingSort === "value"
-              ? `Top ${sortedUpcomingItems.length > 10 ? 15 : 10} highest-value expiring credits and renewals.`
-              : `Next ${sortedUpcomingItems.length > 10 ? 15 : 10} expiring credits and upcoming card renewals.`}
-          </CardDescription>
+          <CardDescription>{descriptionText}</CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div
@@ -562,14 +600,28 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
             <span className="px-2 py-1 font-medium text-muted-foreground">Sort:</span>
             {(
               [
-                { value: "date", label: "Soonest" },
-                { value: "value", label: "Value" },
+                {
+                  value: "soonest",
+                  label: "Soonest",
+                  title: `Expiring within ${URGENT_WINDOW_DAYS} days`,
+                },
+                {
+                  value: "value",
+                  label: "Value",
+                  title: "Highest-value upcoming expirations and renewals",
+                },
+                {
+                  value: "all",
+                  label: "All",
+                  title: "All upcoming expirations and renewals sorted by date",
+                },
               ] as const
             ).map((option) => (
               <button
                 key={option.value}
                 type="button"
                 aria-pressed={upcomingSort === option.value}
+                title={option.title}
                 onClick={() => setUpcomingSort(option.value)}
                 className={cn(
                   "min-h-9 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
@@ -582,20 +634,38 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
               </button>
             ))}
           </div>
-          <Link href="/calendar">
-            <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9">
-              <CalendarClock className="h-4 w-4" />
-              View All
-            </Button>
+          <Link
+            href="/calendar"
+            className={getButtonClasses({
+              variant: "outline",
+              size: "sm",
+              className: "min-h-10 sm:min-h-9",
+            })}
+          >
+            <CalendarClock className="h-4 w-4" />
+            View All
           </Link>
         </div>
       </CardHeader>
       <CardContent>
         {sortedUpcomingItems.length === 0 ? (
           <div className="py-10 text-center text-sm text-muted-foreground">
-            {upcomingSort === "value"
-              ? "No upcoming expiring credits!"
-              : "No upcoming expiring credits or renewals!"}
+            {upcomingSort === "soonest" && upcomingItems.length > 0 ? (
+              <div className="space-y-2">
+                <p>No expirations or renewals due within the next {URGENT_WINDOW_DAYS} days.</p>
+                <button
+                  type="button"
+                  onClick={() => setUpcomingSort("all")}
+                  className="text-xs font-medium text-foreground underline underline-offset-4 hover:text-emerald"
+                >
+                  View all {upcomingItems.length} upcoming items
+                </button>
+              </div>
+            ) : upcomingSort === "value" ? (
+              "No upcoming expiring credits!"
+            ) : (
+              "No upcoming expiring credits or renewals!"
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-3">
@@ -607,7 +677,8 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                   </Badge>
                 ) : (
                   <Badge
-                    className="shrink-0 text-[11px]"
+                    className="shrink-0 text-[11px] tabular-nums"
+                    title={item.days > 365 ? `${item.days} days left` : undefined}
                     variant={
                       item.days <= 0
                         ? "destructive"
@@ -617,10 +688,10 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                     }
                   >
                     {item.days < 0
-                      ? `${Math.abs(item.days)}d ago`
+                      ? `${formatDaysCountdown(Math.abs(item.days))} ago`
                       : item.days === 0
                         ? "Today"
-                        : `${item.days}d left`}
+                        : `${formatDaysCountdown(item.days)} left`}
                   </Badge>
                 );
 
@@ -639,11 +710,11 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
               return (
                 <div
                   key={item.id}
-                  className="flex h-full flex-col justify-between gap-3 rounded-xl border border-default bg-surface p-4"
+                  className="flex h-full flex-col justify-between gap-3 rounded-xl border border-default bg-elevated/50 p-4"
                 >
-                  {/* Top row: Artwork + 1-line truncated title + urgency Badge */}
-                  <div className="flex items-center justify-between gap-2.5">
-                    <div className="flex min-w-0 items-center gap-2.5">
+                  {/* Top row: Artwork + up to 2-line title + urgency Badge */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex min-w-0 items-start gap-2.5">
                       <CardArtwork
                         card={{
                           id: item.cardId,
@@ -653,11 +724,11 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                           imageUrl: item.cardImageUrl,
                         }}
                         size="xs"
-                        className="shrink-0"
+                        className="mt-0.5 shrink-0"
                       />
                       <Link
                         href={`/cards/${item.cardId}`}
-                        className="block truncate rounded-sm text-sm font-semibold text-foreground transition-colors hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="line-clamp-2 rounded-sm text-sm font-semibold leading-snug text-foreground transition-colors hover:text-emerald focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         title={item.title}
                       >
                         {item.title}
@@ -679,7 +750,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                         <div className="truncate text-xs leading-snug" title={benefitDetailsTitle}>
                           <span
                             className={cn(
-                              "font-semibold",
+                              "font-semibold tabular-nums",
                               item.isMarkedDone
                                 ? "text-muted-foreground"
                                 : "text-emerald-600 dark:text-emerald-400"
@@ -696,7 +767,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                         </div>
                       ) : (
                         <div className="truncate text-xs leading-snug">
-                          <span className="font-semibold text-foreground">
+                          <span className="font-semibold text-foreground tabular-nums">
                             {item.annualFee > 0
                               ? `${formatCurrency(item.annualFee)}/yr`
                               : "No Annual Fee"}
@@ -710,9 +781,9 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                     {item.kind === "benefit" ? (
                       <Button
                         size="sm"
-                        variant="subtle"
+                        variant="outline"
                         disabled={pendingBenefitIds.has(item.id)}
-                        className="min-h-10 shrink-0 sm:min-h-9"
+                        className="min-h-10 shrink-0 border-border-subtle bg-transparent px-2.5 text-xs font-medium text-muted-foreground hover:border-emerald/40 hover:bg-emerald/10 hover:text-emerald-700 dark:hover:text-emerald-300 sm:min-h-8"
                         onClick={() => {
                           if (item.isMarkedDone) {
                             void handleUndoBenefit(item);

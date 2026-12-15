@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
   calculateBenefitUsedValue,
   cleanBenefitDescription,
@@ -15,6 +16,7 @@ import {
   countBenefitCompletedQuarters,
   formatCurrency,
   formatDate,
+  formatDaysCountdown,
   getBenefitAnnualLabel,
   getBenefitFrequencyBadgeLabel,
   getBenefitMonthlyValue,
@@ -31,6 +33,7 @@ import {
   isBenefitQuarterCompleted,
   isSemiAnnualPeriodCompleted,
   MONTH_NAMES,
+  parseLocalDate,
   QUARTER_DEFINITIONS,
 } from "@/lib/utils";
 import type { Benefit, CreditCard, UserCard } from "@/lib/types";
@@ -75,13 +78,21 @@ export function BenefitTrackerCard({
   onComplete,
   onClear,
 }: BenefitTrackerCardProps) {
+  const isHydrated = useHydrated();
   const {
+    todayStr,
     setBenefitMonthCompletion,
     setBenefitQuarterCompletion,
     updateBenefitUsage,
   } = useTrackerData();
 
-  const now = referenceDate ?? new Date();
+  const now = React.useMemo(
+    () => referenceDate ?? (todayStr ? parseLocalDate(todayStr) : isHydrated ? new Date() : null),
+    [referenceDate, todayStr, isHydrated]
+  );
+
+  if (!now) return null;
+
   const effectiveYear = year ?? now.getFullYear();
   const effectiveMonth = typeof month === "number" ? month : now.getMonth();
   const effectiveQuarter = getQuarterIndexFromMonth(effectiveMonth);
@@ -159,10 +170,10 @@ export function BenefitTrackerCard({
           ? `${effectiveMonth < 6 ? "Jan–Jun" : "Jul–Dec"} Used`
           : "Used"
     : dLeft < 0
-      ? `Expired ${Math.abs(dLeft)}d ago`
+      ? `Expired ${formatDaysCountdown(Math.abs(dLeft))} ago`
       : dLeft === 0
         ? "Today"
-        : `${dLeft}d left`;
+        : `${formatDaysCountdown(dLeft)} left`;
 
   const handleComplete = () => {
     if (onComplete) {
@@ -226,12 +237,21 @@ export function BenefitTrackerCard({
           ? `Undo ${effectiveMonth < 6 ? "Jan–Jun" : "Jul–Dec"}`
           : "Clear $0";
 
+  const descriptionLine =
+    benefit.resetPeriod === "monthly"
+      ? `${periodCreditValue !== null ? `${formatCurrency(periodCreditValue)}/mo • ` : ""}${countBenefitCompletedMonths(benefit, effectiveYear)} of 12 months used in ${effectiveYear} • ${detailsText}`
+      : benefit.resetPeriod === "quarterly"
+        ? `${periodCreditValue !== null ? `${formatCurrency(periodCreditValue)}/qtr • ` : ""}${countBenefitCompletedQuarters(benefit, effectiveYear)} of 4 quarters used in ${effectiveYear} • ${detailsText}`
+        : benefit.resetPeriod === "semi_annual"
+          ? `${periodCreditValue !== null ? `${formatCurrency(periodCreditValue)}/6mo • ` : ""}${detailsText}`
+          : detailsText;
+
   return (
     <div
       className={cn(
         "flex h-full flex-col justify-between gap-3 rounded-lg border p-3.5 transition-all",
         isBenefitComplete
-          ? "border-emerald/30 bg-emerald/5 opacity-65 hover:opacity-90"
+          ? "border-emerald/30 bg-emerald/5"
           : "border-default bg-surface",
         className
       )}
@@ -240,18 +260,38 @@ export function BenefitTrackerCard({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-2.5">
             <CardArtwork card={card} size="sm" className="mt-0.5 shrink-0" />
-            {linkCard ? (
-              <Link
-                href={`/cards/${card.id}`}
-                className="min-w-0 flex-1 [overflow-wrap:anywhere] rounded-sm text-sm font-semibold leading-snug text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                {benefit.name}
-              </Link>
-            ) : (
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm font-semibold leading-snug text-foreground">
-                {benefit.name}
-              </span>
-            )}
+            <div className="min-w-0 flex-1 space-y-1">
+              {linkCard ? (
+                <Link
+                  href={`/cards/${card.id}`}
+                  className={cn(
+                    "block min-w-0 [overflow-wrap:anywhere] rounded-sm text-sm font-semibold leading-snug hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    isBenefitComplete ? "text-muted-foreground" : "text-foreground"
+                  )}
+                >
+                  {benefit.name}
+                </Link>
+              ) : (
+                <span
+                  className={cn(
+                    "block min-w-0 [overflow-wrap:anywhere] text-sm font-semibold leading-snug",
+                    isBenefitComplete ? "text-muted-foreground" : "text-foreground"
+                  )}
+                >
+                  {benefit.name}
+                </span>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={cn(
+                    "inline-flex max-w-full items-center rounded-md border border-border-subtle bg-elevated px-1.5 py-0.5 text-[11px] font-medium leading-tight [overflow-wrap:anywhere]",
+                    isBenefitComplete ? "text-muted-foreground" : "text-foreground/85"
+                  )}
+                >
+                  {card.name}
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap shrink-0 items-center gap-1.5">
@@ -277,18 +317,23 @@ export function BenefitTrackerCard({
           </div>
         </div>
 
-        <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          {card.name} • {card.pointsCurrencyName} • Resets {formatDate(termResetDate)}
+        <div
+          className={cn(
+            "text-xs [overflow-wrap:anywhere]",
+            isBenefitComplete ? "text-muted-foreground/80" : "text-muted-foreground"
+          )}
+        >
+          {card.pointsCurrencyName} • Resets {formatDate(termResetDate)}
         </div>
 
-        <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          {benefit.resetPeriod === "monthly"
-            ? `${periodCreditValue !== null ? `${formatCurrency(periodCreditValue)}/mo • ` : ""}${countBenefitCompletedMonths(benefit, effectiveYear)} of 12 months used in ${effectiveYear} • ${detailsText}`
-            : benefit.resetPeriod === "quarterly"
-              ? `${periodCreditValue !== null ? `${formatCurrency(periodCreditValue)}/qtr • ` : ""}${countBenefitCompletedQuarters(benefit, effectiveYear)} of 4 quarters used in ${effectiveYear} • ${detailsText}`
-              : benefit.resetPeriod === "semi_annual"
-                ? `${periodCreditValue !== null ? `${formatCurrency(periodCreditValue)}/6mo • ` : ""}${detailsText}`
-                : detailsText}
+        <div
+          className={cn(
+            "line-clamp-2 text-xs [overflow-wrap:anywhere]",
+            isBenefitComplete ? "text-muted-foreground/80" : "text-muted-foreground"
+          )}
+          title={descriptionLine}
+        >
+          {descriptionLine}
         </div>
 
         <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
@@ -297,7 +342,12 @@ export function BenefitTrackerCard({
             max={Math.max(1, perceivedValue)}
             className="w-full sm:w-auto sm:flex-1"
           />
-          <span className="text-xs font-medium text-foreground sm:shrink-0">
+          <span
+            className={cn(
+              "text-xs font-medium tabular-nums sm:shrink-0",
+              isBenefitComplete ? "text-muted-foreground" : "text-foreground"
+            )}
+          >
             {formatCurrency(displayedUsedValue)} / {formatCurrency(perceivedValue)} ({pct}%)
             {isCustomPerceived && (
               <span className="ml-1 text-[11px] font-normal text-muted-foreground">

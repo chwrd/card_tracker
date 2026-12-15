@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, Plus, Loader2, ExternalLink, Sparkles } from "lucide-react";
+import { Check, Plus, Loader2, Sparkles } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -50,28 +50,48 @@ export interface CardSearchDialogProps {
   description?: string;
 }
 
-export function CardSearchDialog({
-  open,
-  onOpenChange,
+interface CardSearchDialogBodyProps {
+  title: string;
+  allCardsWithDetails: CardWithDetails[];
+  walletByCardId: Map<string, unknown>;
+  addCardToWallet: (cardId: string) => Promise<void>;
+  loading: boolean;
+  onClose: () => void;
+  onOpenCustomDialog: () => void;
+  onCardAdded?: (card: CardWithDetails) => void;
+  onCardSelect?: (card: CardWithDetails) => void;
+}
+
+/**
+ * Inner modal body mounted only while `Dialog` is open so search filters reset
+ * on every open/close cycle without calling setState inside useEffect.
+ */
+function CardSearchDialogBody({
+  title,
+  allCardsWithDetails,
+  walletByCardId,
+  addCardToWallet,
+  loading,
+  onClose,
+  onOpenCustomDialog,
   onCardAdded,
   onCardSelect,
-  title = "Search Credit Cards Catalog",
-}: CardSearchDialogProps) {
-  const {
-    allCardsWithDetails,
-    walletByCardId,
-    addCardToWallet,
-    createCustomCard,
-    loading,
-  } = useTrackerData();
-
+}: CardSearchDialogBodyProps) {
   const [search, setSearch] = React.useState("");
   const [issuer, setIssuer] = React.useState("all");
   const [feeTier, setFeeTier] = React.useState("all");
   const [addingCardId, setAddingCardId] = React.useState<string | null>(null);
-  const [customDialogOpen, setCustomDialogOpen] = React.useState(false);
+  const filterContainerRef = React.useRef<HTMLDivElement>(null);
 
-  // Reset local search filters whenever modal opens or closes
+  React.useEffect(() => {
+    const frameId = window.requestAnimationFrame(() => {
+      const searchInput =
+        filterContainerRef.current?.querySelector<HTMLInputElement>('input[type="text"]');
+      searchInput?.focus();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, []);
+
   const handleResetFilters = React.useCallback(() => {
     setSearch("");
     setIssuer("all");
@@ -81,9 +101,8 @@ export function CardSearchDialog({
   const totalCatalogCards = getTotalCatalogCardCount(allCardsWithDetails);
 
   const filteredCards = React.useMemo(() => {
-    if (!open) return [];
     return filterCards(allCardsWithDetails, { search, issuer, feeTier });
-  }, [allCardsWithDetails, feeTier, issuer, open, search]);
+  }, [allCardsWithDetails, feeTier, issuer, search]);
 
   const handleAddCard = async (card: CardWithDetails, e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -103,43 +122,42 @@ export function CardSearchDialog({
   };
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange} className="max-w-3xl">
-        <DialogContent className="relative flex max-h-[85vh] flex-col p-4 sm:p-6">
-          <DialogClose onClose={() => onOpenChange(false)} />
+    <DialogContent className="relative flex max-h-[85vh] flex-col p-4 sm:p-6">
+      <DialogClose onClose={onClose} />
 
-          <DialogHeader className="pr-8 flex-col sm:flex-row sm:items-center sm:justify-between gap-3 space-y-0">
-            <DialogTitle className="text-xl font-bold tracking-tight">{title}</DialogTitle>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setCustomDialogOpen(true)}
-              className="shrink-0 gap-1.5 border-dashed border-zinc-300 text-zinc-800 hover:bg-zinc-100 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 self-start sm:self-auto"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>+ Custom Card</span>
-            </Button>
-          </DialogHeader>
+      <DialogHeader className="flex-col gap-3 space-y-0 pr-10 sm:flex-row sm:items-center sm:justify-between sm:pr-2">
+        <DialogTitle className="text-xl font-bold tracking-tight">{title}</DialogTitle>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onOpenCustomDialog}
+          className="mr-8 shrink-0 gap-1.5 self-start sm:self-auto"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>+ Custom Card</span>
+        </Button>
+      </DialogHeader>
 
-        {/* Embedded Filter Bar */}
-        <div className="mt-2">
-          <CardFilterBar
-            search={search}
-            onSearchChange={setSearch}
-            issuer={issuer}
-            onIssuerChange={setIssuer}
-            feeTier={feeTier}
-            onFeeTierChange={setFeeTier}
-            totalCards={totalCatalogCards}
-            filteredCount={filteredCards.length}
-            onReset={handleResetFilters}
-            compact
-          />
-        </div>
+      {/* Embedded Filter Bar */}
+      <div ref={filterContainerRef} className="mt-2">
+        <CardFilterBar
+          search={search}
+          onSearchChange={setSearch}
+          issuer={issuer}
+          onIssuerChange={setIssuer}
+          feeTier={feeTier}
+          onFeeTierChange={setFeeTier}
+          totalCards={totalCatalogCards}
+          filteredCount={filteredCards.length}
+          onReset={handleResetFilters}
+          compact
+        />
+      </div>
 
-        {/* Card Results Container */}
-        <div className="mt-4 flex-1 overflow-y-auto space-y-2.5 pr-1 sm:max-h-[52dvh]">
+      {/* Card Results Container */}
+      <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-6 sm:max-h-[52dvh]">
           {loading ? (
             <div className="space-y-3 py-6 text-center">
               <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -165,7 +183,7 @@ export function CardSearchDialog({
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => setCustomDialogOpen(true)}
+                  onClick={onOpenCustomDialog}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>+ Custom Card</span>
@@ -176,6 +194,9 @@ export function CardSearchDialog({
             filteredCards.map((card) => {
               const isInWallet = walletByCardId.has(card.id);
               const isAdding = addingCardId === card.id;
+              const issuerLabel = getCardIssuerDisplayLabel(card);
+              const showNetworkBadge =
+                issuerLabel.trim().toLowerCase() !== card.network.trim().toLowerCase();
 
               const topEarnRates = card.earnRates
                 .filter((r) => r.multiplier > 1)
@@ -189,6 +210,7 @@ export function CardSearchDialog({
                   onClick={() => onCardSelect?.(card)}
                   className={cn(
                     "group relative flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-default bg-surface p-3.5 transition-all hover:border-border-strong hover:shadow-sm",
+                    onCardSelect && "cursor-pointer",
                     isInWallet && "border-emerald/30 bg-emerald/8"
                   )}
                 >
@@ -201,11 +223,13 @@ export function CardSearchDialog({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                          {getCardIssuerDisplayLabel(card)}
+                          {issuerLabel}
                         </span>
-                        <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-foreground">
-                          {card.network}
-                        </span>
+                        {showNetworkBadge && (
+                          <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                            {card.network}
+                          </span>
+                        )}
                         {!isCuratedCatalogCard(card) && (
                           <Badge variant="secondary" className="text-[10px]">
                             Rates Only
@@ -219,24 +243,11 @@ export function CardSearchDialog({
                           prefetch={false}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onOpenChange(false);
+                            onClose();
                           }}
                           className="truncate text-sm font-semibold text-foreground hover:underline"
                         >
                           {card.name}
-                        </Link>
-                        <Link
-                          href={`/cards/${card.id}`}
-                          prefetch={false}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenChange(false);
-                          }}
-                          className="hidden sm:inline-flex text-muted-foreground hover:text-foreground shrink-0 opacity-60 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-opacity"
-                          title="View Card Details"
-                          aria-label={`View ${card.name} details`}
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
                         </Link>
                         <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                           <span aria-hidden="true">&bull;</span>
@@ -300,21 +311,73 @@ export function CardSearchDialog({
           )}
         </div>
 
-        {/* Dialog Footer */}
-        <DialogFooter className="mt-4 flex flex-col-reverse sm:flex-row items-center justify-between border-t border-border pt-4">
-          <div className="text-xs text-muted-foreground">
-            {totalCatalogCards} cards in catalog •{" "}
-            <span className="font-semibold text-foreground">{walletByCardId.size}</span> in your wallet
-          </div>
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        {!loading && filteredCards.length > 0 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-surface via-surface/70 to-transparent"
+          />
+        )}
+      </div>
+
+      {/* Dialog Footer */}
+      <DialogFooter className="mt-4 flex flex-col-reverse sm:flex-row items-center justify-between border-t border-border pt-4">
+        <div className="text-xs text-muted-foreground">
+          {totalCatalogCards} cards in catalog •{" "}
+          <span className="font-semibold text-foreground">{walletByCardId.size}</span> in your wallet
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          Close
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  );
+}
+
+export function CardSearchDialog({
+  open,
+  onOpenChange,
+  onCardAdded,
+  onCardSelect,
+  title = "Search Credit Cards Catalog",
+}: CardSearchDialogProps) {
+  const {
+    allCardsWithDetails,
+    walletByCardId,
+    addCardToWallet,
+    createCustomCard,
+    loading,
+  } = useTrackerData();
+
+  const [customDialogOpen, setCustomDialogOpen] = React.useState(false);
+
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (!nextOpen) {
+        setCustomDialogOpen(false);
+      }
+      onOpenChange(nextOpen);
+    },
+    [onOpenChange]
+  );
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={handleOpenChange} className="max-w-3xl">
+        <CardSearchDialogBody
+          title={title}
+          allCardsWithDetails={allCardsWithDetails}
+          walletByCardId={walletByCardId}
+          addCardToWallet={addCardToWallet}
+          loading={loading}
+          onClose={() => handleOpenChange(false)}
+          onOpenCustomDialog={() => setCustomDialogOpen(true)}
+          onCardAdded={onCardAdded}
+          onCardSelect={onCardSelect}
+        />
+      </Dialog>
 
       <CustomCardDialog
-        open={customDialogOpen}
+        open={open && customDialogOpen}
         onOpenChange={setCustomDialogOpen}
         onCreateCustomCard={createCustomCard}
       />
