@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import {
   advanceResetDate,
   calculateBenefitUsedValue,
   formatBenefitEndNote,
   formatCurrencyExact,
+  formatDate,
+  formatDaysCountdown,
   getAnnualBenefitCycleYear,
   getBenefitEffectiveEndDate,
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
   getBenefitQuarterlyValue,
   getBenefitSemiAnnualHalfValue,
+  getBenefitTermResetInfo,
   getSemiAnnualCompletionTargetRaw,
   isBenefitEnded,
   isBenefitEndedForMonth,
@@ -19,6 +24,10 @@ import {
   parseLocalDate,
   toISODateString,
 } from "../lib/utils";
+import {
+  DEFAULT_CARD_IMAGE_URLS,
+  resolveCardArtworkUrl,
+} from "../lib/card-artwork";
 import {
   isBaselineOtherRate,
   isOtherUniqueSpendRate,
@@ -704,4 +713,193 @@ test("getBenefitEffectiveEndDate, isBenefitEnded, and isBenefitEndedForMonth res
     activatedDate: "2027-06-01",
   };
   assert.equal(getBenefitEffectiveEndDate(doorDashCreditLate), "2027-12-31");
+});
+
+test("resolveCardArtworkUrl resolves catalog cards accurately, respects custom cards, and prevents false fuzzy matches", () => {
+  // All mapped artwork files must exist in public/cards/
+  for (const [cardId, url] of Object.entries(DEFAULT_CARD_IMAGE_URLS)) {
+    assert.ok(url.startsWith("/cards/") && url.endsWith(".webp"), `${cardId} invalid URL: ${url}`);
+    const filePath = path.join(process.cwd(), "public", url.slice(1));
+    assert.equal(fs.existsSync(filePath), true, `Missing card artwork file for ${cardId}: ${filePath}`);
+  }
+
+  // Every curated seed card resolves to its configured imageUrl by id or by name
+  for (const card of getDefaultCards()) {
+    assert.equal(
+      resolveCardArtworkUrl({ id: card.id, name: card.name }),
+      card.imageUrl,
+      `Seed artwork mismatch by id for ${card.id}`
+    );
+    assert.equal(
+      resolveCardArtworkUrl({ name: card.name }),
+      card.imageUrl,
+      `Seed artwork mismatch by name for ${card.id}`
+    );
+  }
+
+  // Specific regression checks: Blue Cash Preferred vs Hilton Honors Surpass
+  assert.equal(
+    resolveCardArtworkUrl({ id: "card-amex-blue-cash-preferred", name: "Amex Blue Cash Preferred" }),
+    "/cards/amex-blue-cash-preferred.webp"
+  );
+  assert.equal(
+    resolveCardArtworkUrl({ name: "American Express Blue Cash Preferred Card" }),
+    "/cards/amex-blue-cash-preferred.webp"
+  );
+  assert.equal(
+    resolveCardArtworkUrl({ id: "cardapi-blue-cash-preferred-card" }),
+    "/cards/amex-blue-cash-preferred.webp"
+  );
+  assert.equal(
+    resolveCardArtworkUrl({ id: "card-amex-hilton-surpass", name: "Hilton Honors Surpass" }),
+    "/cards/hilton-surpass.webp"
+  );
+  assert.equal(
+    resolveCardArtworkUrl({ name: "Amex Hilton Honors Surpass" }),
+    "/cards/hilton-surpass.webp"
+  );
+
+  // Custom cards without explicit imageUrl never fall back to catalog matching
+  assert.equal(
+    resolveCardArtworkUrl({ id: "custom-1", name: "Amex Gold", isCustom: true }),
+    undefined
+  );
+  assert.equal(
+    resolveCardArtworkUrl({ id: "custom-2", name: "Chase Sapphire Preferred" }),
+    undefined
+  );
+  assert.equal(
+    resolveCardArtworkUrl({
+      id: "custom-3",
+      name: "My Custom Card",
+      imageUrl: "/cards/amex-blue-cash-preferred.png",
+      isCustom: true,
+    }),
+    "/cards/amex-blue-cash-preferred.webp"
+  );
+
+  // Guard against false fuzzy matches on generic words, variants, and ambiguous IDs
+  assert.equal(
+    resolveCardArtworkUrl({ id: "cardapi-mastercard-gold-card", name: "Mastercard Gold Card" }),
+    undefined
+  );
+  assert.equal(
+    resolveCardArtworkUrl({ id: "cardapi-visa-platinum-credit-card", name: "Visa Platinum Credit Card" }),
+    undefined
+  );
+  assert.equal(
+    resolveCardArtworkUrl({
+      id: "cardapi-discover-it-balance-transfer-credit-card",
+      name: "Discover it Balance Transfer Credit Card",
+    }),
+    undefined
+  );
+  assert.equal(
+    resolveCardArtworkUrl({
+      id: "cardapi-capital-one-spark-miles",
+      name: "Capital One Venture Business",
+    }),
+    undefined
+  );
+  assert.equal(
+    resolveCardArtworkUrl({
+      id: "cardapi-capital-one-savor-rewards-for-students",
+      name: "Capital One Savor Student Rewards",
+    }),
+    undefined
+  );
+  assert.equal(resolveCardArtworkUrl({ name: "Amex Blue Cash Preferred Clone" }), undefined);
+  assert.equal(resolveCardArtworkUrl({ id: "card-gold" }), undefined);
+  assert.equal(resolveCardArtworkUrl({ id: "card-preferred" }), undefined);
+  assert.equal(resolveCardArtworkUrl({ id: "card-it" }), undefined);
+});
+
+test("getBenefitTermResetInfo and advanceResetDate preserve end-of-month reset dates across variable-length months", () => {
+  // Dec 2026 regression: prior Nov 30, Feb 28, or ratcheted Dec 30 resetDates must still resolve to Dec 31 (17d left as of Dec 14)
+  const dec14 = parseLocalDate("2026-12-14");
+  for (const seedResetDate of ["2026-12-31", "2026-11-30", "2026-12-30", "2026-02-28", "2024-02-29"]) {
+    const monthly = makeTestBenefit({ resetPeriod: "monthly", resetDate: seedResetDate });
+    const decInfo = getBenefitTermResetInfo(monthly, 2026, 11, dec14);
+    assert.equal(decInfo.dateStr, "2026-12-31", `Expected Dec 31 for seed resetDate ${seedResetDate}`);
+    assert.equal(formatDate(decInfo.dateStr), "Dec 31, 2026");
+    assert.equal(decInfo.daysLeft, 17);
+  }
+
+  // Non-leap February (28 days), leap February (29 days), April (30 days), January (31 days)
+  const endOfMonthBenefit = makeTestBenefit({ resetPeriod: "monthly", resetDate: "2026-11-30" });
+  const febNonLeap = getBenefitTermResetInfo(endOfMonthBenefit, 2026, 1, parseLocalDate("2026-02-14"));
+  assert.equal(febNonLeap.dateStr, "2026-02-28");
+  assert.equal(formatDate(febNonLeap.dateStr), "Feb 28, 2026");
+  assert.equal(febNonLeap.daysLeft, 14);
+
+  const febLeap = getBenefitTermResetInfo(endOfMonthBenefit, 2024, 1, parseLocalDate("2024-02-14"));
+  assert.equal(febLeap.dateStr, "2024-02-29");
+  assert.equal(formatDate(febLeap.dateStr), "Feb 29, 2024");
+  assert.equal(febLeap.daysLeft, 15);
+
+  const apr = getBenefitTermResetInfo(endOfMonthBenefit, 2026, 3, parseLocalDate("2026-04-14"));
+  assert.equal(apr.dateStr, "2026-04-30");
+  assert.equal(formatDate(apr.dateStr), "Apr 30, 2026");
+  assert.equal(apr.daysLeft, 16);
+
+  const jan = getBenefitTermResetInfo(endOfMonthBenefit, 2026, 0, parseLocalDate("2026-01-14"));
+  assert.equal(jan.dateStr, "2026-01-31");
+  assert.equal(formatDate(jan.dateStr), "Jan 31, 2026");
+  assert.equal(jan.daysLeft, 17);
+
+  // Explicit custom statement closing days (1-28) remain preserved across months
+  const customClosing = makeTestBenefit({ resetPeriod: "monthly", resetDate: "2026-11-15" });
+  assert.deepEqual(getBenefitTermResetInfo(customClosing, 2026, 11, dec14), {
+    dateStr: "2026-12-15",
+    daysLeft: 1,
+  });
+  assert.deepEqual(getBenefitTermResetInfo(customClosing, 2026, 1, parseLocalDate("2026-02-10")), {
+    dateStr: "2026-02-15",
+    daysLeft: 5,
+  });
+
+  // advanceResetDate monthly rollovers preserve end-of-month instead of ratcheting to 30 or 28
+  assert.equal(advanceResetDate("2026-11-30", "monthly"), "2026-12-31");
+  assert.equal(advanceResetDate("2026-12-30", "monthly"), "2027-01-31");
+  assert.equal(advanceResetDate("2026-01-31", "monthly"), "2026-02-28");
+  assert.equal(advanceResetDate("2026-02-28", "monthly"), "2026-03-31");
+  assert.equal(advanceResetDate("2024-01-31", "monthly"), "2024-02-29");
+  assert.equal(advanceResetDate("2024-02-29", "monthly"), "2024-03-31");
+  assert.equal(advanceResetDate("2026-11-15", "monthly"), "2026-12-15");
+
+  // Non-monthly resetPeriod branches remain intact
+  assert.deepEqual(
+    getBenefitTermResetInfo(makeTestBenefit({ resetPeriod: "quarterly" }), 2026, 11, dec14),
+    { dateStr: "2026-12-31", daysLeft: 17 }
+  );
+  assert.deepEqual(
+    getBenefitTermResetInfo(makeTestBenefit({ resetPeriod: "semi_annual" }), 2026, 3, parseLocalDate("2026-04-14")),
+    { dateStr: "2026-06-30", daysLeft: 77 }
+  );
+  assert.deepEqual(
+    getBenefitTermResetInfo(makeTestBenefit({ resetPeriod: "calendar_year" }), 2026, 11, dec14),
+    { dateStr: "2026-12-31", daysLeft: 17 }
+  );
+  assert.deepEqual(
+    getBenefitTermResetInfo(
+      makeTestBenefit({ resetPeriod: "four_years", resetDate: "2030-12-01" }),
+      2026,
+      11,
+      dec14
+    ),
+    { dateStr: "2030-12-01", daysLeft: 1448 }
+  );
+});
+
+test("formatDaysCountdown formats <=365d as days and >365d as rounded approximate years", () => {
+  assert.equal(formatDaysCountdown(0), "0d");
+  assert.equal(formatDaysCountdown(-5), "0d");
+  assert.equal(formatDaysCountdown(Number.NaN), "0d");
+  assert.equal(formatDaysCountdown(17), "17d");
+  assert.equal(formatDaysCountdown(365), "365d");
+  assert.equal(formatDaysCountdown(366), "~1 yr");
+  assert.equal(formatDaysCountdown(547), "~1 yr");
+  assert.equal(formatDaysCountdown(548), "~2 yrs");
+  assert.equal(formatDaysCountdown(730), "~2 yrs");
+  assert.equal(formatDaysCountdown(1448), "~4 yrs");
 });

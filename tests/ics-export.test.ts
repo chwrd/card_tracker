@@ -370,3 +370,32 @@ test("sanitizes UIDs, folds UTF-8 emojis without splitting surrogates, skips inv
   assert.ok(lines.includes("DTSTART;VALUE=DATE:20280315"));
   assert.equal(lines.some((l) => l.includes("Bad Date Credit")), false);
 });
+
+test("monthly ICS events preserve true end-of-month deadlines when resetDate was seeded in a shorter month", () => {
+  const wallet = makeWalletCard(
+    { id: "card-amex-gold", name: "Amex Gold", issuer: "amex" },
+    [
+      makeBenefit({
+        id: "b-dining",
+        name: "Dining Credit",
+        resetPeriod: "monthly",
+        annualValue: 120,
+        resetDate: "2026-11-30",
+      }),
+    ]
+  );
+
+  const ics = generateCalendarIcs({
+    walletCards: [wallet],
+    year: 2026,
+    referenceDate: parseLocalDate("2026-01-15"),
+    includeRenewals: false,
+    includeBonuses: false,
+  });
+
+  const dtstarts = unfoldIcs(ics).filter((l) => l.startsWith("DTSTART;VALUE=DATE:"));
+  assert.equal(dtstarts.length, 12);
+  assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20260228"));
+  assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20260430"));
+  assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20261231"));
+});

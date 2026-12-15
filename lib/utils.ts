@@ -649,6 +649,52 @@ export function trackAnnualCreditsRenewal(
     });
 }
 
+/**
+ * Resolves the day of month for a monthly reset date in `(targetYear, targetMonthZeroIndexed)`.
+ * Preserves end-of-month semantics across variable-length months (including recovering
+ * ratcheted 29th/30th dates from prior shorter-month rollovers) while keeping explicit
+ * statement closing days (1-28) intact.
+ */
+export function resolveMonthlyResetDay(
+  resetDate: string | undefined,
+  targetYear: number,
+  targetMonthZeroIndexed: number
+): number {
+  const lastDay = new Date(targetYear, targetMonthZeroIndexed + 1, 0).getDate();
+  if (!resetDate) return lastDay;
+
+  const parsed = parseLocalDate(resetDate);
+  if (Number.isNaN(parsed.getTime())) return lastDay;
+
+  const day = parsed.getDate();
+  const parsedMonthLastDay = new Date(
+    parsed.getFullYear(),
+    parsed.getMonth() + 1,
+    0
+  ).getDate();
+
+  if (day === parsedMonthLastDay || day >= 29) {
+    return lastDay;
+  }
+
+  return day >= 1 && day <= lastDay ? day : lastDay;
+}
+
+/**
+ * Formats a non-negative day count as a compact duration string (`"17d"`, `"365d"`, `"~1 yr"`, `"~4 yrs"`).
+ * Values `<= 365` return `"${days}d"`; values `> 365` round to nearest whole year with a `"~"` prefix.
+ * Non-finite or negative inputs clamp to `"0d"`. Callers append context such as `"left"` or `"ago"`.
+ */
+export function formatDaysCountdown(days: number): string {
+  if (!Number.isFinite(days)) return "0d";
+  const wholeDays = Math.max(0, Math.round(days));
+  if (wholeDays <= 365) {
+    return `${wholeDays}d`;
+  }
+  const years = Math.max(1, Math.round(wholeDays / 365));
+  return years === 1 ? "~1 yr" : `~${years} yrs`;
+}
+
 export function getBenefitTermResetInfo(
   benefit: Benefit,
   viewYear: number,
@@ -664,12 +710,7 @@ export function getBenefitTermResetInfo(
 
   if (benefit.resetPeriod === "monthly") {
     // For monthly credits, the countdown is for the month
-    const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const parsed = parseLocalDate(benefit.resetDate);
-    const day =
-      !Number.isNaN(parsed.getTime()) && parsed.getDate() <= lastDay && parsed.getDate() >= 1
-        ? parsed.getDate()
-        : lastDay;
+    const day = resolveMonthlyResetDay(benefit.resetDate, viewYear, viewMonth);
     const target = new Date(viewYear, viewMonth, day);
     const dateStr = toISODateString(target);
     const daysLeft = Math.round((target.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
@@ -745,9 +786,11 @@ export function advanceResetDate(currentDateStr: string, period: BenefitResetPer
 
   switch (period) {
     case 'monthly': {
-      const daysInNextMonth = new Date(year, month + 2, 0).getDate();
-      const targetDay = Math.min(current.getDate(), daysInNextMonth);
-      return toISODateString(new Date(year, month + 1, targetDay));
+      const nextMonthStart = new Date(year, month + 1, 1);
+      const targetYear = nextMonthStart.getFullYear();
+      const targetMonth = nextMonthStart.getMonth();
+      const targetDay = resolveMonthlyResetDay(currentDateStr, targetYear, targetMonth);
+      return toISODateString(new Date(targetYear, targetMonth, targetDay));
     }
     case 'quarterly': {
       const nextQuarterEndMonth = Math.floor(month / 3) * 3 + 6;

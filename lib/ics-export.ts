@@ -14,6 +14,7 @@ import {
   isBenefitEndedForMonth,
   MONTH_NAMES,
   parseLocalDate,
+  resolveMonthlyResetDay,
   toISODateString,
 } from "./utils";
 import type {
@@ -201,14 +202,7 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
           const monthlyVal = getBenefitMonthlyValue(b);
           for (let m = 0; m < 12; m++) {
             if (isBenefitEndedForMonth(b, targetYear, m, refDate)) continue;
-            const lastDay = new Date(targetYear, m + 1, 0).getDate();
-            const parsed = parseLocalDate(b.resetDate);
-            const day =
-              !Number.isNaN(parsed.getTime()) &&
-              parsed.getDate() <= lastDay &&
-              parsed.getDate() >= 1
-                ? parsed.getDate()
-                : lastDay;
+            const day = resolveMonthlyResetDay(b.resetDate, targetYear, m);
             const targetDate = new Date(targetYear, m, day);
             const dateStr = clampToEndDate(toISODateString(targetDate));
             const monthName = MONTH_NAMES[m];

@@ -1,4 +1,9 @@
-import { resolveCanonicalCardId } from "./cardapi-mapping";
+import {
+  CARDAPI_SLUG_TO_CARD_ID,
+  normalizeCardNameForMatch,
+  normalizeCardNameWithoutIssuer,
+  resolveCanonicalCardId,
+} from "./cardapi-mapping";
 
 export const DEFAULT_CARD_IMAGE_URLS: Record<string, string> = {
   // Chase
@@ -97,6 +102,70 @@ export function normalizeCardImageUrl(url?: string): string | undefined {
   return url;
 }
 
+function normalizeArtworkLookupKey(raw: string): string {
+  return normalizeCardNameForMatch(raw)
+    .replace(/\bbofa\b/g, "boa")
+    .replace(/\bwellsfargo\b/g, "wf")
+    .replace(/\bsm\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function normalizeArtworkLookupKeyWithoutIssuer(raw: string): string {
+  const tokens = normalizeCardNameWithoutIssuer(raw)
+    .replace(/\bsm\b/g, " ")
+    .replace(/\b(?:by|from)\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  // Require at least two words for issuerless matching so generic single-word names
+  // like "Gold" or "Platinum" (e.g. Mastercard Gold / Visa Platinum) never collide with Amex cards.
+  if (!tokens.includes(" ")) {
+    return "";
+  }
+  return tokens.replace(/[^a-z0-9]/g, "");
+}
+
+function registerUniqueLookupEntry(
+  map: Map<string, string | null>,
+  key: string,
+  url: string
+): void {
+  if (!key || key.length < 4) return;
+  const existing = map.get(key);
+  if (existing === undefined) {
+    map.set(key, url);
+  } else if (existing !== url) {
+    // Ambiguous key across distinct cards — block fallback to prevent mismatches
+    map.set(key, null);
+  }
+}
+
+const EXACT_NAME_ARTWORK_URLS = new Map<string, string | null>();
+const ISSUERLESS_NAME_ARTWORK_URLS = new Map<string, string | null>();
+
+for (const [cardId, url] of Object.entries(DEFAULT_CARD_IMAGE_URLS)) {
+  const rawSlug = cardId.replace(/^card-/, "").replace(/-/g, " ");
+  registerUniqueLookupEntry(EXACT_NAME_ARTWORK_URLS, normalizeArtworkLookupKey(rawSlug), url);
+  registerUniqueLookupEntry(
+    ISSUERLESS_NAME_ARTWORK_URLS,
+    normalizeArtworkLookupKeyWithoutIssuer(rawSlug),
+    url
+  );
+}
+
+for (const [slug, cardId] of Object.entries(CARDAPI_SLUG_TO_CARD_ID)) {
+  const url = DEFAULT_CARD_IMAGE_URLS[cardId];
+  if (!url) continue;
+  const rawSlug = slug.replace(/-/g, " ");
+  registerUniqueLookupEntry(EXACT_NAME_ARTWORK_URLS, normalizeArtworkLookupKey(rawSlug), url);
+  registerUniqueLookupEntry(
+    ISSUERLESS_NAME_ARTWORK_URLS,
+    normalizeArtworkLookupKeyWithoutIssuer(rawSlug),
+    url
+  );
+}
+
 /**
  * Resolves artwork image URL for a card.
  * Custom cards without an explicit `imageUrl` never fall back to catalog fuzzy matching.
@@ -128,14 +197,21 @@ export function resolveCardArtworkUrl(card: {
     if (DEFAULT_CARD_IMAGE_URLS[card.id]) {
       return DEFAULT_CARD_IMAGE_URLS[card.id];
     }
-    const withPrefix = `card-${card.id}`;
+    const withPrefix = card.id.startsWith("card-") ? card.id : `card-${card.id}`;
     if (DEFAULT_CARD_IMAGE_URLS[withPrefix]) {
       return DEFAULT_CARD_IMAGE_URLS[withPrefix];
     }
-    const withoutPrefix = card.id.replace(/^card-/, "");
-    for (const [key, url] of Object.entries(DEFAULT_CARD_IMAGE_URLS)) {
-      if (key.endsWith(withoutPrefix)) {
-        return url;
+    if (!card.id.startsWith("cardapi-")) {
+      const withoutPrefix = card.id.replace(/^card-/, "");
+      if (withoutPrefix.includes("-")) {
+        const suffix = `-${withoutPrefix}`;
+        const matches = Object.entries(DEFAULT_CARD_IMAGE_URLS).filter(([key]) =>
+          key.endsWith(suffix)
+        );
+        const uniqueUrls = new Set(matches.map(([, url]) => url));
+        if (uniqueUrls.size === 1) {
+          return matches[0][1];
+        }
       }
     }
   }
@@ -143,20 +219,18 @@ export function resolveCardArtworkUrl(card: {
   if (normalizedImageUrl) return normalizedImageUrl;
 
   if (card.name) {
-    const norm = card.name.toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (norm.length >= 5) {
-      if (norm.includes("savor")) {
-        return "/cards/capital-one-savor.webp";
-      }
-      if (norm.includes("discover")) {
-        return "/cards/discover-it.webp";
-      }
-      for (const [key, url] of Object.entries(DEFAULT_CARD_IMAGE_URLS)) {
-        const keyNorm = key.replace(/^card-/, "").replace(/[^a-z0-9]/g, "");
-        if (norm.includes(keyNorm)) {
-          return url;
-        }
-      }
+    const exactKey = normalizeArtworkLookupKey(card.name);
+    const exactMatch = exactKey ? EXACT_NAME_ARTWORK_URLS.get(exactKey) : undefined;
+    if (exactMatch) {
+      return exactMatch;
+    }
+
+    const issuerlessKey = normalizeArtworkLookupKeyWithoutIssuer(card.name);
+    const issuerlessMatch = issuerlessKey
+      ? ISSUERLESS_NAME_ARTWORK_URLS.get(issuerlessKey)
+      : undefined;
+    if (issuerlessMatch) {
+      return issuerlessMatch;
     }
   }
 
