@@ -2482,7 +2482,7 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
     category: 'new_benefit',
     impact: 'positive',
     effectiveDate: '2026-12-01',
-    isUpcoming: true,
+    isUpcoming: false,
     highlight: true,
     source: 'Bilt Rewards & Frequent Miler',
     sourceUrl: 'https://frequentmiler.com/bilt-rent-day-up-to-a-100-bonus-when-using-points-for-a-statement-credit-jetblue-status-match/',
@@ -2497,6 +2497,29 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // 12. POINTS DEVALUATIONS & TRANSFER PARTNER SHIFTS (2024 – 2027)
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  {
+    id: 'change-amex-chatgpt-offers-2026',
+    cardId: 'card-amex-platinum',
+    cardName: 'American Express Cards (Amex Offers)',
+    issuer: 'amex',
+    network: 'amex',
+    title: 'Amex Launches ChatGPT Integration for Finding & Enrolling in Amex Offers',
+    summary:
+      'American Express launched an official ChatGPT integration allowing cardmembers to discover, check eligibility, and enroll in Amex Offers directly via ChatGPT.',
+    category: 'new_benefit',
+    impact: 'positive',
+    effectiveDate: '2026-12-14',
+    isUpcoming: false,
+    highlight: false,
+    source: 'Doctor of Credit & Frequent Miler',
+    sourceUrl: 'https://www.doctorofcredit.com/american-express-launches-chatgpt-integration-for-finding-enrolling-in-amex-offers/',
+    previousValue: 'Amex Offers managed only via Amex web portal and mobile app',
+    newValue: 'Amex Offers searchable and enrollable through ChatGPT integration',
+    details: [
+      'Cardmembers can query ChatGPT to find active Amex Offers across their cards, verify expiration dates, and enroll directly.',
+      'Designed to simplify tracking hundreds of merchant offers across multiple American Express accounts.',
+    ],
+  },
   {
     id: 'change-industry-cathay-partner-deval-2027',
     affectedPartnerIds: ['partner-cathay-pacific-asia-miles'],

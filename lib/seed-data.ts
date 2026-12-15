@@ -40,7 +40,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 261208;
+export const SEED_VERSION = 261209;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -2424,8 +2424,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 15,
       startDate: '2026-11-15',
       endDate: '2026-12-14',
-      notes: '15% transfer bonus from Capital One Miles to Qatar Airways Privilege Club Avios (1:1.15).',
-      isActive: true,
+      notes: 'Historical 15% transfer bonus from Capital One Miles to Qatar Airways Privilege Club Avios (1:1.15).',
+      isActive: false,
     },
     {
       id: 'bonus-amex-marriott-2026-12',
@@ -2434,8 +2434,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 35,
       startDate: '2026-10-20',
       endDate: '2026-12-10',
-      notes: '35% transfer bonus from Amex Membership Rewards to Marriott Bonvoy.',
-      isActive: true,
+      notes: 'Historical 35% transfer bonus from Amex Membership Rewards to Marriott Bonvoy.',
+      isActive: false,
     },
     {
       id: 'bonus-amex-virgin-2026-11',
@@ -2455,6 +2455,16 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       startDate: '2026-11-16',
       endDate: '2026-12-16',
       notes: '10% transfer bonus from Amex Membership Rewards to Avianca LifeMiles (1:1.1; targeted offers up to 30%).',
+      isActive: true,
+    },
+    {
+      id: 'bonus-amex-hilton-2026-12',
+      cardId: CARD_IDS.AMEX_GOLD,
+      partnerId: PARTNER_IDS.HILTON,
+      bonusPercent: 30,
+      startDate: '2026-12-14',
+      endDate: '2026-12-31',
+      notes: '30% transfer bonus from Amex Membership Rewards to Hilton Honors (1:2.6; 1,000 MR = 2,600 Hilton Honors points).',
       isActive: true,
     },
     {

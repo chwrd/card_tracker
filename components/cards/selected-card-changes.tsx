@@ -293,7 +293,7 @@ export function SelectedCardChanges({
                             change.impact === "positive"
                               ? "text-emerald"
                               : change.impact === "negative"
-                                ? "text-crimson"
+                                ? "text-amber-800 dark:text-amber-300"
                                 : "text-foreground"
                           )}
                         >

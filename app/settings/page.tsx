@@ -132,7 +132,7 @@ export default function SettingsPage() {
   const [isRestoringDefaults, setIsRestoringDefaults] = React.useState(false);
   const [isRemovingSamples, setIsRemovingSamples] = React.useState(false);
   const [sampleMessage, setSampleMessage] = React.useState<StatusAlert | null>(null);
-  const [valuationScope, setValuationScope] = React.useState<"wallet" | "all">("all");
+  const [valuationScope, setValuationScope] = React.useState<"wallet" | "all">("wallet");
   const [resetError, setResetError] = React.useState<string | null>(null);
   const [dangerMessage, setDangerMessage] = React.useState<StatusAlert | null>(null);
 
