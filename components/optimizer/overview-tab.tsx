@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -117,6 +118,8 @@ export interface OverviewTabProps {
   onRestoreDefaultWalletCards: () => Promise<void> | void;
 }
 
+const UNIQUE_SPEND_DEFAULT_LIMIT = 10;
+
 export function OverviewTab({
   candidateCards,
   overviewData,
@@ -125,11 +128,18 @@ export function OverviewTab({
   onSelectCategoryAndOpenBreakdown,
   onRestoreDefaultWalletCards,
 }: OverviewTabProps) {
+  const [showAllUniqueSpend, setShowAllUniqueSpend] = React.useState(false);
+
   if (candidateCards.length === 0) {
     return renderEmptyWalletState("optimizer", onRestoreDefaultWalletCards);
   }
 
   const hasMultipleCards = candidateCards.length > 1;
+  const hasMoreUniqueSpend = otherUniqueSpendRows.length > UNIQUE_SPEND_DEFAULT_LIMIT;
+  const visibleUniqueSpendRows =
+    showAllUniqueSpend || !hasMoreUniqueSpend
+      ? otherUniqueSpendRows
+      : otherUniqueSpendRows.slice(0, UNIQUE_SPEND_DEFAULT_LIMIT);
   const bestCategories = overviewHighlights?.bestCategories ?? [];
   const bestCategoryLabels = bestCategories.map((row) => row.category.label);
   const bestCardNames = Array.from(
@@ -154,7 +164,7 @@ export function OverviewTab({
               <Sparkles className="h-4 w-4 shrink-0 text-amber" />
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="shrink-0 text-2xl font-bold tracking-tight text-emerald">
+              <span className="shrink-0 text-2xl font-bold tracking-tight text-emerald tabular-nums">
                 {overviewHighlights.bestCategory?.topCard?.effectiveReturnPct.toFixed(2)}%
               </span>
               <span className="text-base font-semibold leading-snug text-foreground">
@@ -174,10 +184,10 @@ export function OverviewTab({
               <Award className="h-4 w-4 shrink-0 text-emerald" />
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="shrink-0 text-2xl font-bold tracking-tight">
+              <span className="shrink-0 text-2xl font-bold tracking-tight tabular-nums">
                 {overviewHighlights.everythingElse?.topCard?.effectiveReturnPct.toFixed(2)}%
               </span>
-              <span className="text-base font-semibold leading-snug text-foreground">
+              <span className="text-base font-semibold leading-snug text-foreground tabular-nums">
                 Everything Else ({overviewHighlights.everythingElse?.topCard?.multiplier}x)
               </span>
             </div>
@@ -193,7 +203,7 @@ export function OverviewTab({
               </span>
               <Wallet className="h-4 w-4 shrink-0 text-muted-foreground" />
             </div>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight">
+            <div className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums">
               {candidateCards.length} {candidateCards.length === 1 ? "Card Active" : "Cards Active"}
             </div>
             <p className="mt-1 text-xs leading-snug text-muted-foreground">
@@ -240,6 +250,11 @@ export function OverviewTab({
               <tbody className="divide-y divide-border">
                 {overviewData.map(({ category, topCard, altCard, spread }) => {
                   const CategoryIcon = category.icon;
+                  const isTie = Boolean(
+                    topCard &&
+                      altCard &&
+                      Math.abs(topCard.effectiveReturnPct - altCard.effectiveReturnPct) < 0.005
+                  );
                   return (
                     <tr
                       key={category.value}
@@ -272,13 +287,13 @@ export function OverviewTab({
                                 {topCard.card.name}
                               </div>
                               <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 min-w-0">
-                                <span className="font-medium shrink-0">{topCard.multiplier}x</span>
+                                <span className="font-medium shrink-0 tabular-nums">{topCard.multiplier}x</span>
                                 <span className="shrink-0">•</span>
                                 <span className="truncate">{topCard.rate?.categoryLabel ?? "Base Earn"}</span>
                               </div>
                             </div>
                             <div className="ml-auto text-right pl-2 shrink-0">
-                              <span className="text-sm font-bold text-emerald">
+                              <span className="text-sm font-bold text-emerald tabular-nums">
                                 {topCard.effectiveReturnPct.toFixed(2)}%
                               </span>
                             </div>
@@ -300,13 +315,13 @@ export function OverviewTab({
                                     {altCard.card.name}
                                   </div>
                                   <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 min-w-0">
-                                    <span className="font-medium shrink-0">{altCard.multiplier}x</span>
+                                    <span className="font-medium shrink-0 tabular-nums">{altCard.multiplier}x</span>
                                     <span className="shrink-0">•</span>
                                     <span className="truncate">{altCard.rate?.categoryLabel ?? "Base Earn"}</span>
                                   </div>
                                 </div>
                                 <div className="ml-auto text-right pl-2 shrink-0">
-                                  <span className="text-sm font-semibold text-muted-foreground">
+                                  <span className="text-sm font-semibold text-muted-foreground tabular-nums">
                                     {altCard.effectiveReturnPct.toFixed(2)}%
                                   </span>
                                 </div>
@@ -318,10 +333,17 @@ export function OverviewTab({
 
                           {/* Advantage */}
                           <td className="py-3.5 px-4 text-right">
-                            {altCard && spread > 0 ? (
+                            {isTie ? (
+                              <Badge
+                                variant="outline"
+                                className="text-[11px] font-medium text-muted-foreground tabular-nums"
+                              >
+                                Tie
+                              </Badge>
+                            ) : altCard && spread > 0 ? (
                               <Badge
                                 variant="secondary"
-                                className="text-[11px] font-semibold text-emerald bg-emerald/15 border border-emerald/25"
+                                className="text-[11px] font-semibold text-emerald bg-emerald/15 border border-emerald/25 tabular-nums"
                               >
                                 +{spread.toFixed(2)}%
                               </Badge>
@@ -357,6 +379,11 @@ export function OverviewTab({
       <div className="space-y-3 md:hidden">
         {overviewData.map(({ category, topCard, altCard, spread }) => {
           const CategoryIcon = category.icon;
+          const isTie = Boolean(
+            topCard &&
+              altCard &&
+              Math.abs(topCard.effectiveReturnPct - altCard.effectiveReturnPct) < 0.005
+          );
           return (
             <Card key={category.value} className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3.5 py-2.5">
@@ -372,7 +399,7 @@ export function OverviewTab({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-xs shrink-0"
+                  className="h-9 sm:h-7 px-2 text-xs shrink-0"
                   onClick={() => onSelectCategoryAndOpenBreakdown(category.value)}
                 >
                   Details
@@ -387,18 +414,18 @@ export function OverviewTab({
                       <CardArtwork card={topCard.card} size="xs" />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-emerald text-white text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0">
+                          <span className="rounded bg-emerald text-white text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0 tabular-nums">
                             #1
                           </span>
                           <span className="font-semibold text-xs truncate">{topCard.card.name}</span>
                         </div>
-                        <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                        <div className="text-[11px] text-muted-foreground mt-0.5 truncate tabular-nums">
                           {topCard.multiplier}x • {topCard.rate?.categoryLabel ?? "Base Earn"}
                         </div>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-sm font-bold text-emerald">
+                      <div className="text-sm font-bold text-emerald tabular-nums">
                         {topCard.effectiveReturnPct.toFixed(2)}%
                       </div>
                     </div>
@@ -413,25 +440,32 @@ export function OverviewTab({
                         <CardArtwork card={altCard.card} size="xs" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="rounded bg-muted text-muted-foreground text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0">
+                            <span className="rounded bg-muted text-muted-foreground text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0 tabular-nums">
                               #2
                             </span>
                             <span className="font-medium text-xs truncate">{altCard.card.name}</span>
                           </div>
-                          <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                          <div className="text-[11px] text-muted-foreground mt-0.5 truncate tabular-nums">
                             {altCard.multiplier}x • {altCard.rate?.categoryLabel ?? "Base Earn"}
                           </div>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <div className="text-xs font-semibold text-muted-foreground">
+                        <div className="text-xs font-semibold text-muted-foreground tabular-nums">
                           {altCard.effectiveReturnPct.toFixed(2)}%
                         </div>
-                        {spread > 0 && (
-                          <div className="text-[11px] text-muted-foreground">
+                        {isTie ? (
+                          <Badge
+                            variant="outline"
+                            className="mt-0.5 px-1.5 py-0 text-[11px] font-medium text-muted-foreground"
+                          >
+                            Tie
+                          </Badge>
+                        ) : spread > 0 ? (
+                          <div className="text-[11px] text-muted-foreground tabular-nums">
                             -{spread.toFixed(2)}%
                           </div>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   ) : (
@@ -460,7 +494,7 @@ export function OverviewTab({
                     Bonus multipliers outside the 7 everyday categories—such as portal travel, online grocery, rotating categories, entertainment, and drugstores.
                   </CardDescription>
                 </div>
-                <Badge variant="secondary" className="w-fit text-xs">
+                <Badge variant="secondary" className="w-fit text-xs tabular-nums">
                   {otherUniqueSpendRows.length} {otherUniqueSpendRows.length === 1 ? "Rate" : "Rates"}
                 </Badge>
               </div>
@@ -477,14 +511,14 @@ export function OverviewTab({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {otherUniqueSpendRows.map(({ id, card, rate, cpp, currencyDisplayName, effectiveReturnPct }) => (
+                    {visibleUniqueSpendRows.map(({ id, card, rate, cpp, currencyDisplayName, effectiveReturnPct }) => (
                       <tr key={id} className="hover:bg-muted/40 transition-colors">
                         <td className="py-3 px-4">
                           <div className="font-semibold text-foreground">
                             {rate.categoryLabel}
                           </div>
                           {rate.capAmount != null && (
-                            <div className="text-[11px] text-muted-foreground">
+                            <div className="text-[11px] text-muted-foreground tabular-nums">
                               Cap: {formatCurrency(rate.capAmount)}
                               {rate.capPeriod ? `/${rate.capPeriod}` : ""}
                             </div>
@@ -500,17 +534,17 @@ export function OverviewTab({
                               >
                                 {card.name}
                               </Link>
-                              <div className="text-[11px] text-muted-foreground truncate">
+                              <div className="text-[11px] text-muted-foreground truncate tabular-nums">
                                 {currencyDisplayName} ({cpp.toFixed(2)}¢/pt)
                               </div>
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-right font-semibold">
+                        <td className="py-3 px-4 text-right font-semibold tabular-nums">
                           {rate.multiplier}x
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <span className="text-sm font-bold text-emerald">
+                          <span className="text-sm font-bold text-emerald tabular-nums">
                             {effectiveReturnPct.toFixed(2)}%
                           </span>
                         </td>
@@ -519,6 +553,21 @@ export function OverviewTab({
                   </tbody>
                 </table>
               </div>
+              {hasMoreUniqueSpend && (
+                <div className="flex justify-center border-t border-border px-4 py-2.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-muted-foreground hover:text-foreground tabular-nums"
+                    onClick={() => setShowAllUniqueSpend((prev) => !prev)}
+                  >
+                    {showAllUniqueSpend
+                      ? "Show top 10"
+                      : `Show all (${otherUniqueSpendRows.length})`}
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -529,7 +578,7 @@ export function OverviewTab({
                 <CardTitle className="text-base font-semibold">
                   Other Unique Spend
                 </CardTitle>
-                <Badge variant="secondary" className="text-xs">
+                <Badge variant="secondary" className="text-xs tabular-nums">
                   {otherUniqueSpendRows.length}
                 </Badge>
               </div>
@@ -538,7 +587,7 @@ export function OverviewTab({
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2.5 pt-1">
-              {otherUniqueSpendRows.map(({ id, card, rate, cpp, currencyDisplayName, effectiveReturnPct }) => (
+              {visibleUniqueSpendRows.map(({ id, card, rate, cpp, currencyDisplayName, effectiveReturnPct }) => (
                 <div
                   key={id}
                   className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-2.5"
@@ -551,22 +600,35 @@ export function OverviewTab({
                       </div>
                       <Link
                         href={`/cards/${card.id}`}
-                        className="text-[11px] text-muted-foreground hover:underline block truncate"
+                        className="text-[11px] text-muted-foreground hover:underline block truncate tabular-nums"
                       >
                         {card.name} · {currencyDisplayName} ({cpp.toFixed(2)}¢)
                       </Link>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-sm font-bold text-emerald">
+                    <div className="text-sm font-bold text-emerald tabular-nums">
                       {effectiveReturnPct.toFixed(2)}%
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-[11px] text-muted-foreground tabular-nums">
                       {rate.multiplier}x
                     </div>
                   </div>
                 </div>
               ))}
+              {hasMoreUniqueSpend && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full min-h-9 text-xs tabular-nums"
+                  onClick={() => setShowAllUniqueSpend((prev) => !prev)}
+                >
+                  {showAllUniqueSpend
+                    ? "Show top 10"
+                    : `Show all (${otherUniqueSpendRows.length})`}
+                </Button>
+              )}
             </CardContent>
           </Card>
         </>

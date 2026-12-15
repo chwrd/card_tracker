@@ -66,10 +66,10 @@ export function CheatsheetTab({
             <CardDescription>Total Annual Spend Modeled</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold tabular-nums">
               {formatCurrency(portfolioTotals.monthlySpendSum * 12)}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground tabular-nums">
               {formatCurrency(portfolioTotals.monthlySpendSum)} / month
             </p>
           </CardContent>
@@ -82,7 +82,7 @@ export function CheatsheetTab({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald">
+            <div className="text-2xl font-bold text-emerald tabular-nums">
               {formatCurrency(Math.round(portfolioTotals.annualValueSum))}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -95,14 +95,14 @@ export function CheatsheetTab({
             <CardDescription>Gain vs. Flat 2% Card</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center gap-1.5 text-2xl font-bold">
+            <div className="flex items-center gap-1.5 text-2xl font-bold tabular-nums">
               <TrendingUp className="h-5 w-5 text-emerald" />
               <span>
                 {roundedExtra > 0 ? "+" : ""}
                 {formatCurrency(roundedExtra)}/yr
               </span>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground tabular-nums">
               {portfolioTotals.monthlySpendSum === 0
                 ? "Enter monthly spend below to compare against a flat 2% cash-back card."
                 : `Compared to a flat 2% cash-back card (${formatCurrency(Math.round(portfolioTotals.flat2PctBaseline))}/yr)`}
@@ -180,7 +180,7 @@ export function CheatsheetTab({
                           max={100000}
                           step={25}
                           ariaLabel={`${category.label} monthly spend`}
-                          className="h-10 sm:h-8 w-28 text-base sm:text-xs"
+                          className="h-10 sm:h-8 w-28 text-base sm:text-xs tabular-nums"
                           onValueChange={(nextVal) =>
                             onMonthlySpendChange(category.value, Math.round(nextVal))
                           }
@@ -199,13 +199,13 @@ export function CheatsheetTab({
                           "—"
                         )}
                       </td>
-                      <td className="py-3 sm:py-2.5 px-3 text-right font-semibold">
+                      <td className="py-3 sm:py-2.5 px-3 text-right font-semibold tabular-nums">
                         {winner ? `${winner.multiplier}x` : "—"}
                       </td>
-                      <td className="py-3 sm:py-2.5 px-3 text-right font-semibold text-emerald">
+                      <td className="py-3 sm:py-2.5 px-3 text-right font-semibold text-emerald tabular-nums">
                         {winner ? `${winner.effectiveReturnPct.toFixed(2)}%` : "—"}
                       </td>
-                      <td className="py-3 sm:py-2.5 pl-3 text-right font-semibold">
+                      <td className="py-3 sm:py-2.5 pl-3 text-right font-semibold tabular-nums">
                         {formatCurrency(Math.round(annualValue))}
                       </td>
                     </tr>
@@ -239,7 +239,7 @@ export function CheatsheetTab({
                       max={100000}
                       step={25}
                       ariaLabel={`${category.label} monthly spend`}
-                      className="h-8 w-28 text-xs"
+                      className="h-10 w-28 text-base tabular-nums"
                       onValueChange={(nextVal) =>
                         onMonthlySpendChange(category.value, Math.round(nextVal))
                       }
@@ -257,12 +257,12 @@ export function CheatsheetTab({
                           <div className="truncate text-xs font-semibold text-foreground">
                             {winner.card.name}
                           </div>
-                          <div className="text-[11px] text-emerald font-medium">
+                          <div className="text-[11px] text-emerald font-medium tabular-nums">
                             {winner.multiplier}x · {winner.effectiveReturnPct.toFixed(2)}%
                           </div>
                         </div>
                       </Link>
-                      <div className="shrink-0 text-right text-xs font-semibold text-foreground">
+                      <div className="shrink-0 text-right text-xs font-semibold text-foreground tabular-nums">
                         {formatCurrency(Math.round(annualValue))}/yr
                       </div>
                     </div>

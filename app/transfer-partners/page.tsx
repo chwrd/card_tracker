@@ -13,7 +13,7 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { loadTransferCatalog } from "@/lib/data-loaders";
 import { Badge } from "@/components/ui/badge";
 import { DynamicTabErrorBoundary } from "@/components/ui/dynamic-tab-error-boundary";
-import { cn } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CreditCard as CreditCardIcon, Globe, Sparkles } from "lucide-react";
 
 export type TransferPageViewMode = "bonuses" | "wallet_cards" | "all_ecosystems";
@@ -21,23 +21,54 @@ export type MatrixViewMode = "wallet_cards" | "all_ecosystems";
 
 type TransferCatalogModule = typeof import("@/lib/transfer-catalog");
 
-function TabSkeleton() {
-  return <div className="h-96 animate-pulse rounded-xl border border-default bg-surface" />;
+function TabPanelSkeleton() {
+  return (
+    <div aria-hidden="true" className="space-y-4">
+      <div className="h-14 animate-pulse rounded-xl border border-default bg-surface" />
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="h-52 animate-pulse rounded-xl border border-default bg-surface" />
+        <div className="h-52 animate-pulse rounded-xl border border-default bg-surface" />
+        <div className="hidden h-52 animate-pulse rounded-xl border border-default bg-surface lg:block" />
+      </div>
+    </div>
+  );
+}
+
+function TransferPartnersPageSkeleton() {
+  return (
+    <div aria-hidden="true" className="space-y-6">
+      {/* Header skeleton */}
+      <div className="space-y-2">
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-muted sm:h-9" />
+        <div className="h-4 w-96 max-w-full animate-pulse rounded-md bg-muted/70" />
+      </div>
+
+      {/* Tabs bar skeleton */}
+      <div className="inline-flex h-11 w-full max-w-md items-center gap-1.5 rounded-lg border border-default bg-subtle p-1">
+        <div className="h-8 flex-1 animate-pulse rounded-md bg-elevated" />
+        <div className="h-8 flex-1 animate-pulse rounded-md bg-muted/60" />
+        <div className="h-8 flex-1 animate-pulse rounded-md bg-muted/60" />
+      </div>
+
+      {/* Content skeleton */}
+      <TabPanelSkeleton />
+    </div>
+  );
 }
 
 const BonusesTab = dynamic(
   () => import("@/components/transfers/bonuses-tab").then((m) => m.BonusesTab),
-  { loading: () => <TabSkeleton /> }
+  { loading: () => <TabPanelSkeleton /> }
 );
 
 const MatrixTab = dynamic(
   () => import("@/components/transfers/matrix-tab").then((m) => m.MatrixTab),
-  { loading: () => <TabSkeleton /> }
+  { loading: () => <TabPanelSkeleton /> }
 );
 
 const EcosystemsTab = dynamic(
   () => import("@/components/transfers/ecosystems-tab").then((m) => m.EcosystemsTab),
-  { loading: () => <TabSkeleton /> }
+  { loading: () => <TabPanelSkeleton /> }
 );
 
 function resolveViewModeFromParam(param: string | null | undefined): TransferPageViewMode {
@@ -123,7 +154,11 @@ function TransferPartnersContent() {
         url.searchParams.set("view", mode);
         url.searchParams.delete("tab");
       }
-      window.history.replaceState(null, "", url.pathname + (url.search ? url.search : ""));
+      window.history.replaceState(
+        null,
+        "",
+        url.pathname + (url.search ? url.search : "") + (url.hash ? url.hash : "")
+      );
     }
   };
 
@@ -177,7 +212,7 @@ function TransferPartnersContent() {
   }, [ecosystemTransfers, partnerMap, transferCatalog, transferEcosystems]);
 
   if (loading || !isHydrated) {
-    return <TabSkeleton />;
+    return <TransferPartnersPageSkeleton />;
   }
 
   return (
@@ -195,82 +230,79 @@ function TransferPartnersContent() {
       </div>
 
       {/* 3-Way Top Toggle: Transfer Bonuses | Transfer Partners | All Ecosystems */}
-      <div className="flex items-center overflow-x-auto pb-1">
-        <div className="inline-flex min-w-max items-center rounded-lg border border-border bg-muted/40 p-1">
-          <button
-            type="button"
-            onClick={() => handleViewChange("bonuses")}
-            className={cn(
-              "inline-flex min-h-10 sm:min-h-9 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
-              viewMode === "bonuses"
-                ? "bg-background text-foreground shadow-xs font-semibold"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            <span>Transfer Bonuses</span>
-            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
-              {activeBonuses.length}
-            </Badge>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleViewChange("wallet_cards")}
-            className={cn(
-              "inline-flex min-h-10 sm:min-h-9 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
-              viewMode === "wallet_cards"
-                ? "bg-background text-foreground shadow-xs font-semibold"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <CreditCardIcon className="h-3.5 w-3.5" />
-            <span>Transfer Partners</span>
-            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
-              {walletCardColumnsCount}
-            </Badge>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleViewChange("all_ecosystems")}
-            className={cn(
-              "inline-flex min-h-10 sm:min-h-9 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors",
-              viewMode === "all_ecosystems"
-                ? "bg-background text-foreground shadow-xs font-semibold"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Globe className="h-3.5 w-3.5" />
-            <span>All Ecosystems</span>
-            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
-              {allEcosystemsCount}
-            </Badge>
-          </button>
+      <Tabs
+        defaultValue="bonuses"
+        value={viewMode}
+        onValueChange={(nextValue) => {
+          if (
+            nextValue === "bonuses" ||
+            nextValue === "wallet_cards" ||
+            nextValue === "all_ecosystems"
+          ) {
+            handleViewChange(nextValue);
+          }
+        }}
+        className="space-y-6"
+      >
+        <div className="flex items-center overflow-x-auto pb-1">
+          <TabsList aria-label="Transfer partner views" className="h-auto min-w-max">
+            <TabsTrigger
+              value="bonuses"
+              className="min-h-10 sm:min-h-9 shrink-0 gap-1.5 px-3.5 text-xs sm:text-sm"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+              <span>Transfer Bonuses</span>
+              <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
+                {activeBonuses.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger
+              value="wallet_cards"
+              className="min-h-10 sm:min-h-9 shrink-0 gap-1.5 px-3.5 text-xs sm:text-sm"
+            >
+              <CreditCardIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Transfer Partners</span>
+              <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
+                {walletCardColumnsCount}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger
+              value="all_ecosystems"
+              className="min-h-10 sm:min-h-9 shrink-0 gap-1.5 px-3.5 text-xs sm:text-sm"
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>All Ecosystems</span>
+              <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
+                {allEcosystemsCount}
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
         </div>
-      </div>
 
-      {/* Lazy-Loaded Tab Content */}
-      {viewMode === "bonuses" && (
-        <DynamicTabErrorBoundary tabName="Transfer Bonuses">
-          <BonusesTab />
-        </DynamicTabErrorBoundary>
-      )}
-      {viewMode === "wallet_cards" && (
-        <DynamicTabErrorBoundary tabName="Transfer Partners">
-          <MatrixTab transferCatalog={transferCatalog} />
-        </DynamicTabErrorBoundary>
-      )}
-      {viewMode === "all_ecosystems" && (
-        <DynamicTabErrorBoundary tabName="All Ecosystems">
-          <EcosystemsTab transferCatalog={transferCatalog} />
-        </DynamicTabErrorBoundary>
-      )}
+        {/* Lazy-Loaded Tab Content */}
+        <TabsContent value="bonuses" className="mt-0">
+          <DynamicTabErrorBoundary tabName="Transfer Bonuses">
+            <BonusesTab />
+          </DynamicTabErrorBoundary>
+        </TabsContent>
+        <TabsContent value="wallet_cards" className="mt-0">
+          <DynamicTabErrorBoundary tabName="Transfer Partners">
+            <MatrixTab transferCatalog={transferCatalog} />
+          </DynamicTabErrorBoundary>
+        </TabsContent>
+        <TabsContent value="all_ecosystems" className="mt-0">
+          <DynamicTabErrorBoundary tabName="All Ecosystems">
+            <EcosystemsTab transferCatalog={transferCatalog} />
+          </DynamicTabErrorBoundary>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
 
 export default function TransferPartnersPage() {
   return (
-    <React.Suspense fallback={<TabSkeleton />}>
+    <React.Suspense fallback={<TransferPartnersPageSkeleton />}>
       <TransferPartnersContent />
     </React.Suspense>
   );

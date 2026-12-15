@@ -235,7 +235,7 @@ export function LandingPreview() {
                 aria-selected={isSelected}
                 onClick={() => setSelectedCardId(card.id)}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex items-center gap-2.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-3 sm:p-3.5",
                   isSelected
                     ? "border-emerald/50 bg-surface shadow-sm"
                     : "border-default bg-surface/60 hover:border-border-strong hover:bg-hover"
@@ -243,7 +243,7 @@ export function LandingPreview() {
               >
                 <CardArtwork card={card} size="sm" className="shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
+                  <p className="text-sm font-semibold leading-snug text-foreground">
                     {card.name}
                   </p>
                   <p className="text-xs text-muted-foreground">

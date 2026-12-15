@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { DynamicTabErrorBoundary } from "@/components/ui/dynamic-tab-error-boundary";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
-import { Info } from "lucide-react";
+import { Info, X } from "lucide-react";
 import {
   OverviewTab,
   EVERYDAY_SPEND_CATEGORIES,
@@ -58,6 +58,32 @@ const ValuationsTab = dynamic(
 );
 
 const OPTIMIZER_HASH_TABS = new Set(["overview", "breakdown", "portfolio", "valuations"]);
+const RANKING_BANNER_STORAGE_KEY = "howcard:optimizer-ranking-banner-dismissed";
+const RANKING_BANNER_EVENT = "howcard:optimizer-ranking-banner-change";
+
+function subscribeRankingBannerDismissed(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === RANKING_BANNER_STORAGE_KEY) {
+      callback();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(RANKING_BANNER_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(RANKING_BANNER_EVENT, callback);
+  };
+}
+
+function getRankingBannerDismissedSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(RANKING_BANNER_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function subscribeOptimizerHash(callback: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -116,6 +142,21 @@ export default function OptimizerPage() {
   const [selectedCategory, setSelectedCategory] = React.useState<SpendCategory>("dining");
   const [purchaseAmount, setPurchaseAmount] = React.useState("100");
   const [includePortalRates, setIncludePortalRates] = React.useState(false);
+
+  const isRankingBannerDismissed = React.useSyncExternalStore(
+    subscribeRankingBannerDismissed,
+    getRankingBannerDismissedSnapshot,
+    () => false
+  );
+  const dismissRankingBanner = React.useCallback(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(RANKING_BANNER_STORAGE_KEY, "1");
+    } catch {
+      // Ignore storage quota or privacy-mode errors
+    }
+    window.dispatchEvent(new Event(RANKING_BANNER_EVENT));
+  }, []);
 
   const {
     mode: breakEvenMode,
@@ -404,7 +445,27 @@ export default function OptimizerPage() {
   }, []);
 
   if (loading) {
-    return <div className="h-96 animate-pulse rounded-xl bg-muted" />;
+    return (
+      <div className="space-y-6" aria-hidden="true">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-2">
+            <div className="h-8 w-64 max-w-full animate-pulse rounded-lg bg-muted" />
+            <div className="h-4 w-96 max-w-full animate-pulse rounded bg-muted" />
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-44 animate-pulse rounded-lg bg-muted" />
+            <div className="h-4 w-32 animate-pulse rounded bg-muted" />
+          </div>
+        </div>
+        <div className="h-10 w-full animate-pulse rounded-lg bg-muted sm:w-[430px]" />
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-xl bg-muted" />
+          ))}
+        </div>
+        <div className="h-80 animate-pulse rounded-xl bg-muted" />
+      </div>
+    );
   }
 
   return (
@@ -447,8 +508,8 @@ export default function OptimizerPage() {
         </div>
       </div>
 
-      {candidateCards.length > 0 && visibleCardValuations.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-default bg-elevated/60 px-4 py-2.5 text-xs text-muted-foreground">
+      {candidateCards.length > 0 && visibleCardValuations.length > 0 && !isRankingBannerDismissed && (
+        <div className="flex items-start justify-between gap-3 rounded-lg border border-default bg-elevated/60 px-4 py-2.5 text-xs text-muted-foreground sm:items-center">
           <span>
             <strong className="font-medium text-foreground">How returns are ranked:</strong>{" "}
             Cash-back cards use 1.00¢/pt (e.g. 2% = 2¢ per $1). Travel points use TPG travel
@@ -462,6 +523,14 @@ export default function OptimizerPage() {
             </button>
             .
           </span>
+          <button
+            type="button"
+            onClick={dismissRankingBanner}
+            aria-label="Dismiss ranking explanation"
+            className="-mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -478,7 +547,7 @@ export default function OptimizerPage() {
       )}
 
       <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4 lg:w-auto">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:w-fit sm:grid-cols-4">
           <TabsTrigger value="overview" className="whitespace-normal text-center leading-tight">
             Overview
           </TabsTrigger>

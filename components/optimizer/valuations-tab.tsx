@@ -7,7 +7,13 @@ import { Input } from "@/components/ui/input";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
-import type { CardValuationEntry, ValuationPreset } from "@/lib/valuations";
+import {
+  ASPIRATIONAL_CURRENCY_VALUATIONS,
+  CONSERVATIVE_CURRENCY_VALUATIONS,
+  getPresetProgramCpp,
+  type CardValuationEntry,
+  type ValuationPreset,
+} from "@/lib/valuations";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/types";
 import { RotateCcw, Search, Zap } from "lucide-react";
@@ -35,6 +41,29 @@ export function ValuationsTab({
   const scopedValuations =
     valuationScope === "wallet" ? walletCardValuations : visibleCardValuations;
 
+  const activePreset = React.useMemo<ValuationPreset | null>(() => {
+    if (visibleCardValuations.length === 0) return null;
+    if (visibleCardValuations.every((val) => !val.isCustomized)) {
+      return "balanced";
+    }
+    const matchesPreset = (preset: Exclude<ValuationPreset, "balanced">): boolean => {
+      const currencyMap =
+        preset === "conservative"
+          ? CONSERVATIVE_CURRENCY_VALUATIONS
+          : ASPIRATIONAL_CURRENCY_VALUATIONS;
+      return visibleCardValuations.every((val) => {
+        const expected =
+          val.kind === "program"
+            ? getPresetProgramCpp(preset, val)
+            : Math.max(0.1, currencyMap[val.currency] ?? val.centsPerPoint);
+        return Math.abs(val.centsPerPoint - expected) < 0.005;
+      });
+    };
+    if (matchesPreset("conservative")) return "conservative";
+    if (matchesPreset("aspirational")) return "aspirational";
+    return null;
+  }, [visibleCardValuations]);
+
   const filteredValuations = React.useMemo(() => {
     const query = valuationSearch.trim().toLowerCase();
     if (!query) return scopedValuations;
@@ -58,6 +87,11 @@ export function ValuationsTab({
             <Button
               size="sm"
               variant="outline"
+              aria-pressed={activePreset === "conservative"}
+              className={cn(
+                activePreset === "conservative" &&
+                  "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+              )}
               onClick={() => void onApplyValuationPreset("conservative")}
             >
               Conservative (1¢ bank)
@@ -65,6 +99,11 @@ export function ValuationsTab({
             <Button
               size="sm"
               variant="outline"
+              aria-pressed={activePreset === "balanced"}
+              className={cn(
+                activePreset === "balanced" &&
+                  "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+              )}
               onClick={() => void onApplyValuationPreset("balanced")}
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -73,6 +112,11 @@ export function ValuationsTab({
             <Button
               size="sm"
               variant="outline"
+              aria-pressed={activePreset === "aspirational"}
+              className={cn(
+                activePreset === "aspirational" &&
+                  "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+              )}
               onClick={() => void onApplyValuationPreset("aspirational")}
             >
               <Zap className="h-3.5 w-3.5" />
@@ -89,9 +133,10 @@ export function ValuationsTab({
           >
             <button
               type="button"
+              aria-pressed={valuationScope === "wallet"}
               onClick={() => setValuationScope("wallet")}
               className={cn(
-                "rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors text-center",
+                "min-h-10 sm:min-h-8 rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors text-center tabular-nums",
                 valuationScope === "wallet"
                   ? "bg-surface text-foreground shadow-xs border border-border-subtle"
                   : "text-muted-foreground hover:text-foreground"
@@ -101,9 +146,10 @@ export function ValuationsTab({
             </button>
             <button
               type="button"
+              aria-pressed={valuationScope === "all"}
               onClick={() => setValuationScope("all")}
               className={cn(
-                "rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors text-center",
+                "min-h-10 sm:min-h-8 rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors text-center tabular-nums",
                 valuationScope === "all"
                   ? "bg-surface text-foreground shadow-xs border border-border-subtle"
                   : "text-muted-foreground hover:text-foreground"
@@ -189,7 +235,7 @@ export function ValuationsTab({
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-muted-foreground tabular-nums">
                     10,000 pts = {formatCurrency(Math.round(100 * val.centsPerPoint))}
                     {val.tpgValuationCpp != null && ` • TPG: ${val.tpgValuationCpp}¢`}
                   </div>

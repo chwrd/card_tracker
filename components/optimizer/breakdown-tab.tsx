@@ -14,7 +14,7 @@ import {
 } from "recharts";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { getButtonClasses } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { CardArtwork } from "@/components/cards/card-artwork";
@@ -108,7 +108,7 @@ export function BreakdownTab({
                   min="0"
                   max="10000000"
                   aria-label="Purchase amount in dollars"
-                  className="h-9 sm:h-8 w-full pl-6 text-base sm:text-xs appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
+                  className="h-9 sm:h-8 w-full pl-6 text-base sm:text-xs tabular-nums appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [appearance:textfield]"
                   value={purchaseAmount}
                   onChange={(e) => onPurchaseAmountChange(e.target.value)}
                 />
@@ -125,9 +125,10 @@ export function BreakdownTab({
                 <button
                   key={cat.value}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => onSelectCategory(cat.value)}
                   className={cn(
-                    "flex flex-col items-center justify-center gap-1.5 rounded-lg border p-2.5 text-center transition-all",
+                    "flex flex-col items-center justify-center gap-1.5 rounded-lg border p-2.5 text-center transition-all last:col-span-2 sm:last:col-span-1",
                     isSelected
                       ? "border-emerald/50 bg-emerald/10 text-foreground font-semibold shadow-xs ring-1 ring-emerald/30"
                       : "border-border hover:bg-muted/60 text-muted-foreground hover:text-foreground"
@@ -172,7 +173,7 @@ export function BreakdownTab({
               <CardTitle className="mt-1 text-2xl text-foreground">
                 {topPick.card.name}
               </CardTitle>
-              <CardDescription className="text-muted-foreground">
+              <CardDescription className="text-muted-foreground tabular-nums">
                 {topPick.rate?.categoryLabel ?? "Base Earn"} • {topPick.currencyDisplayName} (
                 {topPick.cpp.toFixed(2)}¢/pt{topPick.isCustomized ? " custom" : " TPG"}){" "}
                 <TpgValuationHelp className="ml-0.5" />
@@ -184,38 +185,43 @@ export function BreakdownTab({
                   <div className="text-xs text-muted-foreground">
                     Earn Multiplier
                   </div>
-                  <div className="text-2xl font-bold text-foreground">{topPick.multiplier}x</div>
+                  <div className="text-2xl font-bold text-foreground tabular-nums">{topPick.multiplier}x</div>
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">
                     Effective Return
                   </div>
-                  <div className="text-2xl font-bold text-emerald">
+                  <div className="text-2xl font-bold text-emerald tabular-nums">
                     {topPick.effectiveReturnPct.toFixed(2)}%
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">
+                <span className="text-muted-foreground tabular-nums">
                   On a {formatCurrency(spendNum)} purchase:
                 </span>
-                <span className="font-semibold text-foreground">
+                <span className="font-semibold text-foreground tabular-nums">
                   {Math.round(spendNum * topPick.multiplier).toLocaleString()} pts (≈{" "}
                   {formatCurrencyExact(spendNum * (topPick.effectiveReturnPct / 100))})
                 </span>
               </div>
 
               {topPick.rate?.capAmount && (
-                <div className="text-xs text-muted-foreground">
+                <div className="text-xs text-muted-foreground tabular-nums">
                   Cap: {formatCurrency(topPick.rate.capAmount)} / {topPick.rate.capPeriod}
                 </div>
               )}
 
-              <Link href={`/cards/${topPick.card.id}`} className="inline-block">
-                <Button variant="outline" size="sm" className="btn-action-subtle">
-                  View Card Details
-                </Button>
+              <Link
+                href={`/cards/${topPick.card.id}`}
+                className={getButtonClasses({
+                  variant: "outline",
+                  size: "sm",
+                  className: "btn-action-subtle",
+                })}
+              >
+                View Card Details
               </Link>
             </CardContent>
           </Card>
@@ -312,7 +318,7 @@ export function BreakdownTab({
                 <div className="flex items-center gap-3 flex-1 min-w-0">
                   <span
                     className={cn(
-                      "w-7 text-center text-xs font-bold shrink-0 rounded py-0.5",
+                      "w-7 text-center text-xs font-bold shrink-0 rounded py-0.5 tabular-nums",
                       idx === 0 ? "bg-emerald text-white" : "text-muted-foreground"
                     )}
                   >
@@ -329,7 +335,7 @@ export function BreakdownTab({
                       </Link>
                     </div>
                     <div className="flex items-center gap-1 text-xs text-muted-foreground min-w-0">
-                      <span className="truncate">
+                      <span className="truncate tabular-nums">
                         {item.rate?.categoryLabel ?? "Base rate"} •{" "}
                         {item.currencyDisplayName} ({item.cpp.toFixed(2)}¢/pt
                         {item.isCustomized && item.tpgCpp != null
@@ -347,19 +353,19 @@ export function BreakdownTab({
                 <div className="flex items-center gap-4 shrink-0 text-right">
                   <div>
                     <div className="text-xs text-muted-foreground">Multiplier</div>
-                    <div className="text-sm font-bold">{item.multiplier}x</div>
+                    <div className="text-sm font-bold tabular-nums">{item.multiplier}x</div>
                   </div>
                   <div>
                     <div className="text-xs text-muted-foreground">Eff. Return</div>
-                    <div className="text-sm font-bold text-emerald">
+                    <div className="text-sm font-bold text-emerald tabular-nums">
                       {item.effectiveReturnPct.toFixed(2)}%
                     </div>
                   </div>
                   <div className="hidden sm:block">
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-xs text-muted-foreground tabular-nums">
                       Value / {formatCurrency(spendNum)}
                     </div>
-                    <div className="text-sm font-semibold">
+                    <div className="text-sm font-semibold tabular-nums">
                       {formatCurrencyExact(spendNum * (item.effectiveReturnPct / 100))}
                     </div>
                   </div>

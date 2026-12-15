@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-// import Link from "next/link";
 import {
   useCatalogData,
   useDatabaseActions,
@@ -20,6 +19,7 @@ import {
 } from "@/lib/backup-validation";
 import { useTheme } from "@/components/providers/theme-provider";
 import { usePwa } from "@/components/providers/pwa-provider";
+import { showToast } from "@/components/providers/database-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -48,7 +48,6 @@ import {
   Trash2,
   RefreshCw,
   RotateCcw,
-  // Database,
   Sparkles,
   Smartphone,
   CheckCircle2,
@@ -199,7 +198,8 @@ export default function SettingsPage() {
       );
       if (outcome === "cancelled") return;
       setImportError(null);
-      setStatusMessage({ type: "success", text: "Exported full backup JSON." });
+      setStatusMessage(null);
+      showToast({ type: "success", message: "Exported full backup JSON." });
     } catch {
       setStatusMessage({ type: "error", text: "Failed to export backup." });
     }
@@ -249,9 +249,10 @@ export default function SettingsPage() {
       await importDatabaseBackup(pendingImport.payload, mode);
       setPendingImport(null);
       setImportError(null);
-      setStatusMessage({
+      setStatusMessage(null);
+      showToast({
         type: "success",
-        text: `Backup ${mode === "replace" ? "restored" : "merged"} successfully.`,
+        message: `Backup ${mode === "replace" ? "restored" : "merged"} successfully.`,
       });
     } catch (err) {
       const msg =
@@ -266,7 +267,20 @@ export default function SettingsPage() {
   };
 
   if (loading) {
-    return <div className="h-96 animate-pulse rounded-xl bg-muted" />;
+    return (
+      <div className="space-y-6" aria-hidden="true">
+        <div className="space-y-2">
+          <div className="h-8 w-36 animate-pulse rounded-lg bg-muted" />
+          <div className="h-4 w-96 max-w-full animate-pulse rounded bg-muted" />
+        </div>
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="h-44 animate-pulse rounded-xl bg-muted" />
+          <div className="h-44 animate-pulse rounded-xl bg-muted" />
+        </div>
+        <div className="h-40 animate-pulse rounded-xl bg-muted" />
+        <div className="h-56 animate-pulse rounded-xl bg-muted" />
+      </div>
+    );
   }
 
   return (
@@ -303,11 +317,12 @@ export default function SettingsPage() {
                 <button
                   key={mode}
                   type="button"
+                  aria-pressed={theme === mode}
                   onClick={() => setTheme(mode)}
                   className={cn(
                     "flex flex-col items-center justify-center gap-2 rounded-lg border p-3 text-xs font-medium transition-colors",
                     theme === mode
-                      ? "border-zinc-400 bg-zinc-100 text-zinc-950 font-semibold shadow-xs ring-1 ring-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-zinc-700"
+                      ? "border-border-strong bg-elevated text-foreground font-semibold shadow-xs ring-1 ring-border-strong"
                       : "border-border hover:bg-muted"
                   )}
                 >
@@ -413,21 +428,21 @@ export default function SettingsPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Catalog Cards</div>
-              <div className="text-xl font-bold">{getTotalCatalogCardCount(allCardsWithDetails)}</div>
+              <div className="text-xl font-bold tabular-nums">{getTotalCatalogCardCount(allCardsWithDetails)}</div>
             </div>
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">In Your Wallet</div>
-              <div className="text-xl font-bold">{walletCards.length}</div>
+              <div className="text-xl font-bold tabular-nums">{walletCards.length}</div>
             </div>
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Benefits / Earn Rates</div>
-              <div className="text-xl font-bold">
+              <div className="text-xl font-bold tabular-nums">
                 {visibleBenefitsCount} / {visibleEarnRatesCount}
               </div>
             </div>
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Partners / Bonuses</div>
-              <div className="text-xl font-bold">
+              <div className="text-xl font-bold tabular-nums">
                 {transferPartners.length} / {visibleBonusesCount}
               </div>
             </div>
@@ -442,6 +457,7 @@ export default function SettingsPage() {
             <input
               ref={fileInputRef}
               type="file"
+              aria-label="Import backup JSON file"
               accept="application/json,.json"
               onChange={handleFileChange}
               className="hidden"
@@ -487,9 +503,10 @@ export default function SettingsPage() {
             >
               <button
                 type="button"
+                aria-pressed={valuationScope === "wallet"}
                 onClick={() => setValuationScope("wallet")}
                 className={cn(
-                  "min-h-10 sm:min-h-8 rounded-md px-2.5 font-medium transition-colors",
+                  "min-h-10 sm:min-h-8 rounded-md px-2.5 font-medium transition-colors tabular-nums",
                   valuationScope === "wallet"
                     ? "bg-surface text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -499,9 +516,10 @@ export default function SettingsPage() {
               </button>
               <button
                 type="button"
+                aria-pressed={valuationScope === "all"}
                 onClick={() => setValuationScope("all")}
                 className={cn(
-                  "min-h-10 sm:min-h-8 rounded-md px-2.5 font-medium transition-colors",
+                  "min-h-10 sm:min-h-8 rounded-md px-2.5 font-medium transition-colors tabular-nums",
                   valuationScope === "all"
                     ? "bg-surface text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -518,7 +536,11 @@ export default function SettingsPage() {
               onClick={async () => {
                 try {
                   await resetPointValuations();
-                  setStatusMessage({ type: "success", text: "Point valuations reset to TPG defaults." });
+                  setStatusMessage(null);
+                  showToast({
+                    type: "success",
+                    message: "Point valuations reset to TPG defaults.",
+                  });
                 } catch {
                   setStatusMessage({ type: "error", text: "Failed to reset point valuations." });
                 }
@@ -554,7 +576,7 @@ export default function SettingsPage() {
                     )}
                   </div>
                   {v.tpgValuationCpp != null && (
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-[11px] text-muted-foreground tabular-nums">
                       TPG Dec 2026: {v.tpgValuationCpp}¢/pt
                     </div>
                   )}
@@ -601,12 +623,12 @@ export default function SettingsPage() {
                   setIsRestoringDefaults(true);
                   try {
                     await restoreDefaultWalletCards();
-                    const msg: StatusAlert = {
+                    setStatusMessage(null);
+                    setSampleMessage(null);
+                    showToast({
                       type: "success",
-                      text: "5 sample cards have been added to your wallet.",
-                    };
-                    setStatusMessage(msg);
-                    setSampleMessage(msg);
+                      message: "5 sample cards have been added to your wallet.",
+                    });
                   } catch (err) {
                     console.error("Failed to load sample cards:", err);
                     const errorMsg =
@@ -635,12 +657,12 @@ export default function SettingsPage() {
                   setIsRemovingSamples(true);
                   try {
                     await removeStarterWalletCards();
-                    const msg: StatusAlert = {
+                    setStatusMessage(null);
+                    setSampleMessage(null);
+                    showToast({
                       type: "success",
-                      text: "Sample cards removed from your wallet.",
-                    };
-                    setStatusMessage(msg);
-                    setSampleMessage(msg);
+                      message: "Sample cards removed from your wallet.",
+                    });
                   } catch (err) {
                     console.error("Failed to remove sample cards:", err);
                     const errorMsg =
@@ -710,6 +732,7 @@ export default function SettingsPage() {
       {/* Import Preview Modal */}
       <Dialog
         open={pendingImport !== null}
+        preventClose={isImporting}
         onOpenChange={(open) => {
           if (!open && !isImporting) {
             setPendingImport(null);
@@ -726,10 +749,10 @@ export default function SettingsPage() {
             }}
           />
           <DialogHeader>
-            <div className="flex flex-wrap items-center gap-2 pr-6">
+            <div className="flex flex-wrap items-center gap-2">
               <DialogTitle>Import Backup JSON</DialogTitle>
               {pendingImport && (
-                <Badge variant="outline">
+                <Badge variant="outline" className="tabular-nums">
                   Schema v{pendingImport.summary.schemaVersion}
                 </Badge>
               )}
@@ -743,7 +766,7 @@ export default function SettingsPage() {
           </DialogHeader>
           {pendingImport && (
             <div className="space-y-3">
-              <p className="text-sm text-foreground">
+              <p className="text-sm text-foreground tabular-nums">
                 Will import{" "}
                 <strong>{pendingImport.summary.cardsCount}</strong> cards,{" "}
                 <strong>{pendingImport.summary.walletCardsCount}</strong> wallet cards,{" "}
@@ -751,7 +774,7 @@ export default function SettingsPage() {
                 <strong>{pendingImport.summary.customValuationsCount}</strong> custom valuations, and{" "}
                 <strong>{pendingImport.summary.bonusesCount}</strong> transfer bonuses.
               </p>
-              <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/60 p-3 text-sm">
+              <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/60 p-3 text-sm tabular-nums">
                 <div>Cards: {pendingImport.summary.cardsCount}</div>
                 <div>Wallet Cards: {pendingImport.summary.walletCardsCount}</div>
                 <div>Credit Logs: {pendingImport.summary.benefitLogsCount}</div>
@@ -811,6 +834,7 @@ export default function SettingsPage() {
       {/* Reset Confirmation Modal */}
       <Dialog
         open={resetConfirmOpen}
+        preventClose={isResetting}
         onOpenChange={(open) => {
           if (!isResetting) {
             setResetConfirmOpen(open);
@@ -863,12 +887,13 @@ export default function SettingsPage() {
                 try {
                   await resetAllData();
                   setResetConfirmOpen(false);
-                  const msg = {
-                    type: "success" as const,
-                    text: "All local data has been reset to defaults (empty wallet). You can browse the catalog or load starter cards anytime.",
-                  };
-                  setStatusMessage(msg);
-                  setDangerMessage(msg);
+                  setStatusMessage(null);
+                  setDangerMessage(null);
+                  showToast({
+                    type: "success",
+                    message:
+                      "All local data has been reset to defaults (empty wallet). You can browse the catalog or load starter cards anytime.",
+                  });
                 } catch (err) {
                   console.error("Failed to reset local data:", err);
                   const errorMsg =

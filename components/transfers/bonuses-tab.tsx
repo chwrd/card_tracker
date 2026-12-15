@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 
 export function BonusesTab() {
+  const bonusFormId = React.useId();
   const { activeBonuses, upcomingBonuses, expiredBonuses } = useTransferBonuses();
   const {
     transferPartners,
@@ -295,7 +296,7 @@ export function BonusesTab() {
         )}
       >
         <CardHeader className="pb-3 space-y-2">
-          <div className="flex items-center justify-between gap-2 h-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-h-6">
             <div className="flex items-center gap-1.5 min-w-0">
               <Badge
                 variant={mode === "expired" ? "secondary" : "success"}
@@ -336,13 +337,13 @@ export function BonusesTab() {
             </div>
           </div>
 
-          <CardTitle className="flex items-center gap-2.5 text-base h-7">
+          <CardTitle className="flex items-center gap-2.5 text-base min-h-7">
             <PartnerLogo partner={partner} size="md" />
             <span className="truncate">{partner?.name ?? "Transfer Partner"}</span>
           </CardTitle>
 
-          <div className="flex items-center gap-2 text-xs text-muted-foreground h-5">
-            {card ? <CardArtwork card={card} size="2xs" /> : <span>💳</span>}
+          <div className="flex items-center gap-2 text-xs text-muted-foreground min-h-5">
+            {card ? <CardArtwork card={card} size="2xs" /> : <span aria-hidden="true">💳</span>}
             <span className="truncate">
               {card ? `${card.name} (${card.pointsCurrencyName})` : "Card"}
             </span>
@@ -366,7 +367,7 @@ export function BonusesTab() {
             </div>
 
             {bonus.notes && (
-              <p className="truncate text-xs text-muted-foreground" title={bonus.notes}>
+              <p className="line-clamp-2 text-xs text-muted-foreground" title={bonus.notes}>
                 {bonus.notes}
               </p>
             )}
@@ -454,11 +455,11 @@ export function BonusesTab() {
     <div className="space-y-5">
       {/* Top Toolbar: Active | Past + Search + Wallet Filter + Cards | Table + Log Bonus */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
           <div
             role="tablist"
             aria-label="Bonus status filter"
-            className="inline-flex items-center rounded-lg border border-default bg-subtle p-1"
+            className="inline-flex h-10 lg:h-9 items-center rounded-lg border border-default bg-subtle p-1"
           >
             <button
               type="button"
@@ -466,7 +467,7 @@ export function BonusesTab() {
               aria-selected={bonusTab === "active"}
               onClick={() => setBonusTab("active")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-md border px-3 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 bonusTab === "active"
                   ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -483,7 +484,7 @@ export function BonusesTab() {
               aria-selected={bonusTab === "past"}
               onClick={() => setBonusTab("past")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-md border px-3 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 bonusTab === "past"
                   ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -496,13 +497,14 @@ export function BonusesTab() {
             </button>
           </div>
 
-          <div className="relative w-full sm:w-60">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Filter bonuses by partner or card"
               placeholder="Filter partner or card..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-9 pl-8 text-base sm:text-sm"
+              className="h-10 lg:h-9 pl-9 text-base sm:text-sm"
             />
           </div>
         </div>
@@ -525,14 +527,14 @@ export function BonusesTab() {
           <div
             role="group"
             aria-label="Bonus display layout"
-            className="inline-flex items-center rounded-lg border border-default bg-subtle p-1"
+            className="inline-flex h-10 lg:h-9 items-center rounded-lg border border-default bg-subtle p-1"
           >
             <button
               type="button"
               aria-pressed={bonusDisplayMode === "cards"}
               onClick={() => setBonusDisplayMode("cards")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 bonusDisplayMode === "cards"
                   ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -546,7 +548,7 @@ export function BonusesTab() {
               aria-pressed={bonusDisplayMode === "table"}
               onClick={() => setBonusDisplayMode("table")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 bonusDisplayMode === "table"
                   ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -706,9 +708,18 @@ export function BonusesTab() {
       )}
 
       {/* Add / Edit Bonus Modal */}
-      <Dialog open={bonusModalOpen} onOpenChange={setBonusModalOpen}>
+      <Dialog
+        open={bonusModalOpen}
+        preventClose={isSavingBonus}
+        onOpenChange={(open) => {
+          if (!isSavingBonus) setBonusModalOpen(open);
+        }}
+      >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setBonusModalOpen(false)} />
+          <DialogClose
+            onClose={() => !isSavingBonus && setBonusModalOpen(false)}
+            disabled={isSavingBonus}
+          />
           <DialogHeader>
             <DialogTitle>
               {editingBonus ? "Edit Transfer Bonus" : "Log New Transfer Bonus"}
@@ -720,17 +731,22 @@ export function BonusesTab() {
 
           <form noValidate onSubmit={handleSaveBonus} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor={`${bonusFormId}-card`}
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Card / Points Program
               </label>
               <Select
+                id={`${bonusFormId}-card`}
                 wrapperClassName="w-full"
                 options={(transferableCards.length > 0
                   ? transferableCards
                   : allCardsWithDetails ?? cardsWithDetails
                 ).map((c) => ({
                   value: c.id,
-                  label: `${c.iconEmoji} ${c.name} (${c.pointsCurrencyName})`,
+                  label: `${c.name} (${c.pointsCurrencyName})`,
+                  icon: <CardArtwork card={c} size="2xs" />,
                 }))}
                 value={bonusCardId}
                 onChange={(e) => {
@@ -748,10 +764,14 @@ export function BonusesTab() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor={`${bonusFormId}-partner`}
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Transfer Partner
               </label>
               <Select
+                id={`${bonusFormId}-partner`}
                 wrapperClassName="w-full"
                 options={bonusPartnerOptions}
                 value={bonusPartnerId}
@@ -761,10 +781,14 @@ export function BonusesTab() {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${bonusFormId}-percent`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Bonus (%)
                 </label>
                 <Input
+                  id={`${bonusFormId}-percent`}
                   type="number"
                   inputMode="numeric"
                   min="1"
@@ -779,10 +803,14 @@ export function BonusesTab() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${bonusFormId}-start-date`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Start Date
                 </label>
                 <Input
+                  id={`${bonusFormId}-start-date`}
                   type="date"
                   required
                   value={bonusStartDate}
@@ -793,10 +821,14 @@ export function BonusesTab() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${bonusFormId}-end-date`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   End Date
                 </label>
                 <Input
+                  id={`${bonusFormId}-end-date`}
                   type="date"
                   required
                   value={bonusEndDate}
@@ -809,7 +841,9 @@ export function BonusesTab() {
             </div>
 
             {bonusDateError && (
-              <p className="text-xs font-medium text-destructive">{bonusDateError}</p>
+              <p className="text-xs font-medium text-destructive" role="alert">
+                {bonusDateError}
+              </p>
             )}
 
             <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs flex items-center justify-between">
@@ -823,18 +857,23 @@ export function BonusesTab() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor={`${bonusFormId}-notes`}
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Notes (optional)
               </label>
               <Input
+                id={`${bonusFormId}-notes`}
                 placeholder="e.g., Targeted offer, minimum 1,000 points..."
                 value={bonusNotes}
                 onChange={(e) => setBonusNotes(e.target.value)}
               />
             </div>
 
-            <label className="flex items-center gap-2 text-sm">
+            <label htmlFor={`${bonusFormId}-active`} className="flex items-center gap-2 text-sm">
               <input
+                id={`${bonusFormId}-active`}
                 type="checkbox"
                 checked={bonusIsActive}
                 onChange={(e) => setBonusIsActive(e.target.checked)}
@@ -856,9 +895,18 @@ export function BonusesTab() {
       </Dialog>
 
       {/* Delete Promotion Confirmation Warning Dialog */}
-      <Dialog open={bonusToDelete !== null} onOpenChange={(open) => !open && setBonusToDelete(null)}>
+      <Dialog
+        open={bonusToDelete !== null}
+        preventClose={isDeletingBonus}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingBonus) setBonusToDelete(null);
+        }}
+      >
         <DialogContent className="relative max-w-md">
-          <DialogClose onClose={() => setBonusToDelete(null)} />
+          <DialogClose
+            onClose={() => !isDeletingBonus && setBonusToDelete(null)}
+            disabled={isDeletingBonus}
+          />
           <DialogHeader>
             <div className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="h-5 w-5" />

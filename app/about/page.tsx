@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { getButtonClasses } from "@/components/ui/button";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { CREDIT_CARD_CHANGES } from "@/lib/card-changes-data";
 import { DEFAULT_CATALOG_CARD_COUNT, getTotalCatalogCardCount } from "@/lib/utils";
@@ -160,14 +161,22 @@ export default function AboutPage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center shrink-0">
           <Link
             href="/"
-            className="inline-flex h-10 sm:h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-zinc-200 px-3.5 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-300 dark:border-transparent dark:bg-primary dark:text-primary-foreground dark:hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={getButtonClasses({
+              variant: "default",
+              size: "sm",
+              className: "w-full sm:w-auto",
+            })}
           >
             Open Dashboard
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
           <Link
             href="/cards"
-            className="inline-flex h-10 sm:h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-default bg-transparent px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={getButtonClasses({
+              variant: "outline",
+              size: "sm",
+              className: "w-full sm:w-auto",
+            })}
           >
             <CreditCard className="h-3.5 w-3.5" />
             View My Cards

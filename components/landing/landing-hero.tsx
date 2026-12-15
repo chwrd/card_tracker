@@ -220,49 +220,6 @@ export function LandingHero({
                   )}
                 </Button>
               </div>
-
-              {/* Dynamic Trust Strip */}
-              <div className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-4">
-                <Card className="px-3.5 py-3">
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CreditCard className="h-3.5 w-3.5 text-emerald" />
-                    <span>Catalog</span>
-                  </div>
-                  <div className="mt-1 text-sm font-semibold text-foreground">
-                    {catalogCount}+ Cards Tracked
-                  </div>
-                </Card>
-
-                <Card className="px-3.5 py-3">
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <ArrowRightLeft className="h-3.5 w-3.5 text-emerald" />
-                    <span>Transfers</span>
-                  </div>
-                  <div className="mt-1 text-sm font-semibold text-foreground">
-                    {resolvedPartnerCount}+ Transfer Partners
-                  </div>
-                </Card>
-
-                <Card className="px-3.5 py-3">
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Database className="h-3.5 w-3.5 text-amber" />
-                    <span>Storage</span>
-                  </div>
-                  <div className="mt-1 text-sm font-semibold text-foreground">
-                    100% Local IndexedDB
-                  </div>
-                </Card>
-
-                <Card className="px-3.5 py-3">
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald" />
-                    <span>Access</span>
-                  </div>
-                  <div className="mt-1 text-sm font-semibold text-foreground">
-                    No Account Required
-                  </div>
-                </Card>
-              </div>
             </div>
 
             {/* Crisp Right-Side Wallet Stack Showcase */}
@@ -330,6 +287,49 @@ export function LandingHero({
                 </div>
               </Card>
             </div>
+          </div>
+
+          {/* Dynamic Trust Strip */}
+          <div className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4 lg:mt-12 lg:gap-4">
+            <Card className="px-4 py-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <CreditCard className="h-3.5 w-3.5 text-emerald" />
+                <span>Catalog</span>
+              </div>
+              <div className="mt-1 text-sm font-semibold text-foreground">
+                {catalogCount}+ Cards Tracked
+              </div>
+            </Card>
+
+            <Card className="px-4 py-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <ArrowRightLeft className="h-3.5 w-3.5 text-emerald" />
+                <span>Transfers</span>
+              </div>
+              <div className="mt-1 text-sm font-semibold text-foreground">
+                {resolvedPartnerCount}+ Transfer Partners
+              </div>
+            </Card>
+
+            <Card className="px-4 py-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Database className="h-3.5 w-3.5 text-amber" />
+                <span>Storage</span>
+              </div>
+              <div className="mt-1 text-sm font-semibold text-foreground">
+                100% Local IndexedDB
+              </div>
+            </Card>
+
+            <Card className="px-4 py-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald" />
+                <span>Access</span>
+              </div>
+              <div className="mt-1 text-sm font-semibold text-foreground">
+                No Account Required
+              </div>
+            </Card>
           </div>
         </div>
       </section>

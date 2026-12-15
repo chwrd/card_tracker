@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ArrowRightLeft,
   Calendar,
+  CreditCard,
   Download,
   History,
   Loader2,
@@ -46,11 +47,20 @@ export function LandingFeatures({
     {
       title: "Annual Fee Break-Even & Credit Tracking",
       description:
-        "Track monthly, quarterly, semi-annual, and cardmember-year statement credits with one-click completion, custom perceived values, and .ics calendar exports.",
+        "Measure every annual fee against the statement credits you actually redeem, with custom perceived values and one-click completion.",
+      href: "/",
+      cta: "Open Dashboard",
+      icon: CreditCard,
+      metric: "Live Fee Recovery",
+    },
+    {
+      title: "Calendar & .ics Reminders",
+      description:
+        "Stay on top of monthly, quarterly, semi-annual, and cardmember-year deadlines and export .ics reminders to Apple, Google, or Outlook Calendar.",
       href: "/calendar",
       cta: "Open Benefit Calendar",
       icon: Calendar,
-      metric: "Monthly, Quarterly & Annual",
+      metric: "Monthly, Quarterly & .ics",
     },
     {
       title: "Transfer Partner Matrix & Active Bonuses",
@@ -79,9 +89,9 @@ export function LandingFeatures({
     },
     {
       id: "privacy-card",
-      title: "100% Local IndexedDB Privacy",
+      title: "On-Device Vault & Custom Cards",
       description:
-        "Your wallet, custom notes, and credit usage live strictly inside your browser's IndexedDB. Export or restore a full JSON backup anytime.",
+        "Keep wallet notes, custom perks, and renewal dates private on your device with zero account sign-up and instant full-state portability.",
       href: "/settings",
       cta: "Backup & Settings",
       icon: Lock,
@@ -156,7 +166,7 @@ export function LandingFeatures({
                 <span>No Bank Logins</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Never share Plaid tokens, card numbers, or issuer credentials. Track only the
+                Never connect Plaid tokens, card numbers, or issuer credentials. Only track the
                 cards and benefits you choose.
               </p>
             </Card>
@@ -167,8 +177,8 @@ export function LandingFeatures({
                 <span>Offline-First PWA</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Powered by IndexedDB in your browser. Works offline at checkout, on flights, or
-                anywhere you need to pick a card.
+                Runs directly in local IndexedDB storage—always available at checkout, in transit,
+                or in airplane mode.
               </p>
             </Card>
 
@@ -178,8 +188,8 @@ export function LandingFeatures({
                 <span>Portable JSON Backups</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Export your entire wallet, credit history, and custom point valuations anytime
-                from{" "}
+                Download or restore a complete wallet, credit history, and valuation snapshot
+                anytime in{" "}
                 <Link
                   href="/settings"
                   onClick={() => markHowcardVisited()}

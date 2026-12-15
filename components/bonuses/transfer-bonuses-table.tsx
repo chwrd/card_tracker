@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getBonusStatus } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
-import { daysUntil, formatDate, formatRatio, toISODateString } from "@/lib/utils";
+import { cn, daysUntil, formatDate, formatRatio, toISODateString } from "@/lib/utils";
 import type { CardWithDetails, TransferBonus, TransferPartner, UserCard } from "@/lib/types";
 import { Pencil, Power, RotateCcw, Trash2 } from "lucide-react";
 
@@ -73,15 +73,17 @@ export function TransferBonusesTable({
   const tableEl = (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-y border-border bg-muted/50 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <th className="px-4 py-3">Program / Card</th>
-            <th className="px-4 py-3">Transfer Partner</th>
-            <th className="px-3 py-3 text-center">Bonus</th>
-            <th className="px-3 py-3 text-center">Effective Ratio</th>
-            <th className="px-4 py-3">Window</th>
-            <th className="px-3 py-3 text-center">Status</th>
-            {hasActions && <th className="px-4 py-3 text-right">Actions</th>}
+        <thead className="sticky top-0 z-20">
+          <tr className="border-y border-border bg-muted text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <th className="sticky left-0 top-0 z-30 min-w-[164px] max-w-[205px] sm:min-w-[210px] sm:max-w-[260px] bg-muted px-3 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] lg:shadow-none sm:px-4">
+              Program / Card
+            </th>
+            <th className="bg-muted px-4 py-3">Transfer Partner</th>
+            <th className="bg-muted px-3 py-3 text-center">Bonus</th>
+            <th className="bg-muted px-3 py-3 text-center">Effective Ratio</th>
+            <th className="bg-muted px-4 py-3">Window</th>
+            <th className="bg-muted px-3 py-3 text-center">Status</th>
+            {hasActions && <th className="bg-muted px-4 py-3 text-right">Actions</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -90,6 +92,7 @@ export function TransferBonusesTable({
             const partner = partnerMap.get(bonus.partnerId);
             const inWallet = walletByCardId.has(bonus.cardId);
             const status = todayStr ? getBonusStatus(bonus, todayStr) : null;
+            const isExpired = status === "expired";
             const daysLeft = todayStr ? daysUntil(bonus.endDate) : 0;
             const baseRatio =
               card?.transfers.find((t) => t.partnerId === bonus.partnerId)?.ratio ?? 1;
@@ -97,21 +100,39 @@ export function TransferBonusesTable({
             return (
               <tr
                 key={bonus.id}
-                className={
-                  status === "expired"
-                    ? "bg-muted/20 opacity-75 hover:opacity-100 transition-opacity"
-                    : "hover:bg-muted/30 transition-colors"
-                }
+                className={cn(
+                  "group transition-colors",
+                  isExpired ? "bg-subtle hover:bg-hover" : "bg-surface hover:bg-hover"
+                )}
               >
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    {card ? <CardArtwork card={card} size="sm" /> : <span>💳</span>}
+                <td
+                  className={cn(
+                    "sticky left-0 z-10 min-w-[164px] max-w-[205px] sm:min-w-[210px] sm:max-w-[260px] px-3 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] lg:shadow-none transition-colors sm:px-4",
+                    isExpired
+                      ? "bg-subtle group-hover:bg-hover"
+                      : "bg-surface group-hover:bg-hover"
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "flex items-center gap-2",
+                      isExpired && "opacity-75 group-hover:opacity-100 transition-opacity"
+                    )}
+                  >
+                    {card ? (
+                      <>
+                        <CardArtwork card={card} size="xs" className="sm:hidden" />
+                        <CardArtwork card={card} size="sm" className="hidden sm:inline-block" />
+                      </>
+                    ) : (
+                      <span aria-hidden="true">💳</span>
+                    )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {card ? (
                           <Link
                             href={`/cards/${card.id}`}
-                            className="font-semibold hover:underline"
+                            className="font-semibold hover:underline truncate max-w-full"
                           >
                             {card.pointsCurrencyName}
                           </Link>
@@ -125,13 +146,18 @@ export function TransferBonusesTable({
                         )}
                       </div>
                       {card && (
-                        <div className="text-xs text-muted-foreground">{card.name}</div>
+                        <div className="text-xs text-muted-foreground truncate">{card.name}</div>
                       )}
                     </div>
                   </div>
                 </td>
 
-                <td className="px-4 py-3">
+                <td
+                  className={cn(
+                    "px-4 py-3",
+                    isExpired && "opacity-75 group-hover:opacity-100 transition-opacity"
+                  )}
+                >
                   <div className="flex items-center gap-2.5">
                     <PartnerLogo partner={partner} size="md" />
                     <div>
@@ -147,20 +173,35 @@ export function TransferBonusesTable({
                   </div>
                 </td>
 
-                <td className="px-3 py-3 text-center">
+                <td
+                  className={cn(
+                    "px-3 py-3 text-center tabular-nums",
+                    isExpired && "opacity-75 group-hover:opacity-100 transition-opacity"
+                  )}
+                >
                   <Badge
-                    variant={status === "expired" ? "secondary" : "success"}
-                    className="font-bold"
+                    variant={isExpired ? "secondary" : "success"}
+                    className="font-bold tabular-nums"
                   >
                     +{bonus.bonusPercent}%
                   </Badge>
                 </td>
 
-                <td className="px-3 py-3 text-center text-xs font-semibold">
+                <td
+                  className={cn(
+                    "px-3 py-3 text-center text-xs font-semibold tabular-nums whitespace-nowrap",
+                    isExpired && "opacity-75 group-hover:opacity-100 transition-opacity"
+                  )}
+                >
                   {formatRatio(baseRatio)} → {formatRatio(baseRatio, bonus.bonusPercent)}
                 </td>
 
-                <td className="px-4 py-3 text-xs whitespace-nowrap">
+                <td
+                  className={cn(
+                    "px-4 py-3 text-xs whitespace-nowrap tabular-nums",
+                    isExpired && "opacity-75 group-hover:opacity-100 transition-opacity"
+                  )}
+                >
                   <div>
                     {formatDate(bonus.startDate)} – {formatDate(bonus.endDate)}
                   </div>
@@ -171,7 +212,12 @@ export function TransferBonusesTable({
                   )}
                 </td>
 
-                <td className="px-3 py-3 text-center whitespace-nowrap">
+                <td
+                  className={cn(
+                    "px-3 py-3 text-center whitespace-nowrap tabular-nums",
+                    isExpired && "opacity-75 group-hover:opacity-100 transition-opacity"
+                  )}
+                >
                   {!status && (
                     <Badge variant="outline" className="opacity-50">
                       —
@@ -186,6 +232,7 @@ export function TransferBonusesTable({
                             ? "warning"
                             : "success"
                       }
+                      className="tabular-nums"
                     >
                       {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
                     </Badge>
@@ -193,11 +240,16 @@ export function TransferBonusesTable({
                   {status === "upcoming" && (
                     <Badge variant="secondary">Upcoming</Badge>
                   )}
-                  {status === "expired" && <Badge variant="outline">Historical</Badge>}
+                  {isExpired && <Badge variant="outline">Historical</Badge>}
                 </td>
 
                 {hasActions && (
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <td
+                    className={cn(
+                      "px-4 py-3 text-right whitespace-nowrap",
+                      isExpired && "opacity-75 group-hover:opacity-100 transition-opacity"
+                    )}
+                  >
                     <div className="inline-flex items-center gap-1">
                       {onEdit && (
                         <Button

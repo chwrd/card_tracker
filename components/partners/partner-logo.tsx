@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useTheme } from "@/components/providers/theme-provider";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { cn } from "@/lib/utils";
 import type { TransferPartner } from "@/lib/types";
 
@@ -17,6 +18,11 @@ interface PartnerLogoProps {
   size?: PartnerLogoSize;
   fallbackEmoji?: string;
   className?: string;
+  /**
+   * When true (default), renders `alt=""` and `aria-hidden="true"` so screen readers
+   * do not double-announce partner names next to visible text.
+   */
+  decorative?: boolean;
 }
 
 const DEFAULT_PARTNER_LOGO_URLS: Record<string, string> = {
@@ -160,8 +166,11 @@ export function PartnerLogo({
   size = "md",
   fallbackEmoji = "✈️",
   className,
+  decorative = true,
 }: PartnerLogoProps) {
-  useTheme();
+  const { resolvedTheme } = useTheme();
+  const isHydrated = useHydrated();
+  const isDarkTheme = isHydrated && resolvedTheme === "dark";
   const [failedUrls, setFailedUrls] = React.useState<Record<string, boolean>>({});
   const markFailed = React.useCallback((url: string) => {
     setFailedUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
@@ -176,21 +185,26 @@ export function PartnerLogo({
 
   const showLight = Boolean(lightSrc) && !failedUrls[lightSrc!];
   const showDark = Boolean(darkSrc) && !failedUrls[darkSrc!];
-  // Prefer lightSrc on a uniform neutral backing plate so dark-ink logos
-  // (e.g. Air France-KLM, BA, Iberia, Accor) remain crisp in both themes.
-  const activeSrc = showLight ? lightSrc : showDark ? darkSrc : undefined;
-  const usingDarkOnlyFallback = !showLight && showDark;
+
+  // In dark mode, prefer darkSrc inside a dark-friendly backing plate;
+  // fall back to lightSrc (with its light backing plate) if darkSrc is missing or errored.
+  const usingDarkLogo = isDarkTheme && showDark;
+  const activeSrc = usingDarkLogo ? darkSrc : showLight ? lightSrc : showDark ? darkSrc : undefined;
+  const usingDarkOnlyFallback = !isDarkTheme && !showLight && showDark;
   const dim = IMAGE_DIMENSIONS[size];
-  const alt = partner?.name ?? "Transfer partner logo";
+  const alt = decorative ? "" : (partner?.name ?? "Transfer partner logo");
 
   if (activeSrc) {
     return (
       <span
+        aria-hidden={decorative ? "true" : undefined}
         className={cn(
           "inline-flex shrink-0 items-center justify-center overflow-hidden shadow-xs select-none",
-          usingDarkOnlyFallback
-            ? "border border-black/10 bg-zinc-900 dark:border-white/15 dark:bg-zinc-900"
-            : "border border-black/10 bg-white/95 dark:border-white/10 dark:bg-zinc-100/95",
+          usingDarkLogo
+            ? "border border-white/10 bg-white/5"
+            : usingDarkOnlyFallback
+              ? "border border-black/10 bg-zinc-900 dark:border-white/15 dark:bg-zinc-900"
+              : "border border-black/10 bg-white/95 dark:border-white/10 dark:bg-zinc-100/95",
           CONTAINER_CLASSES[size],
           className
         )}

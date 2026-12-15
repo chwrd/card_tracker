@@ -10,7 +10,7 @@ import {
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -92,6 +92,7 @@ export interface MatrixTabProps {
 }
 
 export function MatrixTab({ transferCatalog }: MatrixTabProps) {
+  const formId = React.useId();
   const {
     transferPartners,
     transferEcosystems,
@@ -621,17 +622,22 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
           <span>
             Your current wallet cards earn cash back or non-transferable rewards without airline/hotel transfer partners.
           </span>
-          <Link href="/transfer-partners?view=all_ecosystems">
-            <Button type="button" size="sm" variant="outline" className="min-h-9 sm:min-h-7 text-xs">
-              Explore All Ecosystems
-            </Button>
+          <Link
+            href="/transfer-partners?view=all_ecosystems"
+            className={getButtonClasses({
+              variant: "outline",
+              size: "sm",
+              className: "min-h-9 sm:min-h-7 text-xs",
+            })}
+          >
+            Explore All Ecosystems
           </Link>
         </div>
       )}
 
       {/* Controls */}
       <Card>
-        <CardContent className="p-4 space-y-4">
+        <CardContent className="p-4 pt-4 sm:p-6 sm:pt-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {walletCardColumns.length > 0 ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -650,7 +656,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs"
+                  className="min-h-9 sm:h-7 px-2 text-xs"
                   onClick={toggleSelectAll}
                 >
                   {isAllSelected ? "Unselect All" : "Select All"}
@@ -660,7 +666,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    className="min-h-9 sm:h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
                     onClick={unselectAllColumns}
                   >
                     Unselect All
@@ -674,16 +680,21 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                     ? "Local data cleared — no cards or transfer partners loaded"
                     : "No cards in wallet — view all supported ecosystems in All Ecosystems"}
                 </span>
-                <Link href="/cards">
-                  <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs">
-                    My Cards
-                  </Button>
+                <Link
+                  href="/cards"
+                  className={getButtonClasses({
+                    variant: "outline",
+                    size: "sm",
+                    className: "min-h-9 sm:h-7 px-2.5 text-xs",
+                  })}
+                >
+                  My Cards
                 </Link>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-7 px-2.5 text-xs"
+                  className="min-h-9 sm:h-7 px-2.5 text-xs"
                   onClick={() => void restoreDefaultWalletCards()}
                 >
                   Load Sample 5 Cards
@@ -708,10 +719,11 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="relative sm:col-span-2">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                aria-label="Search transfer partners"
                 placeholder="Search partner, loyalty program, or alliance..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -719,12 +731,14 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
               />
             </div>
             <Select
+              aria-label="Filter by partner type"
               wrapperClassName="w-full"
               options={typeOptions}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as "all" | PartnerType)}
             />
             <Select
+              aria-label="Filter by alliance"
               wrapperClassName="w-full"
               options={allianceOptions}
               value={allianceFilter}
@@ -839,7 +853,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                       className={cn(
                         "group transition-colors",
                         isShared
-                          ? "bg-[#ecfdf5] hover:bg-[#d1fae5] dark:bg-[#10231c] dark:hover:bg-[#152e25]"
+                          ? "bg-shared-row hover:bg-shared-row-hover"
                           : "bg-surface hover:bg-hover"
                       )}
                     >
@@ -847,7 +861,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                         className={cn(
                           "sticky left-0 z-10 min-w-[148px] max-w-[168px] sm:min-w-[220px] sm:max-w-[280px] px-3 py-2.5 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] transition-colors sm:px-4",
                           isShared
-                            ? "bg-[#ecfdf5] group-hover:bg-[#d1fae5] dark:bg-[#10231c] dark:group-hover:bg-[#152e25]"
+                            ? "bg-shared-row group-hover:bg-shared-row-hover"
                             : "bg-surface group-hover:bg-hover"
                         )}
                       >
@@ -883,6 +897,13 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                             <button
                               type="button"
                               onClick={() => handleCellClick(col, partner)}
+                              aria-label={`${col.title} to ${partner.name}: ${
+                                cell.isLinked
+                                  ? cell.bonus
+                                    ? `${cell.ratioDisplay} (+${cell.bonus.bonusPercent}% bonus, effective ${formatRatio(cell.ratio, cell.bonus.bonusPercent)})`
+                                    : cell.ratioDisplay
+                                  : "Not linked"
+                              }`}
                               title={
                                 cell.bonus
                                   ? `+${cell.bonus.bonusPercent}% bonus expires ${formatDate(cell.bonus.endDate)} (${bonusDaysLeft === 0 ? "Ends today" : `${bonusDaysLeft}d left`})`
@@ -899,7 +920,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                                 cell.bonus ? (
                                   <>
                                     <span className="inline-flex items-center gap-1 font-medium">
-                                      <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                      <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                                       {formatRatio(cell.ratio, cell.bonus.bonusPercent)}
                                     </span>
                                     <span className="mt-0.5 inline-flex items-center gap-1">
@@ -929,7 +950,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                                   </>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 font-medium">
-                                    <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                    <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                                     {cell.ratioDisplay}
                                   </span>
                                 )
@@ -950,9 +971,18 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
       </Card>
 
       {/* Edit Transfer Cell Modal */}
-      <Dialog open={editCell !== null} onOpenChange={(open) => !open && setEditCell(null)}>
+      <Dialog
+        open={editCell !== null}
+        preventClose={isSavingCell}
+        onOpenChange={(open) => {
+          if (!open && !isSavingCell) setEditCell(null);
+        }}
+      >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setEditCell(null)} />
+          <DialogClose
+            onClose={() => !isSavingCell && setEditCell(null)}
+            disabled={isSavingCell}
+          />
           <DialogHeader>
             <DialogTitle>
               {editCell?.existing ? "Edit Transfer Ratio" : "Link Transfer Partner"}
@@ -966,10 +996,14 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
           <form noValidate onSubmit={handleSaveCellRatio} className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-edit-ratio`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Ratio (per 1 point, e.g. 1 = 1:1, 2 = 1:2)
                 </label>
                 <Input
+                  id={`${formId}-edit-ratio`}
                   type="number"
                   inputMode="decimal"
                   step="any"
@@ -985,10 +1019,14 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-edit-min-transfer`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Minimum Transfer (optional)
                 </label>
                 <Input
+                  id={`${formId}-edit-min-transfer`}
                   type="number"
                   inputMode="numeric"
                   min="1"
@@ -1029,9 +1067,18 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
       </Dialog>
 
       {/* Add Custom Partner Modal */}
-      <Dialog open={addPartnerOpen} onOpenChange={setAddPartnerOpen}>
+      <Dialog
+        open={addPartnerOpen}
+        preventClose={isAddingPartner}
+        onOpenChange={(open) => {
+          if (!isAddingPartner) setAddPartnerOpen(open);
+        }}
+      >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setAddPartnerOpen(false)} />
+          <DialogClose
+            onClose={() => !isAddingPartner && setAddPartnerOpen(false)}
+            disabled={isAddingPartner}
+          />
           <DialogHeader>
             <DialogTitle>Add Custom Transfer Partner</DialogTitle>
             <DialogDescription>
@@ -1040,10 +1087,14 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
           </DialogHeader>
           <form noValidate onSubmit={handleAddPartner} className="space-y-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor={`${formId}-np-name`}
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Partner Name *
               </label>
               <Input
+                id={`${formId}-np-name`}
                 required
                 placeholder="e.g., Virgin Red / Breeze"
                 value={npName}
@@ -1055,20 +1106,28 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-np-program`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Program Name
                 </label>
                 <Input
+                  id={`${formId}-np-program`}
                   placeholder="e.g., Flying Club"
                   value={npProgram}
                   onChange={(e) => setNpProgram(e.target.value)}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-np-type`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Type
                 </label>
                 <Select
+                  id={`${formId}-np-type`}
                   wrapperClassName="w-full"
                   options={[
                     { value: "airline", label: "Airline" },
@@ -1084,10 +1143,14 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-np-alliance`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Alliance (optional)
                 </label>
                 <Select
+                  id={`${formId}-np-alliance`}
                   wrapperClassName="w-full"
                   options={[
                     { value: "", label: "None" },
@@ -1100,10 +1163,17 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-np-emoji`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Emoji
                 </label>
-                <Input value={npEmoji} onChange={(e) => setNpEmoji(e.target.value)} />
+                <Input
+                  id={`${formId}-np-emoji`}
+                  value={npEmoji}
+                  onChange={(e) => setNpEmoji(e.target.value)}
+                />
               </div>
             </div>
             {activeWalletCards.length > 0 && (
@@ -1113,8 +1183,14 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                     Link to Wallet Card(s)
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-muted-foreground">Ratio</span>
+                    <label
+                      htmlFor={`${formId}-np-ratio`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      Ratio
+                    </label>
                     <Input
+                      id={`${formId}-np-ratio`}
                       type="number"
                       inputMode="decimal"
                       step="any"
@@ -1171,9 +1247,18 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
       </Dialog>
 
       {/* Remove Transfer Link Confirmation Warning Dialog */}
-      <Dialog open={linkToRemove !== null} onOpenChange={(open) => !open && setLinkToRemove(null)}>
+      <Dialog
+        open={linkToRemove !== null}
+        preventClose={isRemovingLink}
+        onOpenChange={(open) => {
+          if (!open && !isRemovingLink) setLinkToRemove(null);
+        }}
+      >
         <DialogContent className="relative max-w-md">
-          <DialogClose onClose={() => setLinkToRemove(null)} />
+          <DialogClose
+            onClose={() => !isRemovingLink && setLinkToRemove(null)}
+            disabled={isRemovingLink}
+          />
           <DialogHeader>
             <div className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="h-5 w-5" />
@@ -1206,7 +1291,12 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
           )}
 
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => setLinkToRemove(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLinkToRemove(null)}
+              disabled={isRemovingLink}
+            >
               Cancel
             </Button>
             <Button

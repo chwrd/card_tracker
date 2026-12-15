@@ -70,6 +70,7 @@ export interface EcosystemsTabProps {
 }
 
 export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
+  const formId = React.useId();
   const {
     transferPartners,
     transferEcosystems,
@@ -594,8 +595,8 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
     <div className="space-y-6">
       {/* Controls */}
       <Card>
-        <CardContent className="p-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardContent className="p-4 pt-4 sm:p-6 sm:pt-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {transferCatalog?.TPG_TRANSFER_GUIDE_URL && (
                 <a
@@ -640,6 +641,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
             <div className="relative sm:col-span-3 lg:col-span-2">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                aria-label="Search transfer partners"
                 placeholder="Search partner, loyalty program, or alliance..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -682,12 +684,14 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
             />
 
             <Select
+              aria-label="Filter by partner type"
               wrapperClassName="w-full"
               options={typeOptions}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as "all" | PartnerType)}
             />
             <Select
+              aria-label="Filter by alliance"
               wrapperClassName="w-full"
               options={allianceOptions}
               value={allianceFilter}
@@ -799,7 +803,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                       className={cn(
                         "group transition-colors",
                         isShared
-                          ? "bg-[#ecfdf5] hover:bg-[#d1fae5] dark:bg-[#10231c] dark:hover:bg-[#152e25]"
+                          ? "bg-shared-row hover:bg-shared-row-hover"
                           : "bg-surface hover:bg-hover"
                       )}
                     >
@@ -807,7 +811,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                         className={cn(
                           "sticky left-0 z-10 min-w-[148px] max-w-[168px] sm:min-w-[220px] sm:max-w-[280px] px-3 py-2.5 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] transition-colors sm:px-4",
                           isShared
-                            ? "bg-[#ecfdf5] group-hover:bg-[#d1fae5] dark:bg-[#10231c] dark:group-hover:bg-[#152e25]"
+                            ? "bg-shared-row group-hover:bg-shared-row-hover"
                             : "bg-surface group-hover:bg-hover"
                         )}
                       >
@@ -843,6 +847,13 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                             <button
                               type="button"
                               onClick={() => handleCellClick(col, partner)}
+                              aria-label={`${col.title} to ${partner.name}: ${
+                                cell.isLinked
+                                  ? cell.bonus
+                                    ? `${cell.ratioDisplay} (+${cell.bonus.bonusPercent}% bonus, effective ${formatRatio(cell.ratio, cell.bonus.bonusPercent)})`
+                                    : cell.ratioDisplay
+                                  : "Not linked"
+                              }`}
                               title={
                                 cell.bonus
                                   ? `+${cell.bonus.bonusPercent}% bonus expires ${formatDate(cell.bonus.endDate)} (${bonusDaysLeft === 0 ? "Ends today" : `${bonusDaysLeft}d left`})`
@@ -859,7 +870,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                                 cell.bonus ? (
                                   <>
                                     <span className="inline-flex items-center gap-1 font-medium">
-                                      <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                      <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                                       {formatRatio(cell.ratio, cell.bonus.bonusPercent)}
                                     </span>
                                     <span className="mt-0.5 inline-flex items-center gap-1">
@@ -889,7 +900,7 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                                   </>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 font-medium">
-                                    <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                    <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                                     {cell.ratioDisplay}
                                   </span>
                                 )
@@ -1060,9 +1071,18 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
       </Dialog>
 
       {/* Edit Transfer Cell Modal */}
-      <Dialog open={editCell !== null} onOpenChange={(open) => !open && setEditCell(null)}>
+      <Dialog
+        open={editCell !== null}
+        preventClose={isSavingCell}
+        onOpenChange={(open) => {
+          if (!open && !isSavingCell) setEditCell(null);
+        }}
+      >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setEditCell(null)} />
+          <DialogClose
+            onClose={() => !isSavingCell && setEditCell(null)}
+            disabled={isSavingCell}
+          />
           <DialogHeader>
             <DialogTitle>
               {editCell?.existing ? "Edit Transfer Ratio" : "Link Transfer Partner"}
@@ -1076,10 +1096,14 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
           <form noValidate onSubmit={handleSaveCellRatio} className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-edit-ratio`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Ratio (per 1 point, e.g. 1 = 1:1, 2 = 1:2)
                 </label>
                 <Input
+                  id={`${formId}-edit-ratio`}
                   type="number"
                   inputMode="decimal"
                   step="any"
@@ -1095,10 +1119,14 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-edit-min-transfer`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Minimum Transfer (optional)
                 </label>
                 <Input
+                  id={`${formId}-edit-min-transfer`}
                   type="number"
                   inputMode="numeric"
                   min="1"
@@ -1139,9 +1167,18 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
       </Dialog>
 
       {/* Add Custom Partner Modal */}
-      <Dialog open={addPartnerOpen} onOpenChange={setAddPartnerOpen}>
+      <Dialog
+        open={addPartnerOpen}
+        preventClose={isAddingPartner}
+        onOpenChange={(open) => {
+          if (!isAddingPartner) setAddPartnerOpen(open);
+        }}
+      >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setAddPartnerOpen(false)} />
+          <DialogClose
+            onClose={() => !isAddingPartner && setAddPartnerOpen(false)}
+            disabled={isAddingPartner}
+          />
           <DialogHeader>
             <DialogTitle>Add Custom Transfer Partner</DialogTitle>
             <DialogDescription>
@@ -1150,10 +1187,14 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
           </DialogHeader>
           <form noValidate onSubmit={handleAddPartner} className="space-y-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label
+                htmlFor={`${formId}-np-name`}
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
                 Partner Name *
               </label>
               <Input
+                id={`${formId}-np-name`}
                 required
                 placeholder="e.g., Virgin Red / Breeze"
                 value={npName}
@@ -1165,20 +1206,28 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-np-program`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Program Name
                 </label>
                 <Input
+                  id={`${formId}-np-program`}
                   placeholder="e.g., Flying Club"
                   value={npProgram}
                   onChange={(e) => setNpProgram(e.target.value)}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-np-type`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Type
                 </label>
                 <Select
+                  id={`${formId}-np-type`}
                   wrapperClassName="w-full"
                   options={[
                     { value: "airline", label: "Airline" },
@@ -1194,10 +1243,14 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-np-alliance`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Alliance (optional)
                 </label>
                 <Select
+                  id={`${formId}-np-alliance`}
                   wrapperClassName="w-full"
                   options={[
                     { value: "", label: "None" },
@@ -1210,10 +1263,17 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                  htmlFor={`${formId}-np-emoji`}
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                   Emoji
                 </label>
-                <Input value={npEmoji} onChange={(e) => setNpEmoji(e.target.value)} />
+                <Input
+                  id={`${formId}-np-emoji`}
+                  value={npEmoji}
+                  onChange={(e) => setNpEmoji(e.target.value)}
+                />
               </div>
             </div>
             {activeWalletCards.length > 0 && (
@@ -1223,8 +1283,14 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
                     Link to Wallet Card(s)
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-muted-foreground">Ratio</span>
+                    <label
+                      htmlFor={`${formId}-np-ratio`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      Ratio
+                    </label>
                     <Input
+                      id={`${formId}-np-ratio`}
                       type="number"
                       inputMode="decimal"
                       step="any"
@@ -1289,9 +1355,18 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
       </Dialog>
 
       {/* Remove Transfer Link Confirmation Warning Dialog */}
-      <Dialog open={linkToRemove !== null} onOpenChange={(open) => !open && setLinkToRemove(null)}>
+      <Dialog
+        open={linkToRemove !== null}
+        preventClose={isRemovingLink}
+        onOpenChange={(open) => {
+          if (!open && !isRemovingLink) setLinkToRemove(null);
+        }}
+      >
         <DialogContent className="relative max-w-md">
-          <DialogClose onClose={() => setLinkToRemove(null)} />
+          <DialogClose
+            onClose={() => !isRemovingLink && setLinkToRemove(null)}
+            disabled={isRemovingLink}
+          />
           <DialogHeader>
             <div className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="h-5 w-5" />
@@ -1324,7 +1399,12 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
           )}
 
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => setLinkToRemove(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLinkToRemove(null)}
+              disabled={isRemovingLink}
+            >
               Cancel
             </Button>
             <Button
