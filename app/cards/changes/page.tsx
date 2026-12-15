@@ -270,7 +270,7 @@ export default function CardChangesPage() {
           <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
             {stats.total}
           </div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 text-xs text-muted-foreground">
             Across {stats.uniqueIssuers} major issuers
           </div>
         </div>
@@ -288,7 +288,7 @@ export default function CardChangesPage() {
           className={cn(
             "cursor-pointer rounded-xl border p-3.5 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             walletOnly
-              ? "border-border-strong bg-elevated"
+              ? "border-border-strong bg-elevated ring-1 ring-border-strong"
               : "border-default bg-surface hover:border-border-strong"
           )}
           title="Click to toggle wallet cards filter"
@@ -300,7 +300,7 @@ export default function CardChangesPage() {
           <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
             {stats.walletCount}
           </div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 text-xs text-muted-foreground">
             {walletOnly ? "Filter active (click to clear)" : "Click to view wallet only"}
           </div>
         </div>
@@ -313,7 +313,7 @@ export default function CardChangesPage() {
           <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
             {stats.positiveCount}
           </div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 text-xs text-muted-foreground">
             Credits, status &amp; partners
           </div>
         </div>
@@ -326,7 +326,7 @@ export default function CardChangesPage() {
           <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">
             {stats.upcomingCount}
           </div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 text-xs text-muted-foreground">
             Upcoming in 2026–2027
           </div>
         </div>
@@ -334,7 +334,7 @@ export default function CardChangesPage() {
 
       {/* Filter and Search Bar */}
       <Card className="border-default bg-surface">
-        <CardContent className="p-4 space-y-3">
+        <CardContent className="p-4 pt-4 sm:p-5 sm:pt-5 space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Search Input */}
             <div className="relative sm:col-span-2 lg:col-span-5">
@@ -366,7 +366,7 @@ export default function CardChangesPage() {
                 <CreditCard className="h-3.5 w-3.5" />
                 <span>{walletOnly ? "Wallet Only" : "All Cards"}</span>
                 {walletOnly && (
-                  <span className="rounded bg-subtle px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
+                  <span className="rounded bg-subtle px-1.5 py-0.5 text-xs font-semibold text-foreground">
                     {stats.walletCount}
                   </span>
                 )}
@@ -400,10 +400,10 @@ export default function CardChangesPage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 pt-2 border-t border-default text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2.5 pt-3 border-t border-default text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <div className="flex items-center gap-2">
-                <span className="shrink-0 text-muted-foreground">Impact:</span>
+                <span className="shrink-0 font-medium text-muted-foreground">Impact:</span>
                 <Select
                   wrapperClassName="min-w-0 flex-1 sm:w-48 sm:flex-none"
                   options={IMPACT_OPTIONS}
@@ -416,7 +416,7 @@ export default function CardChangesPage() {
               </div>
 
               <div className="flex items-center gap-2 sm:ml-2">
-                <span className="shrink-0 text-muted-foreground">Sort:</span>
+                <span className="shrink-0 font-medium text-muted-foreground">Sort:</span>
                 <Select
                   wrapperClassName="min-w-0 flex-1 sm:w-56 sm:flex-none"
                   options={SORT_OPTIONS}
@@ -483,7 +483,7 @@ export default function CardChangesPage() {
                 >
                   <div className="space-y-3">
                     {/* Top Badges */}
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant={impact.variant}>{impact.label}</Badge>
                         <Badge variant="outline">{getCategoryLabel(change.category)}</Badge>
@@ -495,7 +495,7 @@ export default function CardChangesPage() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <div className="flex shrink-0 items-center gap-1 pt-0.5 text-xs text-muted-foreground">
                         <Calendar className="h-3 w-3" />
                         <span>{formatDate(change.effectiveDate)}</span>
                       </div>
@@ -508,7 +508,7 @@ export default function CardChangesPage() {
                         <span>•</span>
                         <span className="text-foreground">{change.cardName}</span>
                         {inWallet && (
-                          <span className="inline-flex items-center rounded bg-elevated px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+                          <span className="inline-flex items-center rounded-full border border-border-subtle bg-elevated px-2 py-0.5 text-[11px] font-medium text-foreground">
                             In Wallet
                           </span>
                         )}
@@ -543,9 +543,9 @@ export default function CardChangesPage() {
                       {change.summary}
                     </p>
 
-                    {/* Flat Before & After Value Comparison */}
+                    {/* Before & After Value Comparison */}
                     {(change.previousValue || change.newValue) && (
-                      <div className="border-l-2 border-default pl-2.5 space-y-0.5 text-xs">
+                      <div className="rounded-lg border border-border-subtle bg-subtle/60 px-3 py-2 space-y-1 text-xs">
                         {change.previousValue && (
                           <div className="text-muted-foreground">
                             <span className="font-medium">Previous: </span>
@@ -553,9 +553,19 @@ export default function CardChangesPage() {
                           </div>
                         )}
                         {change.newValue && (
-                          <div className="text-foreground font-semibold">
+                          <div className="font-semibold text-foreground">
                             <span className="font-medium text-muted-foreground">New: </span>
-                            <span className="text-emerald">{change.newValue}</span>
+                            <span
+                              className={cn(
+                                change.impact === "positive"
+                                  ? "text-emerald"
+                                  : change.impact === "negative"
+                                    ? "text-crimson"
+                                    : "text-foreground"
+                              )}
+                            >
+                              {change.newValue}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -563,12 +573,12 @@ export default function CardChangesPage() {
 
                     {/* Collapsible Bulleted Details */}
                     {hasDetails && (
-                      <div className="relative z-10 pt-1">
+                      <div className="relative z-10 pt-0.5">
                         <button
                           type="button"
                           onClick={() => toggleDetails(change.id)}
                           aria-expanded={isExpanded}
-                          className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                          className="-ml-2 inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {isExpanded ? (
                             <>
@@ -584,11 +594,11 @@ export default function CardChangesPage() {
                         </button>
 
                         {isExpanded && (
-                          <ul className="mt-2 space-y-1.5 border-t border-border-subtle pt-2 text-xs text-muted-foreground">
+                          <ul className="mt-2 space-y-1.5 border-t border-border-subtle pt-2.5 text-xs text-muted-foreground">
                             {change.details!.map((detail, idx) => (
                               <li key={idx} className="flex items-start gap-2">
-                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald" />
-                                <span className="leading-snug">{detail}</span>
+                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/60" />
+                                <span className="leading-relaxed">{detail}</span>
                               </li>
                             ))}
                           </ul>
@@ -608,7 +618,7 @@ export default function CardChangesPage() {
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </Link>
                     ) : (
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {getIssuerLabel(change.issuer as CardIssuer)}
                       </span>
                     )}
@@ -618,7 +628,7 @@ export default function CardChangesPage() {
                         href={change.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] font-medium"
+                        className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-xs font-medium"
                         title={change.source || "Read Article"}
                       >
                         <span className="truncate max-w-[150px]">
@@ -627,7 +637,7 @@ export default function CardChangesPage() {
                         <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                       </a>
                     ) : change.source ? (
-                      <span className="text-[11px] text-muted-foreground truncate max-w-[150px]">
+                      <span className="text-xs text-muted-foreground truncate max-w-[150px]">
                         {change.source}
                       </span>
                     ) : null}

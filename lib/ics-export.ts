@@ -4,6 +4,7 @@ import {
   formatBenefitEndNote,
   formatCurrency,
   formatDate,
+  getBenefitEffectiveEndDate,
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
   getBenefitQuarterlyValue,
@@ -192,7 +193,7 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
       for (const b of credits) {
         const perceivedAnnual = getBenefitPerceivedValue(b);
         const endNotice = formatBenefitEndNote(b);
-        const endDate = b.endDate?.trim() ? b.endDate.trim().split("T")[0] : undefined;
+        const endDate = getBenefitEffectiveEndDate(b);
         const clampToEndDate = (d: string) => (endDate && d > endDate ? endDate : d);
 
         if (b.resetPeriod === "monthly") {

@@ -13,15 +13,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Input } from "@/components/ui/input";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { BenefitDescriptionEditor } from "@/components/cards/benefit-description-editor";
+import { BenefitActivationEditor } from "@/components/cards/benefit-activation-editor";
+import { BenefitPerceivedValueEditor } from "@/components/cards/benefit-perceived-value-editor";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
-import { parseBoundedNumber } from "@/lib/input-validation";
 import {
   calculateBenefitUsedValue,
   formatBenefitEndNote,
   formatCurrency,
+  getBenefitEffectiveEndDate,
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
   hasCustomPerceivedValue,
@@ -98,18 +99,6 @@ export function MonthlyBenefitDialog({
     setSelectedYear(year);
   }
 
-  const perceivedSyncKey = `${open}-${benefit?.id ?? ""}-${benefit?.perceivedValue ?? ""}-${benefit?.annualValue ?? ""}`;
-  const [prevPerceivedSyncKey, setPrevPerceivedSyncKey] = React.useState<string>("");
-  const [perceivedInput, setPerceivedInput] = React.useState<string>("");
-  const [perceivedError, setPerceivedError] = React.useState<string | null>(null);
-  const [isSavingPerceived, setIsSavingPerceived] = React.useState(false);
-
-  if (prevPerceivedSyncKey !== perceivedSyncKey) {
-    setPrevPerceivedSyncKey(perceivedSyncKey);
-    setPerceivedInput(benefit ? String(getBenefitPerceivedValue(benefit)) : "");
-    setPerceivedError(null);
-  }
-
   if (!benefit) return null;
 
   const perceivedValue = getBenefitPerceivedValue(benefit);
@@ -119,10 +108,9 @@ export function MonthlyBenefitDialog({
   const percent = Math.min(100, Math.round((completedCount / 12) * 100));
   const usedDollars = calculateBenefitUsedValue(benefit, selectedYear);
   const endBannerText = formatBenefitEndNote(benefit);
-  const showPerceivedEditor = benefit.type === "credit" || benefit.annualValue > 0;
   const isLowMonthlyValue = perceivedValue > 0 && perceivedValue < 6;
-  const normalizedEndDate = benefit.endDate?.trim().split("T")[0];
-  const isValidEndDate = Boolean(normalizedEndDate && /^\d{4}-\d{2}-\d{2}$/.test(normalizedEndDate));
+  const normalizedEndDate = getBenefitEffectiveEndDate(benefit);
+  const isValidEndDate = Boolean(normalizedEndDate);
   const isMonthPostEnd = (mIdx: number) =>
     Boolean(
       isValidEndDate &&
@@ -145,48 +133,6 @@ export function MonthlyBenefitDialog({
     }
   };
 
-  const handleSavePerceivedValue = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = perceivedInput.trim();
-    setPerceivedError(null);
-    setIsSavingPerceived(true);
-    try {
-      if (trimmed === "") {
-        await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
-        setPerceivedInput(String(benefit.annualValue));
-        return;
-      }
-      const parsedResult = parseBoundedNumber(trimmed, {
-        min: 0,
-        max: 100000,
-        label: "Perceived value",
-      });
-      if (!parsedResult.ok) {
-        setPerceivedError(parsedResult.reason);
-        return;
-      }
-      const normalized = parsedResult.value;
-      if (normalized === benefit.annualValue) {
-        await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
-      } else {
-        await handleUpdateBenefit(benefit.id, { perceivedValue: normalized });
-      }
-    } finally {
-      setIsSavingPerceived(false);
-    }
-  };
-
-  const handleResetPerceivedValue = async () => {
-    setPerceivedError(null);
-    setIsSavingPerceived(true);
-    try {
-      await handleUpdateBenefit(benefit.id, { perceivedValue: undefined });
-      setPerceivedInput(String(benefit.annualValue));
-    } finally {
-      setIsSavingPerceived(false);
-    }
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange} className="max-w-2xl">
       <DialogContent className="relative space-y-4">
@@ -203,14 +149,14 @@ export function MonthlyBenefitDialog({
             )}
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <DialogTitle className="text-lg font-bold leading-tight">
+                <DialogTitle className="text-lg font-semibold leading-snug">
                   {benefit.name}
                 </DialogTitle>
                 <Badge variant="outline" className="text-xs capitalize">
                   Monthly Credit
                 </Badge>
               </div>
-              <DialogDescription className="mt-1 text-xs">
+              <DialogDescription className="mt-1 text-xs sm:text-sm leading-relaxed">
                 {card?.name} • {isLowMonthlyValue ? "<$1" : formatCurrency(monthlyValue)}/month (
                 {formatCurrency(perceivedValue)}{" "}
                 {isCustomPerceived ? "perceived" : "total"} annual{" "}
@@ -225,17 +171,8 @@ export function MonthlyBenefitDialog({
           </div>
         </DialogHeader>
 
-        <BenefitDescriptionEditor
-          benefitId={benefit.id}
-          description={benefit.description}
-          open={open}
-          onSave={(nextDescription) =>
-            handleUpdateBenefit(benefit.id, { description: nextDescription })
-          }
-        />
-
         {endBannerText && (
-          <div className="flex items-start gap-2 rounded-lg border border-amber-300/80 bg-amber-50/80 p-2.5 text-xs text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+          <div className="flex items-start gap-2.5 rounded-lg border border-amber-300/80 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <div>
               <span className="font-semibold">Scheduled to end: </span>
@@ -245,7 +182,7 @@ export function MonthlyBenefitDialog({
         )}
 
         {/* Progress & Utilization Summary */}
-        <div className="rounded-lg border border-border bg-card p-3 space-y-2">
+        <div className="rounded-lg border border-border bg-card p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-medium text-foreground">
               {selectedYear} Utilization Progress:{" "}
@@ -282,7 +219,7 @@ export function MonthlyBenefitDialog({
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="min-w-[50px] text-center text-xs font-semibold">
+            <span className="min-w-[56px] text-center text-sm font-semibold">
               {selectedYear}
             </span>
             <Button
@@ -324,7 +261,7 @@ export function MonthlyBenefitDialog({
         </div>
 
         {/* 12-Month Interactive Grid */}
-        <div className="grid gap-2 sm:grid-cols-2 sm:max-h-[360px] sm:overflow-y-auto pr-1">
+        <div className="grid gap-2 sm:grid-cols-3">
           {MONTH_NAMES.map((name, mIdx) => {
             const isCompleted = isBenefitMonthCompleted(benefit, selectedYear, mIdx);
             const isPostEnd = isMonthPostEnd(mIdx);
@@ -388,83 +325,45 @@ export function MonthlyBenefitDialog({
           })}
         </div>
 
-        {/* Perceived Value ($) Override */}
-        {showPerceivedEditor && (
-          <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-foreground">
-                  Perceived Value ($)
-                </span>
-                {isCustomPerceived && (
-                  <Badge variant="secondary" className="text-[11px] px-2 py-0.5">
-                    Customized (face {formatCurrency(benefit.annualValue)})
-                  </Badge>
-                )}
-              </div>
-              {isCustomPerceived && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isSavingPerceived}
-                  onClick={handleResetPerceivedValue}
-                  className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
-                >
-                  <RotateCcw className="mr-1 h-3 w-3" />
-                  Reset to face value ({formatCurrency(benefit.annualValue)})
-                </Button>
-              )}
-            </div>
-            <form noValidate onSubmit={handleSavePerceivedValue} className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                  $
-                </span>
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="any"
-                  aria-label="Perceived annual value in dollars"
-                  value={perceivedInput}
-                  onChange={(e) => {
-                    setPerceivedInput(e.target.value);
-                    if (perceivedError) setPerceivedError(null);
-                  }}
-                  placeholder={String(benefit.annualValue)}
-                  className="h-10 sm:h-7 pl-6 text-base sm:text-xs"
-                />
-              </div>
-              <Button
-                type="submit"
-                size="sm"
-                variant="secondary"
-                disabled={isSavingPerceived}
-                className="min-h-10 sm:min-h-7 px-3 text-xs"
-              >
-                Apply
-              </Button>
-            </form>
-            {perceivedError && (
-              <p className="text-xs text-crimson" role="alert">
-                {perceivedError}
-              </p>
-            )}
-            <p className="text-[11px] text-muted-foreground">
-              {isLowMonthlyValue
+        {/* Secondary Details & Settings */}
+        <div className="space-y-3 border-t border-border/60 pt-3.5">
+          <BenefitPerceivedValueEditor
+            benefit={benefit}
+            open={open}
+            onSave={(nextPerceivedValue) =>
+              handleUpdateBenefit(benefit.id, { perceivedValue: nextPerceivedValue })
+            }
+            helperText={
+              isLowMonthlyValue
                 ? `Counts as <$1/month (pro-rated toward ${formatCurrency(perceivedValue)}/yr perceived value; face value: ${formatCurrency(benefit.annualValue)}/yr).`
-                : `Counts as ${formatCurrency(monthlyValue)}/month toward utilization and break-even (face value: ${formatCurrency(benefit.annualValue)}/yr).`}
-            </p>
-          </div>
-        )}
+                : `Counts as ${formatCurrency(monthlyValue)}/month toward utilization and break-even (face value: ${formatCurrency(benefit.annualValue)}/yr).`
+            }
+          />
+
+          <BenefitActivationEditor
+            benefit={benefit}
+            open={open}
+            onSave={(activatedDate) =>
+              handleUpdateBenefit(benefit.id, { activatedDate })
+            }
+          />
+
+          <BenefitDescriptionEditor
+            benefitId={benefit.id}
+            description={benefit.description}
+            open={open}
+            onSave={(nextDescription) =>
+              handleUpdateBenefit(benefit.id, { description: nextDescription })
+            }
+          />
+        </div>
 
         <DialogFooter className="mt-4">
           <Button
             type="button"
             variant="default"
             size="sm"
-            className="min-h-10 sm:min-h-8"
+            className="h-10 sm:h-9 px-5"
             onClick={() => onOpenChange(false)}
           >
             Done

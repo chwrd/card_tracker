@@ -13,7 +13,7 @@ import {
   getImpactBadgeInfo,
   isChangeRelevantToWallet,
 } from "@/lib/card-changes-data";
-import { formatDate, getIssuerLabel } from "@/lib/utils";
+import { cn, formatDate, getIssuerLabel } from "@/lib/utils";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -113,7 +113,7 @@ export function SelectedCardChanges({
         <Link href="/cards/changes" className="shrink-0">
           <Button variant="outline" size="sm" className="gap-1.5 font-medium group">
             <span>View All Card Changes</span>
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground group-hover:bg-accent">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground group-hover:bg-accent">
               {totalChangesCount}
             </span>
             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -140,7 +140,7 @@ export function SelectedCardChanges({
             >
               <CreditCardIcon className="h-3.5 w-3.5" />
               <span>My Wallet Cards</span>
-              <span className="rounded-full bg-muted-foreground/20 px-1.5 text-[11px]">
+              <span className="rounded-full bg-muted-foreground/20 px-1.5 text-xs">
                 {walletMatchesCount}
               </span>
             </button>
@@ -158,7 +158,7 @@ export function SelectedCardChanges({
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>All Selected</span>
-              <span className="rounded-full bg-muted-foreground/20 px-1.5 text-[11px]">
+              <span className="rounded-full bg-muted-foreground/20 px-1.5 text-xs">
                 {totalChangesCount}
               </span>
             </button>
@@ -209,11 +209,11 @@ export function SelectedCardChanges({
               return (
                 <div
                   key={change.id}
-                  className="relative group flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/40 hover:shadow-sm focus-within:ring-2 focus-within:ring-primary/50"
+                  className="relative group flex flex-col justify-between rounded-xl border border-default bg-surface p-4 shadow-sm transition-all hover:border-border-strong hover:shadow-md focus-within:ring-2 focus-within:ring-ring"
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {/* Top Row: Badges & Timing */}
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant={impact.variant}>{impact.label}</Badge>
                         <Badge variant="outline">{getCategoryLabel(change.category)}</Badge>
@@ -225,7 +225,7 @@ export function SelectedCardChanges({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <div className="flex shrink-0 items-center gap-1 pt-0.5 text-xs text-muted-foreground">
                         <Calendar className="h-3 w-3" />
                         <span>{formatDate(change.effectiveDate)}</span>
                       </div>
@@ -233,12 +233,12 @@ export function SelectedCardChanges({
 
                     {/* Card Title & Link */}
                     <div>
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                         <span>{getIssuerLabel(change.issuer)}</span>
                         <span>•</span>
-                        <span>{change.cardName}</span>
+                        <span className="text-foreground">{change.cardName}</span>
                         {isWalletCard && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[11px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+                          <span className="inline-flex items-center rounded-full border border-border-subtle bg-elevated px-2 py-0.5 text-[11px] font-medium text-foreground">
                             In Wallet
                           </span>
                         )}
@@ -248,7 +248,7 @@ export function SelectedCardChanges({
                           href={change.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-0.5 block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="mt-1 block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <h4 className="flex items-start justify-between gap-2 text-sm font-semibold tracking-tight text-foreground leading-snug transition-colors hover:text-primary">
                             <span className="hover:underline decoration-primary/40 underline-offset-2">
@@ -262,7 +262,7 @@ export function SelectedCardChanges({
                           <span className="sr-only"> (opens source article in new tab)</span>
                         </a>
                       ) : (
-                        <h4 className="mt-0.5 text-sm font-semibold tracking-tight text-foreground leading-snug">
+                        <h4 className="mt-1 text-sm font-semibold tracking-tight text-foreground leading-snug">
                           {change.title}
                         </h4>
                       )}
@@ -275,30 +275,41 @@ export function SelectedCardChanges({
 
                     {/* Value Shift Callout if present */}
                     {(change.previousValue || change.newValue) && (
-                      <div className="rounded-lg bg-muted/60 px-2.5 py-1.5 text-[11px] text-foreground">
+                      <div className="rounded-lg border border-border-subtle bg-subtle/60 px-3 py-2 text-xs text-foreground">
                         <span className="font-medium text-muted-foreground">Change: </span>
                         {change.previousValue && (
                           <span className="line-through text-muted-foreground mr-1.5">
                             {change.previousValue}
                           </span>
                         )}
-                        <span className="font-semibold text-primary">{change.newValue}</span>
+                        <span
+                          className={cn(
+                            "font-semibold",
+                            change.impact === "positive"
+                              ? "text-emerald"
+                              : change.impact === "negative"
+                                ? "text-crimson"
+                                : "text-foreground"
+                          )}
+                        >
+                          {change.newValue}
+                        </span>
                       </div>
                     )}
                   </div>
 
                   {/* Card Footer with Quick Links */}
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2 text-xs">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-default pt-2.5 text-xs">
                     {change.cardId ? (
                       <Link
                         href={`/cards/${change.cardId}`}
-                        className="relative z-10 inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 font-medium text-[11px]"
+                        className="relative z-10 inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium text-xs"
                       >
                         <span>Card Details</span>
-                        <ArrowUpRight className="h-3 w-3" />
+                        <ArrowUpRight className="h-3.5 w-3.5" />
                       </Link>
                     ) : (
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {getIssuerLabel(change.issuer)}
                       </span>
                     )}
@@ -308,16 +319,16 @@ export function SelectedCardChanges({
                         href={change.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-[11px] font-medium"
+                        className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-xs font-medium"
                         title={change.source || "Read Article"}
                       >
                         <span className="truncate max-w-[140px]">
                           {change.source || "Read Article"}
                         </span>
-                        <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                       </a>
                     ) : change.source ? (
-                      <span className="text-[11px] text-muted-foreground truncate max-w-[140px]">
+                      <span className="text-xs text-muted-foreground truncate max-w-[140px]">
                         {change.source}
                       </span>
                     ) : null}

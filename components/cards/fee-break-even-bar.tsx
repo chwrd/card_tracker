@@ -82,7 +82,7 @@ function getStatusBadgeClasses(status: BreakEvenResult["status"]): string {
 
 function getStatusPillText(result: BreakEvenResult): string {
   if (result.status === "zero-fee" || result.recoveryPercent === null) {
-    return "$0 Annual Fee · Keep 100% of Rewards";
+    return "$0 Annual Fee";
   }
   return `${result.recoveryPercent}% of fee recovered`;
 }
@@ -203,7 +203,7 @@ export function FeeBreakEvenBar({
     const headline =
       recoveryLabel ??
       (result.status === "zero-fee" || result.recoveryPercent === null
-        ? "$0 total annual fees · Keep 100% of Rewards"
+        ? "$0 total annual fees"
         : `${result.recoveryPercent}% of total fees recovered`);
 
     return (

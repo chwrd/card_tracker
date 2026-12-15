@@ -131,14 +131,14 @@ export function CreditCardTile({
       {/* Card Body */}
       <div
         className={cn(
-          "flex flex-1 flex-col",
-          !showCreditsUsed && compact ? "justify-start px-3 py-2" : "justify-between p-3",
+          "flex flex-1 flex-col justify-start",
+          !showCreditsUsed && compact ? "px-3 py-2" : "p-3",
           compact ? "gap-2" : "gap-2.5"
         )}
       >
         {/* Top earn rates (hidden in compact mode or when showEarnRates is false) */}
-        {showEarnRates && !compact && topEarnRates.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+        {showEarnRates && !compact && (
+          <div className="flex min-h-[46px] flex-wrap content-start gap-1.5">
             {topEarnRates.map((rate) => (
               <span
                 key={rate.id}
@@ -156,7 +156,7 @@ export function CreditCardTile({
         {/* Break-even & perks summary */}
         {showCreditsUsed &&
           (!compact || breakEven ? (
-            <div className="mt-auto space-y-1.5">
+            <div className="space-y-1.5">
               <FeeBreakEvenBar result={resolvedBreakEven} variant="compact" />
               {!compact && hasCustomPerceived && (totalCreditValue > 0 || credits.length > 0) && (
                 <div className="text-[11px] text-muted-foreground">
@@ -170,7 +170,7 @@ export function CreditCardTile({
               )}
             </div>
           ) : (
-            <div className="mt-auto space-y-1.5">
+            <div className="space-y-1.5">
               {totalCreditValue > 0 || credits.length > 0 ? (
                 <>
                   <div className="flex items-center justify-between text-xs">
@@ -198,7 +198,7 @@ export function CreditCardTile({
         {(userCard || actions) && (
           <div
             className={cn(
-              "flex flex-wrap items-center justify-between gap-2 text-xs",
+              "mt-auto flex flex-wrap items-center justify-between gap-2 text-xs",
               showCreditsUsed && "border-t border-border pt-2.5"
             )}
           >

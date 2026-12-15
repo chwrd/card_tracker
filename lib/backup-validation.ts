@@ -469,6 +469,9 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       if (b.endDate !== undefined && !isValidIsoDateString(b.endDate)) {
         return { error: `benefits[${idx}] (${b.id}) has invalid "endDate".` };
       }
+      if (b.activatedDate !== undefined && !isValidIsoDateString(b.activatedDate)) {
+        return { error: `benefits[${idx}] (${b.id}) has invalid "activatedDate".` };
+      }
 
       const monthlyRes = validateBooleanMap(
         b.monthlyCompletion,
@@ -512,6 +515,9 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       }
       if (typeof b.endNote === "string" && b.endNote.trim()) {
         benefit.endNote = b.endNote.trim();
+      }
+      if (isValidIsoDateString(b.activatedDate)) {
+        benefit.activatedDate = b.activatedDate;
       }
       if (monthlyRes.value) {
         benefit.monthlyCompletion = monthlyRes.value;

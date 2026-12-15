@@ -3,8 +3,10 @@ import test from "node:test";
 import {
   advanceResetDate,
   calculateBenefitUsedValue,
+  formatBenefitEndNote,
   formatCurrencyExact,
   getAnnualBenefitCycleYear,
+  getBenefitEffectiveEndDate,
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
   getBenefitQuarterlyValue,
@@ -30,6 +32,7 @@ import {
   resolveEffectiveWalletCardValuation,
 } from "../lib/valuations";
 import {
+  getDefaultBenefits,
   getDefaultCards,
   getDefaultEarnRates,
   getDefaultPointValuations,
@@ -610,4 +613,95 @@ test("isCuratedCatalogCard and formatCurrencyExact enforce catalog and currency 
 
   assert.equal(formatCurrencyExact(12.345), "$12.35");
   assert.equal(formatCurrencyExact(NaN), "$0.00");
+});
+
+test("formatBenefitEndNote hides 'Activate by' notices when activatedDate is set and restores when cleared", () => {
+  const withActivation = {
+    endDate: "2027-12-31",
+    endNote: "Activate by Dec 31, 2027 (12-mo promo: $10/mo if ≥ Sep 1, 2026; $10/qtr if earlier)",
+    activatedDate: "2026-10-01",
+  };
+  assert.equal(formatBenefitEndNote(withActivation), null);
+
+  const withoutActivation = {
+    ...withActivation,
+    activatedDate: undefined,
+  };
+  assert.equal(
+    formatBenefitEndNote(withoutActivation),
+    "Activate by Dec 31, 2027 (12-mo promo: $10/mo if ≥ Sep 1, 2026; $10/qtr if earlier)"
+  );
+
+  // Non-activation "Ends ..." notices remain visible even if activatedDate is present
+  assert.equal(
+    formatBenefitEndNote({
+      endDate: "2027-12-31",
+      endNote: "Ends Dec 31, 2027 (Chase Instacart partnership)",
+      activatedDate: "2026-10-01",
+    }),
+    "Ends Dec 31, 2027 (Chase Instacart partnership)"
+  );
+});
+
+test("catalog benefits only attach sunset warnings for near-term end dates (no 2029+ warnings)", () => {
+  const maxAllowedEndDate = "2028-06-30";
+  for (const benefit of getDefaultBenefits()) {
+    if (benefit.endDate) {
+      assert.ok(
+        benefit.endDate <= maxAllowedEndDate,
+        `Expected ${benefit.id} endDate (${benefit.endDate}) to be <= ${maxAllowedEndDate}; extended benefits should omit endDate/endNote`
+      );
+    }
+    if (benefit.endNote) {
+      assert.ok(
+        !benefit.endNote.includes("2029"),
+        `Expected ${benefit.id} endNote not to warn about 2029+: ${benefit.endNote}`
+      );
+    }
+  }
+});
+
+test("getBenefitEffectiveEndDate, isBenefitEnded, and isBenefitEndedForMonth respect activatedDate", () => {
+  // 1-year Apple TV+ offer activated on Dec 15, 2026 expires Dec 15, 2027 (past the Dec 31, 2026 activate-by deadline)
+  const appleTvActive = {
+    name: "Complimentary Apple TV+ (1 Year)",
+    description: "Complimentary 1-year Apple TV+ subscription (activate by Dec 31, 2026)",
+    endDate: "2026-12-31",
+    endNote: "Activate by Dec 31, 2026 (1-yr Apple TV+ offer expires)",
+    activatedDate: "2026-12-15",
+  };
+  assert.equal(getBenefitEffectiveEndDate(appleTvActive), "2027-12-15");
+  assert.equal(isBenefitEnded(appleTvActive, parseLocalDate("2027-01-15")), false);
+  assert.equal(isBenefitEnded(appleTvActive, parseLocalDate("2027-12-16")), true);
+
+  // 6-month DashPass trial clamps month-end dates safely (Aug 31 + 6 months -> Feb 28)
+  const dashPass6Mo = {
+    name: "DoorDash DashPass (6 Months)",
+    description: "Complimentary 6-month DashPass trial when activated by 2027-12-31",
+    endDate: "2027-12-31",
+    endNote: "Activate by Dec 31, 2027 (6-month complimentary DashPass trial)",
+    activatedDate: "2026-08-31",
+  };
+  assert.equal(getBenefitEffectiveEndDate(dashPass6Mo), "2027-02-28");
+  assert.equal(isBenefitEnded(dashPass6Mo, parseLocalDate("2027-02-28")), false);
+  assert.equal(isBenefitEnded(dashPass6Mo, parseLocalDate("2027-03-01")), true);
+
+  // 12-mo promo with a hard "through 2027-12-31" cap expires at min(activatedDate + 12mo, 2027-12-31)
+  const doorDashCreditEarly = {
+    name: "$10 DoorDash Grocery/Retail Credit",
+    description:
+      "$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders during 12-mo DashPass when activated ≥ 2026-09-01 ($10/qtr if activated earlier) through 2027-12-31",
+    endDate: "2027-12-31",
+    endNote: "Activate by Dec 31, 2027 (12-mo promo: $10/mo if ≥ Sep 1, 2026; $10/qtr if earlier)",
+    activatedDate: "2026-10-01",
+  };
+  assert.equal(getBenefitEffectiveEndDate(doorDashCreditEarly), "2027-10-01");
+  assert.equal(isBenefitEndedForMonth(doorDashCreditEarly, 2027, 9, parseLocalDate("2027-01-01")), false); // Oct 2027 active
+  assert.equal(isBenefitEndedForMonth(doorDashCreditEarly, 2027, 10, parseLocalDate("2027-01-01")), true); // Nov 2027 ended
+
+  const doorDashCreditLate = {
+    ...doorDashCreditEarly,
+    activatedDate: "2027-06-01",
+  };
+  assert.equal(getBenefitEffectiveEndDate(doorDashCreditLate), "2027-12-31");
 });

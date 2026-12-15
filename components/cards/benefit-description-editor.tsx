@@ -66,10 +66,10 @@ export function BenefitDescriptionEditor({
     return (
       <form
         onSubmit={handleSubmit}
-        className={cn("rounded-lg border border-border bg-muted/20 p-2.5 space-y-2", className)}
+        className={cn("rounded-lg border border-border bg-subtle/50 p-3.5 space-y-2.5", className)}
       >
         <textarea
-          rows={2}
+          rows={3}
           autoFocus
           aria-label="Benefit description"
           placeholder="Enter benefit description..."
@@ -86,18 +86,18 @@ export function BenefitDescriptionEditor({
               void saveDescription();
             }
           }}
-          className="w-full resize-y rounded-md border border-default bg-surface px-2.5 py-1.5 text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          className="w-full resize-y rounded-lg border border-default bg-surface px-3 py-2 text-base sm:text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         />
-        <div className="flex items-center justify-end gap-1.5">
+        <div className="flex items-center justify-end gap-2">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             disabled={isSaving}
             onClick={handleCancel}
-            className="min-h-10 sm:min-h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+            className="h-9 sm:h-8 px-3 text-xs text-muted-foreground hover:text-foreground"
           >
-            <X className="mr-1 h-3 w-3" />
+            <X className="mr-1 h-3.5 w-3.5" />
             Cancel
           </Button>
           <Button
@@ -105,9 +105,9 @@ export function BenefitDescriptionEditor({
             size="sm"
             variant="secondary"
             disabled={isSaving}
-            className="min-h-10 sm:min-h-8 px-3 text-xs"
+            className="h-9 sm:h-8 px-3.5 text-xs font-medium"
           >
-            <Check className="mr-1 h-3 w-3" />
+            <Check className="mr-1 h-3.5 w-3.5" />
             {isSaving ? "Saving..." : "Save"}
           </Button>
         </div>
@@ -122,21 +122,29 @@ export function BenefitDescriptionEditor({
         setDraft(displayText);
         setIsEditing(true);
       }}
-      title="Click to edit description"
+      title="Edit description"
       className={cn(
-        "group flex w-full items-start justify-between gap-2 rounded-lg border border-border bg-muted/30 p-2.5 text-left text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400",
+        "group flex w-full flex-col gap-1.5 rounded-lg border border-border bg-subtle/50 p-3.5 text-left text-xs text-muted-foreground transition-colors hover:border-border-strong hover:bg-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className
       )}
     >
+      <span className="flex w-full items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-foreground">
+          Description
+        </span>
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+          <Pencil className="h-3 w-3 shrink-0" />
+          Edit
+        </span>
+      </span>
       <span
         className={cn(
-          "min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]",
-          !displayText && "italic text-muted-foreground/70"
+          "min-w-0 w-full whitespace-pre-wrap text-xs leading-relaxed [overflow-wrap:anywhere]",
+          displayText ? "text-muted-foreground" : "italic text-muted-foreground/70"
         )}
       >
         {displayText || "Click to add a description..."}
       </span>
-      <Pencil className="mt-0.5 h-3 w-3 shrink-0 opacity-45 transition-opacity group-hover:opacity-100" />
     </button>
   );
 }

@@ -261,48 +261,111 @@ export function convertPerceivedUsedToRawUsed(
   );
 }
 
+type BenefitEndCheckInput = Pick<Benefit, 'endDate'> &
+  Partial<Pick<Benefit, 'name' | 'description' | 'endNote' | 'activatedDate'>>;
+
+function normalizeIsoDateOnly(value?: string): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  const dateOnly = trimmed.split('T')[0];
+  return /^\d{4}-\d{2}-\d{2}$/.test(dateOnly) ? dateOnly : undefined;
+}
+
+function addCalendarMonthsClamped(isoDate: string, months: number): string | undefined {
+  const normalized = normalizeIsoDateOnly(isoDate);
+  if (!normalized) return undefined;
+  const parsed = parseLocalDate(normalized);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  const totalMonths = parsed.getMonth() + months;
+  const targetYear = parsed.getFullYear() + Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const targetDay = Math.min(parsed.getDate(), lastDay);
+  return toISODateString(new Date(targetYear, targetMonth, targetDay));
+}
+
 /**
- * Timezone-safe check returning true iff `benefit.endDate` is set and
- * the local calendar date of `referenceDate` is strictly after `benefit.endDate`.
+ * Infers the promo/trial duration in months for activation-based benefits
+ * (e.g., 6-month DashPass trial or 12-month / 1-year offer).
+ */
+export function getBenefitActivationDurationMonths(
+  benefit: Partial<Pick<Benefit, 'name' | 'description' | 'endNote'>>
+): number | null {
+  const text = `${benefit.name ?? ''} ${benefit.description ?? ''} ${benefit.endNote ?? ''}`;
+  if (/\b6-month\b/i.test(text)) return 6;
+  if (/\b(?:12-month|12-mo|1-year|1-yr)\b/i.test(text)) return 12;
+  return null;
+}
+
+/**
+ * Resolves the effective YYYY-MM-DD expiration date for a benefit, accounting for
+ * `activatedDate` on time-limited trials/promos (6-month or 12-month offers).
+ */
+export function getBenefitEffectiveEndDate(
+  benefit: BenefitEndCheckInput
+): string | undefined {
+  const baseEndDate = normalizeIsoDateOnly(benefit.endDate);
+  const activated = normalizeIsoDateOnly(benefit.activatedDate);
+  if (!activated) return baseEndDate;
+
+  const durationMonths = getBenefitActivationDurationMonths(benefit);
+  if (!durationMonths) return baseEndDate;
+
+  const activationExpiry = addCalendarMonthsClamped(activated, durationMonths);
+  if (!activationExpiry) return baseEndDate;
+
+  const note = benefit.endNote?.trim() ?? '';
+  const desc = benefit.description?.trim() ?? '';
+  const isActivateByOnly =
+    /^activate\s+by\b/i.test(note) && !/\bthrough\s+\d{4}-\d{2}-\d{2}\b/i.test(desc);
+
+  if (isActivateByOnly || !baseEndDate) {
+    return activationExpiry;
+  }
+  return activationExpiry < baseEndDate ? activationExpiry : baseEndDate;
+}
+
+/**
+ * Timezone-safe check returning true iff the benefit's effective end date is set and
+ * the local calendar date of `referenceDate` is strictly after that date.
  */
 export function isBenefitEnded(
-  benefit: Pick<Benefit, 'endDate'>,
+  benefit: BenefitEndCheckInput,
   referenceDate: Date = new Date()
 ): boolean {
-  const endDate = benefit.endDate?.trim();
-  if (!endDate) return false;
-  const normalizedEnd = endDate.split('T')[0];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedEnd)) return false;
-  return toISODateString(referenceDate) > normalizedEnd;
+  const effectiveEnd = getBenefitEffectiveEndDate(benefit);
+  if (!effectiveEnd) return false;
+  return toISODateString(referenceDate) > effectiveEnd;
 }
 
 /**
  * Timezone-safe check returning true if a benefit has already ended as of
- * `referenceDate`, OR if the specified calendar month starts strictly after `benefit.endDate`.
+ * `referenceDate`, OR if the specified calendar month starts strictly after its effective end date.
  */
 export function isBenefitEndedForMonth(
-  benefit: Pick<Benefit, 'endDate'>,
+  benefit: BenefitEndCheckInput,
   year: number,
   monthZeroIndexed: number,
   referenceDate: Date = new Date()
 ): boolean {
-  const endDate = benefit.endDate?.trim();
-  if (!endDate) return false;
-  const normalizedEnd = endDate.split('T')[0];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedEnd)) return false;
+  const effectiveEnd = getBenefitEffectiveEndDate(benefit);
+  if (!effectiveEnd) return false;
   if (isBenefitEnded(benefit, referenceDate)) return true;
   const monthStartIso = `${year}-${String(monthZeroIndexed + 1).padStart(2, '0')}-01`;
-  return monthStartIso > normalizedEnd;
+  return monthStartIso > effectiveEnd;
 }
 
 /**
  * Formats a concise human-readable end/sunset note for a benefit with `endDate` and/or `endNote`.
  */
 export function formatBenefitEndNote(
-  benefit: Pick<Benefit, 'endDate' | 'endNote'>
+  benefit: Pick<Benefit, 'endDate' | 'endNote' | 'activatedDate'>
 ): string | null {
   const note = benefit.endNote?.trim();
   const endDate = benefit.endDate?.trim();
+  if (benefit.activatedDate && note && /^activate\s+by\b/i.test(note)) {
+    return null;
+  }
   if (note && endDate) {
     const formatted = formatDate(endDate);
     if (

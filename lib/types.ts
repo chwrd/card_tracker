@@ -90,6 +90,7 @@ export interface Benefit {
   resetDate: string; // ISO date string
   endDate?: string; // ISO 'YYYY-MM-DD'; credit/benefit permanently disappears strictly after this date
   endNote?: string; // optional note explaining why/when it ends, e.g. 'Ends Dec 31, 2027 (Chase DoorDash partnership)'
+  activatedDate?: string; // ISO 'YYYY-MM-DD' when the user activated a time-limited offer/trial
   monthlyCompletion?: Record<string, boolean>; // e.g. { "2026-01": true, "2026-02": true, ... }
   quarterlyCompletion?: Record<string, boolean>; // e.g. { "2026-Q1": true, "2026-Q2": true, ... }
   annualCompletion?: Record<string, number>; // e.g. { "2026": 300, "2027": 0 }

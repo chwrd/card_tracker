@@ -40,7 +40,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 261207;
+export const SEED_VERSION = 261208;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -1954,10 +1954,10 @@ export function getDefaultBenefits(): Benefit[] {
   return [
     // Chase Sapphire Preferred
     makeBenefit('benefit-csp-hotel-credit', CARD_IDS.CSP, '$100 Chase Travel Hotel Credit', '$100 annual statement credit on hotel stays booked through Chase Travel', 'credit', 100, 'cardmember_year', addMonths(10)),
-    makeBenefit('benefit-csp-doordash-credit', CARD_IDS.CSP, '$10 DoorDash Grocery/Retail Credit', '$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders through 2029-12-31', 'credit', 120, 'monthly', undefined, '2029-12-31', 'Ends Dec 31, 2029 (Chase DoorDash partnership)'),
+    makeBenefit('benefit-csp-doordash-credit', CARD_IDS.CSP, '$10 DoorDash Grocery/Retail Credit', '$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders through 2029-12-31', 'credit', 120, 'monthly'),
     makeBenefit('benefit-csp-global-entry', CARD_IDS.CSP, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-csp-apple-tv', CARD_IDS.CSP, 'Complimentary Apple TV+ (1 Year)', 'Complimentary 1-year Apple TV+ subscription (activate by Dec 31, 2026)', 'perk', 120, 'one_time', '2026-12-31', '2026-12-31', 'Activate by Dec 31, 2026 (1-yr Apple TV+ offer expires)'),
-    makeBenefit('benefit-csp-dashpass', CARD_IDS.CSP, 'DoorDash DashPass', 'Complimentary DoorDash DashPass membership through 2029-12-31 (or min. 1 year)', 'perk', 120, 'annual', undefined, '2029-12-31', 'Ends Dec 31, 2029 (Chase DoorDash partnership)'),
+    makeBenefit('benefit-csp-dashpass', CARD_IDS.CSP, 'DoorDash DashPass', 'Complimentary DoorDash DashPass membership through 2029-12-31 (or min. 1 year)', 'perk', 120, 'annual'),
     makeBenefit('benefit-csp-trip-cancel', CARD_IDS.CSP, 'Trip Cancellation & Emergency Evacuation', 'Up to $10,000/person trip cancellation & $100,000 emergency evacuation coverage', 'insurance', 0, 'annual'),
     makeBenefit('benefit-csp-rental-car', CARD_IDS.CSP, 'Primary Rental Car Insurance', 'Primary coverage for theft and collision damage when renting a car', 'insurance', 0, 'annual'),
 
@@ -1966,22 +1966,22 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-csr-the-edit', CARD_IDS.CSR, '$500 The Edit Hotel Credit', 'Up to $500/year (two $250 flexible credits) on prepaid 2+ night stays via The Edit by Chase Travel', 'credit', 500, 'calendar_year'),
     makeBenefit('benefit-csr-dining-tables', CARD_IDS.CSR, '$150 Exclusive Tables Dining Credit', '$300 total annual, $150 semi-annually at Sapphire Reserve Exclusive Tables restaurants via OpenTable', 'credit', 300, 'semi_annual'),
     makeBenefit('benefit-csr-stubhub', CARD_IDS.CSR, '$150 StubHub / Viagogo Credit', '$300 total annual, $150 semi-annually on StubHub/Viagogo tickets through 2027-12-31 (activation required)', 'credit', 300, 'semi_annual', undefined, '2027-12-31', 'Ends Dec 31, 2027 (Chase StubHub/viagogo partnership)'),
-    makeBenefit('benefit-csr-doordash-credit', CARD_IDS.CSR, '$35 DoorDash Credit', '$420 total annual, $35/month in DoorDash credits ($15 any order + two $10 grocery/retail promos, effective Oct 1, 2026) through 2029-12-31', 'credit', 420, 'monthly', undefined, '2029-12-31', 'Ends Dec 31, 2029 (Chase DoorDash partnership)'),
+    makeBenefit('benefit-csr-doordash-credit', CARD_IDS.CSR, '$35 DoorDash Credit', '$420 total annual, $35/month in DoorDash credits ($15 any order + two $10 grocery/retail promos, effective Oct 1, 2026) through 2029-12-31', 'credit', 420, 'monthly'),
     makeBenefit('benefit-csr-lyft', CARD_IDS.CSR, '$10 Lyft Credit', '$120 total annual, $10/month in-app Lyft ride credit through 2027-09-30', 'credit', 120, 'monthly', undefined, '2027-09-30', 'Ends Sep 30, 2027 (Chase Lyft partnership)'),
     makeBenefit('benefit-csr-peloton', CARD_IDS.CSR, '$10 Peloton Credit', '$120 total annual, $10/month statement credit on eligible Peloton memberships through 2027-12-31 (activation required)', 'credit', 120, 'monthly', undefined, '2027-12-31', 'Ends Dec 31, 2027 (Chase Peloton partnership)'),
     makeBenefit('benefit-csr-global-entry', CARD_IDS.CSR, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-csr-priority-pass', CARD_IDS.CSR, 'Priority Pass & Sapphire Lounge Access', 'Unlimited Priority Pass Select & Chase Sapphire Lounge visits', 'access', 429, 'annual'),
-    makeBenefit('benefit-csr-dashpass', CARD_IDS.CSR, 'DoorDash DashPass', 'Complimentary DoorDash DashPass membership through 2029-12-31 (or min. 1 year)', 'perk', 120, 'annual', undefined, '2029-12-31', 'Ends Dec 31, 2029 (Chase DoorDash partnership)'),
+    makeBenefit('benefit-csr-dashpass', CARD_IDS.CSR, 'DoorDash DashPass', 'Complimentary DoorDash DashPass membership through 2029-12-31 (or min. 1 year)', 'perk', 120, 'annual'),
     makeBenefit('benefit-csr-apple', CARD_IDS.CSR, 'Apple TV+ & Apple Music Subscriptions', 'Complimentary Apple TV+ and Apple Music subscriptions (activation required; valid through 2027-06-22)', 'perk', 250, 'annual', '2027-06-22', '2027-06-22', 'Ends Jun 22, 2027 (Chase Apple TV+ & Apple Music promo)'),
     makeBenefit('benefit-csr-75k-milestones', CARD_IDS.CSR, '$75K Spend Milestone Perks', 'Spend $75,000/calendar year for IHG Diamond Elite, Hyatt Explorist, $500 Southwest Chase Travel credit, Southwest A-List, and $250 Shops at Chase credit', 'perk', 0, 'calendar_year'),
     makeBenefit('benefit-csr-rental-car', CARD_IDS.CSR, 'Primary Rental Car Insurance', 'Primary coverage for theft and collision damage', 'insurance', 0, 'annual'),
 
     // Chase Freedom Flex & Freedom Unlimited
-    makeBenefit('benefit-cff-doordash', CARD_IDS.CFF, '$10 DoorDash Grocery/Retail Credit', '$40 total annual, $10/quarter promo credit on non-restaurant DoorDash orders through 2029-12-31', 'credit', 40, 'quarterly', undefined, '2029-12-31', 'Ends Dec 31, 2029 (Chase DoorDash partnership; while enrolled in DashPass)'),
-    makeBenefit('benefit-cff-dashpass', CARD_IDS.CFF, 'DoorDash DashPass (6 Months)', 'Complimentary 6-month DashPass trial when activated by 2029-12-31', 'perk', 0, 'one_time', '2029-12-31', '2029-12-31', 'Activate by Dec 31, 2029 (6-month complimentary DashPass trial)'),
+    makeBenefit('benefit-cff-doordash', CARD_IDS.CFF, '$10 DoorDash Grocery/Retail Credit', '$40 total annual, $10/quarter promo credit on non-restaurant DoorDash orders through 2027-12-31', 'credit', 40, 'quarterly', undefined, '2027-12-31', 'Ends Dec 31, 2027 (Chase DoorDash partnership; while enrolled in DashPass)'),
+    makeBenefit('benefit-cff-dashpass', CARD_IDS.CFF, 'DoorDash DashPass (6 Months)', 'Complimentary 6-month DashPass trial when activated by 2027-12-31', 'perk', 0, 'one_time', '2027-12-31', '2027-12-31', 'Activate by Dec 31, 2027 (6-month complimentary DashPass trial)'),
     makeBenefit('benefit-cff-no-ftf', CARD_IDS.CFF, 'No Foreign Transaction Fees', 'Foreign transaction fees eliminated effective 2026-09-20 (Note: Cell Phone Protection ended 2026-09-20)', 'perk', 0, 'annual'),
-    makeBenefit('benefit-cfu-doordash', CARD_IDS.CFU, '$10 DoorDash Grocery/Retail Credit', '$40 total annual, $10/quarter promo credit on non-restaurant DoorDash orders through 2029-12-31', 'credit', 40, 'quarterly', undefined, '2029-12-31', 'Ends Dec 31, 2029 (Chase DoorDash partnership; while enrolled in DashPass)'),
-    makeBenefit('benefit-cfu-dashpass', CARD_IDS.CFU, 'DoorDash DashPass (6 Months)', 'Complimentary 6-month DashPass trial when activated by 2029-12-31', 'perk', 0, 'one_time', '2029-12-31', '2029-12-31', 'Activate by Dec 31, 2029 (6-month complimentary DashPass trial)'),
+    makeBenefit('benefit-cfu-doordash', CARD_IDS.CFU, '$10 DoorDash Grocery/Retail Credit', '$40 total annual, $10/quarter promo credit on non-restaurant DoorDash orders through 2027-12-31', 'credit', 40, 'quarterly', undefined, '2027-12-31', 'Ends Dec 31, 2027 (Chase DoorDash partnership; while enrolled in DashPass)'),
+    makeBenefit('benefit-cfu-dashpass', CARD_IDS.CFU, 'DoorDash DashPass (6 Months)', 'Complimentary 6-month DashPass trial when activated by 2027-12-31', 'perk', 0, 'one_time', '2027-12-31', '2027-12-31', 'Activate by Dec 31, 2027 (6-month complimentary DashPass trial)'),
 
     // Chase Co-Branded & Ink
     makeBenefit('benefit-cip-doordash-credit', CARD_IDS.CIP, '$10 DoorDash Grocery/Retail Credit', '$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders while enrolled in DashPass through 2027-12-31', 'credit', 120, 'monthly', undefined, '2027-12-31', 'Ends Dec 31, 2027 (Chase DoorDash partnership)'),
@@ -2303,6 +2303,7 @@ export function getDefaultCardTransfers(): CardTransfer[] {
       partnerId: PARTNER_IDS.HYATT,
       pointsCurrency: 'ultimate_rewards',
       ratio: 0.75, // 4:3 on Sapphire Preferred (effective Oct. 1, 2026)
+      ratioDisplay: '4:3',
     },
     {
       id: `transfer-${CARD_IDS.CIP}-${PARTNER_IDS.HYATT}`,
@@ -2310,6 +2311,7 @@ export function getDefaultCardTransfers(): CardTransfer[] {
       partnerId: PARTNER_IDS.HYATT,
       pointsCurrency: 'ultimate_rewards',
       ratio: 0.75, // 4:3 on Ink Business Preferred (effective Oct. 1, 2026)
+      ratioDisplay: '4:3',
     },
     {
       id: `transfer-${CARD_IDS.CAP1_VX_BIZ}-${PARTNER_IDS.EMIRATES}`,
@@ -2317,6 +2319,7 @@ export function getDefaultCardTransfers(): CardTransfer[] {
       partnerId: PARTNER_IDS.EMIRATES,
       pointsCurrency: 'capital_one_miles',
       ratio: 0.75, // 4:3 on Venture X Business
+      ratioDisplay: '4:3',
     },
   ];
 }

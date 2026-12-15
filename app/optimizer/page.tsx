@@ -239,14 +239,20 @@ export default function OptimizerPage() {
   const overviewHighlights = React.useMemo(() => {
     if (overviewData.length === 0 || candidateCards.length === 0) return null;
 
-    const bestCategory = [...overviewData].sort(
+    const sorted = [...overviewData].sort(
       (a, b) => (b.topCard?.effectiveReturnPct ?? 0) - (a.topCard?.effectiveReturnPct ?? 0)
-    )[0];
+    );
+    const bestCategory = sorted[0];
+    const topReturnPct = bestCategory?.topCard?.effectiveReturnPct ?? 0;
+    const bestCategories = sorted.filter(
+      (row) => Math.abs((row.topCard?.effectiveReturnPct ?? 0) - topReturnPct) < 0.005
+    );
 
     const everythingElse = overviewData.find((d) => d.category.value === "other");
 
     return {
       bestCategory,
+      bestCategories,
       everythingElse,
     };
   }, [overviewData, candidateCards.length]);

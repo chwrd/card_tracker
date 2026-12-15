@@ -4,7 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { AlertTriangle, ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { cn, formatBenefitEndNote, formatDate } from "@/lib/utils";
+import {
+  cn,
+  formatBenefitEndNote,
+  formatDate,
+  getBenefitEffectiveEndDate,
+  parseLocalDate,
+} from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
 
 export interface SunsetNoticeItem {
@@ -22,22 +28,40 @@ interface SunsetNoticesCardProps {
   showCardName?: boolean;
 }
 
-/** Collects and chronologically sorts non-empty end/sunset notices across card benefits. */
+const DEFAULT_SUNSET_WINDOW_MONTHS = 18;
+
+/** Collects and chronologically sorts scheduled end/sunset notices within the active window. */
 export function collectBenefitSunsetNotices(
   entries: ReadonlyArray<{
     card: { id: string; name: string };
     benefit: Benefit;
-  }>
+  }>,
+  options?: {
+    referenceDate?: Date;
+    maxMonthsAhead?: number;
+  }
 ): SunsetNoticeItem[] {
+  const ref = options?.referenceDate ?? new Date();
+  const maxMonthsAhead = options?.maxMonthsAhead ?? DEFAULT_SUNSET_WINDOW_MONTHS;
+  const cutoff = new Date(ref.getFullYear(), ref.getMonth() + maxMonthsAhead, ref.getDate());
+  cutoff.setHours(23, 59, 59, 999);
+
   const notices: SunsetNoticeItem[] = [];
   for (const { card, benefit } of entries) {
+    const effectiveEnd = getBenefitEffectiveEndDate(benefit);
+    if (effectiveEnd) {
+      const parsedEnd = parseLocalDate(effectiveEnd);
+      if (parsedEnd.getTime() > cutoff.getTime()) continue;
+    }
     const endNote = formatBenefitEndNote(benefit);
     if (endNote) {
       notices.push({ card, benefit, endNote });
     }
   }
   notices.sort((a, b) =>
-    (a.benefit.endDate ?? "9999-12-31").localeCompare(b.benefit.endDate ?? "9999-12-31")
+    (getBenefitEffectiveEndDate(a.benefit) ?? "9999-12-31").localeCompare(
+      getBenefitEffectiveEndDate(b.benefit) ?? "9999-12-31"
+    )
   );
   return notices;
 }
@@ -109,35 +133,38 @@ export function SunsetNoticesCard({
             )}
             {items.length > 0 && (
               <div className="flex flex-wrap gap-2">
-                {items.map(({ card, benefit, endNote }) => (
-                  <div
-                    key={benefit.id}
-                    className="inline-flex flex-wrap items-center gap-1.5 rounded-md border border-amber/25 bg-surface/85 px-2.5 py-1.5"
-                  >
-                    {benefit.endDate && (
-                      <Badge variant="warning" className="text-[11px]">
-                        Ends {formatDate(benefit.endDate)}
-                      </Badge>
-                    )}
-                    {showCardName ? (
-                      <Link
-                        href={`/cards/${card.id}`}
-                        tabIndex={expanded ? 0 : -1}
-                        className="rounded-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {card.name} — {benefit.name}
-                      </Link>
-                    ) : (
-                      <span className="font-medium text-foreground">
-                        {benefit.name}
-                      </span>
-                    )}
-                    {(!benefit.endDate ||
-                      endNote !== `Ends ${formatDate(benefit.endDate)}`) && (
-                      <span className="text-muted-foreground">: {endNote}</span>
-                    )}
-                  </div>
-                ))}
+                {items.map(({ card, benefit, endNote }) => {
+                  const effectiveEnd = getBenefitEffectiveEndDate(benefit);
+                  return (
+                    <div
+                      key={benefit.id}
+                      className="inline-flex flex-wrap items-center gap-1.5 rounded-md border border-amber/25 bg-surface/85 px-2.5 py-1.5"
+                    >
+                      {effectiveEnd && (
+                        <Badge variant="warning" className="text-[11px]">
+                          Ends {formatDate(effectiveEnd)}
+                        </Badge>
+                      )}
+                      {showCardName ? (
+                        <Link
+                          href={`/cards/${card.id}`}
+                          tabIndex={expanded ? 0 : -1}
+                          className="rounded-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {card.name} — {benefit.name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium text-foreground">
+                          {benefit.name}
+                        </span>
+                      )}
+                      {(!effectiveEnd ||
+                        endNote !== `Ends ${formatDate(effectiveEnd)}`) && (
+                        <span className="text-muted-foreground">: {endNote}</span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

@@ -68,7 +68,9 @@ export function DetailPartnersTab({
                       <div className="truncate text-sm font-semibold">{tr.partner.name}</div>
                       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         <span className="font-semibold text-foreground">
-                          {formatRatio(tr.ratio, bonus?.bonusPercent ?? 0)}
+                          {bonus
+                            ? formatRatio(tr.ratio, bonus.bonusPercent)
+                            : (tr.ratioDisplay ?? formatRatio(tr.ratio))}
                         </span>
                         {bonus && (
                           <>
@@ -76,7 +78,7 @@ export function DetailPartnersTab({
                               +{bonus.bonusPercent}% bonus
                             </Badge>
                             <span className="text-[11px] text-muted-foreground">
-                              (base <span>{formatRatio(tr.ratio)}</span>)
+                              (base <span>{tr.ratioDisplay ?? formatRatio(tr.ratio)}</span>)
                             </span>
                           </>
                         )}

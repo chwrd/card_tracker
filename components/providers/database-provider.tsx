@@ -21,6 +21,7 @@ import {
   convertPerceivedUsedToRawUsed,
   CURATED_CATALOG_CARD_COUNT,
   formatCurrency,
+  formatRatio,
   generateId,
   getAnnualAnniversaryCycle,
   getAnnualBenefitCycleYear,
@@ -659,8 +660,6 @@ async function runSeedMissingDefaults(
             : shouldUpdateResetDate
               ? b.resetDate
               : existing.resetDate;
-        const mergedEndDate = b.endDate ?? existing.endDate;
-        const mergedEndNote = b.endNote ?? existing.endNote;
         return {
           ...b,
           usedValue: existing.usedValue,
@@ -668,8 +667,9 @@ async function runSeedMissingDefaults(
           ...(typeof existing.perceivedValue === "number" && Number.isFinite(existing.perceivedValue)
             ? { perceivedValue: existing.perceivedValue }
             : {}),
-          ...(mergedEndDate ? { endDate: mergedEndDate } : {}),
-          ...(mergedEndNote ? { endNote: mergedEndNote } : {}),
+          ...(b.endDate ? { endDate: b.endDate } : {}),
+          ...(b.endNote ? { endNote: b.endNote } : {}),
+          ...(existing.activatedDate ? { activatedDate: existing.activatedDate } : {}),
           monthlyCompletion: existing.monthlyCompletion ?? b.monthlyCompletion,
           quarterlyCompletion: existing.quarterlyCompletion ?? b.quarterlyCompletion,
           ...(existing.annualCompletion || b.annualCompletion
@@ -1377,8 +1377,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               const existing = benefitById.get(dbBenefit.id);
               if (!existing) return existingCardIdSet.has(dbBenefit.cardId);
               return (
-                (dbBenefit.endDate && existing.endDate !== dbBenefit.endDate) ||
-                (dbBenefit.endNote && existing.endNote !== dbBenefit.endNote)
+                (dbBenefit.endDate ?? undefined) !== (existing.endDate ?? undefined) ||
+                (dbBenefit.endNote ?? undefined) !== (existing.endNote ?? undefined)
               );
             });
             const defaultPartnersWithLogos = getDefaultTransferPartners().filter((p) =>
@@ -1773,17 +1773,27 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           if (override) {
             cardJoined.push({
               ...override,
-              ratioDisplay: override.ratioDisplay ?? et.ratioDisplay,
+              ratioDisplay:
+                override.ratioDisplay ??
+                (override.ratio === et.ratio && !et.ratioDisplay.includes(" or ")
+                  ? et.ratioDisplay
+                  : override.ratio === 0.75
+                    ? "4:3"
+                    : formatRatio(override.ratio)),
               minTransfer: override.minTransfer ?? et.minTransfer ?? eco?.defaultMinTransfer,
             });
           } else {
+            const effectiveRatio = Number((et.ratio * scale).toFixed(4));
             cardJoined.push({
               id: `joined::${card.id}::${et.partnerId}`,
               cardId: card.id,
               partnerId: et.partnerId,
               pointsCurrency: (eco?.pointsCurrency ?? card.pointsCurrency) as PointsCurrency,
-              ratio: Number((et.ratio * scale).toFixed(4)),
-              ratioDisplay: et.ratioDisplay,
+              ratio: effectiveRatio,
+              ratioDisplay:
+                scale === 1 && !et.ratioDisplay.includes(" or ")
+                  ? et.ratioDisplay
+                  : formatRatio(effectiveRatio),
               minTransfer: et.minTransfer ?? eco?.defaultMinTransfer,
             });
           }

@@ -109,6 +109,7 @@ export interface OverviewTabProps {
   overviewData: OverviewCategoryRow[];
   overviewHighlights: {
     bestCategory: OverviewCategoryRow | undefined;
+    bestCategories: OverviewCategoryRow[];
     everythingElse: OverviewCategoryRow | undefined;
   } | null;
   otherUniqueSpendRows: OtherUniqueSpendRow[];
@@ -129,71 +130,75 @@ export function OverviewTab({
   }
 
   const hasMultipleCards = candidateCards.length > 1;
+  const bestCategories = overviewHighlights?.bestCategories ?? [];
+  const bestCategoryLabels = bestCategories.map((row) => row.category.label);
+  const bestCardNames = Array.from(
+    new Set(
+      bestCategories
+        .map((row) => row.topCard?.card.name)
+        .filter((name): name is string => Boolean(name))
+    )
+  );
 
   return (
     <>
       {/* Overview Highlights */}
       {overviewHighlights && (
         <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="border-border">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardDescription className="flex items-center gap-1 text-xs font-medium">
-                  <span>Top Category Return</span>
-                  <TpgValuationHelp />
-                </CardDescription>
-                <Sparkles className="h-4 w-4 text-amber" />
+          <Card className="flex flex-col border-border p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                <span>Top Category</span>
+                <TpgValuationHelp />
               </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-emerald">
+              <Sparkles className="h-4 w-4 shrink-0 text-amber" />
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="shrink-0 text-2xl font-bold tracking-tight text-emerald">
                 {overviewHighlights.bestCategory?.topCard?.effectiveReturnPct.toFixed(2)}%
-              </div>
-              <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                {overviewHighlights.bestCategory?.category.label} via{" "}
-                <span className="font-medium text-foreground">
-                  {overviewHighlights.bestCategory?.topCard?.card.name}
-                </span>
-              </p>
-            </CardContent>
+              </span>
+              <span className="text-base font-semibold leading-snug text-foreground">
+                {bestCategoryLabels.join(", ")}
+              </span>
+            </div>
+            <p className="mt-1 truncate text-xs leading-snug text-foreground">
+              {bestCardNames.join(", ")}
+            </p>
           </Card>
 
-          <Card className="border-border">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardDescription className="text-xs font-medium">Best Baseline Card</CardDescription>
-                <Award className="h-4 w-4 text-emerald" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
+          <Card className="flex flex-col border-border p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Best Baseline Card
+              </span>
+              <Award className="h-4 w-4 shrink-0 text-emerald" />
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="shrink-0 text-2xl font-bold tracking-tight">
                 {overviewHighlights.everythingElse?.topCard?.effectiveReturnPct.toFixed(2)}%
-              </div>
-              <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                Everything Else via{" "}
-                <span className="font-medium text-foreground">
-                  {overviewHighlights.everythingElse?.topCard?.card.name}
-                </span>{" "}
-                ({overviewHighlights.everythingElse?.topCard?.multiplier}x)
-              </p>
-            </CardContent>
+              </span>
+              <span className="text-base font-semibold leading-snug text-foreground">
+                Everything Else ({overviewHighlights.everythingElse?.topCard?.multiplier}x)
+              </span>
+            </div>
+            <p className="mt-1 truncate text-xs leading-snug text-foreground">
+              {overviewHighlights.everythingElse?.topCard?.card.name}
+            </p>
           </Card>
 
-          <Card className="border-border">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardDescription className="text-xs font-medium">Everyday Categories</CardDescription>
-                <Wallet className="h-4 w-4 text-muted-foreground" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {candidateCards.length} {candidateCards.length === 1 ? "Card Active" : "Cards Active"}
-              </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                7 everyday categories × Valuation
-              </p>
-            </CardContent>
+          <Card className="flex flex-col border-border p-5">
+            <div className="flex min-h-[20px] items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Everyday Categories
+              </span>
+              <Wallet className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <div className="mt-1.5 text-2xl font-bold tracking-tight">
+              {candidateCards.length} {candidateCards.length === 1 ? "Card Active" : "Cards Active"}
+            </div>
+            <p className="mt-1 text-xs leading-snug text-muted-foreground">
+              7 everyday categories × Valuation
+            </p>
           </Card>
         </div>
       )}
