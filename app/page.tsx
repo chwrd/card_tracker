@@ -248,7 +248,7 @@ export default function DashboardPage() {
     return (
       <div className="space-y-6">
         <div className="h-10 w-48 animate-pulse rounded-lg bg-muted" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-28 animate-pulse rounded-xl bg-muted" />
           ))}
@@ -261,19 +261,19 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Dashboard</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Track your wallet cards, benefit credits, break-even value, and active transfer bonuses.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Link
             href="/optimizer"
             className={getButtonClasses({
               variant: "outline",
               size: "sm",
-              className: "min-h-10 sm:min-h-9",
+              className: "min-h-10 whitespace-nowrap sm:min-h-9",
             })}
           >
             <Zap className="h-4 w-4" />
@@ -282,7 +282,7 @@ export default function DashboardPage() {
           <Button
             onClick={() => openCardSearchDialog()}
             size="sm"
-            className="min-h-10 sm:min-h-9"
+            className="min-h-10 whitespace-nowrap sm:min-h-9"
           >
             <Plus className="h-4 w-4" />
             Quick Add Card
@@ -410,8 +410,9 @@ export default function DashboardPage() {
                 className={cn(
                   "grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3",
                   activeWalletCards.length >= 6 &&
-                    !(activeWalletCards.length <= 9 && activeWalletCards.length % 3 === 0) &&
-                    "xl:grid-cols-4"
+                    !(activeWalletCards.length <= 9 && activeWalletCards.length % 3 === 0)
+                    ? "xl:grid-cols-4"
+                    : undefined
                 )}
               >
                 {activeWalletCards.map(({ userCard, card }) => (
@@ -444,8 +445,8 @@ export default function DashboardPage() {
             value={bonusesTab}
             onValueChange={(v) => setBonusesTab(v as "active" | "past")}
           >
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-2">
+            <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+              <div className="min-w-0 space-y-2">
                 <div>
                   <CardTitle>Transfer Bonus Promotions</CardTitle>
                   <CardDescription>
@@ -461,7 +462,7 @@ export default function DashboardPage() {
                   </TabsTrigger>
                 </TabsList>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {bonusesTab === "active" && (
                   <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-default bg-subtle p-0.5 text-xs">
                     <button
@@ -522,7 +523,7 @@ export default function DashboardPage() {
                     emptyMessage="No current transfer bonuses logged for your wallet cards."
                   />
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
                     {walletActiveBonuses.map((bonus) => renderBonusPromotionCard(bonus))}
                   </div>
                 )}

@@ -586,12 +586,12 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
           <CardTitle>Upcoming Expirations &amp; Renewals</CardTitle>
           <CardDescription>{descriptionText}</CardDescription>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <div
             className="inline-flex max-w-full flex-wrap items-center rounded-lg border border-default bg-subtle p-0.5 text-xs"
             role="group"

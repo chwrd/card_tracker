@@ -60,7 +60,7 @@ export function CheatsheetTab({
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Total Annual Spend Modeled</CardDescription>
@@ -90,7 +90,7 @@ export function CheatsheetTab({
             </p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="sm:col-span-2 xl:col-span-1">
           <CardHeader className="pb-2">
             <CardDescription>Gain vs. Flat 2% Card</CardDescription>
           </CardHeader>

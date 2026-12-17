@@ -620,7 +620,7 @@ export function BonusesTab() {
             ) : (
               <>
                 {visibleActiveBonuses.length > 0 && (
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
                     {visibleActiveBonuses.map((b) => renderBonusCard(b, "active"))}
                   </div>
                 )}
@@ -633,7 +633,7 @@ export function BonusesTab() {
                       </h3>
                       <Badge variant="secondary">{visibleUpcomingBonuses.length}</Badge>
                     </div>
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
                       {visibleUpcomingBonuses.map((b) => renderBonusCard(b, "upcoming"))}
                     </div>
                   </div>
@@ -682,7 +682,7 @@ export function BonusesTab() {
             />
           )
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
             {visibleExpiredBonuses.map((b) => renderBonusCard(b, "expired"))}
           </div>
         )

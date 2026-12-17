@@ -61,7 +61,7 @@ export function DetailEarnTab({
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {card.earnRates.map((rate) => (
             <Card key={rate.id}>
               <CardContent className="flex items-center justify-between gap-3 p-4">

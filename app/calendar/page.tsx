@@ -710,7 +710,7 @@ export default function CalendarPage() {
     return (
       <div className="space-y-6" aria-busy="true" aria-label="Loading benefit calendar">
         {/* Header skeleton */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="space-y-2">
             <div className="h-8 w-52 animate-pulse rounded-lg bg-muted" />
             <div className="h-4 w-80 max-w-full animate-pulse rounded bg-muted" />
@@ -723,16 +723,16 @@ export default function CalendarPage() {
         </div>
 
         {/* Filter bar skeleton */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <div className="h-10 animate-pulse rounded-lg bg-muted" />
           <div className="h-10 animate-pulse rounded-lg bg-muted" />
           <div className="h-10 animate-pulse rounded-lg bg-muted" />
-          <div className="h-10 animate-pulse rounded-lg bg-muted sm:col-span-3 xl:col-span-1" />
+          <div className="h-10 animate-pulse rounded-lg bg-muted xl:w-64" />
         </div>
 
         {/* Main tracker card + 2-column grid skeleton */}
         <div className="rounded-xl border border-default bg-surface p-6 space-y-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="space-y-2">
               <div className="h-6 w-60 animate-pulse rounded-md bg-muted" />
               <div className="h-4 w-72 max-w-full animate-pulse rounded bg-muted" />
@@ -769,8 +769,8 @@ export default function CalendarPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Benefit Calendar</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Track expiring credits, recurring resets, and annual fee renewal dates.
@@ -859,7 +859,7 @@ export default function CalendarPage() {
       )}
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <Select
           wrapperClassName="w-full"
           options={[
@@ -905,7 +905,7 @@ export default function CalendarPage() {
             setStatusFilter(e.target.value as "all" | "remaining" | "completed")
           }
         />
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3 xl:col-span-1 xl:justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           <div className="flex min-w-0 items-center gap-1 rounded-lg border border-default bg-surface p-0.5">
             <Button
               variant="ghost"
@@ -946,15 +946,15 @@ export default function CalendarPage() {
       {/* Full Credit Utilization Tracker Grouped by Section */}
       <Card>
         <CardHeader className="space-y-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="min-w-0">
               <CardTitle>All Wallet Credits &amp; Utilization</CardTitle>
               <CardDescription>
                 Update used amounts directly and track balances, grouped by reset frequency.
               </CardDescription>
             </div>
             {kindFilter !== "benefits" && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-default bg-elevated px-3 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-default bg-elevated px-3 py-2.5 text-xs xl:shrink-0">
                 <div>
                   <span className="text-muted-foreground">Active Credits (<span className="tabular-nums">{selectedYear}</span>): </span>
                   <span className="font-semibold tabular-nums text-foreground">

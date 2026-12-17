@@ -75,7 +75,7 @@ export function TransferBonusesTable({
       <table className="w-full border-collapse text-sm">
         <thead className="sticky top-0 z-20">
           <tr className="border-y border-border bg-muted text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <th className="sticky left-0 top-0 z-30 min-w-[164px] max-w-[205px] sm:min-w-[210px] sm:max-w-[260px] bg-muted px-3 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] lg:shadow-none sm:px-4">
+            <th className="sticky left-0 top-0 z-30 min-w-[164px] max-w-[205px] sm:min-w-[210px] sm:max-w-[260px] bg-muted px-3 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] xl:shadow-none sm:px-4">
               Program / Card
             </th>
             <th className="bg-muted px-4 py-3">Transfer Partner</th>
@@ -107,7 +107,7 @@ export function TransferBonusesTable({
               >
                 <td
                   className={cn(
-                    "sticky left-0 z-10 min-w-[164px] max-w-[205px] sm:min-w-[210px] sm:max-w-[260px] px-3 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] lg:shadow-none transition-colors sm:px-4",
+                    "sticky left-0 z-10 min-w-[164px] max-w-[205px] sm:min-w-[210px] sm:max-w-[260px] px-3 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] xl:shadow-none transition-colors sm:px-4",
                     isExpired
                       ? "bg-subtle group-hover:bg-hover"
                       : "bg-surface group-hover:bg-hover"

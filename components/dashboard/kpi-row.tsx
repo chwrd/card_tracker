@@ -87,7 +87,7 @@ export const KpiRow = React.memo(function KpiRow() {
       : `${stats.utilizationPct}%`;
 
   return (
-    <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Card className="flex flex-col justify-between p-5">
         <div className="flex min-h-[20px] items-center justify-between gap-2">
           <span className="text-sm font-medium text-muted-foreground">

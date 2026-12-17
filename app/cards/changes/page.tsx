@@ -218,13 +218,13 @@ export default function CardChangesPage() {
           <div className="h-8 w-64 animate-pulse rounded-lg bg-muted" />
           <div className="h-4 w-96 max-w-full animate-pulse rounded bg-muted" />
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />
           ))}
         </div>
         <div className="h-28 animate-pulse rounded-xl bg-muted" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="h-48 animate-pulse rounded-xl bg-muted" />
           ))}
@@ -249,7 +249,7 @@ export default function CardChangesPage() {
       </div>
 
       {/* KPI Metric Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div className="rounded-xl border border-default bg-surface p-3.5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Total Tracked</span>
@@ -317,9 +317,9 @@ export default function CardChangesPage() {
       {/* Filter and Search Bar */}
       <Card className="border-default bg-surface">
         <CardContent className="p-4 pt-4 sm:p-5 sm:pt-5 space-y-3.5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-12">
             {/* Search Input */}
-            <div className="relative sm:col-span-2 lg:col-span-5">
+            <div className="relative sm:col-span-3 xl:col-span-5">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label="Search credit card changes"
@@ -334,7 +334,7 @@ export default function CardChangesPage() {
             </div>
 
             {/* Scope Button */}
-            <div className="lg:col-span-2">
+            <div className="xl:col-span-2">
               <Button
                 type="button"
                 variant="outline"
@@ -358,7 +358,7 @@ export default function CardChangesPage() {
             </div>
 
             {/* Issuer Filter */}
-            <div className="lg:col-span-2">
+            <div className="xl:col-span-2">
               <Select
                 aria-label="Filter by issuer"
                 wrapperClassName="w-full"
@@ -372,7 +372,7 @@ export default function CardChangesPage() {
             </div>
 
             {/* Category Filter */}
-            <div className="lg:col-span-3">
+            <div className="xl:col-span-3">
               <Select
                 aria-label="Filter by category"
                 wrapperClassName="w-full"
@@ -457,7 +457,7 @@ export default function CardChangesPage() {
         />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {displayedChanges.map((change) => {
               const impact = getImpactBadgeInfo(change.impact);
               const inWallet = change.cardId ? walletCardIds.has(change.cardId) : false;

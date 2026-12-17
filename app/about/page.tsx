@@ -131,7 +131,7 @@ export default function AboutPage() {
   return (
     <div className="space-y-8">
       {/* Clean Borderless Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between lg:flex-col lg:items-start xl:flex-row xl:items-end">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">About howcard</h1>
@@ -193,11 +193,11 @@ export default function AboutPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {quickSteps.map((item) => (
             <Card
               key={item.step}
-              className="group flex flex-col justify-between transition-colors hover:border-border-strong"
+              className="group flex flex-col justify-between transition-colors hover:border-border-strong md:last:col-span-2 xl:last:col-span-1"
             >
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -262,7 +262,7 @@ export default function AboutPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
           {featureItems.map((page) => (
             <Link
               key={page.href}
@@ -301,7 +301,7 @@ export default function AboutPage() {
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Card className="flex flex-col justify-between">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
@@ -348,7 +348,7 @@ export default function AboutPage() {
             </CardContent>
           </Card>
 
-          <Card className="flex flex-col justify-between">
+          <Card className="flex flex-col justify-between md:last:col-span-2 xl:last:col-span-1">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
                 <div className="flex h-7 w-7 items-center justify-center rounded-md bg-amber/12 text-amber">

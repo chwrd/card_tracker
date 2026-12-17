@@ -75,7 +75,7 @@ export function ValuationsTab({
   return (
     <Card>
       <CardHeader className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between lg:flex-col lg:items-start xl:flex-row xl:items-center">
           <div>
             <CardTitle className="text-base">Point Valuations (¢ per point)</CardTitle>
             <CardDescription>
@@ -125,7 +125,7 @@ export function ValuationsTab({
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between lg:flex-col lg:items-start xl:flex-row xl:items-center">
           <div
             role="group"
             aria-label="Filter currencies by scope"
@@ -220,7 +220,7 @@ export function ValuationsTab({
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
             {filteredValuations.map((val) => (
               <div
                 key={val.key}

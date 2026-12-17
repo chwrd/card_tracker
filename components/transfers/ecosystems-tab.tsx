@@ -637,8 +637,8 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <div className="relative sm:col-span-3 lg:col-span-2">
+          <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            <div className="relative sm:col-span-3 xl:col-span-2">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label="Search transfer partners"

@@ -25,10 +25,10 @@ function TabPanelSkeleton() {
   return (
     <div aria-hidden="true" className="space-y-4">
       <div className="h-14 animate-pulse rounded-xl border border-default bg-surface" />
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
         <div className="h-52 animate-pulse rounded-xl border border-default bg-surface" />
         <div className="h-52 animate-pulse rounded-xl border border-default bg-surface" />
-        <div className="hidden h-52 animate-pulse rounded-xl border border-default bg-surface lg:block" />
+        <div className="hidden h-52 animate-pulse rounded-xl border border-default bg-surface xl:block" />
       </div>
     </div>
   );

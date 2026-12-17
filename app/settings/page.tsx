@@ -425,7 +425,7 @@ export default function SettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <div className="rounded-lg border border-border p-3">
               <div className="text-xs text-muted-foreground">Catalog Cards</div>
               <div className="text-xl font-bold tabular-nums">{getTotalCatalogCardCount(allCardsWithDetails)}</div>
@@ -487,7 +487,7 @@ export default function SettingsPage() {
 
       {/* Default Point Valuations */}
       <Card>
-        <CardHeader className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex flex-col items-start gap-3 md:flex-row md:items-center md:justify-between lg:flex-col lg:items-start xl:flex-row xl:items-center">
           <div>
             <CardTitle className="text-base">Point Valuations</CardTitle>
             <CardDescription>
@@ -551,7 +551,7 @@ export default function SettingsPage() {
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
           {settingsCardValuations.length === 0 ? (
             <p className="col-span-full text-xs text-muted-foreground">
               {valuationScope === "wallet" && visibleCardValuations.length > 0

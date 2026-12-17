@@ -75,7 +75,7 @@ export default function BrowseCardsPage() {
           <div className="h-8 w-64 animate-pulse rounded-lg bg-muted" />
           <div className="h-4 w-96 animate-pulse rounded bg-muted" />
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
           ))}
@@ -87,8 +87,8 @@ export default function BrowseCardsPage() {
   return (
     <div className="space-y-6">
       {/* Header and Navigation */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="min-w-0">
           <Link
             href="/cards"
             className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -138,7 +138,7 @@ export default function BrowseCardsPage() {
       </div>
 
       {/* KPI Stats Overview */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div className="rounded-xl border border-default bg-surface p-3.5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Total Catalog</span>

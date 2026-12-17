@@ -254,7 +254,7 @@ export function CreditCardTile({
           <h3 className="text-base font-semibold leading-snug tracking-tight text-white line-clamp-1">
             {card.name}
           </h3>
-          <div className="mt-1 flex items-center justify-between text-xs text-white/90">
+          <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/90">
             <span className="truncate">{card.pointsCurrencyName}</span>
             <span className="font-semibold shrink-0 tabular-nums">
               {card.annualFee === 0 ? "No AF" : `${formatCurrency(card.annualFee)}/yr`}
@@ -353,7 +353,7 @@ export function CreditCardTile({
               <span />
             )}
             {actions && (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="ml-auto flex items-center gap-1.5 shrink-0">
                 {actions}
               </div>
             )}

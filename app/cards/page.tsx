@@ -268,7 +268,7 @@ export default function CardsPage() {
     return (
       <div className="space-y-6">
         <div className="h-10 w-48 animate-pulse rounded-lg bg-muted" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="h-64 animate-pulse rounded-xl bg-muted" />
           ))}
@@ -280,8 +280,8 @@ export default function CardsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">My Cards</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {walletCards.length} in wallet ({formatCurrency(totalAnnualFees)}/yr total fees) •{" "}
@@ -327,7 +327,7 @@ export default function CardsPage() {
 
       {walletCards.length > 0 && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Card className="flex flex-col justify-between border-default bg-surface p-5">
               <div className="flex min-h-[20px] items-center justify-between gap-2">
                 <span className="text-sm font-medium text-muted-foreground">
@@ -433,7 +433,7 @@ export default function CardsPage() {
 
       {/* Filters */}
       {walletCards.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="relative sm:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -551,8 +551,9 @@ export default function CardsPage() {
               className={cn(
                 "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
                 filteredWallet.length >= 6 &&
-                  !(filteredWallet.length <= 9 && filteredWallet.length % 3 === 0) &&
-                  "xl:grid-cols-4"
+                  !(filteredWallet.length <= 9 && filteredWallet.length % 3 === 0)
+                  ? "xl:grid-cols-4"
+                  : undefined
               )}
             >
               {filteredWallet.map(({ userCard, card }) => (

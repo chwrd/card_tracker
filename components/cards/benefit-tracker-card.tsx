@@ -257,8 +257,8 @@ export function BenefitTrackerCard({
       )}
     >
       <div className="min-w-0 flex-1 space-y-1.5">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+        <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+          <div className="flex min-w-[180px] flex-1 items-start gap-2.5">
             <CardArtwork card={card} size="sm" className="mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1 space-y-1">
               {linkCard ? (

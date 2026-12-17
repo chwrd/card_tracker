@@ -117,7 +117,7 @@ export function BreakdownTab({
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
             {EVERYDAY_SPEND_CATEGORIES.map((cat) => {
               const CategoryIcon = cat.icon;
               const isSelected = selectedCategory === cat.value;
@@ -128,7 +128,7 @@ export function BreakdownTab({
                   aria-pressed={isSelected}
                   onClick={() => onSelectCategory(cat.value)}
                   className={cn(
-                    "flex flex-col items-center justify-center gap-1.5 rounded-lg border p-2.5 text-center transition-all last:col-span-2 sm:last:col-span-1",
+                    "flex flex-col items-center justify-center gap-1.5 rounded-lg border p-2.5 text-center transition-all last:col-span-2 xl:last:col-span-1",
                     isSelected
                       ? "border-emerald/50 bg-emerald/10 text-foreground font-semibold shadow-xs ring-1 ring-emerald/30"
                       : "border-border hover:bg-muted/60 text-muted-foreground hover:text-foreground"
@@ -154,8 +154,8 @@ export function BreakdownTab({
 
       {/* Top Pick Hero + Comparison Chart */}
       {topPick && (
-        <div className="grid gap-6 lg:grid-cols-5">
-          <Card className="lg:col-span-2 min-w-0 relative overflow-hidden bg-surface border border-emerald/30 shadow-md">
+        <div className="grid gap-6 xl:grid-cols-5">
+          <Card className="xl:col-span-2 min-w-0 relative overflow-hidden bg-surface border border-emerald/30 shadow-md">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-20 -right-20 h-44 w-44 rounded-full bg-emerald/10 blur-3xl"
@@ -197,7 +197,7 @@ export function BreakdownTab({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className="text-muted-foreground tabular-nums">
                   On a {formatCurrency(spendNum)} purchase:
                 </span>
@@ -226,7 +226,7 @@ export function BreakdownTab({
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-3 min-w-0">
+          <Card className="xl:col-span-3 min-w-0">
             <CardHeader>
               <CardTitle className="text-base">
                 Effective Return Comparison ({selectedCatInfo?.label})

@@ -154,8 +154,8 @@ export function OverviewTab({
     <>
       {/* Overview Highlights */}
       {overviewHighlights && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="flex flex-col border-border p-5">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Card className="flex flex-col border-border p-5 sm:col-span-2 xl:col-span-1">
             <div className="flex min-h-[20px] items-center justify-between gap-2">
               <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
                 <span>Top Category</span>
@@ -176,7 +176,7 @@ export function OverviewTab({
             </p>
           </Card>
 
-          <Card className="flex flex-col border-border p-5">
+          <Card className="flex flex-col border-border p-5 sm:col-span-2 xl:col-span-1">
             <div className="flex min-h-[20px] items-center justify-between gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 Best Baseline Card
@@ -196,7 +196,7 @@ export function OverviewTab({
             </p>
           </Card>
 
-          <Card className="flex flex-col border-border p-5">
+          <Card className="flex flex-col border-border p-5 sm:col-span-2 xl:col-span-1">
             <div className="flex min-h-[20px] items-center justify-between gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 Everyday Categories

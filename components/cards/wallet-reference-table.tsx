@@ -131,7 +131,7 @@ export function WalletReferenceTable({
           <div
             role="tablist"
             aria-label="Filter benefits table"
-            className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5 text-xs"
+            className="inline-flex max-w-full items-center overflow-x-auto rounded-lg border border-border bg-muted p-0.5 text-xs"
           >
             <button
               type="button"

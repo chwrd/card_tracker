@@ -458,9 +458,15 @@ export default function OptimizerPage() {
           </div>
         </div>
         <div className="h-10 w-full animate-pulse rounded-lg bg-muted sm:w-[430px]" />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div
+              key={i}
+              className={cn(
+                "h-28 animate-pulse rounded-xl bg-muted",
+                i === 3 && "sm:col-span-2 xl:col-span-1"
+              )}
+            />
           ))}
         </div>
         <div className="h-80 animate-pulse rounded-xl bg-muted" />
@@ -471,7 +477,7 @@ export default function OptimizerPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between lg:flex-col lg:items-start xl:flex-row xl:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Category Spend Optimizer
