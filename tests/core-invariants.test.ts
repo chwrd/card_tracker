@@ -799,7 +799,7 @@ test("resolveCardArtworkUrl resolves catalog cards accurately, respects custom c
       id: "cardapi-capital-one-spark-miles",
       name: "Capital One Venture Business",
     }),
-    undefined
+    "/cards/capital-one-venture-business.webp"
   );
   assert.equal(
     resolveCardArtworkUrl({

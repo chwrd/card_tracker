@@ -179,6 +179,94 @@ export const CARDAPI_SLUG_TO_CARD_ID: Record<string, string> = {
 
   // ─── Apple / Other (1 card) ────────────────────────────────────────────────
   "apple-card": "card-apple-card",
+
+  // ─── Added Catalog Expansion (31 Cards) ────────────────────────────────────
+  // Amazon
+  "prime-visa": "card-chase-prime-visa",
+  "amazon-visa": "card-chase-prime-visa",
+  "amazon-business-world-elite-mastercard": "card-usbank-amazon-business-world-elite",
+  "prime-business-world-elite-mastercard": "card-usbank-amazon-business-world-elite",
+
+  // Amtrak
+  "amtrak-guest-rewards-mastercard": "card-fnbo-amtrak-guest-rewards",
+  "amtrak-guest-rewards-preferred-mastercard": "card-fnbo-amtrak-guest-rewards-preferred",
+
+  // Bilt 2.0
+  "bilt-obsidian-card": "card-bilt-obsidian",
+  "bilt-obsidian": "card-bilt-obsidian",
+  "bilt-palladium-card": "card-bilt-palladium",
+  "bilt-palladium": "card-bilt-palladium",
+
+  // Capital One
+  "spark-cash-plus": "card-capital-one-spark-cash-plus",
+  "capital-one-spark-cash-plus": "card-capital-one-spark-cash-plus",
+  "capital-one-spark-2-cash": "card-capital-one-spark-2-cash",
+  "spark-15-cash-select-business-card": "card-capital-one-spark-cash-select",
+  "capital-one-spark-15-cash-select": "card-capital-one-spark-cash-select",
+  "capital-one-spark-1-5-cash-select": "card-capital-one-spark-cash-select",
+  "ventureone-business": "card-capital-one-ventureone-business",
+  "capital-one-quicksilver-one": "card-capital-one-quicksilver-one",
+
+  // Chase Freedom Rise
+  "chase-freedom-rise-credit-card": "card-chase-freedom-rise",
+  "chase-freedom-rise": "card-chase-freedom-rise",
+
+  // Citi AA
+  "american-airlines-aadvantage-mileup-card": "card-citi-aa-mileup",
+  "citi-aadvantage-mileup": "card-citi-aa-mileup",
+  "citi-aadvantage-globe-mastercard": "card-citi-aa-globe",
+  "citi-aadvantage-business-world-elite-mastercard": "card-citi-aa-business",
+
+  // Citi Strata Elite
+  "citi-strata-elite-card": "card-citi-strata-elite",
+  "citi-strata-elite": "card-citi-strata-elite",
+
+  // Delta
+  "delta-skymiles-blue-card": "card-amex-delta-blue",
+  "delta-skymiles-gold-business-card": "card-amex-delta-gold-business",
+  "delta-skymiles-platinum-business-card": "card-amex-delta-platinum-business",
+  "delta-skymiles-reserve-business-card": "card-amex-delta-reserve-business",
+
+  // IHG
+  "ihg-one-rewards-traveler-credit-card": "card-chase-ihg-traveler",
+  "ihg-one-rewards-premier-business-credit-card": "card-chase-ihg-business",
+  "ihg-one-rewards-business-credit-card": "card-chase-ihg-business",
+
+  // Marriott
+  "marriott-bonvoy-bold-credit-card": "card-chase-marriott-bold",
+  "marriott-bonvoy-bountiful-credit-card": "card-chase-marriott-bountiful",
+  "marriott-bonvoy-bevy-american-express-card": "card-amex-marriott-bevy",
+  "american-express-marriott-bonvoy-business-card": "card-amex-marriott-business",
+  "marriott-bonvoy-business-american-express-card": "card-amex-marriott-business",
+
+  // Robinhood Gold
+  "robinhood-gold-card": "card-robinhood-gold",
+
+  // United
+  "united-gateway-card": "card-chase-united-gateway",
+  "united-sm-business-card": "card-chase-united-business",
+  "united-business-card": "card-chase-united-business",
+  "united-club-sm-business-card": "card-chase-united-club-business",
+  "united-club-business-card": "card-chase-united-club-business",
+
+  // ─── Popular Additions (13 Cards) ─────────────────────────────────────────
+  "sapphire-reserve-for-business-credit-card": "card-chase-sapphire-reserve-business",
+  "chase-sapphire-reserve-for-business": "card-chase-sapphire-reserve-business",
+  "ritz-carlton-credit-card": "card-chase-ritz-carlton",
+  "the-ritz-carlton-credit-card": "card-chase-ritz-carlton",
+  "southwest-rapid-rewards-plus-credit-card": "card-chase-southwest-plus",
+  "southwest-rapid-rewards-performance-business-credit-card": "card-chase-southwest-performance-business",
+  "platinum-card-from-american-express-exclusively-for-charles-schwab": "card-amex-platinum-schwab",
+  "amex-platinum-for-charles-schwab": "card-amex-platinum-schwab",
+  "capital-one-spark-miles": "card-capital-one-venture-business",
+  "capital-one-venture-business": "card-capital-one-venture-business",
+  "bank-of-america-premium-rewards-elite-credit-card": "card-boa-premium-rewards-elite",
+  "bank-of-america-unlimited-cash-rewards-credit-card": "card-boa-unlimited-cash",
+  "jetblue-plus-card": "card-barclays-jetblue-plus",
+  "jetblue-business-card": "card-barclays-jetblue-business",
+  "us-bank-smartly-visa-signature-card": "card-usbank-smartly",
+  "fidelity-rewards-visa-signature-credit-card": "card-fidelity-rewards",
+  "paypal-cashback-mastercard": "card-paypal-cashback",
 };
 
 /**
@@ -274,6 +362,63 @@ export const CANONICAL_CARD_ID_TO_SLUG: Record<string, string> = {
 
   // Apple / Other
   "card-apple-card": "apple-card",
+  "card-robinhood-gold": "robinhood-gold-card",
+  "card-fnbo-amtrak-guest-rewards": "amtrak-guest-rewards-mastercard",
+  "card-fnbo-amtrak-guest-rewards-preferred": "amtrak-guest-rewards-preferred-mastercard",
+
+  // Amazon
+  "card-chase-prime-visa": "prime-visa",
+  "card-usbank-amazon-business-world-elite": "amazon-business-world-elite-mastercard",
+
+  // Bilt 2.0
+  "card-bilt-obsidian": "bilt-obsidian-card",
+  "card-bilt-palladium": "bilt-palladium-card",
+
+  // Capital One
+  "card-capital-one-spark-cash-plus": "spark-cash-plus",
+  "card-capital-one-spark-2-cash": "capital-one-spark-2-cash",
+  "card-capital-one-spark-cash-select": "spark-15-cash-select-business-card",
+  "card-capital-one-ventureone-business": "ventureone-business",
+  "card-capital-one-quicksilver-one": "capital-one-quicksilver-one",
+
+  // Chase Additions
+  "card-chase-freedom-rise": "chase-freedom-rise-credit-card",
+  "card-chase-united-gateway": "united-gateway-card",
+  "card-chase-united-business": "united-sm-business-card",
+  "card-chase-united-club-business": "united-club-sm-business-card",
+  "card-chase-ihg-traveler": "ihg-one-rewards-traveler-credit-card",
+  "card-chase-ihg-business": "ihg-one-rewards-premier-business-credit-card",
+  "card-chase-marriott-bold": "marriott-bonvoy-bold-credit-card",
+  "card-chase-marriott-bountiful": "marriott-bonvoy-bountiful-credit-card",
+
+  // Amex Additions
+  "card-amex-delta-blue": "delta-skymiles-blue-card",
+  "card-amex-delta-gold-business": "delta-skymiles-gold-business-card",
+  "card-amex-delta-platinum-business": "delta-skymiles-platinum-business-card",
+  "card-amex-delta-reserve-business": "delta-skymiles-reserve-business-card",
+  "card-amex-marriott-bevy": "marriott-bonvoy-bevy-american-express-card",
+  "card-amex-marriott-business": "american-express-marriott-bonvoy-business-card",
+
+  // Citi Additions
+  "card-citi-strata-elite": "citi-strata-elite-card",
+  "card-citi-aa-mileup": "american-airlines-aadvantage-mileup-card",
+  "card-citi-aa-globe": "citi-aadvantage-globe-mastercard",
+  "card-citi-aa-business": "citi-aadvantage-business-world-elite-mastercard",
+
+  // Popular Additions (13 Cards)
+  "card-chase-sapphire-reserve-business": "sapphire-reserve-for-business-credit-card",
+  "card-chase-ritz-carlton": "ritz-carlton-credit-card",
+  "card-chase-southwest-plus": "southwest-rapid-rewards-plus-credit-card",
+  "card-chase-southwest-performance-business": "southwest-rapid-rewards-performance-business-credit-card",
+  "card-amex-platinum-schwab": "platinum-card-from-american-express-exclusively-for-charles-schwab",
+  "card-capital-one-venture-business": "capital-one-spark-miles",
+  "card-boa-premium-rewards-elite": "bank-of-america-premium-rewards-elite-credit-card",
+  "card-boa-unlimited-cash": "bank-of-america-unlimited-cash-rewards-credit-card",
+  "card-barclays-jetblue-plus": "jetblue-plus-card",
+  "card-barclays-jetblue-business": "jetblue-business-card",
+  "card-usbank-smartly": "us-bank-smartly-visa-signature-card",
+  "card-fidelity-rewards": "fidelity-rewards-visa-signature-credit-card",
+  "card-paypal-cashback": "paypal-cashback-mastercard",
 };
 
 /**
