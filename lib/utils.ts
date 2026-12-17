@@ -1324,7 +1324,7 @@ export function getCardFullName(
   return card.name;
 }
 
-export const CURATED_CATALOG_CARD_COUNT = 111;
+export const CURATED_CATALOG_CARD_COUNT = 112;
 export const DEFAULT_CATALOG_CARD_COUNT = 447;
 
 /**

@@ -40,7 +40,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 261212;
+export const SEED_VERSION = 261213;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -59,6 +59,7 @@ const CARD_IDS = {
   HYATT: 'card-chase-world-of-hyatt',
   HYATT_BIZ: 'card-chase-world-of-hyatt-business',
   IHG_PREMIER: 'card-chase-ihg-premier',
+  IHG_PREMIER_SELECT: 'card-chase-ihg-premier-select',
   SW_PRIORITY: 'card-chase-southwest-priority',
   AEROPLAN: 'card-chase-aeroplan',
   MARRIOTT_BOUNDLESS: 'card-chase-marriott-boundless',
@@ -483,6 +484,26 @@ export function getDefaultCards(): CreditCard[] {
       imageUrl: '/cards/chase-ihg-premier.webp',
       externalSlug: 'ihg-one-rewards-premier-credit-card',
       cardType: 'personal',
+      applicationRules: 'Chase 5/24 rule; 24-month IHG bonus rule',
+    },
+    {
+      id: CARD_IDS.IHG_PREMIER_SELECT,
+      name: 'IHG One Rewards Premier Select',
+      issuer: 'chase',
+      network: 'mastercard',
+      pointsCurrency: 'hotel_points',
+      pointsCurrencyName: 'IHG One Rewards',
+      annualFee: 350,
+      isCustom: false,
+      color: '#385868',
+      iconEmoji: '🏨',
+      imageUrl: '/cards/chase-ihg-premier-select.webp',
+      externalSlug: 'ihg-one-rewards-premier-select-credit-card',
+      cardType: 'personal',
+      signupBonus: '150,000 bonus points after $4,000 spend in 3 months (+10,000 for adding an AU)',
+      signupBonusPoints: 150000,
+      signupMinSpend: 4000,
+      signupMinSpendMonths: 3,
       applicationRules: 'Chase 5/24 rule; 24-month IHG bonus rule',
     },
     {
@@ -2596,6 +2617,11 @@ export function getDefaultEarnRates(): EarnRate[] {
     { id: 'earn-ihg-gas', cardId: CARD_IDS.IHG_PREMIER, category: 'gas', categoryLabel: 'Gas Stations', multiplier: 5 },
     { id: 'earn-ihg-other', cardId: CARD_IDS.IHG_PREMIER, category: 'other', categoryLabel: 'Everything Else', multiplier: 3 },
 
+    { id: 'earn-ihg-ps-hotels', cardId: CARD_IDS.IHG_PREMIER_SELECT, category: 'hotels', categoryLabel: 'IHG Hotels & Resorts (12x card; up to 28x total)', multiplier: 12 },
+    { id: 'earn-ihg-ps-dining', cardId: CARD_IDS.IHG_PREMIER_SELECT, category: 'dining', categoryLabel: 'Dining', multiplier: 6 },
+    { id: 'earn-ihg-ps-travel', cardId: CARD_IDS.IHG_PREMIER_SELECT, category: 'travel', categoryLabel: 'Other Travel (excl. IHG)', multiplier: 6 },
+    { id: 'earn-ihg-ps-other', cardId: CARD_IDS.IHG_PREMIER_SELECT, category: 'other', categoryLabel: 'Everything Else', multiplier: 3 },
+
     { id: 'earn-sw-airfare', cardId: CARD_IDS.SW_PRIORITY, category: 'airfare', categoryLabel: 'Southwest Purchases', multiplier: 4 },
     { id: 'earn-sw-gas', cardId: CARD_IDS.SW_PRIORITY, category: 'gas', categoryLabel: 'Gas Stations', multiplier: 2 },
     { id: 'earn-sw-dining', cardId: CARD_IDS.SW_PRIORITY, category: 'dining', categoryLabel: 'Restaurants', multiplier: 2 },
@@ -3238,6 +3264,17 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-ihg-status', CARD_IDS.IHG_PREMIER, 'IHG Gold Elite Status', 'Complimentary IHG One Rewards Gold Elite status', 'perk', 0, 'annual'),
     makeBenefit('benefit-ihg-4th-night', CARD_IDS.IHG_PREMIER, 'Fourth Night Free on Award Stays', 'Redeem points for 4+ consecutive nights and get the 4th night free', 'perk', 0, 'annual'),
     makeBenefit('benefit-ihg-nights', CARD_IDS.IHG_PREMIER, '15 Annual Elite Night Credits', '15 Elite Night Credits each calendar year toward IHG status', 'perk', 0, 'calendar_year'),
+    makeBenefit('benefit-ihg-ps-fb', CARD_IDS.IHG_PREMIER_SELECT, '$75 IHG Food & Beverage Credit', '$300 total annual, $75/quarter IHG F&B rewards on eligible dining billed to your room', 'credit', 300, 'quarterly'),
+    makeBenefit('benefit-ihg-ps-airline', CARD_IDS.IHG_PREMIER_SELECT, '$200 Airline Statement Credit', '$200 annual credit when spending $250+ on direct airline flights through 2027-12-31', 'credit', 200, 'calendar_year', undefined, '2027-12-31', 'Ends Dec 31, 2027 (limited-duration airline credit)'),
+    makeBenefit('benefit-ihg-ps-united', CARD_IDS.IHG_PREMIER_SELECT, '$25 United TravelBank Cash', '$50 total annual, $25 semiannually deposited into United TravelBank', 'credit', 50, 'semi_annual'),
+    makeBenefit('benefit-ihg-ps-instacart', CARD_IDS.IHG_PREMIER_SELECT, '$10 Instacart Credit', '$120 total annual, Up to $10/month Instacart statement credit plus 3-month Instacart+ trial', 'credit', 120, 'monthly'),
+    makeBenefit('benefit-ihg-ps-doordash-credit', CARD_IDS.IHG_PREMIER_SELECT, '$10 DoorDash Grocery/Retail Credit', '$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders during 12-mo DashPass through 2027-12-31', 'credit', 120, 'monthly', undefined, '2027-12-31', 'Activate by Dec 31, 2027'),
+    makeBenefit('benefit-ihg-ps-dashpass', CARD_IDS.IHG_PREMIER_SELECT, 'DoorDash DashPass (12 Months)', 'Complimentary 12-month DashPass membership when first activated by 2027-12-31 (auto-renews at $9.99/mo thereafter)', 'perk', 0, 'one_time', '2027-12-31', '2027-12-31', 'Activate by Dec 31, 2027 (12-month complimentary DashPass trial)'),
+    makeBenefit('benefit-ihg-ps-ge', CARD_IDS.IHG_PREMIER_SELECT, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
+    makeBenefit('benefit-ihg-ps-fna', CARD_IDS.IHG_PREMIER_SELECT, 'Annual Free Night Award (60K pts)', 'One free night award up to 60,000 points each anniversary year (top-off eligible)', 'perk', 250, 'cardmember_year'),
+    makeBenefit('benefit-ihg-ps-status', CARD_IDS.IHG_PREMIER_SELECT, 'IHG Platinum Elite Status', 'Complimentary IHG One Rewards Platinum Elite status', 'perk', 0, 'annual'),
+    makeBenefit('benefit-ihg-ps-4th-night', CARD_IDS.IHG_PREMIER_SELECT, 'Fourth Night Free on Award Stays', 'Redeem points for 4+ consecutive nights and get the 4th night free', 'perk', 0, 'annual'),
+    makeBenefit('benefit-ihg-ps-nights', CARD_IDS.IHG_PREMIER_SELECT, '20 Annual Elite Night Credits', '20 Elite Night Credits each calendar year toward IHG status (+2 per $5,000 spend)', 'perk', 0, 'calendar_year'),
     makeBenefit('benefit-sw-doordash-credit', CARD_IDS.SW_PRIORITY, '$10 DoorDash Grocery/Retail Credit', '$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders during 12-mo DashPass when activated ≥ 2026-09-01 ($10/qtr if activated earlier) through 2027-12-31', 'credit', 120, 'monthly', undefined, '2027-12-31', 'Activate by Dec 31, 2027 (12-mo promo: $10/mo if ≥ Sep 1, 2026; $10/qtr if earlier)'),
     makeBenefit('benefit-sw-dashpass', CARD_IDS.SW_PRIORITY, 'DoorDash DashPass (12 Months)', 'Complimentary 12-month DashPass membership when first activated by 2027-12-31 (auto-renews at $9.99/mo thereafter)', 'perk', 0, 'one_time', '2027-12-31', '2027-12-31', 'Activate by Dec 31, 2027 (12-month complimentary DashPass trial)'),
     makeBenefit('benefit-sw-anniv', CARD_IDS.SW_PRIORITY, '7,500 Anniversary Points', '7,500 Rapid Rewards bonus points each cardmember anniversary', 'perk', 100, 'cardmember_year'),

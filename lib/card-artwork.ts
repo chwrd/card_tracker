@@ -21,6 +21,7 @@ export const DEFAULT_CARD_IMAGE_URLS: Record<string, string> = {
   "card-chase-world-of-hyatt": "/cards/chase-world-of-hyatt.webp",
   "card-chase-world-of-hyatt-business": "/cards/chase-world-of-hyatt-business.webp",
   "card-chase-ihg-premier": "/cards/chase-ihg-premier.webp",
+  "card-chase-ihg-premier-select": "/cards/chase-ihg-premier-select.webp",
   "card-chase-southwest-priority": "/cards/chase-southwest-priority.webp",
   "card-chase-marriott-boundless": "/cards/chase-marriott-boundless.webp",
   "card-chase-aeroplan": "/cards/chase-aeroplan.webp",
