@@ -10,7 +10,6 @@ import {
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
 import {
-  BACKUP_SCHEMA_VERSION,
   MAX_BACKUP_BYTES,
   summarizeBackupPreview,
   validateBackupPayload,
@@ -185,23 +184,45 @@ export default function SettingsPage() {
 
   const handleExport = async () => {
     try {
-      const backup = await exportDatabaseBackup();
-      const versionedBackup: ValidatedBackupPayload = {
-        ...backup,
-        schemaVersion: BACKUP_SCHEMA_VERSION,
-      };
-      const json = JSON.stringify(versionedBackup, null, 2);
+      const backup = await exportDatabaseBackup({ format: "delta" });
+      const json = JSON.stringify(backup, null, 2);
       const outcome = await exportFileBlob(
         json,
         `howcard-backup-${toISODateString(new Date())}.json`,
         "application/json"
       );
       if (outcome === "cancelled") return;
+      const sizeKb = Math.max(1, Math.round(new Blob([json]).size / 1024));
       setImportError(null);
       setStatusMessage(null);
-      showToast({ type: "success", message: "Exported full backup JSON." });
+      showToast({
+        type: "success",
+        message: `Exported compact backup JSON (${sizeKb} KB).`,
+      });
     } catch {
       setStatusMessage({ type: "error", text: "Failed to export backup." });
+    }
+  };
+
+  const handleExportFull = async () => {
+    try {
+      const backup = await exportDatabaseBackup({ format: "full" });
+      const json = JSON.stringify(backup, null, 2);
+      const outcome = await exportFileBlob(
+        json,
+        `howcard-full-backup-${toISODateString(new Date())}.json`,
+        "application/json"
+      );
+      if (outcome === "cancelled") return;
+      const sizeKb = Math.max(1, Math.round(new Blob([json]).size / 1024));
+      setImportError(null);
+      setStatusMessage(null);
+      showToast({
+        type: "success",
+        message: `Exported full snapshot JSON (${sizeKb} KB).`,
+      });
+    } catch {
+      setStatusMessage({ type: "error", text: "Failed to export full snapshot." });
     }
   };
 
@@ -228,7 +249,12 @@ export default function SettingsPage() {
         });
         return;
       }
-      const summary = summarizeBackupPreview(validation.payload, validation.warnings);
+      const knownCatalogCardIds = new Set(allCardsWithDetails.map((c) => c.id));
+      const summary = summarizeBackupPreview(
+        validation.payload,
+        validation.warnings,
+        knownCatalogCardIds
+      );
       setImportError(null);
       setStatusMessage(null);
       setPendingImport({ payload: validation.payload, summary });
@@ -420,8 +446,9 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle className="text-base">Backup &amp; Restore (JSON)</CardTitle>
           <CardDescription>
-            Export all your wallet cards, benefit usage, custom cards, transfer ratios, and bonuses
-            to a JSON file or restore from a backup.
+            Export a compact delta backup of your wallet, valuations, settings, and customized
+            cards/benefits/bonuses (~5–20 KB), or save a full catalog snapshot. Restoring supports
+            both v4 delta and legacy v3 full backups.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -452,6 +479,16 @@ export default function SettingsPage() {
             <Button type="button" onClick={handleExport} className="w-full sm:w-auto">
               <Download className="h-4 w-4" />
               Export Backup JSON
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportFull}
+              className="w-full sm:w-auto"
+            >
+              <Download className="h-4 w-4" />
+              Export Full Snapshot
             </Button>
 
             <input
@@ -752,9 +789,14 @@ export default function SettingsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle>Import Backup JSON</DialogTitle>
               {pendingImport && (
-                <Badge variant="outline" className="tabular-nums">
-                  Schema v{pendingImport.summary.schemaVersion}
-                </Badge>
+                <>
+                  <Badge variant="outline" className="tabular-nums">
+                    Schema v{pendingImport.summary.schemaVersion}
+                  </Badge>
+                  <Badge variant="secondary">
+                    {pendingImport.summary.format === "delta" ? "Delta Backup" : "Full Snapshot"}
+                  </Badge>
+                </>
               )}
             </div>
             <DialogDescription>
@@ -782,6 +824,9 @@ export default function SettingsPage() {
                 <div>Benefits: {pendingImport.summary.benefitsCount}</div>
                 <div>Transfer Bonuses: {pendingImport.summary.bonusesCount}</div>
                 <div>Transfer Partners: {pendingImport.summary.partnersCount}</div>
+                {pendingImport.summary.deletedCount > 0 && (
+                  <div>Deleted Defaults: {pendingImport.summary.deletedCount}</div>
+                )}
               </div>
               {pendingImport.summary.warnings.length > 0 && (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">

@@ -5,6 +5,7 @@ import {
 } from "./input-validation";
 import type {
   AppSetting,
+  BackupDeletedIds,
   Benefit,
   BenefitResetPeriod,
   CardIssuer,
@@ -23,11 +24,13 @@ import type {
   UserCard,
 } from "./types";
 
-export const BACKUP_SCHEMA_VERSION = 3;
+export const BACKUP_SCHEMA_VERSION = 4;
+export const LEGACY_FULL_BACKUP_SCHEMA_VERSION = 3;
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 
 export type ValidatedBackupPayload = DatabaseBackup & {
   schemaVersion: number;
+  format: "delta" | "full";
 };
 
 export type BackupValidationResult =
@@ -48,6 +51,7 @@ export type BackupValidationResult =
 
 export interface BackupPreviewSummary {
   schemaVersion: number;
+  format: "delta" | "full";
   exportedAt: string;
   cardsCount: number;
   walletCardsCount: number;
@@ -56,6 +60,7 @@ export interface BackupPreviewSummary {
   customValuationsCount: number;
   bonusesCount: number;
   partnersCount: number;
+  deletedCount: number;
   warnings: string[];
 }
 
@@ -222,6 +227,47 @@ function validateArrayTable<T>(
   return sanitized;
 }
 
+function validateDeletedIds(
+  raw: unknown,
+  errors: string[]
+): BackupDeletedIds | undefined {
+  if (raw === undefined) return undefined;
+  if (!isPlainObject(raw)) {
+    errors.push(`Backup "deletedIds" must be an object.`);
+    return undefined;
+  }
+
+  const pickStringIds = (key: keyof BackupDeletedIds): string[] | undefined => {
+    const list = raw[key];
+    if (list === undefined) return undefined;
+    if (!Array.isArray(list)) {
+      errors.push(`Backup "deletedIds.${key}" must be an array of strings.`);
+      return undefined;
+    }
+    const seen = new Set<string>();
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (!isNonEmptyString(item)) {
+        errors.push(`Backup "deletedIds.${key}[${i}]" must be a non-empty string.`);
+        continue;
+      }
+      seen.add(item.trim());
+    }
+    const sorted = Array.from(seen).sort();
+    return sorted.length > 0 ? sorted : undefined;
+  };
+
+  const out: BackupDeletedIds = {};
+  const benefitIds = pickStringIds("benefitIds");
+  const earnRateIds = pickStringIds("earnRateIds");
+  const bonusIds = pickStringIds("bonusIds");
+  if (benefitIds) out.benefitIds = benefitIds;
+  if (earnRateIds) out.earnRateIds = earnRateIds;
+  if (bonusIds) out.bonusIds = bonusIds;
+
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /**
  * Validates and migrates a raw JSON string or parsed backup object into a
  * normalized `ValidatedBackupPayload`. Pure TypeScript with zero browser/Dexie imports.
@@ -312,10 +358,30 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
     return { valid: false, error: msg, errors: [msg], warnings };
   }
 
+  // Resolve format (delta vs full)
+  let format: "delta" | "full";
+  if ("format" in parsed && parsed.format !== undefined) {
+    if (parsed.format !== "delta" && parsed.format !== "full") {
+      const msg = `Invalid backup format "${String(parsed.format)}". Expected "delta" or "full".`;
+      return { valid: false, error: msg, errors: [msg], warnings };
+    }
+    format = parsed.format;
+  } else if (
+    "schemaVersion" in parsed &&
+    typeof parsed.schemaVersion === "number" &&
+    parsed.schemaVersion >= 4
+  ) {
+    format = "delta";
+  } else {
+    format = "full";
+  }
+
+  const isDelta = format === "delta";
+
   const cards = validateArrayTable<CreditCard>(
     dataObj,
     "cards",
-    true,
+    !isDelta,
     (c, idx) => {
       if (!isNonEmptyString(c.id)) return { error: `cards[${idx}] is missing a valid string "id".` };
       if (!isNonEmptyString(c.name)) return { error: `cards[${idx}] (${c.id}) is missing a valid "name".` };
@@ -861,6 +927,8 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       ? rawAppSettings.filter((s) => s.key !== "localDataCleared")
       : rawAppSettings;
 
+  const deletedIds = validateDeletedIds(parsed.deletedIds, errors);
+
   if (errors.length > 0) {
     return {
       valid: false,
@@ -875,9 +943,11 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
     : new Date().toISOString();
 
   const payload: ValidatedBackupPayload = {
-    version: typeof parsed.version === "number" ? parsed.version : BACKUP_SCHEMA_VERSION,
+    version: typeof parsed.version === "number" ? parsed.version : effectiveSchemaVersion,
     schemaVersion: effectiveSchemaVersion,
+    format,
     exportedAt,
+    ...(deletedIds ? { deletedIds } : {}),
     data: {
       cards,
       earnRates,
@@ -964,13 +1034,20 @@ function countCustomValuations(
  */
 export function summarizeBackupPreview(
   payload: ValidatedBackupPayload | DatabaseBackup,
-  validationWarnings: string[] = []
+  validationWarnings: string[] = [],
+  knownCatalogCardIds?: Set<string>
 ): BackupPreviewSummary {
   const d = payload.data;
   const schemaVersion =
     "schemaVersion" in payload && typeof payload.schemaVersion === "number"
       ? payload.schemaVersion
       : payload.version ?? BACKUP_SCHEMA_VERSION;
+  const format: "delta" | "full" =
+    payload.format === "delta" || payload.format === "full"
+      ? payload.format
+      : schemaVersion >= 4
+        ? "delta"
+        : "full";
 
   const cards = d.cards ?? [];
   const userCards = d.userCards ?? [];
@@ -978,14 +1055,24 @@ export function summarizeBackupPreview(
   const pointValuations = d.pointValuations ?? [];
   const transferBonuses = d.transferBonuses ?? [];
   const transferPartners = d.transferPartners ?? [];
+  const deletedIds = payload.deletedIds;
+  const deletedCount =
+    (deletedIds?.benefitIds?.length ?? 0) +
+    (deletedIds?.earnRateIds?.length ?? 0) +
+    (deletedIds?.bonusIds?.length ?? 0);
 
   const warnings = [...validationWarnings];
-  const cardIdSet = new Set(cards.map((c) => c.id));
-  const orphanedUserCards = userCards.filter((uc) => !cardIdSet.has(uc.cardId));
-  if (orphanedUserCards.length > 0) {
-    warnings.push(
-      `${orphanedUserCards.length} wallet card(s) reference missing catalog card IDs.`
-    );
+  if (format === "full" || knownCatalogCardIds) {
+    const cardIdSet = new Set(cards.map((c) => c.id));
+    if (knownCatalogCardIds) {
+      for (const id of knownCatalogCardIds) cardIdSet.add(id);
+    }
+    const orphanedUserCards = userCards.filter((uc) => !cardIdSet.has(uc.cardId));
+    if (orphanedUserCards.length > 0) {
+      warnings.push(
+        `${orphanedUserCards.length} wallet card(s) reference missing catalog card IDs.`
+      );
+    }
   }
 
   if (userCards.length === 0) {
@@ -994,6 +1081,7 @@ export function summarizeBackupPreview(
 
   return {
     schemaVersion,
+    format,
     exportedAt: payload.exportedAt,
     cardsCount: cards.length,
     walletCardsCount: userCards.length,
@@ -1002,6 +1090,7 @@ export function summarizeBackupPreview(
     customValuationsCount: countCustomValuations(pointValuations, d.appSettings),
     bonusesCount: transferBonuses.length,
     partnersCount: transferPartners.length,
+    deletedCount,
     warnings,
   };
 }

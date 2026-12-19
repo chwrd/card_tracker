@@ -219,9 +219,18 @@ export interface TransferPartnerWithCards extends TransferPartner {
   cards: (CardTransfer & { card: CreditCard })[];
 }
 
+export interface BackupDeletedIds {
+  benefitIds?: string[];
+  earnRateIds?: string[];
+  bonusIds?: string[];
+}
+
 export interface DatabaseBackup {
   version: number;
+  schemaVersion?: number;
+  format?: 'delta' | 'full';
   exportedAt: string;
+  deletedIds?: BackupDeletedIds;
   data: {
     cards: CreditCard[];
     earnRates: EarnRate[];

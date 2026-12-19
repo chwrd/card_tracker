@@ -4,9 +4,18 @@ import * as React from "react";
 import { db } from "@/lib/db";
 import {
   BACKUP_SCHEMA_VERSION,
+  LEGACY_FULL_BACKUP_SCHEMA_VERSION,
   validateBackupPayload,
   type ValidatedBackupPayload,
 } from "@/lib/backup-validation";
+import {
+  buildDeltaBackupData,
+  DELETED_CATALOG_IDS_SETTING_KEY,
+  hasAnyDeletedCatalogIds,
+  mergeDeletedCatalogIds,
+  parseDeletedCatalogIds,
+  toCompactDeletedIds,
+} from "@/lib/backup-delta";
 import { loadSeedCatalog } from "@/lib/data-loaders";
 import {
   DEFAULT_MONTHLY_SPEND,
@@ -527,6 +536,7 @@ async function runSeedMissingDefaults(
     existingValuations,
     existingUserCards,
     existingBonuses,
+    deletedCatalogIdsSetting,
   ] = await Promise.all([
     db.cards.toArray(),
     db.earnRates.toArray(),
@@ -536,7 +546,13 @@ async function runSeedMissingDefaults(
     db.pointValuations.toArray(),
     db.userCards.toArray(),
     db.transferBonuses.toArray(),
+    db.appSettings.get(DELETED_CATALOG_IDS_SETTING_KEY),
   ]);
+
+  const deletedCatalogIds = parseDeletedCatalogIds(deletedCatalogIdsSetting?.value);
+  const deletedBenefitIdSet = new Set(deletedCatalogIds.benefitIds);
+  const deletedEarnRateIdSet = new Set(deletedCatalogIds.earnRateIds);
+  const deletedBonusIdSet = new Set(deletedCatalogIds.bonusIds);
 
   const cardIds = new Set(existingCards.map((c) => c.id));
   const earnRateIds = new Set(existingEarnRates.map((e) => e.id));
@@ -603,11 +619,14 @@ async function runSeedMissingDefaults(
     })
     .filter((c): c is NonNullable<typeof c> => c !== null);
   const missingEarnRates = defaultEarnRates.filter(
-    (e) => !earnRateIds.has(e.id) || SEED_TARGET_CARD_ID_SET.has(e.cardId)
+    (e) =>
+      !deletedEarnRateIdSet.has(e.id) &&
+      (!earnRateIds.has(e.id) || SEED_TARGET_CARD_ID_SET.has(e.cardId))
   );
   const defaultEarnRateMap = new Map(defaultEarnRates.map((e) => [e.id, e]));
   const earnRatesNeedingSync = existingEarnRates
     .map((existing) => {
+      if (deletedEarnRateIdSet.has(existing.id)) return null;
       const def = defaultEarnRateMap.get(existing.id);
       if (!def) return null;
       if (
@@ -637,8 +656,9 @@ async function runSeedMissingDefaults(
   const missingOrUpdatedBenefits = defaultBenefits
     .filter(
       (b) =>
-        cardIds.has(b.cardId) ||
-        missingCards.some((c) => c.id === b.cardId)
+        !deletedBenefitIdSet.has(b.id) &&
+        (cardIds.has(b.cardId) ||
+          missingCards.some((c) => c.id === b.cardId))
     )
     .map((b) => {
       const existing = benefitMap.get(b.id);
@@ -878,6 +898,7 @@ async function runSeedMissingDefaults(
         );
         const bonusesToPut: TransferBonus[] = [];
         for (const def of getDefaultTransferBonuses()) {
+          if (deletedBonusIdSet.has(def.id)) continue;
           const existing = existingBonusById.get(def.id);
           if (existing) {
             if (
@@ -1107,7 +1128,7 @@ export interface DatabaseActionsValue {
   resetPointValuations: () => Promise<void>;
   updateOptimizerMonthlySpend: (next: Record<SpendCategory, number>) => Promise<void>;
   resetOptimizerMonthlySpend: (mode?: "default" | "empty") => Promise<void>;
-  exportDatabaseBackup: () => Promise<ValidatedBackupPayload>;
+  exportDatabaseBackup: (options?: { format?: "delta" | "full" }) => Promise<ValidatedBackupPayload>;
   importDatabaseBackup: (backup: DatabaseBackup | unknown, mode: "replace" | "merge") => Promise<void>;
   syncDefaultCatalog: () => Promise<void>;
   resetAllData: () => Promise<void>;
@@ -2619,10 +2640,37 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const deleteBenefit = React.useCallback(async (benefitId: string) => {
-    await db.benefits.delete(benefitId);
-    setBenefits((prev) => prev.filter((b) => b.id !== benefitId));
-  }, []);
+  const recordDeletedDefaultId = React.useCallback(
+    async (kind: "benefitIds" | "earnRateIds" | "bonusIds", id: string) => {
+      const seed = await loadSeedCatalog();
+      const isDefault =
+        kind === "benefitIds"
+          ? seed.getDefaultBenefits().some((b) => b.id === id)
+          : kind === "earnRateIds"
+            ? seed.getDefaultEarnRates().some((r) => r.id === id)
+            : seed.getDefaultTransferBonuses().some((b) => b.id === id);
+      if (!isDefault) return;
+
+      const existingSetting = await db.appSettings.get(DELETED_CATALOG_IDS_SETTING_KEY);
+      const next = mergeDeletedCatalogIds(parseDeletedCatalogIds(existingSetting?.value), {
+        [kind]: [id],
+      });
+      await db.appSettings.put({
+        key: DELETED_CATALOG_IDS_SETTING_KEY,
+        value: JSON.stringify(next),
+      });
+    },
+    []
+  );
+
+  const deleteBenefit = React.useCallback(
+    async (benefitId: string) => {
+      await db.benefits.delete(benefitId);
+      setBenefits((prev) => prev.filter((b) => b.id !== benefitId));
+      await recordDeletedDefaultId("benefitIds", benefitId);
+    },
+    [recordDeletedDefaultId]
+  );
 
   const addEarnRate = React.useCallback(async (rate: Omit<EarnRate, "id">) => {
     const created: EarnRate = { ...rate, id: generateId() };
@@ -2638,10 +2686,14 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const deleteEarnRate = React.useCallback(async (rateId: string) => {
-    await db.earnRates.delete(rateId);
-    setEarnRates((prev) => prev.filter((r) => r.id !== rateId));
-  }, []);
+  const deleteEarnRate = React.useCallback(
+    async (rateId: string) => {
+      await db.earnRates.delete(rateId);
+      setEarnRates((prev) => prev.filter((r) => r.id !== rateId));
+      await recordDeletedDefaultId("earnRateIds", rateId);
+    },
+    [recordDeletedDefaultId]
+  );
 
   const upsertCardTransfer = React.useCallback(
     async (input: {
@@ -2798,10 +2850,14 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const deleteTransferBonus = React.useCallback(async (bonusId: string) => {
-    await db.transferBonuses.delete(bonusId);
-    setTransferBonuses((prev) => prev.filter((b) => b.id !== bonusId));
-  }, []);
+  const deleteTransferBonus = React.useCallback(
+    async (bonusId: string) => {
+      await db.transferBonuses.delete(bonusId);
+      setTransferBonuses((prev) => prev.filter((b) => b.id !== bonusId));
+      await recordDeletedDefaultId("bonusIds", bonusId);
+    },
+    [recordDeletedDefaultId]
+  );
 
   const updatePointValuation = React.useCallback(
     async (currency: PointsCurrency, currencyName: string, centsPerPoint: number) => {
@@ -2993,52 +3049,100 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const exportDatabaseBackup = React.useCallback(async (): Promise<ValidatedBackupPayload> => {
-    const [
-      dbCards,
-      dbEarnRates,
-      dbBenefits,
-      dbTransferPartners,
-      dbTransferEcosystems,
-      dbEcosystemTransfers,
-      dbCardTransfers,
-      dbTransferBonuses,
-      dbUserCards,
-      dbPointValuations,
-      dbAppSettings,
-    ] = await Promise.all([
-      db.cards.toArray(),
-      db.earnRates.toArray(),
-      db.benefits.toArray(),
-      db.transferPartners.toArray(),
-      db.transferEcosystems.toArray(),
-      db.ecosystemTransfers.toArray(),
-      db.cardTransfers.toArray(),
-      db.transferBonuses.toArray(),
-      db.userCards.toArray(),
-      db.pointValuations.toArray(),
-      db.appSettings.toArray(),
-    ]);
+  const exportDatabaseBackup = React.useCallback(
+    async (options?: { format?: "delta" | "full" }): Promise<ValidatedBackupPayload> => {
+      const requestedFormat = options?.format ?? "delta";
+      const [
+        dbCards,
+        dbEarnRates,
+        dbBenefits,
+        dbTransferPartners,
+        dbTransferEcosystems,
+        dbEcosystemTransfers,
+        dbCardTransfers,
+        dbTransferBonuses,
+        dbUserCards,
+        dbPointValuations,
+        dbAppSettings,
+      ] = await Promise.all([
+        db.cards.toArray(),
+        db.earnRates.toArray(),
+        db.benefits.toArray(),
+        db.transferPartners.toArray(),
+        db.transferEcosystems.toArray(),
+        db.ecosystemTransfers.toArray(),
+        db.cardTransfers.toArray(),
+        db.transferBonuses.toArray(),
+        db.userCards.toArray(),
+        db.pointValuations.toArray(),
+        db.appSettings.toArray(),
+      ]);
 
-    return {
-      version: 3,
-      schemaVersion: BACKUP_SCHEMA_VERSION,
-      exportedAt: new Date().toISOString(),
-      data: {
-        cards: dbCards,
-        earnRates: dbEarnRates,
-        benefits: dbBenefits,
-        transferPartners: dbTransferPartners,
-        transferEcosystems: dbTransferEcosystems,
-        ecosystemTransfers: dbEcosystemTransfers,
-        cardTransfers: dbCardTransfers,
-        transferBonuses: dbTransferBonuses,
-        userCards: dbUserCards,
-        pointValuations: dbPointValuations,
-        appSettings: dbAppSettings,
-      },
-    };
-  }, []);
+      const exportedAt = new Date().toISOString();
+
+      if (requestedFormat === "full") {
+        const storedDeleted = dbAppSettings.find(
+          (s) => s.key === DELETED_CATALOG_IDS_SETTING_KEY
+        );
+        const deletedIds = toCompactDeletedIds(
+          parseDeletedCatalogIds(storedDeleted?.value)
+        );
+        return {
+          version: LEGACY_FULL_BACKUP_SCHEMA_VERSION,
+          schemaVersion: LEGACY_FULL_BACKUP_SCHEMA_VERSION,
+          format: "full",
+          exportedAt,
+          ...(deletedIds ? { deletedIds } : {}),
+          data: {
+            cards: dbCards,
+            earnRates: dbEarnRates,
+            benefits: dbBenefits,
+            transferPartners: dbTransferPartners,
+            transferEcosystems: dbTransferEcosystems,
+            ecosystemTransfers: dbEcosystemTransfers,
+            cardTransfers: dbCardTransfers,
+            transferBonuses: dbTransferBonuses,
+            userCards: dbUserCards,
+            pointValuations: dbPointValuations,
+            appSettings: dbAppSettings,
+          },
+        };
+      }
+
+      const seed = await loadSeedCatalog();
+      const delta = buildDeltaBackupData(
+        {
+          cards: dbCards,
+          earnRates: dbEarnRates,
+          benefits: dbBenefits,
+          transferPartners: dbTransferPartners,
+          cardTransfers: dbCardTransfers,
+          transferBonuses: dbTransferBonuses,
+          userCards: dbUserCards,
+          pointValuations: dbPointValuations,
+          appSettings: dbAppSettings,
+        },
+        {
+          cards: seed.getDefaultCards(),
+          earnRates: seed.getDefaultEarnRates(),
+          benefits: seed.getDefaultBenefits(),
+          transferPartners: seed.getDefaultTransferPartners(),
+          cardTransfers: seed.getDefaultCardTransfers(),
+          transferBonuses: seed.getDefaultTransferBonuses(),
+        }
+      );
+
+      return {
+        version: BACKUP_SCHEMA_VERSION,
+        schemaVersion: BACKUP_SCHEMA_VERSION,
+        format: "delta",
+        exportedAt,
+        ...(delta.deletedIds ? { deletedIds: delta.deletedIds } : {}),
+        data: delta.data,
+      };
+    },
+    []
+  );
 
   const importDatabaseBackup = React.useCallback(
     async (backup: DatabaseBackup | unknown, mode: "replace" | "merge") => {
@@ -3046,7 +3150,56 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       if (!validation.valid) {
         throw new Error(validation.error);
       }
+      const { format, deletedIds } = validation.payload;
       const d = validation.payload.data;
+
+      if (format === "delta") {
+        if (mode === "replace") {
+          await db.transaction(
+            "rw",
+            [
+              db.cards,
+              db.earnRates,
+              db.benefits,
+              db.transferPartners,
+              db.transferEcosystems,
+              db.ecosystemTransfers,
+              db.cardTransfers,
+              db.transferBonuses,
+              db.userCards,
+              db.pointValuations,
+              db.appSettings,
+            ],
+            async () => {
+              await Promise.all([
+                db.cards.clear(),
+                db.earnRates.clear(),
+                db.benefits.clear(),
+                db.transferPartners.clear(),
+                db.transferEcosystems.clear(),
+                db.ecosystemTransfers.clear(),
+                db.cardTransfers.clear(),
+                db.transferBonuses.clear(),
+                db.userCards.clear(),
+                db.pointValuations.clear(),
+                db.appSettings.clear(),
+              ]);
+            }
+          );
+          await seedMissingDefaults({
+            includeWallet: false,
+            includeBonuses: true,
+            includeValuations: true,
+          });
+        } else {
+          await seedMissingDefaults({
+            includeWallet: false,
+            includeBonuses: false,
+            includeValuations: false,
+          });
+        }
+      }
+
       await db.transaction(
         "rw",
         [
@@ -3063,7 +3216,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           db.appSettings,
         ],
         async () => {
-          if (mode === "replace") {
+          if (mode === "replace" && format === "full") {
             await Promise.all([
               db.cards.clear(),
               db.earnRates.clear(),
@@ -3102,7 +3255,38 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             }
           }
           if (d.pointValuations?.length) await db.pointValuations.bulkPut(d.pointValuations);
-          if (d.appSettings?.length) await db.appSettings.bulkPut(d.appSettings);
+          if (d.appSettings?.length) {
+            const settingsToPut =
+              deletedIds && format === "delta"
+                ? d.appSettings.filter((s) => s.key !== DELETED_CATALOG_IDS_SETTING_KEY)
+                : d.appSettings;
+            if (settingsToPut.length) await db.appSettings.bulkPut(settingsToPut);
+          }
+
+          if (hasAnyDeletedCatalogIds(deletedIds)) {
+            const existingDeletedSetting =
+              mode === "merge"
+                ? await db.appSettings.get(DELETED_CATALOG_IDS_SETTING_KEY)
+                : undefined;
+            const mergedDeleted = mergeDeletedCatalogIds(
+              parseDeletedCatalogIds(existingDeletedSetting?.value),
+              deletedIds
+            );
+            if (mergedDeleted.benefitIds.length > 0) {
+              await db.benefits.bulkDelete(mergedDeleted.benefitIds);
+            }
+            if (mergedDeleted.earnRateIds.length > 0) {
+              await db.earnRates.bulkDelete(mergedDeleted.earnRateIds);
+            }
+            if (mergedDeleted.bonusIds.length > 0) {
+              await db.transferBonuses.bulkDelete(mergedDeleted.bonusIds);
+            }
+            await db.appSettings.put({
+              key: DELETED_CATALOG_IDS_SETTING_KEY,
+              value: JSON.stringify(mergedDeleted),
+            });
+          }
+
           if (d.cards?.length || d.userCards?.length) {
             await db.appSettings.delete("localDataCleared");
           }

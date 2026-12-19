@@ -145,7 +145,7 @@ Industry-leading tracking directory for credit card policy, fee, and benefit upd
 - **Point Valuations:** Includes Amex Membership Rewards alongside wallet currencies in a balanced 6-card grid with `ValuationNumberInput`.
 - **PWA Capabilities:** Installable web app with full offline support via service worker.
 - **Creator Support & Transparency:** Voluntary creator support URLs (when configured via environment variables) with built-in FTC affiliate disclosures.
-- **JSON Backup & Restore:** Export schema-versioned database backups (`howcard-backup-YYYY-MM-DD.json`, `schemaVersion: 3`), validate imports with inline error reporting and a dry-run count preview modal, and restore via non-destructive `Merge` or full `Replace`.
+- **JSON Backup & Restore:** Export compact delta backups (`howcard-backup-YYYY-MM-DD.json`, `schemaVersion: 4`, `format: "delta"`, ~5–20 KB) or full catalog snapshots (`howcard-full-backup-YYYY-MM-DD.json`, `schemaVersion: 3`, `format: "full"`), validate imports with inline error reporting and a dry-run count preview modal, and restore via non-destructive `Merge` or full `Replace`.
 - **Pre-Loaded Starter Pack:** One-click button to load the 5-card starter wallet.
 - **Local Data Reset:** Wipe local data back to clean defaults anytime via confirmation dialog.
 
@@ -339,7 +339,8 @@ components/
 lib/
   hooks/                  # useHydrated, useBreakEven, useTrackerData & granular context slice hooks
   server/                 # Server-only CardAPI client, storage helpers, transfer DB, daily sync
-  backup-validation.ts    # Runtime JSON backup schema validator (v3), legacy migration & dry-run preview
+  backup-delta.ts         # Pure compact delta backup diffing & deleted default-ID tombstone helpers
+  backup-validation.ts    # Runtime JSON backup schema validator (v4 delta & v3 full), legacy migration & dry-run preview
   break-even.ts           # Annual fee break-even recovery & rewards yield math
   card-artwork.ts         # Pure Node-safe card artwork URL normalization & custom-card isolation
   card-changes-data.ts    # 132 curated policy, fee, devaluation, and ratio changes (132/132 verified sourceUrl)
