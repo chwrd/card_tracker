@@ -12,7 +12,7 @@ An offline-first personal credit card portfolio manager, statement credit tracke
 
 **Live Application:** [https://howcard.vercel.app/](https://howcard.vercel.app/)
 
-**Card database last updated:** December 21, 2026 (`SEED_VERSION = 261214` · TPG transfer guide: December 8, 2026 · TPG valuations: December 1, 2026)
+**Card database last updated:** December 21, 2026 (`SEED_VERSION = 261215` · TPG transfer guide: December 8, 2026 · TPG valuations: December 1, 2026)
 
 ---
 
@@ -22,7 +22,7 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 
 | Area | Metric / Implementation |
 |---|---|
-| **Asset Optimization** | Converted all 68 card images from PNG (**43.24 MB**) to 640px-wide transparent WebP (**1.52 MB** total — **-96.5% / 41.73 MB saved**, now **2.39 MB** across 112 cards) and compressed app icons, served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
+| **Asset Optimization** | Converted all card images from PNG (**43.24 MB** initial 68-card suite) to 640px-wide transparent WebP (**1.52 MB** initial — **-96.5% / 41.73 MB saved**, now **110 unique WebPs** covering 112 cards) and compressed app icons, served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
 | **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js), split read/write context selectors preventing unrelated re-renders, lazy `next/dynamic` route tabs, dynamic static-catalog loaders, and edge-cached `/api/catalog-snapshot` & `/api/transfer-database` (`s-maxage=86400, stale-while-revalidate=3600`). |
 | **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, segmented offline SW (`howcard-shell-v3` / `howcard-static-v3` / `howcard-api-v3`), and compact v4 delta JSON backups (`schemaVersion: 4`, `format: "delta"`, ~5–20 KB, plus v3 full snapshots) with dry-run preview. |
 | **Catalog & Domain Scale** | **447 total credit cards** (**112** curated cards with **436** earn rates & **425** benefits + **335** live CardAPI cards), **59** transfer partners across **12** ecosystems (**209** links), **20** transfer bonuses, and **138** sourced policy/fee/devaluation updates (2024–2027). |
@@ -34,7 +34,7 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 
 | Optimization | Previous | Current | Improvement |
 |---|---|---|---|
-| **Card Artwork Suite (65 cards)** | `43.24 MB` (1000×630 PNGs)<br>`████████████████████` | `1.52 MB` (640px WebPs)<br>`█░░░░░░░░░░░░░░░░░░░` | **`-96.5%`** (`41.73 MB` saved · `28.4×` smaller) |
+| **Card Artwork Suite (initial 68 cards)** | `43.24 MB` (1000×630 PNGs)<br>`████████████████████` | `1.52 MB` (640px WebPs)<br>`█░░░░░░░░░░░░░░░░░░░` | **`-96.5%`** (`41.73 MB` saved · `28.4×` smaller) |
 | **Est. Full-Catalog Transfer @ 10 Mbps** | `~34,592 ms` (`34.6s`)<br>`████████████████████` | `~1,216 ms` (`1.2s`)<br>`█░░░░░░░░░░░░░░░░░░░` | **`-96.5%`** (`~33,376 ms` saved · `28.4×` faster) |
 | **Initial Render Network Blocking** | `1,500 ms+` (sync/upstream wait)<br>`████████████████████` | `0 ms` (local IndexedDB first)<br>`░░░░░░░░░░░░░░░░░░░░` | **`-100%`** (`0 ms` blocking; background SWR sync) |
 | **Live Catalog JSON in JS Bundle** | `288.5 KB` (if bundled)<br>`████████████████████` | `0 KB` (async API + delta cache)<br>`░░░░░░░░░░░░░░░░░░░░` | **`-100%`** (`288.5 KB` excluded from JS bundle) |
@@ -168,7 +168,7 @@ For users looking to explore the app with a realistic multi-issuer wallet:
 | **United Explorer** | $150 | $100 United Hotels, $120 Instacart+ ($10/mo), $120 DoorDash ($10/mo), $100 JSX, $60 Rideshare, $50 Avis/Budget, $120 Global Entry | 5x United Hotels, 2x United & Dining, 1x Other | Free checked bags, priority boarding, United Club passes |
 
 ### Pre-Seeded Catalog Data
-The local database seeds curated, high-accuracy data (`SEED_VERSION = 261214`):
+The local database seeds curated, high-accuracy data (`SEED_VERSION = 261215`):
 - **112 US Credit Cards** across major issuers (**436** earn rates, **425** credits & benefits — 191 statement credits, 234 perks/access/insurance; **41** with scheduled `endDate`/`endNote` tracking).
 - **59 Transfer Partners** (49 airlines, 9 hotels, 1 rail).
 - **12 Transfer Ecosystems** (**209** ecosystem links + **3** card-level overrides).
@@ -230,7 +230,7 @@ flowchart TB
 | **Client Storage** | IndexedDB (`HowCardDB` v3) via Dexie.js 4.4.7 |
 | **PWA & Offline** | Web App Manifest (`app/manifest.ts`), Service Worker (`public/sw.js`) |
 | **Calendar Sync** | Universal iCalendar `.ics` generator (`lib/ics-export.ts`) |
-| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 49 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
+| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 48 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
 | **Server Sync** | Node.js `instrumentation.ts`, CardAPI client, Window Seats Club bonus feed |
 
 ### Request Budget & Privacy Invariants
@@ -354,18 +354,17 @@ lib/
   optimizer-rates.ts      # Category rate matching excluding rotating, entertainment, and portal/promo multipliers
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
-  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261214)
+  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261215)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 209 links, Dec 2026 TPG valuations
   types.ts                # TypeScript interfaces and type definitions
   utils.ts                # Date parsing, reset intervals, semi-annual/credit math, contrast calculations, formatters
   valuations.ts           # Per-program/per-currency valuation resolver, deduplication & presets
 public/
   airlines/               # Theme-aware airline partner logos (48 light & 48 dark PNGs)
-  cards/                  # Standardized retina card artwork (112 optimized 640px-wide transparent WebPs)
+  cards/                  # Standardized retina card artwork (110 optimized 640px-wide transparent WebPs covering 112 cards)
   hotels/                 # Theme-aware hotel partner logos (9 light & 9 dark PNGs)
   issuers/                # Official bank/issuer logos for transfer ecosystems (14 PNGs)
   rail/                   # Theme-aware rail partner logos (1 light & 1 dark PNG)
-  787fav.png              # Compressed favicon (13.5 KB)
   apple-touch-icon.png    # Apple touch icon (180x180)
   icon-192.png            # PWA / app icon (192x192)
   icon-512.png            # Compressed PWA / app icon (512x512, 38.7 KB)
@@ -373,7 +372,7 @@ public/
   sw.js                   # Versioned offline service worker (howcard-shell-v3 / static-v3 / api-v3)
 scripts/
   convert-cards-to-webp.mjs # Sharp-based PNG-to-WebP card asset optimizer & path rewriter
-  optimize-assets.mjs       # Sharp-based PNG favicon & PWA icon optimizer
+  optimize-assets.mjs       # Sharp-based PNG PWA icon optimizer
   run-tests.mjs             # Temp-compiled Node test runner auto-discovering tests/*.test.ts
 tests/
   backup-validation.test.ts # Backup schema validation (v4 delta & v3 full), tombstones, migration & preview tests

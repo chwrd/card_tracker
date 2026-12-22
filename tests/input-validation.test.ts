@@ -8,7 +8,6 @@ import {
   parseFiniteNumber,
   sanitizeHexColor,
 } from "../lib/input-validation";
-import { normalizeCardImageUrl, resolveCardArtworkUrl } from "../lib/card-artwork";
 
 test("parseFiniteNumber accepts finite numbers and trimmed numeric strings, rejects invalid inputs", () => {
   assert.equal(parseFiniteNumber(0), 0);
@@ -112,33 +111,4 @@ test("isSafeHttpUrl allows only http/https URLs", () => {
   assert.equal(isSafeHttpUrl("file:///etc/passwd"), false);
   assert.equal(isSafeHttpUrl("//evil.example.com"), false);
   assert.equal(isSafeHttpUrl(""), false);
-});
-
-test("resolveCardArtworkUrl isolates custom cards without explicit imageUrl and normalizes .png", () => {
-  assert.equal(normalizeCardImageUrl("/cards/amex-gold.png"), "/cards/amex-gold.webp");
-  assert.equal(
-    resolveCardArtworkUrl({
-      id: "custom-123",
-      name: "Chase Sapphire Preferred",
-      isCustom: true,
-    }),
-    undefined
-  );
-  assert.equal(
-    resolveCardArtworkUrl({
-      id: "custom-456",
-      name: "My Custom Card",
-      isCustom: true,
-      imageUrl: "/cards/amex-gold.png",
-    }),
-    "/cards/amex-gold.webp"
-  );
-  assert.equal(
-    resolveCardArtworkUrl({
-      id: "card-chase-sapphire-preferred",
-      name: "Chase Sapphire Preferred",
-      isCustom: false,
-    }),
-    "/cards/sapphire-preferred.webp"
-  );
 });

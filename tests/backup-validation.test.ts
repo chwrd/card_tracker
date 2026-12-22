@@ -20,49 +20,22 @@ import type {
   TransferPartner,
   UserCard,
 } from "../lib/types";
+import { makeTestBenefit, makeTestCard, makeTestUserCard } from "./helpers";
 
-function makeCard(overrides: Partial<CreditCard> = {}): CreditCard {
-  return {
-    id: "card-test-1",
-    name: "Test Sapphire",
-    issuer: "chase",
-    network: "visa",
-    pointsCurrency: "ultimate_rewards",
-    pointsCurrencyName: "Ultimate Rewards",
-    annualFee: 95,
-    isCustom: false,
-    color: "#1a365d",
-    iconEmoji: "💳",
-    ...overrides,
-  };
-}
+const makeCard = (overrides: Partial<CreditCard> = {}) => makeTestCard(overrides);
 
-function makeBenefit(overrides: Partial<Benefit> = {}): Benefit {
-  return {
+const makeBenefit = (overrides: Partial<Benefit> = {}) =>
+  makeTestBenefit({
     id: "benefit-test-1",
     cardId: "card-test-1",
     name: "Travel Credit",
     description: "Annual travel credit",
-    type: "credit",
     annualValue: 300,
-    usedValue: 0,
     resetPeriod: "annual",
-    resetDate: "2026-12-31",
     ...overrides,
-  };
-}
+  });
 
-function makeUserCard(overrides: Partial<UserCard> = {}): UserCard {
-  return {
-    id: "uc-test-1",
-    cardId: "card-test-1",
-    addedDate: "2026-01-15",
-    renewalDate: "2027-01-15",
-    isActive: true,
-    notes: "",
-    ...overrides,
-  };
-}
+const makeUserCard = (overrides: Partial<UserCard> = {}) => makeTestUserCard(overrides);
 
 function makeValuation(overrides: Partial<PointValuation> = {}): PointValuation {
   return {

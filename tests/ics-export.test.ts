@@ -7,68 +7,19 @@ import {
 } from "../lib/ics-export";
 import type {
   Benefit,
-  CreditCard,
   TransferBonus,
   TransferPartner,
-  UserCard,
-  WalletCardWithDetails,
 } from "../lib/types";
 import { parseLocalDate } from "../lib/utils";
+import { makeTestBenefit, makeTestWalletCard as makeWalletCard } from "./helpers";
 
-function makeWalletCard(
-  cardOverrides: Partial<CreditCard> = {},
-  benefits: Benefit[] = [],
-  userCardOverrides: Partial<UserCard> = {}
-): WalletCardWithDetails {
-  const card: CreditCard = {
-    id: "card-test",
-    name: "Test Platinum",
-    issuer: "amex",
-    network: "amex",
-    pointsCurrency: "membership_rewards",
-    pointsCurrencyName: "Membership Rewards",
-    annualFee: 695,
-    isCustom: false,
-    color: "#71717a",
-    iconEmoji: "💳",
-    ...cardOverrides,
-  };
-
-  const userCard: UserCard = {
-    id: "uc-test",
-    cardId: card.id,
-    addedDate: "2025-03-15",
-    renewalDate: "2026-03-15",
-    isActive: true,
-    notes: "",
-    ...userCardOverrides,
-  };
-
-  return {
-    card: {
-      ...card,
-      earnRates: [],
-      benefits,
-      transfers: [],
-    },
-    userCard,
-  };
-}
-
-function makeBenefit(overrides: Partial<Benefit> = {}): Benefit {
-  return {
+const makeBenefit = (overrides: Partial<Benefit> = {}) =>
+  makeTestBenefit({
     id: "b-1",
-    cardId: "card-test",
     name: "Dining Credit",
     description: "Monthly dining credit",
-    type: "credit",
-    annualValue: 120,
-    usedValue: 0,
-    resetPeriod: "monthly",
-    resetDate: "2026-12-31",
     ...overrides,
-  };
-}
+  });
 
 function unfoldIcs(ics: string): string[] {
   return ics.replace(/\r\n /g, "").split("\r\n");

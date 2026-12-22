@@ -27,6 +27,7 @@ import {
 } from "../lib/utils";
 import {
   DEFAULT_CARD_IMAGE_URLS,
+  normalizeCardImageUrl,
   resolveCardArtworkUrl,
 } from "../lib/card-artwork";
 import {
@@ -61,21 +62,7 @@ import {
   type BreakEvenCard,
 } from "../lib/break-even";
 import type { Benefit } from "../lib/types";
-
-function makeTestBenefit(overrides: Partial<Benefit> = {}): Benefit {
-  return {
-    id: "b-test",
-    cardId: "card-test",
-    name: "Test Credit",
-    description: "",
-    type: "credit",
-    annualValue: 120,
-    usedValue: 0,
-    resetPeriod: "monthly",
-    resetDate: "2026-12-31",
-    ...overrides,
-  };
-}
+import { makeTestBenefit } from "./helpers";
 
 test("parseLocalDate and toISODateString preserve local calendar dates without UTC rollback", () => {
   const parsed = parseLocalDate("2026-12-02");
@@ -813,6 +800,7 @@ test("resolveCardArtworkUrl resolves catalog cards accurately, respects custom c
   assert.equal(resolveCardArtworkUrl({ id: "card-gold" }), undefined);
   assert.equal(resolveCardArtworkUrl({ id: "card-preferred" }), undefined);
   assert.equal(resolveCardArtworkUrl({ id: "card-it" }), undefined);
+  assert.equal(normalizeCardImageUrl("/cards/amex-gold.png"), "/cards/amex-gold.webp");
 });
 
 test("getBenefitTermResetInfo and advanceResetDate preserve end-of-month reset dates across variable-length months", () => {

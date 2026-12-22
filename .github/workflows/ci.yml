@@ -28,13 +28,13 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
-        run: pnpm tsc --noEmit
+        run: pnpm typecheck
 
       - name: Lint
         run: pnpm lint
 
       - name: Run unit tests
-        run: node scripts/run-tests.mjs
+        run: pnpm test
 
       - name: Build application
         run: pnpm build
