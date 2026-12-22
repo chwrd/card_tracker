@@ -2,7 +2,6 @@ import type {
   EcosystemTransfer,
   ExtraTpgValuation,
   PointValuation,
-  PointsCurrency,
   TransferEcosystem,
   TransferPartner,
 } from './types';
@@ -188,10 +187,6 @@ export const ECOSYSTEM_META: Record<
 
 export function getEcosystemById(id: string): TransferEcosystem | undefined {
   return getDefaultTransferEcosystems().find((e) => e.id === id);
-}
-
-export function getEcosystemByCurrency(currency: PointsCurrency): TransferEcosystem | undefined {
-  return getDefaultTransferEcosystems().find((e) => e.pointsCurrency === currency);
 }
 
 export function getDefaultTransferEcosystems(): TransferEcosystem[] {
@@ -810,7 +805,6 @@ export function getOtherTpgValuations(): ExtraTpgValuation[] {
       category: 'hotel',
       program: 'Best Western Rewards',
       centsPerPoint: 0.6,
-      previousCentsPerPoint: 0.6,
       notes: 'Valued in TPG Dec. 2026 hotel table (not a direct bank transfer partner).',
     },
   ];

@@ -350,7 +350,7 @@ function calculateStandaloneCardYield(
   };
 }
 
-const PRERENDER_SAFE_FALLBACK_DATE = parseLocalDate("2026-01-01");
+export const PRERENDER_SAFE_FALLBACK_DATE = parseLocalDate("2026-01-01");
 
 function resolveReferenceDate(referenceDate?: Date): Date {
   if (referenceDate) return referenceDate;

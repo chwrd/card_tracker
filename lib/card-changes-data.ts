@@ -1,5 +1,18 @@
 import type { CreditCardChange, CardChangeCategory, CardChangeImpact } from './types';
 
+export const CARD_CHANGE_CATEGORY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'all', label: 'All Categories' },
+  { value: 'refresh', label: 'Card Overhaul / Refresh' },
+  { value: 'annual_fee', label: 'Annual Fee' },
+  { value: 'new_benefit', label: 'New Benefits & Credits' },
+  { value: 'removed_benefit', label: 'Removed Benefits & Cuts' },
+  { value: 'transfer_partner', label: 'Transfer Partners' },
+  { value: 'transfer_ratio', label: 'Transfer Ratio Shifts' },
+  { value: 'points_devaluation', label: 'Points Devaluations' },
+  { value: 'earn_rate', label: 'Earn Multiplier' },
+  { value: 'policy', label: 'Policy Updates' },
+];
+
 export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // 1. UPCOMING CHANGES (Effective Late 2026 – 2027)
@@ -3410,14 +3423,4 @@ export function filterCardChanges(
 
     return true;
   });
-}
-
-export function getUpcomingChanges(): CreditCardChange[] {
-  return CREDIT_CARD_CHANGES.filter((c) => c.isUpcoming).sort((a, b) =>
-    a.effectiveDate.localeCompare(b.effectiveDate)
-  );
-}
-
-export function getWalletCardChanges(walletCardIds: Set<string>): CreditCardChange[] {
-  return CREDIT_CARD_CHANGES.filter((c) => c.cardId && walletCardIds.has(c.cardId));
 }

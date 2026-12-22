@@ -3,24 +3,14 @@
 import * as React from "react";
 import { isSafeHttpUrl } from "./input-validation";
 import {
-  SUPPORT_CONFIG,
-  FTC_DISCLOSURE_FULL,
-  FTC_DISCLOSURE_SHORT,
-  STORAGE_KEY_USER_REFERRALS,
   DEFAULT_CARD_REFERRALS,
-  hasSupportLink,
+  STORAGE_KEY_USER_REFERRALS,
+  SUPPORT_CONFIG,
   getPrimarySupportLink,
+  hasSupportLink,
 } from "./referral-constants";
 
-export {
-  SUPPORT_CONFIG,
-  FTC_DISCLOSURE_FULL,
-  FTC_DISCLOSURE_SHORT,
-  STORAGE_KEY_USER_REFERRALS,
-  DEFAULT_CARD_REFERRALS,
-  hasSupportLink,
-  getPrimarySupportLink,
-};
+export { hasSupportLink, getPrimarySupportLink };
 
 let listeners: Array<() => void> = [];
 

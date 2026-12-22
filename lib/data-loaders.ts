@@ -1,9 +1,7 @@
 type SeedCatalogModule = typeof import("./seed-data");
-type CardChangesModule = typeof import("./card-changes-data");
 type TransferCatalogModule = typeof import("./transfer-catalog");
 
 let seedCatalogPromise: Promise<SeedCatalogModule> | null = null;
-let cardChangesPromise: Promise<CardChangesModule> | null = null;
 let transferCatalogPromise: Promise<TransferCatalogModule> | null = null;
 
 /**
@@ -18,19 +16,6 @@ export function loadSeedCatalog(): Promise<SeedCatalogModule> {
     });
   }
   return seedCatalogPromise;
-}
-
-/**
- * Dynamically loads and caches `lib/card-changes-data`.
- */
-export function loadCardChangesData(): Promise<CardChangesModule> {
-  if (!cardChangesPromise) {
-    cardChangesPromise = import("./card-changes-data").catch((err) => {
-      cardChangesPromise = null;
-      throw err;
-    });
-  }
-  return cardChangesPromise;
 }
 
 /**

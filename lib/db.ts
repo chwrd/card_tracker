@@ -1,5 +1,4 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { BACKUP_SCHEMA_VERSION } from './backup-validation';
 import type {
   CreditCard,
   EarnRate,
@@ -64,6 +63,4 @@ db.version(3).stores({
   appSettings: 'key',
 });
 
-export const HOWCARD_DB_SCHEMA_VERSION = 3;
-
-export { db, BACKUP_SCHEMA_VERSION };
+export { db };

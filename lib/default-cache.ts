@@ -1,5 +1,9 @@
 import { db } from "@/lib/db";
 import { matchCandidateToExistingCard } from "@/lib/cardapi-mapping";
+import {
+  buildSyncedCardMetadataPatch,
+  getReplacedSnapshotBonusIds,
+} from "@/lib/db-sync";
 import { getNextAnnualRefreshDate, isAnnualCredit } from "@/lib/utils";
 import {
   SEED_VERSION,
@@ -154,15 +158,7 @@ export function buildDefaultStateCache(
       );
 
       if (matched) {
-        matched.annualFee = candidate.card.annualFee;
-        matched.externalSlug = candidate.slug;
-        matched.signupBonus = candidate.card.signupBonus;
-        matched.signupBonusPoints = candidate.card.signupBonusPoints;
-        matched.signupMinSpend = candidate.card.signupMinSpend;
-        matched.signupMinSpendMonths = candidate.card.signupMinSpendMonths;
-        matched.applicationRules = candidate.card.applicationRules;
-        matched.cardType = candidate.card.cardType ?? matched.cardType;
-        matched.lastSyncedAt = candidate.card.lastSyncedAt;
+        Object.assign(matched, buildSyncedCardMetadataPatch(candidate, matched.cardType));
       }
     }
 
@@ -171,18 +167,8 @@ export function buildDefaultStateCache(
         Boolean(b && b.id && b.cardId && b.partnerId && b.endDate)
     );
     if (validBonuses.length > 0) {
-      const liveKeys = new Set(
-        validBonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
-      );
-      transferBonuses = transferBonuses.filter(
-        (b) =>
-          !b.id.startsWith("sample-bonus-") &&
-          !b.id.startsWith("live-wsc-") &&
-          !(
-            b.id.startsWith("bonus-") &&
-            liveKeys.has(`${b.cardId}::${b.partnerId}::${b.endDate}`)
-          )
-      );
+      const replacedIds = getReplacedSnapshotBonusIds(transferBonuses, validBonuses);
+      transferBonuses = transferBonuses.filter((b) => !replacedIds.has(b.id));
       transferBonuses.push(...validBonuses.map((b) => ({ ...b })));
     }
   }
@@ -301,27 +287,6 @@ function getAllDbTables() {
 
 async function clearAllDbTables(): Promise<void> {
   await Promise.all(getAllDbTables().map((table) => table.clear()));
-}
-
-/**
- * Clears all local IndexedDB data and cached localStorage defaults, marking the
- * database as cleared so page reloads keep cards empty until the user restores them.
- */
-export async function clearLocalDatabase(): Promise<void> {
-  clearDefaultStateCache();
-  try {
-    localStorage.removeItem("howcard_dismiss_posting_tip");
-    localStorage.removeItem("howcard_minimize_posting_tip");
-  } catch {}
-
-  if (!db.isOpen()) {
-    await db.open();
-  }
-
-  await db.transaction("rw", [...getAllDbTables()], async () => {
-    await clearAllDbTables();
-    await db.appSettings.put({ key: "localDataCleared", value: "true" });
-  });
 }
 
 /**

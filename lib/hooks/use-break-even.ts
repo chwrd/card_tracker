@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   BREAK_EVEN_MODE_STORAGE_KEY,
+  PRERENDER_SAFE_FALLBACK_DATE,
   calculateCardBreakEven,
   calculateWalletBreakEven,
   type BreakEvenCard,
@@ -22,7 +23,7 @@ import type {
 } from "@/lib/types";
 
 const BREAK_EVEN_MODE_CHANGE_EVENT = "howcard-breakeven-mode-change";
-const PREHYDRATION_REFERENCE_DATE = parseLocalDate("2026-01-01");
+const PREHYDRATION_REFERENCE_DATE = PRERENDER_SAFE_FALLBACK_DATE;
 
 function subscribeBreakEvenMode(callback: () => void) {
   window.addEventListener("storage", callback);

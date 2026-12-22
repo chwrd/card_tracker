@@ -2,8 +2,6 @@
 
 import * as React from "react";
 import {
-  OPTIMIZER_SPEND_CHANGE_EVENT,
-  getBonusStatus,
   useBenefitUsage,
   useCatalogData,
   useDatabaseActions,
@@ -13,7 +11,6 @@ import {
   useWalletCards,
   useWalletMembership,
   type BenefitUsageSlice,
-  type BonusStatus,
   type CatalogDataSlice,
   type CreateCustomCardInput,
   type DatabaseActionsValue,
@@ -23,7 +20,6 @@ import {
   type WalletCardsSlice,
   type WalletMembershipSlice,
 } from "@/components/providers/database-provider";
-import { DEFAULT_MONTHLY_SPEND, EMPTY_MONTHLY_SPEND } from "@/lib/default-cache";
 import type {
   Benefit,
   CardTransfer,
@@ -38,17 +34,7 @@ import type {
   UserCard,
 } from "@/lib/types";
 
-declare module "@/lib/types" {
-  interface CardTransfer {
-    ratioDisplay?: string;
-  }
-}
-
 export {
-  DEFAULT_MONTHLY_SPEND,
-  EMPTY_MONTHLY_SPEND,
-  OPTIMIZER_SPEND_CHANGE_EVENT,
-  getBonusStatus,
   useDatabaseActions,
   useWalletMembership,
   useWalletCards,
@@ -60,7 +46,6 @@ export {
 };
 
 export type {
-  BonusStatus,
   BenefitUsageSlice,
   CatalogDataSlice,
   CreateCustomCardInput,

@@ -43,12 +43,7 @@ export const DEFAULT_CARD_REFERRALS: Record<string, string> = {
  * Checks whether any support or donation link is configured.
  */
 export function hasSupportLink(): boolean {
-  return Boolean(
-    SUPPORT_CONFIG.buyMeACoffeeUrl ||
-      SUPPORT_CONFIG.githubSponsorsUrl ||
-      SUPPORT_CONFIG.kofiUrl ||
-      SUPPORT_CONFIG.customSupportUrl
-  );
+  return getPrimarySupportLink() !== null;
 }
 
 /**

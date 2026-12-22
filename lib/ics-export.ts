@@ -5,9 +5,11 @@ import {
   formatCurrency,
   formatDate,
   getBenefitEffectiveEndDate,
+  getBenefitMonthKey,
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
   getBenefitQuarterlyValue,
+  getBenefitSemiAnnualHalfValue,
   getBonusStatus,
   getNextAnnualRefreshDate,
   isAnnualCredit,
@@ -207,7 +209,7 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
             const targetDate = new Date(targetYear, m, day);
             const dateStr = clampToEndDate(toISODateString(targetDate));
             const monthName = MONTH_NAMES[m];
-            const monthKey = `${targetYear}-${String(m + 1).padStart(2, "0")}`;
+            const monthKey = getBenefitMonthKey(targetYear, m);
 
             events.push({
               uid: `credit-${card.id}-${b.id}-${monthKey}@howcard.app`,
@@ -263,7 +265,7 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
             });
           }
         } else if (b.resetPeriod === "semi_annual") {
-          const semiVal = Math.round(perceivedAnnual / 2);
+          const semiVal = getBenefitSemiAnnualHalfValue(b);
           const dates = [
             {
               key: "H1",

@@ -2,10 +2,9 @@ import { db } from "@/lib/db";
 import {
   CARDAPI_SLUG_TO_CARD_ID,
   matchCandidateToExistingCard,
-  normalizeCardNameForMatch,
-  normalizeCardNameWithoutIssuer,
 } from "@/lib/cardapi-mapping";
 import type {
+  CreditCard,
   EcosystemTransfer,
   LiveCardCandidate,
   PointValuation,
@@ -14,7 +13,50 @@ import type {
   TransferPartner,
 } from "@/lib/types";
 
-export { normalizeCardNameForMatch, normalizeCardNameWithoutIssuer };
+/**
+ * Builds the synced metadata patch copied from a live catalog candidate onto an existing card.
+ */
+export function buildSyncedCardMetadataPatch(
+  candidate: LiveCardCandidate,
+  existingCardType?: CreditCard["cardType"],
+  annualFee?: number
+): Partial<CreditCard> {
+  return {
+    annualFee: annualFee ?? candidate.card.annualFee,
+    externalSlug: candidate.slug,
+    signupBonus: candidate.card.signupBonus,
+    signupBonusPoints: candidate.card.signupBonusPoints,
+    signupMinSpend: candidate.card.signupMinSpend,
+    signupMinSpendMonths: candidate.card.signupMinSpendMonths,
+    applicationRules: candidate.card.applicationRules,
+    cardType: candidate.card.cardType ?? existingCardType,
+    lastSyncedAt: candidate.card.lastSyncedAt,
+  };
+}
+
+/**
+ * Filters out existing bonus rows that are superseded by incoming live snapshot bonuses.
+ */
+export function getReplacedSnapshotBonusIds(
+  existingBonuses: TransferBonus[],
+  liveBonuses: TransferBonus[]
+): Set<string> {
+  const liveKeys = new Set(
+    liveBonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
+  );
+  const replaced = new Set<string>();
+  for (const b of existingBonuses) {
+    if (
+      b.id.startsWith("sample-bonus-") ||
+      b.id.startsWith("live-wsc-") ||
+      (b.id.startsWith("bonus-") &&
+        liveKeys.has(`${b.cardId}::${b.partnerId}::${b.endDate}`))
+    ) {
+      replaced.add(b.id);
+    }
+  }
+  return replaced;
+}
 
 export interface TransferDatabasePayload {
   schemaVersion?: number;
@@ -127,17 +169,10 @@ export async function mergeDailySnapshotIntoDb(payload: {
 
           if (matched) {
             updatedCount++;
-            await db.cards.update(matched.id, {
-              annualFee: safeAnnualFee,
-              externalSlug: candidate.slug,
-              signupBonus: candidate.card.signupBonus,
-              signupBonusPoints: candidate.card.signupBonusPoints,
-              signupMinSpend: candidate.card.signupMinSpend,
-              signupMinSpendMonths: candidate.card.signupMinSpendMonths,
-              applicationRules: candidate.card.applicationRules,
-              cardType: candidate.card.cardType ?? matched.cardType,
-              lastSyncedAt: candidate.card.lastSyncedAt,
-            });
+            await db.cards.update(
+              matched.id,
+              buildSyncedCardMetadataPatch(candidate, matched.cardType, safeAnnualFee)
+            );
           } else {
             addedCount++;
             const newCard = {
@@ -177,21 +212,10 @@ export async function mergeDailySnapshotIntoDb(payload: {
 
         if (payload.bonuses.length > 0) {
           const existingBonuses = await db.transferBonuses.toArray();
-          const liveKeys = new Set(
-            payload.bonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
-          );
-          const toDelete = existingBonuses
-            .filter(
-              (b) =>
-                b.id.startsWith("sample-bonus-") ||
-                b.id.startsWith("live-wsc-") ||
-                (b.id.startsWith("bonus-") &&
-                  liveKeys.has(`${b.cardId}::${b.partnerId}::${b.endDate}`))
-            )
-            .map((b) => b.id);
+          const replacedIds = getReplacedSnapshotBonusIds(existingBonuses, payload.bonuses);
 
-          if (toDelete.length > 0) {
-            await db.transferBonuses.bulkDelete(toDelete);
+          if (replacedIds.size > 0) {
+            await db.transferBonuses.bulkDelete(Array.from(replacedIds));
           }
           await db.transferBonuses.bulkPut(payload.bonuses);
         }
