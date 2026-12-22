@@ -304,6 +304,7 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
       const mapped = r.is_base_rate ? "other" : mapRawCategory(c);
       if (seenMapped.has(mapped)) return;
       seenMapped.add(mapped);
+      const capPeriod = hasValidCap ? mapCapPeriod(r.cap_period) : undefined;
       earnRates.push({
         id: `earn-${raw.slug}-${mapped}-${idx}`,
         cardId,
@@ -311,9 +312,7 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
         categoryLabel: formatRateLabel(r),
         multiplier: mult,
         ...(hasValidCap ? { capAmount } : {}),
-        ...(hasValidCap && mapCapPeriod(r.cap_period)
-          ? { capPeriod: mapCapPeriod(r.cap_period) }
-          : {}),
+        ...(capPeriod ? { capPeriod } : {}),
       });
     });
   });
@@ -333,23 +332,6 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
     card,
     earnRates,
     country: raw.issuers?.country ?? undefined,
-    matchedCategoryNote: raw.category_rate?.notes ?? null,
-    matchedMultiplier: raw.category_rate?.rate_multiplier ?? null,
   };
-}
-
-export function mapSpendCategoryToCardApi(cat: SpendCategory): string {
-  switch (cat) {
-    case "airfare":
-      return "airlines";
-    case "online_shopping":
-      return "online-shopping";
-    case "home_improvement":
-      return "home-improvement";
-    case "other":
-      return "everything-else";
-    default:
-      return cat;
-  }
 }
 

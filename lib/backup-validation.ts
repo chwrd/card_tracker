@@ -1,8 +1,10 @@
+import { hasBenefitUserState } from "./backup-delta";
 import {
   isSafeHttpUrl,
   isValidIsoDateString,
   sanitizeHexColor,
 } from "./input-validation";
+import { PROGRAM_VALUATIONS_SETTING_KEY } from "./valuations";
 import type {
   AppSetting,
   BackupDeletedIds,
@@ -133,16 +135,14 @@ function validateBooleanMap(
   if (!isPlainObject(raw)) {
     return { ok: false, error: `has invalid "${fieldLabel}" object.` };
   }
-  const out: Record<string, boolean> = Object.create(null) as Record<string, boolean>;
   const safeOut: Record<string, boolean> = {};
   for (const [k, v] of Object.entries(raw)) {
     if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
     if (!keyPattern.test(k) || typeof v !== "boolean") {
       return { ok: false, error: `has malformed "${fieldLabel}" entry "${k}".` };
     }
-    out[k] = v;
+    safeOut[k] = v;
   }
-  Object.assign(safeOut, out);
   return { ok: true, value: safeOut };
 }
 
@@ -717,7 +717,7 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
     errors
   );
 
-  const cardTransfers = validateArrayTable<CardTransfer & { ratioDisplay?: string }>(
+  const cardTransfers = validateArrayTable<CardTransfer>(
     dataObj,
     "cardTransfers",
     false,
@@ -737,7 +737,7 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
         return { error: `cardTransfers[${idx}] (${t.id}) has invalid "minTransfer".` };
       }
 
-      const ct: CardTransfer & { ratioDisplay?: string } = {
+      const ct: CardTransfer = {
         id: t.id.trim(),
         cardId: t.cardId.trim(),
         partnerId: t.partnerId.trim(),
@@ -974,22 +974,7 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
 function countLoggedBenefits(benefits: Benefit[]): number {
   let count = 0;
   for (const b of benefits) {
-    const hasUsed = typeof b.usedValue === "number" && b.usedValue > 0;
-    const hasMonthly =
-      b.monthlyCompletion != null &&
-      Object.values(b.monthlyCompletion).some(Boolean);
-    const hasQuarterly =
-      b.quarterlyCompletion != null &&
-      Object.values(b.quarterlyCompletion).some(Boolean);
-    const hasAnnual =
-      b.annualCompletion != null &&
-      Object.values(b.annualCompletion).some((v) => typeof v === "number" && v > 0);
-    const hasCustomPerceived =
-      typeof b.perceivedValue === "number" &&
-      Number.isFinite(b.perceivedValue) &&
-      b.perceivedValue !== b.annualValue;
-
-    if (hasUsed || hasMonthly || hasQuarterly || hasAnnual || hasCustomPerceived) {
+    if (hasBenefitUserState(b)) {
       count++;
     }
   }
@@ -1010,7 +995,7 @@ function countCustomValuations(
     }
   }
 
-  const progSetting = appSettings?.find((s) => s.key === "programValuations");
+  const progSetting = appSettings?.find((s) => s.key === PROGRAM_VALUATIONS_SETTING_KEY);
   if (progSetting?.value) {
     try {
       const parsed = JSON.parse(progSetting.value) as unknown;

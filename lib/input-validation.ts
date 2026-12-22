@@ -1,5 +1,24 @@
 import type { CreditCard } from "./types";
-import { getIssuerLabel, parseLocalDate, toISODateString } from "./utils";
+
+/**
+ * Returns the canonical display label for a known issuer key.
+ */
+export function getIssuerLabel(issuer: string): string {
+  const labels: Record<string, string> = {
+    chase: "Chase",
+    amex: "Amex",
+    citi: "Citi",
+    capital_one: "Capital One",
+    bilt: "Bilt",
+    us_bank: "U.S. Bank",
+    wells_fargo: "Wells Fargo",
+    barclays: "Barclays",
+    bank_of_america: "Bank of America",
+    discover: "Discover",
+    custom: "Custom",
+  };
+  return labels[issuer] || issuer;
+}
 
 /**
  * Parses a finite number from a numeric value or non-empty trimmed numeric string.
@@ -68,9 +87,14 @@ export function parseBoundedNumber(
 export function isValidIsoDateString(str: unknown): str is string {
   if (typeof str !== "string") return false;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
-  const parsed = parseLocalDate(str);
-  if (Number.isNaN(parsed.getTime())) return false;
-  return toISODateString(parsed) === str;
+  const [y, m, d] = str.split("-").map(Number);
+  const parsed = new Date(y, m - 1, d);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.getFullYear() === y &&
+    parsed.getMonth() === m - 1 &&
+    parsed.getDate() === d
+  );
 }
 
 /**

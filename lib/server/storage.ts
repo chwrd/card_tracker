@@ -55,15 +55,18 @@ function isReadOnlyFsError(err: unknown): boolean {
   return typeof code === "string" && READ_ONLY_FS_CODES.has(code);
 }
 
+function getCandidateDataDirs(): string[] {
+  const runtimeDir = getWritableDataDir();
+  return runtimeDir === BUNDLED_DATA_DIR
+    ? [BUNDLED_DATA_DIR]
+    : [runtimeDir, BUNDLED_DATA_DIR];
+}
+
 /**
  * Returns the modification timestamp (ms) of a JSON file in the runtime or bundled data directory.
  */
 export async function getServerDataJsonMtimeMs(filename: string): Promise<number | null> {
-  const runtimeDir = getWritableDataDir();
-  const candidateDirs =
-    runtimeDir === BUNDLED_DATA_DIR
-      ? [BUNDLED_DATA_DIR]
-      : [runtimeDir, BUNDLED_DATA_DIR];
+  const candidateDirs = getCandidateDataDirs();
 
   for (const dir of candidateDirs) {
     try {
@@ -82,11 +85,7 @@ export async function getServerDataJsonMtimeMs(filename: string): Promise<number
  * to the bundled data/ directory if present.
  */
 export async function readServerDataJson<T>(filename: string): Promise<T | null> {
-  const runtimeDir = getWritableDataDir();
-  const candidateDirs =
-    runtimeDir === BUNDLED_DATA_DIR
-      ? [BUNDLED_DATA_DIR]
-      : [runtimeDir, BUNDLED_DATA_DIR];
+  const candidateDirs = getCandidateDataDirs();
 
   for (const dir of candidateDirs) {
     try {

@@ -152,7 +152,6 @@ export interface ExtraTpgValuation {
   category: 'airline' | 'hotel';
   program: string;
   centsPerPoint: number;
-  previousCentsPerPoint?: number | null;
   notes?: string;
 }
 
@@ -216,10 +215,6 @@ export interface WalletCardWithDetails {
   card: CardWithDetails;
 }
 
-export interface TransferPartnerWithCards extends TransferPartner {
-  cards: (CardTransfer & { card: CreditCard })[];
-}
-
 export interface BackupDeletedIds {
   benefitIds?: string[];
   earnRateIds?: string[];
@@ -247,26 +242,11 @@ export interface DatabaseBackup {
   };
 }
 
-export interface CardApiUsage {
-  configured: boolean;
-  tier?: string;
-  dailyUsed?: number;
-  dailyLimit?: number;
-  monthlyUsed?: number;
-  monthlyLimit?: number;
-  totalCards?: number;
-  publishedCards?: number;
-  lastUpdated?: string;
-  error?: string;
-}
-
 export interface LiveCardCandidate {
   slug: string;
   card: CreditCard;
   earnRates: EarnRate[];
   country?: string;
-  matchedCategoryNote?: string | null;
-  matchedMultiplier?: number | null;
 }
 
 export type CardChangeCategory =

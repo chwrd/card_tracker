@@ -241,6 +241,14 @@ async function fetchDailyTransferBonuses(): Promise<{
   }
 }
 
+async function persistSnapshot(snapshot: DailyCatalogSnapshot): Promise<void> {
+  globalStore.__howCardSnapshotCache = snapshot;
+  const wrote = await writeServerDataJson(SNAPSHOT_FILENAME, snapshot);
+  if (wrote) {
+    globalStore.__howCardSnapshotMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
+  }
+}
+
 async function ensureSnapshotTransferDbRef(
   snapshot: DailyCatalogSnapshot
 ): Promise<DailyCatalogSnapshot> {
@@ -260,12 +268,7 @@ async function ensureSnapshotTransferDbRef(
     ...rest,
     transferDbUpdatedAt,
   };
-  globalStore.__howCardSnapshotCache = updated;
-
-  const wrote = await writeServerDataJson(SNAPSHOT_FILENAME, updated);
-  if (wrote) {
-    globalStore.__howCardSnapshotMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
-  }
+  await persistSnapshot(updated);
 
   return updated;
 }
@@ -294,12 +297,7 @@ async function performDailyRefresh(
     transferDbUpdatedAt: getTransferDatabaseKey(),
   };
 
-  globalStore.__howCardSnapshotCache = snapshot;
-
-  const wrote = await writeServerDataJson(SNAPSHOT_FILENAME, snapshot);
-  if (wrote) {
-    globalStore.__howCardSnapshotMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
-  }
+  await persistSnapshot(snapshot);
 
   return snapshot;
 }
@@ -320,9 +318,9 @@ export async function getDailyCatalogSnapshot(): Promise<DailyCatalogSnapshot | 
     });
   }
 
-  // Serve stale disk snapshot immediately while upstream refresh completes in the background
+  // Serve stale disk snapshot immediately while upstream refresh writes the updated file
   if (existing) {
-    return ensureSnapshotTransferDbRef(existing);
+    return existing;
   }
 
   return globalStore.__howCardRefreshPromise;

@@ -158,7 +158,7 @@ function stripServerSyncedCardFields(card: CreditCard): Record<string, unknown> 
   return out;
 }
 
-function hasBenefitUserState(benefit: Benefit): boolean {
+export function hasBenefitUserState(benefit: Benefit): boolean {
   if (benefit.usedValue > 0) return true;
   if (benefit.activatedDate) return true;
   if (

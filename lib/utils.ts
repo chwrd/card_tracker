@@ -1,7 +1,8 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { Benefit, BenefitResetPeriod, CreditCard, SpendCategory, TransferBonus } from "./types";
-import { isValidIsoDateString, sanitizeHexColor } from "./input-validation";
+import { getIssuerLabel, isValidIsoDateString, sanitizeHexColor } from "./input-validation";
+export { getIssuerLabel };
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -126,11 +127,7 @@ export function getNextResetDate(period: BenefitResetPeriod, fromDate: Date = ne
       const nextFourYears = new Date(year + 4, month, Math.min(fromDate.getDate(), daysInTargetMonth));
       return toISODateString(nextFourYears);
     }
-    case 'one_time': {
-      const daysInTargetMonth = new Date(year + 1, month + 1, 0).getDate();
-      const nextYear = new Date(year + 1, month, Math.min(fromDate.getDate(), daysInTargetMonth));
-      return toISODateString(nextYear);
-    }
+    case 'one_time':
     case 'cardmember_year':
     case 'annual':
     default: {
@@ -268,7 +265,7 @@ function normalizeIsoDateOnly(value?: string): string | undefined {
   const trimmed = value?.trim();
   if (!trimmed) return undefined;
   const dateOnly = trimmed.split('T')[0];
-  return /^\d{4}-\d{2}-\d{2}$/.test(dateOnly) ? dateOnly : undefined;
+  return isValidIsoDateString(dateOnly) ? dateOnly : undefined;
 }
 
 function addCalendarMonthsClamped(isoDate: string, months: number): string | undefined {
@@ -430,23 +427,8 @@ export function getAnnualAnniversaryCycle(
     referenceDate.getDate()
   );
 
-  if (!baseDateStr) {
-    const startYear = ref.getFullYear();
-    const last = new Date(startYear, ref.getMonth(), ref.getDate());
-    const next = new Date(startYear + 1, ref.getMonth(), ref.getDate());
-    const nextStr = toISODateString(next);
-    return {
-      lastAnniversaryDate: toISODateString(last),
-      nextAnniversaryDate: nextStr,
-      daysUntilNextRefresh: Math.max(0, daysUntil(nextStr, ref)),
-      cycleStartYear: startYear,
-      cycleEndYear: startYear + 1,
-      cycleLabel: `${formatDate(toISODateString(last))} – ${formatDate(nextStr)}`,
-    };
-  }
-
-  const parsed = parseLocalDate(baseDateStr);
-  if (Number.isNaN(parsed.getTime())) {
+  const parsed = baseDateStr ? parseLocalDate(baseDateStr) : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) {
     const startYear = ref.getFullYear();
     const last = new Date(startYear, ref.getMonth(), ref.getDate());
     const next = new Date(startYear + 1, ref.getMonth(), ref.getDate());
@@ -625,31 +607,6 @@ export function trackAnnualCreditRenewal(
 }
 
 /**
- * For each annual credit in a list of benefits, tracks its renewal date,
- * days remaining, completion, and expiration status.
- *
- * @param benefits List of benefits (e.g. from a card or wallet)
- * @param renewalDateOrLookup The card's renewal date, or a cardId -> renewalDate lookup function
- * @param referenceDate Reference date for calculations (defaults to today)
- * @returns Array of AnnualCreditRenewalTrack items for each annual credit
- */
-export function trackAnnualCreditsRenewal(
-  benefits: Benefit[],
-  renewalDateOrLookup?: string | ((cardId: string) => string | undefined),
-  referenceDate: Date = new Date()
-): AnnualCreditRenewalTrack[] {
-  return benefits
-    .filter(isAnnualCredit)
-    .map((b) => {
-      const renewal =
-        typeof renewalDateOrLookup === "function"
-          ? renewalDateOrLookup(b.cardId)
-          : renewalDateOrLookup;
-      return trackAnnualCreditRenewal(b, renewal, referenceDate);
-    });
-}
-
-/**
  * Resolves the day of month for a monthly reset date in `(targetYear, targetMonthZeroIndexed)`.
  * Preserves end-of-month semantics across variable-length months (including recovering
  * ratcheted 29th/30th dates from prior shorter-month rollovers) while keeping explicit
@@ -819,6 +776,20 @@ export function advanceResetDate(currentDateStr: string, period: BenefitResetPer
   }
 }
 
+export function formatSignedCurrency(amount: number): string {
+  const rounded = Math.round(amount);
+  return `${rounded >= 0 ? "+" : ""}${formatCurrency(rounded)}`;
+}
+
+export function clampDateToMonth(
+  year: number,
+  monthZeroIndexed: number,
+  day: number
+): Date {
+  const lastDay = new Date(year, monthZeroIndexed + 1, 0).getDate();
+  return new Date(year, monthZeroIndexed, Math.min(day, lastDay));
+}
+
 export function generateId(): string {
   return crypto.randomUUID();
 }
@@ -839,40 +810,12 @@ export const SPEND_CATEGORIES: { value: SpendCategory; label: string; emoji: str
   { value: 'other', label: 'Everything Else', emoji: '💳' },
 ];
 
-export function getCategoryLabel(category: string): string {
-  const labels: Record<string, string> = {
-    dining: 'Dining',
-    travel: 'Travel',
-    groceries: 'Groceries',
-    gas: 'Gas',
-    streaming: 'Streaming',
-    transit: 'Transit',
-    airfare: 'Airfare',
-    hotels: 'Hotels',
-    online_shopping: 'Online Shopping',
-    drugstores: 'Drugstores',
-    home_improvement: 'Home Improvement',
-    rent: 'Rent',
-    other: 'Everything Else',
-  };
-  return labels[category] || category;
-}
+const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
+  SPEND_CATEGORIES.map((c) => [c.value, c.label])
+);
 
-export function getIssuerLabel(issuer: string): string {
-  const labels: Record<string, string> = {
-    chase: 'Chase',
-    amex: 'Amex',
-    citi: 'Citi',
-    capital_one: 'Capital One',
-    bilt: 'Bilt',
-    us_bank: 'U.S. Bank',
-    wells_fargo: 'Wells Fargo',
-    barclays: 'Barclays',
-    bank_of_america: 'Bank of America',
-    discover: 'Discover',
-    custom: 'Custom',
-  };
-  return labels[issuer] || issuer;
+export function getCategoryLabel(category: string): string {
+  return CATEGORY_LABELS[category] || category;
 }
 
 export function getCurrencyLabel(currency: string): string {
@@ -908,6 +851,10 @@ export function getResetPeriodLabel(period: BenefitResetPeriod): string {
   return labels[period] || period;
 }
 
+const TRUSTED_TRAVELER_RE = /global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/;
+const ONE_TIME_CREDIT_RE = /one[\s-]time|single[\s-]use/;
+const MULTI_YEAR_CREDIT_RE = /every\s+(?:2|3|4|5)\s+years?|multi[\s-]year|once\s+every/;
+
 /**
  * Returns true if the credit/benefit is considered an "Other Credit"
  * (e.g. one-time credits, Global Entry, TSA PreCheck, NEXUS, or multi-year credits).
@@ -921,12 +868,10 @@ export function isOtherCredit(benefit: Pick<Benefit, 'name' | 'description' | 'r
     return true;
   }
   const text = `${benefit.name} ${benefit.description || ''}`.toLowerCase();
-  // Check for Global Entry, TSA PreCheck, NEXUS, SENTRI
-  if (/global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/.test(text)) {
+  if (TRUSTED_TRAVELER_RE.test(text)) {
     return true;
   }
-  // Check for one-time credits, single-use, multi-year (e.g. every 4 years), passes
-  if (/one[\s-]time|single[\s-]use|every\s+(?:2|3|4|5)\s+years?|multi[\s-]year|once\s+every/.test(text)) {
+  if (ONE_TIME_CREDIT_RE.test(text) || MULTI_YEAR_CREDIT_RE.test(text)) {
     return true;
   }
   return false;
@@ -941,10 +886,10 @@ export function getBenefitFrequencyBadgeLabel(benefit: Pick<Benefit, 'name' | 'd
   if (benefit.resetPeriod === 'one_time') return 'One-Time';
   if (benefit.resetPeriod === 'other') return 'Other';
   const text = `${benefit.name} ${benefit.description || ''}`.toLowerCase();
-  if (/global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/.test(text)) {
+  if (TRUSTED_TRAVELER_RE.test(text)) {
     return 'Every 4 Years';
   }
-  if (/one[\s-]time|single[\s-]use/.test(text)) {
+  if (ONE_TIME_CREDIT_RE.test(text)) {
     return 'One-Time';
   }
   return getResetPeriodLabel(benefit.resetPeriod);
@@ -973,10 +918,10 @@ export function getBenefitAnnualLabel(
     return `${formatCurrency(effectiveValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (one-time)`;
   }
   const text = `${benefit.name || ''} ${benefit.description || ''}`.toLowerCase();
-  if (/global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/.test(text)) {
+  if (TRUSTED_TRAVELER_RE.test(text)) {
     return `${formatCurrency(effectiveValue)} credit (every 4 years)`;
   }
-  if (/one[\s-]time|single[\s-]use/.test(text)) {
+  if (ONE_TIME_CREDIT_RE.test(text)) {
     return `${formatCurrency(effectiveValue)} ${benefit.type === 'credit' ? 'credit' : 'value'} (one-time)`;
   }
   return `${formatCurrency(effectiveValue)} total annual ${benefit.type === 'credit' ? 'credit' : 'value'}`;
@@ -1393,6 +1338,133 @@ export type BonusStatus = "active" | "upcoming" | "expired";
  * kill-switch (`isActive === false`). Expired bonuses auto-expire when
  * `endDate < today` even if `isActive` is still `true`.
  */
+export function isBenefitCompleteForPeriod(
+  benefit: Benefit,
+  year: number,
+  monthZeroIndexed: number,
+  referenceDate?: Date,
+  renewalDate?: string
+): boolean {
+  if (benefit.resetPeriod === "monthly") {
+    return isBenefitMonthCompleted(benefit, year, monthZeroIndexed);
+  }
+  if (benefit.resetPeriod === "quarterly") {
+    return isBenefitQuarterCompleted(benefit, year, Math.floor(monthZeroIndexed / 3));
+  }
+  if (benefit.resetPeriod === "semi_annual") {
+    return isSemiAnnualPeriodCompleted(benefit, monthZeroIndexed, year);
+  }
+  const perceivedMax = getBenefitPerceivedValue(benefit);
+  const used = calculateBenefitUsedValue(benefit, year, referenceDate, renewalDate);
+  if (perceivedMax > 0) {
+    return used >= perceivedMax;
+  }
+  const rawUsed = isAnnualCredit(benefit)
+    ? getBenefitRawAnnualValueUsed(benefit, year, renewalDate, referenceDate)
+    : benefit.usedValue;
+  return benefit.annualValue > 0 ? rawUsed >= benefit.annualValue : rawUsed > 0;
+}
+
+export interface CardCreditStats {
+  activeCredits: Benefit[];
+  totalCreditValue: number;
+  faceCreditValue: number;
+  totalUsedValue: number;
+  utilizationPct: number;
+  utilizationDisplay: string;
+  hasCustomPerceived: boolean;
+  netUsed: number;
+  safeFee: number;
+}
+
+export function calculateCardCreditStats(
+  card: Pick<CreditCard, "annualFee"> & { benefits: Benefit[] },
+  referenceDate?: Date | null,
+  renewalDate?: string
+): CardCreditStats {
+  const safeFee = Math.max(0, Number.isFinite(card.annualFee) ? card.annualFee : 0);
+  const activeCredits = card.benefits.filter(
+    (b) => b.type === "credit" && (!referenceDate || !isBenefitEnded(b, referenceDate))
+  );
+  let totalCreditValue = 0;
+  let faceCreditValue = 0;
+  let totalUsedValue = 0;
+
+  for (const b of activeCredits) {
+    const perceived = getBenefitPerceivedValue(b);
+    totalCreditValue += perceived;
+    faceCreditValue += b.annualValue;
+    if (referenceDate) {
+      const cycleYear = getAnnualBenefitCycleYear(b, renewalDate, referenceDate);
+      totalUsedValue += Math.min(
+        calculateBenefitUsedValue(b, cycleYear, referenceDate, renewalDate),
+        perceived
+      );
+    }
+  }
+
+  const utilizationPct =
+    totalCreditValue > 0 ? Math.round((totalUsedValue / totalCreditValue) * 100) : 0;
+  const utilizationDisplay =
+    totalUsedValue > 0 && utilizationPct === 0 ? "<1%" : `${utilizationPct}%`;
+
+  return {
+    activeCredits,
+    totalCreditValue,
+    faceCreditValue,
+    totalUsedValue,
+    utilizationPct,
+    utilizationDisplay,
+    hasCustomPerceived: faceCreditValue !== totalCreditValue,
+    netUsed: totalUsedValue - safeFee,
+    safeFee,
+  };
+}
+
+export interface WalletCreditSummary {
+  totalAnnualFees: number;
+  totalCreditValue: number;
+  totalUsedValue: number;
+  utilizationPct: number;
+  utilizationDisplay: string;
+  netUsed: number;
+  netPotential: number;
+}
+
+export function calculateWalletCreditSummary(
+  walletCards: Array<{
+    card: Pick<CreditCard, "annualFee"> & { benefits: Benefit[] };
+    userCard?: { renewalDate?: string };
+  }>,
+  referenceDate?: Date | null
+): WalletCreditSummary {
+  let totalAnnualFees = 0;
+  let totalCreditValue = 0;
+  let totalUsedValue = 0;
+
+  for (const { card, userCard } of walletCards) {
+    const stats = calculateCardCreditStats(card, referenceDate, userCard?.renewalDate);
+    totalAnnualFees += stats.safeFee;
+    totalCreditValue += stats.totalCreditValue;
+    totalUsedValue += stats.totalUsedValue;
+  }
+
+  const utilizationPct =
+    totalCreditValue > 0 ? Math.round((totalUsedValue / totalCreditValue) * 100) : 0;
+  const utilizationDisplay =
+    totalUsedValue > 0 && utilizationPct === 0 ? "<1%" : `${utilizationPct}%`;
+
+  return {
+    totalAnnualFees,
+    totalCreditValue,
+    totalUsedValue,
+    utilizationPct,
+    utilizationDisplay,
+    netUsed: totalUsedValue - totalAnnualFees,
+    netPotential: totalCreditValue - totalAnnualFees,
+  };
+}
+
 export function getBonusStatus(
   bonus: Pick<TransferBonus, "startDate" | "endDate" | "isActive">,
   todayStr?: string
