@@ -230,6 +230,7 @@ async function fetchDailyTransferBonuses(): Promise<{
         startDate: b.starts ?? b.ends,
         endDate: b.ends,
         notes: noteParts.join(" • "),
+        // Kill-switch for upstream ended/canceled bonuses; live window is also enforced by getBonusStatus
         isActive: b.status === "active" && b.ends >= today,
       });
     }

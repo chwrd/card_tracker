@@ -16,6 +16,7 @@ import {
   getBenefitQuarterlyValue,
   getBenefitSemiAnnualHalfValue,
   getBenefitTermResetInfo,
+  getBonusStatus,
   getSemiAnnualCompletionTargetRaw,
   isBenefitEnded,
   isBenefitEndedForMonth,
@@ -902,4 +903,54 @@ test("formatDaysCountdown formats <=365d as days and >365d as rounded approximat
   assert.equal(formatDaysCountdown(548), "~2 yrs");
   assert.equal(formatDaysCountdown(730), "~2 yrs");
   assert.equal(formatDaysCountdown(1448), "~4 yrs");
+});
+
+test("getBonusStatus derives active/upcoming/expired from dates while preserving isActive kill-switch", () => {
+  const today = "2026-12-21";
+
+  // Active within window and on exact startDate / endDate boundaries
+  assert.equal(
+    getBonusStatus({ startDate: "2026-12-01", endDate: "2026-12-31", isActive: true }, today),
+    "active"
+  );
+  assert.equal(
+    getBonusStatus({ startDate: "2026-12-21", endDate: "2026-12-31", isActive: true }, today),
+    "active"
+  );
+  assert.equal(
+    getBonusStatus({ startDate: "2026-12-01", endDate: "2026-12-21", isActive: true }, today),
+    "active"
+  );
+
+  // Auto-expires when endDate < today even if isActive is still true
+  assert.equal(
+    getBonusStatus({ startDate: "2026-11-16", endDate: "2026-12-20", isActive: true }, today),
+    "expired"
+  );
+
+  // Upcoming when startDate > today
+  assert.equal(
+    getBonusStatus({ startDate: "2026-12-22", endDate: "2027-01-15", isActive: true }, today),
+    "upcoming"
+  );
+
+  // Manual kill-switch (isActive: false) forces expired inside active or upcoming window
+  assert.equal(
+    getBonusStatus({ startDate: "2026-12-01", endDate: "2026-12-31", isActive: false }, today),
+    "expired"
+  );
+  assert.equal(
+    getBonusStatus({ startDate: "2026-12-22", endDate: "2027-01-15", isActive: false }, today),
+    "expired"
+  );
+
+  // Invalid or missing endDate safely resolves to expired
+  assert.equal(
+    getBonusStatus({ startDate: "2026-12-01", endDate: "", isActive: true }, today),
+    "expired"
+  );
+  assert.equal(
+    getBonusStatus({ startDate: "2026-12-01", endDate: "2026-02-30", isActive: true }, today),
+    "expired"
+  );
 });

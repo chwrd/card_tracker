@@ -175,6 +175,7 @@ export interface TransferBonus {
   startDate: string;
   endDate: string;
   notes: string;
+  /** Manual kill-switch (`false` forces expired/archived); runtime active/upcoming/expired status is otherwise date-derived via `getBonusStatus`. */
   isActive: boolean;
 }
 

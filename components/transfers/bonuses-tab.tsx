@@ -879,7 +879,7 @@ export function BonusesTab() {
                 onChange={(e) => setBonusIsActive(e.target.checked)}
                 className="h-4 w-4 rounded border-border"
               />
-              <span>Promotion is active</span>
+              <span>Promotion enabled (auto-expires after End Date; uncheck to archive manually)</span>
             </label>
 
             <DialogFooter>

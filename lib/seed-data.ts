@@ -40,7 +40,7 @@ export {
   getOtherTpgValuations,
 };
 
-export const SEED_VERSION = 261213;
+export const SEED_VERSION = 261215;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -3172,7 +3172,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-csp-hotel-credit', CARD_IDS.CSP, '$100 Chase Travel Hotel Credit', '$100 annual statement credit on hotel stays booked through Chase Travel', 'credit', 100, 'cardmember_year', addMonths(10)),
     makeBenefit('benefit-csp-doordash-credit', CARD_IDS.CSP, '$10 DoorDash Grocery/Retail Credit', '$120 total annual, Up to $10/month promo credit on eligible non-restaurant DoorDash orders through 2029-12-31', 'credit', 120, 'monthly'),
     makeBenefit('benefit-csp-global-entry', CARD_IDS.CSP, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
-    makeBenefit('benefit-csp-apple-tv', CARD_IDS.CSP, 'Complimentary Apple TV+ (1 Year)', 'Complimentary 1-year Apple TV+ subscription (activate by Dec 31, 2026)', 'perk', 120, 'one_time', '2026-12-31', '2026-12-31', 'Activate by Dec 31, 2026 (1-yr Apple TV+ offer expires)'),
+    makeBenefit('benefit-csp-apple-tv', CARD_IDS.CSP, 'Complimentary Apple TV+ (1 Year)', 'Complimentary 1-year Apple TV+ subscription (activate by Dec 31, 2026)', 'perk', 120, 'one_time', '2026-12-31', '2026-12-31', 'Activate by Dec 31, 2026 (1-yr Apple TV+ offer expires; removed for new applicants)'),
     makeBenefit('benefit-csp-dashpass', CARD_IDS.CSP, 'DoorDash DashPass', 'Complimentary DoorDash DashPass membership through 2029-12-31 (or min. 1 year)', 'perk', 120, 'annual'),
     makeBenefit('benefit-csp-trip-cancel', CARD_IDS.CSP, 'Trip Cancellation & Emergency Evacuation', 'Up to $10,000/person trip cancellation & $100,000 emergency evacuation coverage', 'insurance', 0, 'annual'),
     makeBenefit('benefit-csp-rental-car', CARD_IDS.CSP, 'Primary Rental Car Insurance', 'Primary coverage for theft and collision damage when renting a car', 'insurance', 0, 'annual'),
@@ -3298,7 +3298,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-aeroplan-award-discount', CARD_IDS.AEROPLAN, '15% Air Canada Award Flight Discount', '15% points discount on eligible Air Canada flight rewards', 'perk', 0, 'annual'),
     makeBenefit('benefit-aeroplan-ge', CARD_IDS.AEROPLAN, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-aeroplan-bag', CARD_IDS.AEROPLAN, 'Free First Checked Bag', 'First checked bag free on Air Canada flights for cardholder and up to 8 companions', 'perk', 0, 'annual'),
-    makeBenefit('benefit-aeroplan-pyb', CARD_IDS.AEROPLAN, 'Pay Yourself Back (2¢/pt AF, 1.25¢/pt Travel)', 'Redeem Aeroplan points at 2¢/pt for annual fee (ongoing) and 1.25¢/pt for travel purchases (through 2026-12-31)', 'perk', 0, 'calendar_year'),
+    makeBenefit('benefit-aeroplan-pyb', CARD_IDS.AEROPLAN, 'Pay Yourself Back (2¢/pt AF, 1.25¢/pt Travel)', 'Redeem Aeroplan points at 2¢/pt for annual fee (ongoing) and 1.25¢/pt for travel purchases (through 2026-12-31)', 'perk', 0, 'calendar_year', undefined, '2026-12-31', '1.25¢/pt travel PYB scheduled through Dec 31, 2026 (AF PYB ongoing)'),
 
     // Amex Gold
     makeBenefit('benefit-amex-gold-dining-credit', CARD_IDS.AMEX_GOLD, '$10 Dining Credit', '$120 total annual, $10/month credit at Grubhub (incl. Seamless), The Cheesecake Factory, Five Guys, Buffalo Wild Wings, and Wonder (enrollment required)', 'credit', 120, 'monthly'),
@@ -3428,6 +3428,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-citi-premier-insurance', CARD_IDS.CITI_PREMIER, 'Travel & Purchase Protections', 'Trip Delay, Trip Cancellation/Interruption, Lost/Damaged Luggage, and MasterRental CDW', 'insurance', 0, 'annual'),
     makeBenefit('benefit-citi-aaplat-bag', CARD_IDS.CITI_AA_PLAT, 'First Checked Bag Free & Group 5 Boarding', 'Free first checked bag on domestic AA flights + Group 5 Preferred Boarding for cardholder and up to 4 companions', 'perk', 0, 'annual'),
     makeBenefit('benefit-citi-aaplat-discount', CARD_IDS.CITI_AA_PLAT, '$125 AA Flight Discount ($20K Spend)', '$125 American Airlines flight discount certificate after $20,000 cardmember-year spend and renewal', 'perk', 125, 'cardmember_year'),
+    makeBenefit('benefit-citi-aaplat-turo', CARD_IDS.CITI_AA_PLAT, '$180 Turo Statement Credits', 'Up to $180/year ($30 per eligible Turo trip, up to 6 trips per calendar year)', 'credit', 180, 'calendar_year'),
     makeBenefit('benefit-citi-aaexec-admirals', CARD_IDS.CITI_AA_EXEC, 'Admirals Club Membership', 'Full American Airlines Admirals Club lounge membership', 'access', 650, 'cardmember_year'),
     makeBenefit('benefit-citi-aaexec-vacations', CARD_IDS.CITI_AA_EXEC, '$500 AA Vacations Credit', '$500 total annual, Up to $250 semiannual statement credit for American Airlines Vacations packages', 'credit', 500, 'semi_annual'),
     makeBenefit('benefit-citi-aaexec-inkind', CARD_IDS.CITI_AA_EXEC, '$200 inKind Dining Credit', '$200 total annual, Up to $100 semiannual statement credit for dining via inKind app', 'credit', 200, 'semi_annual'),
@@ -3846,8 +3847,8 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 10,
       startDate: '2026-11-16',
       endDate: '2026-12-16',
-      notes: '10% transfer bonus from Amex Membership Rewards to Avianca LifeMiles (1:1.1; targeted offers up to 30%).',
-      isActive: true,
+      notes: 'Historical 10% transfer bonus from Amex Membership Rewards to Avianca LifeMiles (1:1.1; targeted offers up to 30%).',
+      isActive: false,
     },
     {
       id: 'bonus-amex-hilton-2026-12',
@@ -3856,7 +3857,7 @@ export function getDefaultTransferBonuses(): TransferBonus[] {
       bonusPercent: 30,
       startDate: '2026-12-14',
       endDate: '2026-12-31',
-      notes: '30% transfer bonus from Amex Membership Rewards to Hilton Honors (1:2.6; 1,000 MR = 2,600 Hilton Honors points).',
+      notes: '30% transfer bonus from Amex Membership Rewards to Hilton Honors (1:2.6; 1,000 MR = 2,600 Hilton Honors points; may be targeted).',
       isActive: true,
     },
     {

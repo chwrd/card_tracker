@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { Benefit, BenefitResetPeriod, CreditCard, SpendCategory } from "./types";
-import { sanitizeHexColor } from "./input-validation";
+import type { Benefit, BenefitResetPeriod, CreditCard, SpendCategory, TransferBonus } from "./types";
+import { isValidIsoDateString, sanitizeHexColor } from "./input-validation";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -1384,6 +1384,27 @@ export function getTotalCatalogCardCount(
   fallback = 0
 ): number {
   return cards && cards.length > 0 ? cards.length : fallback;
+}
+
+export type BonusStatus = "active" | "upcoming" | "expired";
+
+/**
+ * Derives a transfer bonus's effective status from its date window and manual
+ * kill-switch (`isActive === false`). Expired bonuses auto-expire when
+ * `endDate < today` even if `isActive` is still `true`.
+ */
+export function getBonusStatus(
+  bonus: Pick<TransferBonus, "startDate" | "endDate" | "isActive">,
+  todayStr?: string
+): BonusStatus {
+  const today = todayStr ?? toISODateString(new Date());
+  if (!bonus.isActive || !isValidIsoDateString(bonus.endDate) || bonus.endDate < today) {
+    return "expired";
+  }
+  if (isValidIsoDateString(bonus.startDate) && bonus.startDate > today) {
+    return "upcoming";
+  }
+  return "active";
 }
 
 

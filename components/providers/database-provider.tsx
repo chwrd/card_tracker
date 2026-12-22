@@ -33,6 +33,8 @@ import {
   formatRatio,
   generateId,
   getAnnualAnniversaryCycle,
+  getBonusStatus,
+  type BonusStatus,
   getAnnualBenefitCycleYear,
   getBenefitMonthKey,
   getBenefitMonthlyValue,
@@ -99,18 +101,7 @@ const TARGET_CARD_ID_SET = new Set<string>([
 
 export const OPTIMIZER_SPEND_CHANGE_EVENT = "howcard-optimizer-spend-change";
 
-export type BonusStatus = "active" | "upcoming" | "expired";
-
-export function getBonusStatus(bonus: TransferBonus, todayStr?: string): BonusStatus {
-  const today = todayStr ?? toISODateString(new Date());
-  if (!bonus.isActive || bonus.endDate < today) {
-    return "expired";
-  }
-  if (bonus.startDate > today) {
-    return "upcoming";
-  }
-  return "active";
-}
+export { getBonusStatus, type BonusStatus };
 
 export interface ToastAction {
   label: string;

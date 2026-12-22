@@ -8,6 +8,7 @@ import {
   getBenefitMonthlyValue,
   getBenefitPerceivedValue,
   getBenefitQuarterlyValue,
+  getBonusStatus,
   getNextAnnualRefreshDate,
   isAnnualCredit,
   isBenefitEnded,
@@ -416,10 +417,7 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
     }
 
     const activeOrUpcoming = options.transferBonuses.filter(
-      (b) =>
-        b.isActive &&
-        isValidIsoDateString(b.endDate) &&
-        b.endDate >= todayStr
+      (b) => getBonusStatus(b, todayStr) !== "expired"
     );
 
     for (const bonus of activeOrUpcoming) {
