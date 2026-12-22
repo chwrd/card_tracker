@@ -5,14 +5,10 @@ import Image from "next/image";
 import { cn, getCardSurfaceGradient, isLightHexColor } from "@/lib/utils";
 import { sanitizeHexColor } from "@/lib/input-validation";
 import {
-  DEFAULT_CARD_IMAGE_URLS,
   normalizeCardImageUrl,
   resolveCardArtworkUrl,
 } from "@/lib/card-artwork";
 import type { CreditCard } from "@/lib/types";
-
-export { DEFAULT_CARD_IMAGE_URLS, normalizeCardImageUrl, resolveCardArtworkUrl };
-export const getCardArtworkUrl = resolveCardArtworkUrl;
 
 export type CardArtworkSize = "2xs" | "xs" | "sm" | "md" | "lg" | "hero";
 

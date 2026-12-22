@@ -23,6 +23,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
+import { ValuationScopeToggle } from "@/components/valuations/valuation-scope-toggle";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
 import { ReferralManagerCard } from "@/components/referral/referral-manager-card";
 import {
@@ -533,38 +534,12 @@ export default function SettingsPage() {
             </CardDescription>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-            <div
-              role="group"
-              aria-label="Filter point valuations"
-              className="inline-flex rounded-lg border border-border bg-elevated p-0.5 text-xs"
-            >
-              <button
-                type="button"
-                aria-pressed={valuationScope === "wallet"}
-                onClick={() => setValuationScope("wallet")}
-                className={cn(
-                  "min-h-10 sm:min-h-8 rounded-md px-2.5 font-medium transition-colors tabular-nums",
-                  valuationScope === "wallet"
-                    ? "bg-surface text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                My Wallet ({walletCardValuations.length})
-              </button>
-              <button
-                type="button"
-                aria-pressed={valuationScope === "all"}
-                onClick={() => setValuationScope("all")}
-                className={cn(
-                  "min-h-10 sm:min-h-8 rounded-md px-2.5 font-medium transition-colors tabular-nums",
-                  valuationScope === "all"
-                    ? "bg-surface text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                All ({visibleCardValuations.length})
-              </button>
-            </div>
+            <ValuationScopeToggle
+              scope={valuationScope}
+              onScopeChange={setValuationScope}
+              walletCount={walletCardValuations.length}
+              allCount={visibleCardValuations.length}
+            />
             <Button
               type="button"
               size="sm"
@@ -802,7 +777,7 @@ export default function SettingsPage() {
             <DialogDescription>
               Backup exported on{" "}
               {pendingImport?.summary.exportedAt
-                ? new Date(pendingImport.summary.exportedAt).toLocaleString()
+                ? formatDateTime(pendingImport.summary.exportedAt)
                 : "unknown date"}
             </DialogDescription>
           </DialogHeader>

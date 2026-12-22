@@ -6,13 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import {
-  calculateBenefitUsedValue,
+  calculateCardCreditStats,
   cn,
   formatCurrency,
-  getBenefitPerceivedValue,
+  formatSignedCurrency,
   getCardSurfaceGradient,
   getIssuerLabel,
-  isBenefitEnded,
 } from "@/lib/utils";
 import type { CardWithDetails, UserCard } from "@/lib/types";
 
@@ -28,37 +27,19 @@ export function DashboardCardTile({
   referenceDate,
 }: DashboardCardTileProps) {
   const now = referenceDate ?? new Date();
-  const currentYear = now.getFullYear();
-
-  const activeBenefits = card.benefits.filter((b) => !isBenefitEnded(b, now));
-  const credits = activeBenefits.filter((b) => b.type === "credit");
-  const totalCreditValue = credits.reduce(
-    (sum, b) => sum + getBenefitPerceivedValue(b),
-    0
-  );
-  const faceCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
-  const totalUsedValue = credits.reduce(
-    (sum, b) =>
-      sum +
-      Math.min(
-        calculateBenefitUsedValue(b, currentYear),
-        getBenefitPerceivedValue(b)
-      ),
-    0
-  );
+  const stats = calculateCardCreditStats(card, now, userCard?.renewalDate);
+  const credits = stats.activeCredits;
+  const totalCreditValue = stats.totalCreditValue;
+  const faceCreditValue = stats.faceCreditValue;
+  const totalUsedValue = stats.totalUsedValue;
 
   const hasCredits = totalCreditValue > 0 || credits.length > 0;
-  const utilization =
-    totalCreditValue > 0
-      ? Math.round((totalUsedValue / totalCreditValue) * 100)
-      : 0;
-  const utilizationDisplay =
-    totalUsedValue > 0 && utilization === 0 ? "<1%" : `${utilization}%`;
-  const hasCustomPerceived = faceCreditValue !== totalCreditValue;
+  const utilizationDisplay = stats.utilizationDisplay;
+  const hasCustomPerceived = stats.hasCustomPerceived;
 
-  const netValue = totalUsedValue - card.annualFee;
+  const netValue = stats.netUsed;
   const breakEvenVariant = netValue >= 0 ? "success" : "warning";
-  const formattedNet = `${netValue >= 0 ? "+" : ""}${formatCurrency(netValue)} net`;
+  const formattedNet = `${formatSignedCurrency(netValue)} net`;
   const breakEvenLabel =
     card.annualFee === 0 && totalCreditValue === 0 ? "No AF" : formattedNet;
 

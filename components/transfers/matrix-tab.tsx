@@ -14,18 +14,15 @@ import { Button, getButtonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
+import {
+  AddCustomPartnerDialog,
+  ColumnTogglePill,
+  EditTransferCellDialog,
+  RemoveTransferLinkConfirm,
+} from "@/components/transfers/transfer-matrix-modals";
 import { parseBoundedNumber } from "@/lib/input-validation";
 import { cn, daysUntil, formatDate, formatRatio } from "@/lib/utils";
 import type {
@@ -34,10 +31,9 @@ import type {
   PartnerType,
   PointsCurrency,
   TransferBonus,
-  TransferEcosystem,
   TransferPartner,
 } from "@/lib/types";
-import { AlertTriangle, Check, Layers, Plus, Search } from "lucide-react";
+import { Check, Layers, Plus, Search } from "lucide-react";
 
 type TransferCatalogModule = typeof import("@/lib/transfer-catalog");
 
@@ -49,42 +45,9 @@ interface MatrixColumn {
   issuer?: string;
   pointsCurrency: PointsCurrency;
   ecosystemId?: string;
-  ecosystem?: TransferEcosystem;
   tpgValuationCpp?: number | null;
   card?: CreditCard & { transfers: (CardTransfer & { partner: TransferPartner })[] };
   cards?: (CreditCard & { transfers: (CardTransfer & { partner: TransferPartner })[] })[];
-  inWallet?: boolean;
-}
-
-interface ColumnTogglePillProps {
-  column: MatrixColumn;
-  selected: boolean;
-  onToggle: (colId: string) => void;
-}
-
-function ColumnTogglePill({ column, selected, onToggle }: ColumnTogglePillProps) {
-  return (
-    <button
-      type="button"
-      onClick={() => onToggle(column.id)}
-      aria-pressed={selected}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-        selected
-          ? "border-zinc-300 bg-zinc-200/80 text-zinc-900 font-semibold shadow-xs hover:bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-          : "border-border bg-background text-muted-foreground opacity-65 hover:bg-muted hover:opacity-100"
-      )}
-    >
-      {column.card && <CardArtwork card={column.card} size="2xs" />}
-      <span>{column.shortTitle ?? column.title}</span>
-      {column.tpgValuationCpp != null && (
-        <span className="text-[11px] text-muted-foreground">
-          {column.tpgValuationCpp}¢
-        </span>
-      )}
-      {selected && <Check className="h-3 w-3 text-zinc-900 dark:text-zinc-100" />}
-    </button>
-  );
 }
 
 export interface MatrixTabProps {
@@ -145,7 +108,6 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
     cardName: string;
     partnerName: string;
   } | null>(null);
-  const [isRemovingLink, setIsRemovingLink] = React.useState(false);
 
   const transferByCardAndPartner = React.useMemo(() => {
     const map = new Map<string, CardTransfer>();
@@ -258,12 +220,10 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
           issuer: highestCard.issuer,
           pointsCurrency: highestCard.pointsCurrency,
           ecosystemId: ecoId ?? highestCard.ecosystemId,
-          ecosystem: eco,
           tpgValuationCpp:
             eco?.tpgValuationCpp ?? valuationsMap?.get(highestCard.pointsCurrency) ?? null,
           card: highestCard,
           cards: allCards,
-          inWallet: true,
         };
       })
       .sort(
@@ -970,357 +930,65 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
         </div>
       </Card>
 
-      {/* Edit Transfer Cell Modal */}
-      <Dialog
-        open={editCell !== null}
-        preventClose={isSavingCell}
-        onOpenChange={(open) => {
-          if (!open && !isSavingCell) setEditCell(null);
-        }}
-      >
-        <DialogContent className="relative">
-          <DialogClose
-            onClose={() => !isSavingCell && setEditCell(null)}
-            disabled={isSavingCell}
-          />
-          <DialogHeader>
-            <DialogTitle>
-              {editCell?.existing ? "Edit Transfer Ratio" : "Link Transfer Partner"}
-            </DialogTitle>
-            <DialogDescription className="flex items-center gap-2">
-              <span>{editCell?.cardName} →</span>
-              {editCell?.partner && <PartnerLogo partner={editCell.partner} size="sm" />}
-              <span>{editCell?.partner.name}</span>
-            </DialogDescription>
-          </DialogHeader>
-          <form noValidate onSubmit={handleSaveCellRatio} className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor={`${formId}-edit-ratio`}
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
-                >
-                  Ratio (per 1 point, e.g. 1 = 1:1, 2 = 1:2)
-                </label>
-                <Input
-                  id={`${formId}-edit-ratio`}
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min="0.0001"
-                  max="100"
-                  value={editRatio}
-                  onChange={(e) => {
-                    setEditRatio(e.target.value);
-                    if (cellError) setCellError(null);
-                  }}
-                  className="text-base sm:text-sm"
-                  required
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor={`${formId}-edit-min-transfer`}
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
-                >
-                  Minimum Transfer (optional)
-                </label>
-                <Input
-                  id={`${formId}-edit-min-transfer`}
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  placeholder="e.g. 1000"
-                  value={editMinTransfer}
-                  onChange={(e) => {
-                    setEditMinTransfer(e.target.value);
-                    if (cellError) setCellError(null);
-                  }}
-                  className="text-base sm:text-sm"
-                />
-              </div>
-            </div>
-            {cellError && (
-              <p className="text-xs font-medium text-destructive" role="alert">
-                {cellError}
-              </p>
-            )}
-            <DialogFooter className="flex-wrap justify-between">
-              {editCell?.existing ? (
-                <Button type="button" variant="destructive" onClick={handleRemoveCellTransfer} disabled={isSavingCell}>
-                  Remove Link
-                </Button>
-              ) : (
-                <span />
-              )}
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setEditCell(null)} disabled={isSavingCell}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isSavingCell}>
-                  {isSavingCell ? "Saving..." : "Save Ratio"}
-                </Button>
-              </div>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <EditTransferCellDialog
+        formId={formId}
+        editCell={editCell}
+        editRatio={editRatio}
+        editMinTransfer={editMinTransfer}
+        cellError={cellError}
+        isSavingCell={isSavingCell}
+        onRatioChange={setEditRatio}
+        onMinTransferChange={setEditMinTransfer}
+        onClearError={() => setCellError(null)}
+        onClose={() => setEditCell(null)}
+        onSave={handleSaveCellRatio}
+        onRemove={handleRemoveCellTransfer}
+      />
 
-      {/* Add Custom Partner Modal */}
-      <Dialog
+      <AddCustomPartnerDialog
+        formId={formId}
         open={addPartnerOpen}
-        preventClose={isAddingPartner}
-        onOpenChange={(open) => {
-          if (!isAddingPartner) setAddPartnerOpen(open);
+        isAddingPartner={isAddingPartner}
+        npName={npName}
+        npProgram={npProgram}
+        npType={npType}
+        npAlliance={npAlliance}
+        npEmoji={npEmoji}
+        npRatio={npRatio}
+        npCardIds={npCardIds}
+        addPartnerError={addPartnerError}
+        activeWalletCards={activeWalletCards}
+        onOpenChange={setAddPartnerOpen}
+        onNameChange={setNpName}
+        onProgramChange={setNpProgram}
+        onTypeChange={(t) => {
+          setNpType(t);
+          setNpEmoji(t === "airline" ? "✈️" : t === "rail" ? "🚆" : "🏨");
         }}
-      >
-        <DialogContent className="relative">
-          <DialogClose
-            onClose={() => !isAddingPartner && setAddPartnerOpen(false)}
-            disabled={isAddingPartner}
-          />
-          <DialogHeader>
-            <DialogTitle>Add Custom Transfer Partner</DialogTitle>
-            <DialogDescription>
-              Add a new airline, hotel, or rail loyalty program to the transfer matrix.
-            </DialogDescription>
-          </DialogHeader>
-          <form noValidate onSubmit={handleAddPartner} className="space-y-3">
-            <div>
-              <label
-                htmlFor={`${formId}-np-name`}
-                className="mb-1 block text-xs font-medium text-muted-foreground"
-              >
-                Partner Name *
-              </label>
-              <Input
-                id={`${formId}-np-name`}
-                required
-                placeholder="e.g., Virgin Red / Breeze"
-                value={npName}
-                onChange={(e) => {
-                  setNpName(e.target.value);
-                  if (addPartnerError) setAddPartnerError(null);
-                }}
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor={`${formId}-np-program`}
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
-                >
-                  Program Name
-                </label>
-                <Input
-                  id={`${formId}-np-program`}
-                  placeholder="e.g., Flying Club"
-                  value={npProgram}
-                  onChange={(e) => setNpProgram(e.target.value)}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor={`${formId}-np-type`}
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
-                >
-                  Type
-                </label>
-                <Select
-                  id={`${formId}-np-type`}
-                  wrapperClassName="w-full"
-                  options={[
-                    { value: "airline", label: "Airline" },
-                    { value: "hotel", label: "Hotel" },
-                    { value: "rail", label: "Rail" },
-                  ]}
-                  value={npType}
-                  onChange={(e) => {
-                    const t = e.target.value as PartnerType;
-                    setNpType(t);
-                    setNpEmoji(t === "airline" ? "✈️" : t === "rail" ? "🚆" : "🏨");
-                  }}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor={`${formId}-np-alliance`}
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
-                >
-                  Alliance (optional)
-                </label>
-                <Select
-                  id={`${formId}-np-alliance`}
-                  wrapperClassName="w-full"
-                  options={[
-                    { value: "", label: "None" },
-                    { value: "Star Alliance", label: "Star Alliance" },
-                    { value: "Oneworld", label: "Oneworld" },
-                    { value: "SkyTeam", label: "SkyTeam" },
-                  ]}
-                  value={npAlliance}
-                  onChange={(e) => setNpAlliance(e.target.value)}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor={`${formId}-np-emoji`}
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
-                >
-                  Emoji
-                </label>
-                <Input
-                  id={`${formId}-np-emoji`}
-                  value={npEmoji}
-                  onChange={(e) => setNpEmoji(e.target.value)}
-                />
-              </div>
-            </div>
-            {activeWalletCards.length > 0 && (
-              <div className="space-y-2 rounded-lg border border-border p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Link to Wallet Card(s)
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <label
-                      htmlFor={`${formId}-np-ratio`}
-                      className="text-xs text-muted-foreground"
-                    >
-                      Ratio
-                    </label>
-                    <Input
-                      id={`${formId}-np-ratio`}
-                      type="number"
-                      inputMode="decimal"
-                      step="any"
-                      min="0.0001"
-                      max="100"
-                      value={npRatio}
-                      onChange={(e) => {
-                        setNpRatio(e.target.value);
-                        if (addPartnerError) setAddPartnerError(null);
-                      }}
-                      className="h-9 sm:h-7 w-20 text-base sm:text-xs"
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeWalletCards.map(({ card }) => (
-                    <ColumnTogglePill
-                      key={card.id}
-                      column={{
-                        id: card.id,
-                        title: card.name,
-                        card,
-                        pointsCurrency: card.pointsCurrency,
-                      }}
-                      selected={npCardIds.has(card.id)}
-                      onToggle={(id) => {
-                        setNpCardIds((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(id)) next.delete(id);
-                          else next.add(id);
-                          return next;
-                        });
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {addPartnerError && (
-              <p className="text-xs font-medium text-destructive" role="alert">
-                {addPartnerError}
-              </p>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAddPartnerOpen(false)} disabled={isAddingPartner}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isAddingPartner}>
-                {isAddingPartner ? "Adding..." : "Add Partner"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Remove Transfer Link Confirmation Warning Dialog */}
-      <Dialog
-        open={linkToRemove !== null}
-        preventClose={isRemovingLink}
-        onOpenChange={(open) => {
-          if (!open && !isRemovingLink) setLinkToRemove(null);
+        onAllianceChange={setNpAlliance}
+        onEmojiChange={setNpEmoji}
+        onRatioChange={setNpRatio}
+        onToggleCardId={(cardId) => {
+          setNpCardIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(cardId)) next.delete(cardId);
+            else next.add(cardId);
+            return next;
+          });
         }}
-      >
-        <DialogContent className="relative max-w-md">
-          <DialogClose
-            onClose={() => !isRemovingLink && setLinkToRemove(null)}
-            disabled={isRemovingLink}
-          />
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              <DialogTitle className="text-base font-semibold text-destructive">
-                Remove Transfer Link
-              </DialogTitle>
-            </div>
-            <DialogDescription className="text-xs text-muted-foreground pt-1">
-              Are you sure you want to unlink this transfer partner from this card?
-            </DialogDescription>
-          </DialogHeader>
+        onClearError={() => setAddPartnerError(null)}
+        onSubmit={handleAddPartner}
+      />
 
-          {linkToRemove && (
-            <div className="space-y-3 py-1 text-sm">
-              <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1">
-                <div className="font-medium text-foreground">
-                  {linkToRemove.cardName} → {linkToRemove.partnerName}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  The custom transfer ratio for this card will be removed.
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-900 dark:text-amber-200">
-                <p className="font-medium">
-                  Warning: The card will no longer show this transfer partner unless re-linked or provided by its ecosystem.
-                </p>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setLinkToRemove(null)}
-              disabled={isRemovingLink}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isRemovingLink}
-              onClick={async () => {
-                if (linkToRemove && !isRemovingLink) {
-                  setIsRemovingLink(true);
-                  try {
-                    await deleteCardTransfer(linkToRemove.id);
-                    setLinkToRemove(null);
-                    setEditCell(null);
-                  } finally {
-                    setIsRemovingLink(false);
-                  }
-                }
-              }}
-            >
-              {isRemovingLink ? "Removing..." : "Remove Link"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RemoveTransferLinkConfirm
+        linkToRemove={linkToRemove}
+        onClose={() => setLinkToRemove(null)}
+        onConfirm={async (id) => {
+          await deleteCardTransfer(id);
+          setLinkToRemove(null);
+          setEditCell(null);
+        }}
+      />
     </div>
   );
 }

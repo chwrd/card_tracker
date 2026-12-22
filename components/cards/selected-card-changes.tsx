@@ -6,7 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { getButtonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
+import { CardChangeCard } from "@/components/cards/card-change-card";
 import {
+  CARD_CHANGE_CATEGORY_OPTIONS,
   CREDIT_CARD_CHANGES,
   filterCardChanges,
   getCategoryLabel,
@@ -182,18 +184,7 @@ export function SelectedCardChanges({
 
             <Select
               wrapperClassName="w-full sm:w-44"
-              options={[
-                { value: "all", label: "All Categories" },
-                { value: "refresh", label: "Card Overhaul" },
-                { value: "annual_fee", label: "Annual Fee" },
-                { value: "new_benefit", label: "New Benefits" },
-                { value: "removed_benefit", label: "Removed Benefits" },
-                { value: "transfer_partner", label: "Transfer Partners" },
-                { value: "transfer_ratio", label: "Ratio Shifts" },
-                { value: "points_devaluation", label: "Points Devaluation" },
-                { value: "earn_rate", label: "Earn Multiplier" },
-                { value: "policy", label: "Policy Update" },
-              ]}
+              options={CARD_CHANGE_CATEGORY_OPTIONS}
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
             />
@@ -212,133 +203,49 @@ export function SelectedCardChanges({
               const isWalletCard = change.cardId ? walletCardIds.has(change.cardId) : false;
 
               return (
-                <div
+                <CardChangeCard
                   key={change.id}
-                  className="relative group flex flex-col justify-between rounded-xl border border-default bg-surface p-4 shadow-sm transition-all hover:border-border-strong hover:shadow-md focus-within:ring-2 focus-within:ring-ring"
-                >
-                  <div className="space-y-2.5">
-                    {/* Top Row: Badges & Timing */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={impact.variant}>{impact.label}</Badge>
-                        <Badge variant="outline">{getCategoryLabel(change.category)}</Badge>
-                        {change.isUpcoming && (
-                          <Badge variant="warning" className="gap-1">
-                            <Clock className="h-3 w-3" />
-                            Upcoming
-                          </Badge>
-                        )}
-                      </div>
+                  change={change}
+                  showInWalletBadge={isWalletCard}
+                  titleSize="sm"
+                  comparisonLayout="inline"
+                  footer={
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-default pt-2.5 text-xs">
+                      {change.cardId ? (
+                        <Link
+                          href={`/cards/${change.cardId}`}
+                          className="relative z-10 inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium text-xs"
+                        >
+                          <span>Card Details</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {getIssuerLabel(change.issuer)}
+                        </span>
+                      )}
 
-                      <div className="flex shrink-0 items-center gap-1 pt-0.5 text-xs text-muted-foreground">
-                        <Calendar className="h-3 w-3" />
-                        <span>{formatDate(change.effectiveDate)}</span>
-                      </div>
-                    </div>
-
-                    {/* Card Title & Link */}
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                        <span>{getIssuerLabel(change.issuer)}</span>
-                        <span>•</span>
-                        <span className="text-foreground">{change.cardName}</span>
-                        {isWalletCard && (
-                          <span className="inline-flex items-center rounded-full border border-border-subtle bg-elevated px-2 py-0.5 text-[11px] font-medium text-foreground">
-                            In Wallet
-                          </span>
-                        )}
-                      </div>
                       {change.sourceUrl ? (
                         <a
                           href={change.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-1 block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-xs font-medium"
+                          title={change.source || "Read Article"}
                         >
-                          <h4 className="flex items-start justify-between gap-2 text-sm font-semibold tracking-tight text-foreground leading-snug transition-colors hover:text-primary">
-                            <span className="hover:underline decoration-primary/40 underline-offset-2">
-                              {change.title}
-                            </span>
-                            <ExternalLink
-                              className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground opacity-70 transition-all group-hover:text-primary group-hover:opacity-100"
-                              aria-hidden="true"
-                            />
-                          </h4>
-                          <span className="sr-only"> (opens source article in new tab)</span>
-                        </a>
-                      ) : (
-                        <h4 className="mt-1 text-sm font-semibold tracking-tight text-foreground leading-snug">
-                          {change.title}
-                        </h4>
-                      )}
-                    </div>
-
-                    {/* Summary */}
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {change.summary}
-                    </p>
-
-                    {/* Value Shift Callout if present */}
-                    {(change.previousValue || change.newValue) && (
-                      <div className="rounded-lg border border-border-subtle bg-subtle/60 px-3 py-2 text-xs text-foreground">
-                        <span className="font-medium text-muted-foreground">Change: </span>
-                        {change.previousValue && (
-                          <span className="line-through text-muted-foreground mr-1.5">
-                            {change.previousValue}
+                          <span className="truncate max-w-[140px]">
+                            {change.source || "Read Article"}
                           </span>
-                        )}
-                        <span
-                          className={cn(
-                            "font-semibold",
-                            change.impact === "positive"
-                              ? "text-emerald"
-                              : change.impact === "negative"
-                                ? "text-amber-800 dark:text-amber-300"
-                                : "text-foreground"
-                          )}
-                        >
-                          {change.newValue}
+                          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        </a>
+                      ) : change.source ? (
+                        <span className="text-xs text-muted-foreground truncate max-w-[140px]">
+                          {change.source}
                         </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Card Footer with Quick Links */}
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-default pt-2.5 text-xs">
-                    {change.cardId ? (
-                      <Link
-                        href={`/cards/${change.cardId}`}
-                        className="relative z-10 inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium text-xs"
-                      >
-                        <span>Card Details</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        {getIssuerLabel(change.issuer)}
-                      </span>
-                    )}
-
-                    {change.sourceUrl ? (
-                      <a
-                        href={change.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-xs font-medium"
-                        title={change.source || "Read Article"}
-                      >
-                        <span className="truncate max-w-[140px]">
-                          {change.source || "Read Article"}
-                        </span>
-                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      </a>
-                    ) : change.source ? (
-                      <span className="text-xs text-muted-foreground truncate max-w-[140px]">
-                        {change.source}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
+                      ) : null}
+                    </div>
+                  }
+                />
               );
             })}
           </div>

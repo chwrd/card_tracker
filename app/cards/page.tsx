@@ -13,9 +13,10 @@ import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
 import { SampleCardsBanner } from "@/components/cards/sample-cards-banner";
 import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
+import { EditWalletCardDialog } from "@/components/cards/edit-wallet-card-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TARGET_CARD_IDS } from "@/lib/seed-data";
-import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
+import { getCardIssuerDisplayLabel, isValidIsoDateString } from "@/lib/input-validation";
 import { Button, getButtonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,15 +35,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  calculateBenefitUsedValue,
+  calculateWalletCreditSummary,
   cn,
   daysUntil,
   formatCurrency,
   formatDate,
-  getBenefitPerceivedValue,
   getNextAnnualRefreshDate,
   getTotalCatalogCardCount,
-  isBenefitEnded,
   parseLocalDate,
 } from "@/lib/utils";
 import type { UserCard } from "@/lib/types";
@@ -75,7 +74,7 @@ const ISSUER_FILTER_OPTIONS = [
 
 const FEE_FILTER_OPTIONS = [
   { value: "all", label: "Any Annual Fee" },
-  { value: "free", label: "$0 Annual Fee" },
+  { value: "zero", label: "$0 Annual Fee" },
   { value: "mid", label: "$1 – $199" },
   { value: "premium", label: "$200+" },
 ];
@@ -160,29 +159,65 @@ export default function CardsPage() {
   const [editRenewalDate, setEditRenewalDate] = React.useState("");
   const [editNotes, setEditNotes] = React.useState("");
   const [editActive, setEditActive] = React.useState(true);
+  const [editWalletError, setEditWalletError] = React.useState<string | null>(null);
 
   const openEditWallet = (userCard: UserCard, cardName: string) => {
     setEditingWallet({ userCard, cardName });
     setEditRenewalDate(userCard.renewalDate || "");
     setEditNotes(userCard.notes || "");
     setEditActive(userCard.isActive);
+    setEditWalletError(null);
   };
 
   const handleSaveWalletEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingWallet) return;
+    const trimmedRenewal = editRenewalDate.trim();
+    if (!trimmedRenewal || !isValidIsoDateString(trimmedRenewal)) {
+      setEditWalletError("Please enter a valid renewal date.");
+      return;
+    }
+    setEditWalletError(null);
     await updateUserCard(editingWallet.userCard.id, {
-      renewalDate: editRenewalDate,
+      renewalDate: trimmedRenewal,
       notes: editNotes,
       isActive: editActive,
     });
     setEditingWallet(null);
   };
 
+  const editNextRefreshDate = React.useMemo(
+    () =>
+      editRenewalDate && isValidIsoDateString(editRenewalDate.trim())
+        ? getNextAnnualRefreshDate(editRenewalDate.trim(), today ?? undefined)
+        : null,
+    [editRenewalDate, today]
+  );
+
+  const walletEcosystemIds = React.useMemo(
+    () =>
+      new Set(
+        walletCards
+          .map((w) => w.card.ecosystemId)
+          .filter((id): id is string => Boolean(id))
+      ),
+    [walletCards]
+  );
+
+  const walletPartnerIds = React.useMemo(
+    () =>
+      new Set(
+        walletCards.flatMap((w) =>
+          w.card.transfers.filter((t) => !t.disabled).map((t) => t.partnerId)
+        )
+      ),
+    [walletCards]
+  );
+
   const matchesFilters = React.useCallback(
     (card: (typeof allCardsWithDetails)[number]) => {
       if (deselectedIssuers.has(card.issuer)) return false;
-      if (feeFilter === "free" && card.annualFee !== 0) return false;
+      if (feeFilter === "zero" && card.annualFee !== 0) return false;
       if (feeFilter === "mid" && (card.annualFee === 0 || card.annualFee >= 200)) return false;
       if (feeFilter === "premium" && card.annualFee < 200) return false;
 
@@ -209,48 +244,12 @@ export default function CardsPage() {
   // const filteredDatabase = React.useMemo(...);
 
   const walletSummary = React.useMemo(() => {
-    let totalAnnualFees = 0;
-    let totalCreditValue = 0;
-    let totalUsedValue = 0;
-
-    for (const { userCard, card } of walletCards) {
-      if (!userCard.isActive) continue;
-      totalAnnualFees += card.annualFee;
-      for (const benefit of card.benefits) {
-        if (benefit.type !== "credit") continue;
-        if (today && isBenefitEnded(benefit, today)) continue;
-        const perceivedMax = getBenefitPerceivedValue(benefit);
-        totalCreditValue += perceivedMax;
-        totalUsedValue += Math.min(
-          currentYear !== undefined
-            ? calculateBenefitUsedValue(
-                benefit,
-                currentYear,
-                today ?? undefined,
-                userCard.renewalDate
-              )
-            : 0,
-          perceivedMax
-        );
-      }
-    }
-
-    const remainingValue = Math.max(0, totalCreditValue - totalUsedValue);
-    const utilizationPct =
-      totalCreditValue > 0 ? Math.round((totalUsedValue / totalCreditValue) * 100) : 0;
-    const netUsed = totalUsedValue - totalAnnualFees;
-    const netPotential = totalCreditValue - totalAnnualFees;
-
+    const summary = calculateWalletCreditSummary(activeWalletCards, today);
     return {
-      totalAnnualFees,
-      totalCreditValue,
-      totalUsedValue,
-      remainingValue,
-      utilizationPct,
-      netUsed,
-      netPotential,
+      ...summary,
+      remainingValue: Math.max(0, summary.totalCreditValue - summary.totalUsedValue),
     };
-  }, [walletCards, currentYear, today]);
+  }, [activeWalletCards, today]);
 
   const totalAnnualFees = walletSummary.totalAnnualFees;
 
@@ -606,100 +605,28 @@ export default function CardsPage() {
       {walletCards.length > 0 && (
         <SelectedCardChanges
           walletCardIds={walletCardIds}
-          walletEcosystemIds={
-            new Set(
-              walletCards
-                .map((w) => w.card.ecosystemId)
-                .filter((id): id is string => Boolean(id))
-            )
-          }
-          walletPartnerIds={
-            new Set(
-              walletCards.flatMap((w) =>
-                w.card.transfers.filter((t) => !t.disabled).map((t) => t.partnerId)
-              )
-            )
-          }
+          walletEcosystemIds={walletEcosystemIds}
+          walletPartnerIds={walletPartnerIds}
           cardNamesById={cardNamesById}
         />
       )}
 
-      {/* Edit Wallet Card Dialog */}
-      <Dialog
+      <EditWalletCardDialog
         open={editingWallet !== null}
-        onOpenChange={(open) => !open && setEditingWallet(null)}
-      >
-        <DialogContent className="relative">
-          <DialogClose onClose={() => setEditingWallet(null)} />
-          <DialogHeader>
-            <DialogTitle>Edit Wallet Settings</DialogTitle>
-            <DialogDescription>{editingWallet?.cardName}</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSaveWalletEdit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="edit-wallet-renewal-date"
-                className="mb-1 block text-xs font-medium text-muted-foreground"
-              >
-                Last Annual Payment / Card Open Date
-              </label>
-              <Input
-                id="edit-wallet-renewal-date"
-                type="date"
-                value={editRenewalDate}
-                onChange={(e) => setEditRenewalDate(e.target.value)}
-                required
-              />
-              {editRenewalDate && (
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Refreshes every year automatically. Next refresh:{" "}
-                  <span className="font-semibold text-foreground">
-                    {formatDate(getNextAnnualRefreshDate(editRenewalDate, today ?? undefined))}
-                  </span>{" "}
-                  ({daysUntil(getNextAnnualRefreshDate(editRenewalDate, today ?? undefined), today ?? undefined)}d left)
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="edit-wallet-notes"
-                className="mb-1 block text-xs font-medium text-muted-foreground"
-              >
-                Personal Notes (e.g., retention offer, downgrade plan, last 4 digits)
-              </label>
-              <Input
-                id="edit-wallet-notes"
-                value={editNotes}
-                onChange={(e) => setEditNotes(e.target.value)}
-                placeholder="Optional notes..."
-              />
-            </div>
-
-            <label htmlFor="edit-wallet-active" className="flex items-center gap-2 text-sm">
-              <input
-                id="edit-wallet-active"
-                type="checkbox"
-                checked={editActive}
-                onChange={(e) => setEditActive(e.target.checked)}
-                className="h-4 w-4 rounded border-border"
-              />
-              <span>Card is active (included in dashboard &amp; optimizer)</span>
-            </label>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditingWallet(null)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit">Save Changes</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        onOpenChange={(open) => {
+          if (!open) setEditingWallet(null);
+        }}
+        description={editingWallet?.cardName}
+        renewalDate={editingWallet?.userCard.renewalDate ?? ""}
+        notes={editingWallet?.userCard.notes ?? ""}
+        isActive={editingWallet?.userCard.isActive ?? true}
+        showActiveToggle
+        today={today}
+        onSave={async (patch) => {
+          if (!editingWallet) return;
+          await updateUserCard(editingWallet.userCard.id, patch);
+        }}
+      />
 
       <CustomCardDialog
         open={customDialogOpen}

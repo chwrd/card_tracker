@@ -11,11 +11,9 @@ import {
 } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
-  calculateBenefitUsedValue,
+  calculateWalletCreditSummary,
   cn,
   formatCurrency,
-  getBenefitPerceivedValue,
-  isBenefitEnded,
   parseLocalDate,
 } from "@/lib/utils";
 
@@ -33,7 +31,6 @@ export const KpiRow = React.memo(function KpiRow() {
     () => (todayStr ? parseLocalDate(todayStr) : isHydrated ? new Date() : null),
     [isHydrated, todayStr]
   );
-  const currentYear = today?.getFullYear();
 
   const activeWalletCardIds = React.useMemo(
     () => new Set(activeWalletCards.map((c) => c.card.id)),
@@ -45,46 +42,12 @@ export const KpiRow = React.memo(function KpiRow() {
     [activeBonuses, activeWalletCardIds]
   );
 
-  const stats = React.useMemo(() => {
-    let totalAnnualFees = 0;
-    let totalCreditValue = 0;
-    let totalUsedValue = 0;
+  const stats = React.useMemo(
+    () => calculateWalletCreditSummary(activeWalletCards, today),
+    [activeWalletCards, today]
+  );
 
-    for (const { card, userCard } of activeWalletCards) {
-      totalAnnualFees += card.annualFee;
-      for (const benefit of card.benefits) {
-        if (benefit.type !== "credit") continue;
-        if (today && isBenefitEnded(benefit, today)) continue;
-        const perceivedValue = getBenefitPerceivedValue(benefit);
-        totalCreditValue += perceivedValue;
-        totalUsedValue += Math.min(
-          currentYear !== undefined
-            ? calculateBenefitUsedValue(benefit, currentYear, today ?? undefined, userCard.renewalDate)
-            : 0,
-          perceivedValue
-        );
-      }
-    }
-
-    const utilizationPct =
-      totalCreditValue > 0 ? Math.round((totalUsedValue / totalCreditValue) * 100) : 0;
-    const netUsed = totalUsedValue - totalAnnualFees;
-    const netPotential = totalCreditValue - totalAnnualFees;
-
-    return {
-      totalAnnualFees,
-      totalCreditValue,
-      totalUsedValue,
-      utilizationPct,
-      netUsed,
-      netPotential,
-    };
-  }, [activeWalletCards, currentYear, today]);
-
-  const utilizationLabel =
-    stats.totalUsedValue > 0 && stats.utilizationPct === 0
-      ? "<1%"
-      : `${stats.utilizationPct}%`;
+  const utilizationLabel = stats.utilizationDisplay;
 
   return (
     <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -9,7 +9,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
+import { CardChangeCard } from "@/components/cards/card-change-card";
 import {
+  CARD_CHANGE_CATEGORY_OPTIONS,
   CREDIT_CARD_CHANGES,
   filterCardChanges,
   getCategoryLabel,
@@ -47,19 +49,6 @@ const ISSUER_OPTIONS = [
   { value: "barclays", label: "Barclays" },
   { value: "discover", label: "Discover" },
   { value: "custom", label: "Industry & Program Shifts" },
-];
-
-const CATEGORY_OPTIONS = [
-  { value: "all", label: "All Categories" },
-  { value: "refresh", label: "Card Overhaul / Refresh" },
-  { value: "annual_fee", label: "Annual Fee" },
-  { value: "new_benefit", label: "New Benefits & Credits" },
-  { value: "removed_benefit", label: "Removed Benefits & Cuts" },
-  { value: "transfer_partner", label: "Transfer Partners" },
-  { value: "transfer_ratio", label: "Transfer Ratio Shifts" },
-  { value: "points_devaluation", label: "Points Devaluations" },
-  { value: "earn_rate", label: "Earn Multiplier" },
-  { value: "policy", label: "Policy Updates" },
 ];
 
 const IMPACT_OPTIONS = [
@@ -376,7 +365,7 @@ export default function CardChangesPage() {
               <Select
                 aria-label="Filter by category"
                 wrapperClassName="w-full"
-                options={CATEGORY_OPTIONS}
+                options={CARD_CHANGE_CATEGORY_OPTIONS}
                 value={categoryFilter}
                 onChange={(e) => {
                   setCategoryFilter(e.target.value);
@@ -465,102 +454,15 @@ export default function CardChangesPage() {
               const isExpanded = expandedIds.has(change.id);
 
               return (
-                <div
+                <CardChangeCard
                   key={change.id}
-                  className="relative group flex flex-col justify-between rounded-xl border border-default bg-surface p-4 shadow-sm transition-all hover:border-border-strong hover:shadow-md focus-within:ring-2 focus-within:ring-ring"
-                >
-                  <div className="space-y-3">
-                    {/* Top Badges */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={impact.variant}>{impact.label}</Badge>
-                        <Badge variant="outline">{getCategoryLabel(change.category)}</Badge>
-                        {change.isUpcoming && (
-                          <Badge variant="warning" className="gap-1 font-semibold">
-                            <Clock className="h-3 w-3" />
-                            Upcoming
-                          </Badge>
-                        )}
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-1 pt-0.5 text-xs text-muted-foreground tabular-nums">
-                        <Calendar className="h-3 w-3" />
-                        <span>{formatDate(change.effectiveDate)}</span>
-                      </div>
-                    </div>
-
-                    {/* Issuer & Card Title */}
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                        <span>{getIssuerLabel(change.issuer as CardIssuer)}</span>
-                        <span>•</span>
-                        <span className="text-foreground">{change.cardName}</span>
-                        {inWallet && !walletOnly && (
-                          <span className="inline-flex items-center rounded-full border border-border-subtle bg-elevated px-2 py-0.5 text-[11px] font-medium text-foreground">
-                            In Wallet
-                          </span>
-                        )}
-                      </div>
-                      {change.sourceUrl ? (
-                        <a
-                          href={change.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <h3 className="flex items-start justify-between gap-2 text-base font-semibold tracking-tight text-foreground leading-snug transition-colors hover:text-primary">
-                            <span className="hover:underline decoration-primary/40 underline-offset-2">
-                              {change.title}
-                            </span>
-                            <ExternalLink
-                              className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-70 transition-all group-hover:text-primary group-hover:opacity-100"
-                              aria-hidden="true"
-                            />
-                          </h3>
-                          <span className="sr-only"> (opens source article in new tab)</span>
-                        </a>
-                      ) : (
-                        <h3 className="mt-1 text-base font-semibold tracking-tight text-foreground leading-snug">
-                          {change.title}
-                        </h3>
-                      )}
-                    </div>
-
-                    {/* Summary */}
-                    <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
-                      {change.summary}
-                    </p>
-
-                    {/* Before & After Value Comparison */}
-                    {(change.previousValue || change.newValue) && (
-                      <div className="rounded-lg border border-border-subtle bg-subtle/60 px-3 py-2 space-y-1 text-xs">
-                        {change.previousValue && (
-                          <div className="text-muted-foreground">
-                            <span className="font-medium">Previous: </span>
-                            <span className="line-through">{change.previousValue}</span>
-                          </div>
-                        )}
-                        {change.newValue && (
-                          <div className="font-semibold text-foreground">
-                            <span className="font-medium text-muted-foreground">New: </span>
-                            <span
-                              className={cn(
-                                change.impact === "positive"
-                                  ? "text-emerald"
-                                  : change.impact === "negative"
-                                    ? "text-amber-800 dark:text-amber-300"
-                                    : "text-foreground"
-                              )}
-                            >
-                              {change.newValue}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Collapsible Bulleted Details */}
-                    {hasDetails && (
+                  change={change}
+                  showInWalletBadge={inWallet && !walletOnly}
+                  titleSize="base"
+                  summaryClassName="line-clamp-3"
+                  comparisonLayout="stacked"
+                  extraContent={
+                    hasDetails ? (
                       <div className="relative z-10 pt-0.5">
                         <button
                           type="button"
@@ -592,32 +494,32 @@ export default function CardChangesPage() {
                           </ul>
                         )}
                       </div>
-                    )}
-                  </div>
+                    ) : null
+                  }
+                  footer={
+                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-default pt-3 text-xs">
+                      {change.cardId ? (
+                        <Link
+                          href={`/cards/${change.cardId}`}
+                          className="relative z-10 inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium text-xs"
+                        >
+                          <span>View Card</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {getIssuerLabel(change.issuer as CardIssuer)}
+                        </span>
+                      )}
 
-                  {/* Footer Links & Source */}
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-default pt-3 text-xs">
-                    {change.cardId ? (
-                      <Link
-                        href={`/cards/${change.cardId}`}
-                        className="relative z-10 inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-primary hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium text-xs"
-                      >
-                        <span>View Card</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        {getIssuerLabel(change.issuer as CardIssuer)}
-                      </span>
-                    )}
-
-                    {!change.sourceUrl && change.source ? (
-                      <span className="text-xs text-muted-foreground truncate max-w-[150px]">
-                        {change.source}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
+                      {!change.sourceUrl && change.source ? (
+                        <span className="text-xs text-muted-foreground truncate max-w-[150px]">
+                          {change.source}
+                        </span>
+                      ) : null}
+                    </div>
+                  }
+                />
               );
             })}
           </div>

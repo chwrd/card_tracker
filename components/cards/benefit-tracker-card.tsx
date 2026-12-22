@@ -29,9 +29,7 @@ import {
   getSemiAnnualCompletionTargetRaw,
   hasCustomPerceivedValue,
   isAnnualCredit,
-  isBenefitMonthCompleted,
-  isBenefitQuarterCompleted,
-  isSemiAnnualPeriodCompleted,
+  isBenefitCompleteForPeriod,
   MONTH_NAMES,
   parseLocalDate,
   QUARTER_DEFINITIONS,
@@ -116,19 +114,13 @@ export function BenefitTrackerCard({
   const rawUsed = isAnnualCredit(benefit)
     ? getBenefitRawAnnualValueUsed(benefit, effectiveYear, userCard?.renewalDate, now)
     : benefit.usedValue;
-
-  const isBenefitComplete =
-    benefit.resetPeriod === "monthly"
-      ? isBenefitMonthCompleted(benefit, effectiveYear, effectiveMonth)
-      : benefit.resetPeriod === "quarterly"
-        ? isBenefitQuarterCompleted(benefit, effectiveYear, effectiveQuarter)
-        : benefit.resetPeriod === "semi_annual"
-          ? isSemiAnnualPeriodCompleted(benefit, effectiveMonth, effectiveYear)
-          : perceivedValue > 0
-            ? displayedUsedValue >= perceivedValue
-            : benefit.annualValue > 0
-              ? rawUsed >= benefit.annualValue
-              : rawUsed > 0;
+  const isBenefitComplete = isBenefitCompleteForPeriod(
+    benefit,
+    effectiveYear,
+    effectiveMonth,
+    now,
+    userCard?.renewalDate
+  );
 
   const pct =
     perceivedValue > 0

@@ -15,8 +15,10 @@ import { Button } from "@/components/ui/button";
 export interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: string;
+  title: React.ReactNode;
   description: React.ReactNode;
+  icon?: React.ReactNode;
+  children?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: "default" | "destructive";
@@ -28,6 +30,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
+  icon,
+  children,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   variant = "default",
@@ -56,9 +60,13 @@ export function ConfirmDialog({
       <DialogContent className="relative">
         <DialogClose onClose={() => handleOpenChange(false)} disabled={isConfirming} />
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className={icon ? "flex items-center gap-2" : undefined}>
+            {icon}
+            {title}
+          </DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children}
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
           <Button
             type="button"

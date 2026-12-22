@@ -21,6 +21,7 @@ import {
   getBenefitTermResetInfo,
   getSemiAnnualCompletionTargetRaw,
   hasCustomPerceivedValue,
+  isBenefitCompleteForPeriod,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isCuratedCatalogCard,
@@ -198,18 +199,13 @@ export function DetailBenefitsTab({
                 : displayedUsed > 0 || b.usedValue > 0
                   ? 100
                   : 0;
-            const isBenefitComplete =
-              b.resetPeriod === "monthly"
-                ? isBenefitMonthCompleted(b, currentYear, currentMonth)
-                : b.resetPeriod === "quarterly"
-                  ? isBenefitQuarterCompleted(b, currentYear, currentQuarter)
-                  : b.resetPeriod === "semi_annual"
-                    ? isSemiAnnualPeriodCompleted(b, currentMonth, currentYear)
-                    : perceivedMax > 0
-                      ? displayedUsed >= perceivedMax
-                      : b.annualValue > 0
-                        ? b.usedValue >= b.annualValue
-                        : b.usedValue > 0;
+            const isBenefitComplete = isBenefitCompleteForPeriod(
+              b,
+              currentYear,
+              currentMonth,
+              today,
+              userCard?.renewalDate
+            );
             const detailsText = cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b);
 
             const getBadge = () => {

@@ -14,7 +14,14 @@ import {
   getDefaultTransferPartners,
 } from "@/lib/transfer-catalog";
 import type { Benefit, CardWithDetails, SpendCategory } from "@/lib/types";
-import { cn, formatCurrency, getBenefitPerceivedValue, isBenefitEnded } from "@/lib/utils";
+import {
+  cn,
+  formatCurrency,
+  getBenefitMonthKey,
+  getBenefitPerceivedValue,
+  getBenefitQuarterKey,
+  isBenefitEnded,
+} from "@/lib/utils";
 import type { ValuationResolverContext } from "@/lib/valuations";
 
 const SIMULATOR_CARD_IDS = [
@@ -77,8 +84,8 @@ function applySimulatedCreditState(benefit: Benefit, isEnabled: boolean): Benefi
 
   if (benefit.resetPeriod === "monthly") {
     const monthlyCompletion: Record<string, boolean> = {};
-    for (let month = 1; month <= 12; month += 1) {
-      monthlyCompletion[`${SIM_YEAR}-${String(month).padStart(2, "0")}`] = true;
+    for (let month = 0; month < 12; month += 1) {
+      monthlyCompletion[getBenefitMonthKey(SIM_YEAR, month)] = true;
     }
     return {
       ...benefit,
@@ -92,10 +99,10 @@ function applySimulatedCreditState(benefit: Benefit, isEnabled: boolean): Benefi
       ...benefit,
       usedValue: benefit.annualValue,
       quarterlyCompletion: {
-        [`${SIM_YEAR}-Q1`]: true,
-        [`${SIM_YEAR}-Q2`]: true,
-        [`${SIM_YEAR}-Q3`]: true,
-        [`${SIM_YEAR}-Q4`]: true,
+        [getBenefitQuarterKey(SIM_YEAR, 0)]: true,
+        [getBenefitQuarterKey(SIM_YEAR, 1)]: true,
+        [getBenefitQuarterKey(SIM_YEAR, 2)]: true,
+        [getBenefitQuarterKey(SIM_YEAR, 3)]: true,
       },
     };
   }

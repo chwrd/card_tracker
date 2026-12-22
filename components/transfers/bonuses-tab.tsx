@@ -10,6 +10,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { CalloutBanner } from "@/components/ui/callout-banner";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -88,7 +90,6 @@ export function BonusesTab() {
   const [bonusIsActive, setBonusIsActive] = React.useState(true);
   const [bonusDateError, setBonusDateError] = React.useState<string | null>(null);
   const [isSavingBonus, setIsSavingBonus] = React.useState(false);
-  const [isDeletingBonus, setIsDeletingBonus] = React.useState(false);
 
   const openNewBonusModal = (prefill?: TransferBonus) => {
     setBonusDateError(null);
@@ -264,17 +265,6 @@ export function BonusesTab() {
         startDate: nextStart,
         endDate: nextEnd,
       });
-    }
-  };
-
-  const handleDeleteBonusConfirmed = async () => {
-    if (!bonusToDelete || isDeletingBonus) return;
-    setIsDeletingBonus(true);
-    try {
-      await deleteTransferBonus(bonusToDelete.id);
-      setBonusToDelete(null);
-    } finally {
-      setIsDeletingBonus(false);
     }
   };
 
@@ -894,72 +884,51 @@ export function BonusesTab() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Promotion Confirmation Warning Dialog */}
-      <Dialog
+      <ConfirmDialog
         open={bonusToDelete !== null}
-        preventClose={isDeletingBonus}
         onOpenChange={(open) => {
-          if (!open && !isDeletingBonus) setBonusToDelete(null);
+          if (!open) setBonusToDelete(null);
+        }}
+        icon={<AlertTriangle className="h-5 w-5 text-destructive" />}
+        title={<span className="text-destructive">Delete Transfer Promotion</span>}
+        description="Are you sure you want to delete this promotional transfer bonus? This action cannot be undone."
+        confirmLabel="Delete Promotion"
+        variant="destructive"
+        onConfirm={async () => {
+          if (!bonusToDelete) return;
+          await deleteTransferBonus(bonusToDelete.id);
+          setBonusToDelete(null);
         }}
       >
-        <DialogContent className="relative max-w-md">
-          <DialogClose
-            onClose={() => !isDeletingBonus && setBonusToDelete(null)}
-            disabled={isDeletingBonus}
-          />
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              <DialogTitle className="text-base font-semibold text-destructive">
-                Delete Transfer Promotion
-              </DialogTitle>
-            </div>
-            <DialogDescription className="text-xs text-muted-foreground pt-1">
-              Are you sure you want to delete this promotional transfer bonus? This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-
-          {bonusToDelete && (() => {
-            const card = cardDetailsMap.get(bonusToDelete.cardId);
-            const partner = partnerMap.get(bonusToDelete.partnerId);
-            return (
-              <div className="space-y-3 py-1 text-sm">
-                <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1.5">
-                  <div className="flex items-center gap-2 font-medium">
-                    <PartnerLogo partner={partner} size="sm" />
-                    <span>{partner?.name ?? "Transfer Partner"}</span>
-                    <Badge variant="success" className="text-[11px] font-bold ml-auto">
-                      +{bonusToDelete.bonusPercent}% Bonus
-                    </Badge>
-                  </div>
-                  <div className="text-xs text-muted-foreground flex items-center gap-2">
-                    <span>Card:</span>
-                    <span className="font-medium text-foreground">{card?.name ?? "Card"}</span>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Window: {formatDate(bonusToDelete.startDate)} – {formatDate(bonusToDelete.endDate)}
-                  </div>
+        {bonusToDelete && (() => {
+          const card = cardDetailsMap.get(bonusToDelete.cardId);
+          const partner = partnerMap.get(bonusToDelete.partnerId);
+          return (
+            <div className="space-y-3 py-1 text-sm">
+              <div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3">
+                <div className="flex items-center gap-2 font-medium">
+                  <PartnerLogo partner={partner} size="sm" />
+                  <span>{partner?.name ?? "Transfer Partner"}</span>
+                  <Badge variant="success" className="ml-auto text-[11px] font-bold">
+                    +{bonusToDelete.bonusPercent}% Bonus
+                  </Badge>
                 </div>
-
-                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-900 dark:text-amber-200">
-                  <p className="font-medium">
-                    Warning: This promotion will be permanently removed from your bonus tracker and partner matrix.
-                  </p>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>Card:</span>
+                  <span className="font-medium text-foreground">{card?.name ?? "Card"}</span>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Window: {formatDate(bonusToDelete.startDate)} – {formatDate(bonusToDelete.endDate)}
                 </div>
               </div>
-            );
-          })()}
 
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => setBonusToDelete(null)} disabled={isDeletingBonus}>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" onClick={handleDeleteBonusConfirmed} disabled={isDeletingBonus}>
-              {isDeletingBonus ? "Deleting..." : "Delete Promotion"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              <CalloutBanner variant="warning" className="p-2.5 font-medium">
+                Warning: This promotion will be permanently removed from your bonus tracker and partner matrix.
+              </CalloutBanner>
+            </div>
+          );
+        })()}
+      </ConfirmDialog>
     </div>
   );
 }

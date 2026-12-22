@@ -44,6 +44,9 @@ import {
 import { DetailHero } from "@/components/cards/detail-hero";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { BenefitActionDialog } from "@/components/cards/benefit-action-dialog";
+import { EditWalletCardDialog } from "@/components/cards/edit-wallet-card-dialog";
+import { CalloutBanner } from "@/components/ui/callout-banner";
+import { TabPanelSkeleton } from "@/components/ui/tab-panel-skeleton";
 import {
   collectBenefitSunsetNotices,
   SunsetNoticesCard,
@@ -51,27 +54,6 @@ import {
 import { useReferralLinks } from "@/lib/referral-links";
 import type { Benefit, BenefitResetPeriod, SpendCategory } from "@/lib/types";
 import { AlertTriangle, ArrowLeft, RotateCcw } from "lucide-react";
-
-function TabPanelSkeleton() {
-  return (
-    <div className="space-y-4">
-      <div
-        className="h-12 animate-pulse rounded-lg border border-default"
-        style={{ backgroundColor: "var(--bg-surface)" }}
-      />
-      <div className="grid gap-3.5 md:grid-cols-2">
-        <div
-          className="h-36 animate-pulse rounded-lg border border-default"
-          style={{ backgroundColor: "var(--bg-surface)" }}
-        />
-        <div
-          className="h-36 animate-pulse rounded-lg border border-default"
-          style={{ backgroundColor: "var(--bg-surface)" }}
-        />
-      </div>
-    </div>
-  );
-}
 
 const DetailCreditsTab = dynamic(
   () => import("@/components/cards/detail-credits-tab").then((m) => m.DetailCreditsTab),
@@ -156,11 +138,9 @@ function CardDetailContent() {
 
   // Deletion confirmation warning dialog state
   const [benefitToDelete, setBenefitToDelete] = React.useState<Benefit | null>(null);
-  const [isDeletingBenefit, setIsDeletingBenefit] = React.useState(false);
 
   // Reset card to default confirmation dialog state
   const [resetCardConfirmOpen, setResetCardConfirmOpen] = React.useState(false);
-  const [isResettingCard, setIsResettingCard] = React.useState(false);
   const [deleteCustomConfirmOpen, setDeleteCustomConfirmOpen] = React.useState(false);
 
   // Add Benefit / Credit dialog
@@ -995,82 +975,23 @@ function CardDetailContent() {
       </Dialog>
 
       {/* Edit Wallet Renewal Dialog */}
-      <Dialog open={walletEditOpen} onOpenChange={setWalletEditOpen}>
-        <DialogContent className="relative">
-          <DialogClose onClose={() => setWalletEditOpen(false)} />
-          <DialogHeader>
-            <DialogTitle>Wallet Settings</DialogTitle>
-          </DialogHeader>
-          <form
-            noValidate
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!userCard) return;
-              if (!wRenewal.trim() || !isValidIsoDateString(wRenewal.trim())) {
-                setWalletError("Please enter a valid renewal date.");
-                return;
-              }
-              setWalletError(null);
-              await updateUserCard(userCard.id, {
-                renewalDate: wRenewal.trim(),
-                notes: wNotes,
-              });
-              setWalletEditOpen(false);
-            }}
-            className="space-y-3"
-          >
-            {walletError && (
-              <p role="alert" className="rounded-md border border-crimson/30 bg-crimson/10 px-3 py-2 text-xs text-crimson">
-                {walletError}
-              </p>
-            )}
-            <div>
-              <label
-                htmlFor="card-wallet-renewal"
-                className="mb-1 block text-xs font-medium text-muted-foreground"
-              >
-                Last Annual Payment / Card Open Date
-              </label>
-              <Input
-                id="card-wallet-renewal"
-                type="date"
-                required
-                value={wRenewal}
-                onChange={(e) => setWRenewal(e.target.value)}
-              />
-              {wRenewal && (
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Refreshes every year automatically. Next refresh:{" "}
-                  <span className="font-semibold text-foreground">
-                    {formatDate(getNextAnnualRefreshDate(wRenewal, today))}
-                  </span>{" "}
-                  ({daysUntil(getNextAnnualRefreshDate(wRenewal, today), today)}d left)
-                </p>
-              )}
-            </div>
-            <div>
-              <label
-                htmlFor="card-wallet-notes"
-                className="mb-1 block text-xs font-medium text-muted-foreground"
-              >
-                Notes
-              </label>
-              <Input
-                id="card-wallet-notes"
-                value={wNotes}
-                onChange={(e) => setWNotes(e.target.value)}
-                placeholder="Retention offers, downgrade plans, etc."
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setWalletEditOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit">Save</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <EditWalletCardDialog
+        open={walletEditOpen}
+        onOpenChange={setWalletEditOpen}
+        title="Wallet Settings"
+        renewalDate={userCard?.renewalDate ?? ""}
+        notes={userCard?.notes ?? ""}
+        today={today}
+        saveLabel="Save"
+        notesPlaceholder="Retention offers, downgrade plans, etc."
+        onSave={async (patch) => {
+          if (!userCard) return;
+          await updateUserCard(userCard.id, {
+            renewalDate: patch.renewalDate,
+            notes: patch.notes,
+          });
+        }}
+      />
 
       {/* Unified Benefit Action Dialog */}
       <BenefitActionDialog
@@ -1084,194 +1005,106 @@ function CardDetailContent() {
         }}
       />
 
-      {/* Delete Benefit / Credit Warning Dialog */}
-      <Dialog
+      <ConfirmDialog
         open={benefitToDelete !== null}
-        preventClose={isDeletingBenefit}
         onOpenChange={(isOpen) => {
-          if (!isOpen && !isDeletingBenefit) setBenefitToDelete(null);
+          if (!isOpen) setBenefitToDelete(null);
+        }}
+        icon={
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400">
+            <AlertTriangle className="h-4 w-4" />
+          </span>
+        }
+        title={`Delete ${benefitToDelete?.type === "credit" ? "Statement Credit" : "Benefit"}?`}
+        description={`This action will remove this ${benefitToDelete?.type === "credit" ? "credit" : "benefit"} from ${card.name}.`}
+        confirmLabel={`Delete ${benefitToDelete?.type === "credit" ? "Credit" : "Benefit"}`}
+        variant="destructive"
+        onConfirm={async () => {
+          if (!benefitToDelete) return;
+          await deleteBenefit(benefitToDelete.id);
+          setBenefitToDelete(null);
         }}
       >
-        <DialogContent className="relative max-w-md">
-          <DialogClose
-            onClose={() => !isDeletingBenefit && setBenefitToDelete(null)}
-            disabled={isDeletingBenefit}
-          />
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div>
-                <DialogTitle>
-                  Delete {benefitToDelete?.type === "credit" ? "Statement Credit" : "Benefit"}?
-                </DialogTitle>
-                <DialogDescription>
-                  This action will remove this{" "}
-                  {benefitToDelete?.type === "credit" ? "credit" : "benefit"} from {card.name}.
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          {benefitToDelete && (
-            <div className="space-y-3 py-1">
-              <div className="space-y-1 rounded-lg border border-border bg-muted/50 p-3 text-sm">
-                <div className="font-semibold text-foreground">{benefitToDelete.name}</div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span>{getResetPeriodLabel(benefitToDelete.resetPeriod)}</span>
-                  {getBenefitPerceivedValue(benefitToDelete) > 0 && (
-                    <span>
-                      • {formatCurrency(getBenefitPerceivedValue(benefitToDelete))} annual value
-                      {hasCustomPerceivedValue(benefitToDelete) &&
-                        ` (${formatCurrency(benefitToDelete.annualValue)} face)`}
-                    </span>
-                  )}
-                  {calculateBenefitUsedValue(
+        {benefitToDelete && (
+          <div className="space-y-3 py-1">
+            <div className="space-y-1 rounded-lg border border-border bg-muted/50 p-3 text-sm">
+              <div className="font-semibold text-foreground">{benefitToDelete.name}</div>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span>{getResetPeriodLabel(benefitToDelete.resetPeriod)}</span>
+                {getBenefitPerceivedValue(benefitToDelete) > 0 && (
+                  <span>
+                    • {formatCurrency(getBenefitPerceivedValue(benefitToDelete))} annual value
+                    {hasCustomPerceivedValue(benefitToDelete) &&
+                      ` (${formatCurrency(benefitToDelete.annualValue)} face)`}
+                  </span>
+                )}
+                {(() => {
+                  const used = calculateBenefitUsedValue(
                     benefitToDelete,
                     currentYear,
                     today,
                     userCard?.renewalDate
-                  ) > 0 && (
+                  );
+                  return used > 0 ? (
                     <span className="font-medium text-amber-600 dark:text-amber-400">
-                      •{" "}
-                      {formatCurrency(
-                        calculateBenefitUsedValue(
-                          benefitToDelete,
-                          currentYear,
-                          today,
-                          userCard?.renewalDate
-                        )
-                      )}{" "}
-                      used
+                      • {formatCurrency(used)} used
                     </span>
-                  )}
-                </div>
-                {benefitToDelete.description && (
-                  <p className="pt-1 text-xs text-muted-foreground">
-                    {cleanBenefitDescription(benefitToDelete.description)}
-                  </p>
-                )}
+                  ) : null;
+                })()}
               </div>
-
-              <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-                <p className="font-semibold">
-                  Warning: Removing this will delete it from your card and affect annual value
-                  calculations.
+              {benefitToDelete.description && (
+                <p className="pt-1 text-xs text-muted-foreground">
+                  {cleanBenefitDescription(benefitToDelete.description)}
                 </p>
-                {isCuratedCatalogCard(card) && (
-                  <p className="text-muted-foreground">
-                    Original default credits can be restored at any time by clicking the &ldquo;Reset
-                    Card to Default&rdquo; button.
-                  </p>
-                )}
-              </div>
+              )}
             </div>
-          )}
 
-          <DialogFooter className="flex-col gap-2 sm:flex-row">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isDeletingBenefit}
-              onClick={() => setBenefitToDelete(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isDeletingBenefit}
-              onClick={async () => {
-                if (!benefitToDelete) return;
-                setIsDeletingBenefit(true);
-                try {
-                  await deleteBenefit(benefitToDelete.id);
-                  setBenefitToDelete(null);
-                } finally {
-                  setIsDeletingBenefit(false);
-                }
-              }}
-            >
-              {isDeletingBenefit
-                ? "Deleting..."
-                : `Delete ${benefitToDelete?.type === "credit" ? "Credit" : "Benefit"}`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <CalloutBanner variant="warning" className="space-y-1 p-3">
+              <p className="font-semibold">
+                Warning: Removing this will delete it from your card and affect annual value
+                calculations.
+              </p>
+              {isCuratedCatalogCard(card) && (
+                <p className="text-muted-foreground">
+                  Original default credits can be restored at any time by clicking the &ldquo;Reset
+                  Card to Default&rdquo; button.
+                </p>
+              )}
+            </CalloutBanner>
+          </div>
+        )}
+      </ConfirmDialog>
 
-      {/* Reset Card to Default Confirmation Dialog */}
-      <Dialog
+      <ConfirmDialog
         open={resetCardConfirmOpen}
-        preventClose={isResettingCard}
-        onOpenChange={(isOpen) => {
-          if (!isOpen && !isResettingCard) setResetCardConfirmOpen(false);
+        onOpenChange={setResetCardConfirmOpen}
+        icon={
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
+            <RotateCcw className="h-4 w-4" />
+          </span>
+        }
+        title={`Reset ${card.name} to Default?`}
+        description="Restore default credits, benefits, and earn rates from catalog."
+        confirmLabel="Reset to Default"
+        variant="destructive"
+        onConfirm={async () => {
+          await resetCardToDefault(card.id);
         }}
       >
-        <DialogContent className="relative max-w-md">
-          <DialogClose
-            onClose={() => !isResettingCard && setResetCardConfirmOpen(false)}
-            disabled={isResettingCard}
-          />
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
-                <RotateCcw className="h-5 w-5" />
-              </div>
-              <div>
-                <DialogTitle>Reset {card.name} to Default?</DialogTitle>
-                <DialogDescription>
-                  Restore default credits, benefits, and earn rates from catalog.
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          <div className="space-y-3 py-1">
-            <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              <p className="font-semibold">This will reset this card back to its default state:</p>
-              <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
-                <li>Restore all original statement credits and perks from the catalog.</li>
-                <li>Restore any deleted default credits.</li>
-                <li>Restore original earn rates and categories.</li>
-                <li>Reset all credit usage to $0 and clear monthly checkmarks.</li>
-                <li>Remove any custom credits or perks added to this card.</li>
-              </ul>
-              <p className="pt-1 text-muted-foreground">
-                Your wallet status and renewal dates will be preserved.
-              </p>
-            </div>
-          </div>
-
-          <DialogFooter className="flex-col gap-2 sm:flex-row">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isResettingCard}
-              onClick={() => setResetCardConfirmOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isResettingCard}
-              onClick={async () => {
-                setIsResettingCard(true);
-                try {
-                  await resetCardToDefault(card.id);
-                  setResetCardConfirmOpen(false);
-                } finally {
-                  setIsResettingCard(false);
-                }
-              }}
-            >
-              {isResettingCard ? "Resetting..." : "Reset to Default"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <CalloutBanner variant="warning" className="space-y-1.5 p-3">
+          <p className="font-semibold">This will reset this card back to its default state:</p>
+          <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+            <li>Restore all original statement credits and perks from the catalog.</li>
+            <li>Restore any deleted default credits.</li>
+            <li>Restore original earn rates and categories.</li>
+            <li>Reset all credit usage to $0 and clear monthly checkmarks.</li>
+            <li>Remove any custom credits or perks added to this card.</li>
+          </ul>
+          <p className="pt-1 text-muted-foreground">
+            Your wallet status and renewal dates will be preserved.
+          </p>
+        </CalloutBanner>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={deleteCustomConfirmOpen}

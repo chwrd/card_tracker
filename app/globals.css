@@ -141,20 +141,6 @@ option {
   font-family: inherit;
 }
 
-.btn-action-subtle {
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-default);
-  color: var(--foreground);
-  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
-}
-
-@media (hover: hover) {
-  .btn-action-subtle:hover {
-    border-color: rgba(16, 185, 129, 0.4);
-    color: var(--emerald);
-  }
-}
-
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

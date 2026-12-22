@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { useLocalStorageFlag } from "@/lib/hooks/use-local-storage-flag";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,12 +36,14 @@ import {
   getQuarterIndexFromMonth,
   getSemiAnnualCompletionTargetRaw,
   isAnnualCredit,
+  isBenefitCompleteForPeriod,
   isBenefitEnded,
   isBenefitEndedForMonth,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isOtherCredit,
   isSemiAnnualPeriodCompleted,
+  MONTH_NAMES,
   parseLocalDate,
 } from "@/lib/utils";
 import type { Benefit, UserCard } from "@/lib/types";
@@ -57,84 +60,7 @@ import {
   X,
 } from "lucide-react";
 
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 const TIP_DISMISS_KEY = "howcard_dismiss_posting_tip";
-const TIP_CHANGE_EVENT = "howcard-posting-tip-change";
-let memoryTipOpen: boolean | null = null;
-
-function subscribeTip(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(TIP_CHANGE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(TIP_CHANGE_EVENT, callback);
-  };
-}
-
-function getTipOpenSnapshot(): boolean {
-  try {
-    const stored = localStorage.getItem(TIP_DISMISS_KEY);
-    if (stored === "false") return true;
-    if (stored === "true") return false;
-    return memoryTipOpen ?? false;
-  } catch {
-    return memoryTipOpen ?? false;
-  }
-}
-
-function getTipServerSnapshot(): boolean {
-  return false;
-}
-
-function persistTipOpen(nextOpen: boolean) {
-  try {
-    localStorage.setItem(TIP_DISMISS_KEY, nextOpen ? "false" : "true");
-    memoryTipOpen = null;
-  } catch {
-    memoryTipOpen = nextOpen;
-  }
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event(TIP_CHANGE_EVENT));
-  }
-}
-
-function isCalendarBenefitComplete(
-  b: Benefit,
-  year: number,
-  month: number,
-  referenceDate?: Date,
-  renewalDate?: string
-): boolean {
-  if (b.resetPeriod === "monthly") {
-    return isBenefitMonthCompleted(b, year, month);
-  }
-  if (b.resetPeriod === "quarterly") {
-    return isBenefitQuarterCompleted(b, year, Math.floor(month / 3));
-  }
-  if (b.resetPeriod === "semi_annual") {
-    return isSemiAnnualPeriodCompleted(b, month, year);
-  }
-  const perceivedMax = getBenefitPerceivedValue(b);
-  const used = calculateBenefitUsedValue(b, year, referenceDate, renewalDate);
-  if (perceivedMax > 0) {
-    return used >= perceivedMax;
-  }
-  return b.annualValue > 0 ? b.usedValue >= b.annualValue : b.usedValue > 0;
-}
 
 export default function CalendarPage() {
   const {
@@ -195,20 +121,17 @@ export default function CalendarPage() {
   const [resetConfirmOpen, setResetConfirmOpen] = React.useState(false);
   const [isResetting, setIsResetting] = React.useState(false);
 
-  const isTipOpen = React.useSyncExternalStore(
-    subscribeTip,
-    getTipOpenSnapshot,
-    getTipServerSnapshot
-  );
-  const tipDismissed = !isTipOpen;
+  const [isTipDismissed, setIsTipDismissed] = useLocalStorageFlag(TIP_DISMISS_KEY, true, true);
+  const isTipOpen = !isTipDismissed;
+  const tipDismissed = isTipDismissed;
 
   const handleDismissTip = React.useCallback(() => {
-    persistTipOpen(false);
-  }, []);
+    setIsTipDismissed(true);
+  }, [setIsTipDismissed]);
 
   const handleToggleTip = React.useCallback(() => {
-    persistTipOpen(!isTipOpen);
-  }, [isTipOpen]);
+    setIsTipDismissed((prev) => !prev);
+  }, [setIsTipDismissed]);
 
   const handleExportCalendar = React.useCallback(async () => {
     try {
@@ -263,7 +186,7 @@ export default function CalendarPage() {
 
   const pinStatusBeforeMutation = React.useCallback(
     (benefit: Benefit, userCard?: UserCard) => {
-      const wasComplete = isCalendarBenefitComplete(
+      const wasComplete = isBenefitCompleteForPeriod(
         benefit,
         selectedYear,
         selectedMonth,
@@ -556,7 +479,7 @@ export default function CalendarPage() {
         const isFull =
           b.id in pinnedStatuses
             ? pinnedStatuses[b.id]
-            : isCalendarBenefitComplete(b, selectedYear, selectedMonth, today, userCard.renewalDate);
+            : isBenefitCompleteForPeriod(b, selectedYear, selectedMonth, today, userCard.renewalDate);
         if (statusFilter === "remaining" && isFull) continue;
         if (statusFilter === "completed" && !isFull) continue;
 
@@ -601,7 +524,7 @@ export default function CalendarPage() {
       const aDone =
         a.benefit.id in pinnedStatuses
           ? pinnedStatuses[a.benefit.id]
-          : isCalendarBenefitComplete(
+          : isBenefitCompleteForPeriod(
               a.benefit,
               selectedYear,
               selectedMonth,
@@ -611,7 +534,7 @@ export default function CalendarPage() {
       const bDone =
         b.benefit.id in pinnedStatuses
           ? pinnedStatuses[b.benefit.id]
-          : isCalendarBenefitComplete(
+          : isBenefitCompleteForPeriod(
               b.benefit,
               selectedYear,
               selectedMonth,

@@ -7,9 +7,8 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getBonusStatus } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
-import { cn, daysUntil, formatDate, formatRatio, toISODateString } from "@/lib/utils";
+import { cn, daysUntil, formatDate, formatRatio, getBonusStatus, toISODateString } from "@/lib/utils";
 import type { CardWithDetails, TransferBonus, TransferPartner, UserCard } from "@/lib/types";
 import { Pencil, Power, RotateCcw, Trash2 } from "lucide-react";
 

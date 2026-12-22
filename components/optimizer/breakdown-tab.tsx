@@ -218,7 +218,8 @@ export function BreakdownTab({
                 className={getButtonClasses({
                   variant: "outline",
                   size: "sm",
-                  className: "btn-action-subtle",
+                  className:
+                    "bg-elevated border-default text-foreground transition-colors duration-150 hover:border-emerald/40 hover:text-emerald",
                 })}
               >
                 View Card Details

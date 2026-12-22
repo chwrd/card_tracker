@@ -8,6 +8,7 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import {
   calculateBenefitUsedValue,
+  calculateCardCreditStats,
   cleanBenefitDescription,
   cn,
   formatBenefitEndNote,
@@ -36,27 +37,13 @@ export function calculateCardStats(
   referenceDate: Date = new Date(),
   renewalDate?: string
 ) {
-  const safeFee = Math.max(0, Number.isFinite(card.annualFee) ? card.annualFee : 0);
-  const credits = card.benefits.filter(
-    (b) =>
-      b.type === "credit" &&
-      !isBenefitEnded(b, referenceDate) &&
-      (b.annualValue > 0 || getBenefitPerceivedValue(b) > 0)
-  );
-  const totalValue = credits.reduce((s, b) => s + getBenefitPerceivedValue(b), 0);
-  const usedValue = credits.reduce((s, b) => {
-    const cycleYear = getAnnualBenefitCycleYear(b, renewalDate, referenceDate);
-    const perceived = getBenefitPerceivedValue(b);
-    return (
-      s +
-      Math.min(
-        calculateBenefitUsedValue(b, cycleYear, referenceDate, renewalDate),
-        perceived
-      )
-    );
-  }, 0);
-  const netUsed = usedValue - safeFee;
-  return { totalValue, usedValue, netUsed, safeFee };
+  const stats = calculateCardCreditStats(card, referenceDate, renewalDate);
+  return {
+    totalValue: stats.totalCreditValue,
+    usedValue: stats.totalUsedValue,
+    netUsed: stats.netUsed,
+    safeFee: stats.safeFee,
+  };
 }
 
 const PERKS_ROW_CAP = 3;

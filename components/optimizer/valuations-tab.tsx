@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
+import { ValuationScopeToggle } from "@/components/valuations/valuation-scope-toggle";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
 import {
   ASPIRATIONAL_CURRENCY_VALUATIONS,
@@ -126,38 +127,16 @@ export function ValuationsTab({
         </div>
 
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between lg:flex-col lg:items-start xl:flex-row xl:items-center">
-          <div
-            role="group"
-            aria-label="Filter currencies by scope"
-            className="grid w-full grid-cols-2 rounded-lg border border-border bg-elevated p-0.5 sm:inline-flex sm:w-auto"
-          >
-            <button
-              type="button"
-              aria-pressed={valuationScope === "wallet"}
-              onClick={() => setValuationScope("wallet")}
-              className={cn(
-                "min-h-10 sm:min-h-8 rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors text-center tabular-nums",
-                valuationScope === "wallet"
-                  ? "bg-surface text-foreground shadow-xs border border-border-subtle"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              My Wallet Currencies ({walletCardValuations.length})
-            </button>
-            <button
-              type="button"
-              aria-pressed={valuationScope === "all"}
-              onClick={() => setValuationScope("all")}
-              className={cn(
-                "min-h-10 sm:min-h-8 rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-colors text-center tabular-nums",
-                valuationScope === "all"
-                  ? "bg-surface text-foreground shadow-xs border border-border-subtle"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              All Currencies ({visibleCardValuations.length})
-            </button>
-          </div>
+          <ValuationScopeToggle
+            scope={valuationScope}
+            onScopeChange={setValuationScope}
+            walletCount={walletCardValuations.length}
+            allCount={visibleCardValuations.length}
+            walletLabel="My Wallet Currencies"
+            allLabel="All Currencies"
+            ariaLabel="Filter currencies by scope"
+            fullWidthOnMobile
+          />
 
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />

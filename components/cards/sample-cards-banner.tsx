@@ -3,57 +3,9 @@
 import * as React from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocalStorageFlag } from "@/lib/hooks/use-local-storage-flag";
 
 const SAMPLE_BANNER_DISMISS_KEY = "howcard_dismiss_sample_banner";
-
-let bannerListeners: Array<() => void> = [];
-
-function emitBannerChange() {
-  for (const listener of bannerListeners) {
-    listener();
-  }
-}
-
-function subscribeSampleBannerDismissed(callback: () => void): () => void {
-  bannerListeners.push(callback);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === SAMPLE_BANNER_DISMISS_KEY) {
-      callback();
-    }
-  };
-  if (typeof window !== "undefined") {
-    window.addEventListener("storage", onStorage);
-  }
-  return () => {
-    bannerListeners = bannerListeners.filter((l) => l !== callback);
-    if (typeof window !== "undefined") {
-      window.removeEventListener("storage", onStorage);
-    }
-  };
-}
-
-function getSampleBannerDismissedSnapshot(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return localStorage.getItem(SAMPLE_BANNER_DISMISS_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function getSampleBannerServerSnapshot(): boolean {
-  return false;
-}
-
-function dismissSampleBanner(): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(SAMPLE_BANNER_DISMISS_KEY, "1");
-    emitBannerChange();
-  } catch {
-    // Ignore storage access errors
-  }
-}
 
 interface SampleCardsBannerProps {
   onRemoveSamples: () => Promise<void>;
@@ -64,11 +16,7 @@ interface SampleCardsBannerProps {
  * offering a one-click removal button and a separate X button to hide the banner.
  */
 export function SampleCardsBanner({ onRemoveSamples }: SampleCardsBannerProps) {
-  const isDismissed = React.useSyncExternalStore(
-    subscribeSampleBannerDismissed,
-    getSampleBannerDismissedSnapshot,
-    getSampleBannerServerSnapshot
-  );
+  const [isDismissed, setIsDismissed] = useLocalStorageFlag(SAMPLE_BANNER_DISMISS_KEY, false);
   const [isRemoving, setIsRemoving] = React.useState(false);
 
   if (isDismissed) return null;
@@ -99,7 +47,7 @@ export function SampleCardsBanner({ onRemoveSamples }: SampleCardsBannerProps) {
         </Button>
         <button
           type="button"
-          onClick={dismissSampleBanner}
+          onClick={() => setIsDismissed(true)}
           aria-label="Dismiss sample cards notice"
           title="Dismiss"
           className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"

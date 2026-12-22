@@ -8,12 +8,11 @@ import { CardArtwork } from "@/components/cards/card-artwork";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
 import { calculateCardBreakEven, type BreakEvenResult } from "@/lib/break-even";
 import {
-  calculateBenefitUsedValue,
+  calculateCardCreditStats,
   cn,
   daysUntil,
   formatCurrency,
   formatDate,
-  getBenefitPerceivedValue,
   getCardSurfaceGradient,
   getIssuerLabel,
   getNextAnnualRefreshDate,
@@ -174,23 +173,15 @@ export function CreditCardTile({
   breakEven,
 }: CreditCardTileProps) {
   const now = referenceDate ?? new Date();
-  const currentYear = now.getFullYear();
   const activeBenefits = card.benefits.filter((b) => !isBenefitEnded(b, now));
-  const credits = activeBenefits.filter((b) => b.type === "credit");
+  const stats = calculateCardCreditStats(card, now, userCard?.renewalDate);
+  const credits = stats.activeCredits;
   const perks = activeBenefits.filter((b) => b.type !== "credit");
-  const totalCreditValue = credits.reduce((sum, b) => sum + getBenefitPerceivedValue(b), 0);
-  const faceCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
-  const totalUsedValue = credits.reduce(
-    (sum, b) =>
-      sum +
-      Math.min(calculateBenefitUsedValue(b, currentYear), getBenefitPerceivedValue(b)),
-    0
-  );
-  const utilization =
-    totalCreditValue > 0 ? Math.round((totalUsedValue / totalCreditValue) * 100) : 0;
-  const utilizationDisplay =
-    totalUsedValue > 0 && utilization === 0 ? "<1%" : `${utilization}%`;
-  const hasCustomPerceived = faceCreditValue !== totalCreditValue;
+  const totalCreditValue = stats.totalCreditValue;
+  const faceCreditValue = stats.faceCreditValue;
+  const totalUsedValue = stats.totalUsedValue;
+  const utilizationDisplay = stats.utilizationDisplay;
+  const hasCustomPerceived = stats.hasCustomPerceived;
   const isLightCard = isLightHexColor(card.color);
 
   const resolvedBreakEven =

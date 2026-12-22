@@ -13,6 +13,7 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { loadTransferCatalog } from "@/lib/data-loaders";
 import { Badge } from "@/components/ui/badge";
 import { DynamicTabErrorBoundary } from "@/components/ui/dynamic-tab-error-boundary";
+import { TabPanelSkeleton } from "@/components/ui/tab-panel-skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CreditCard as CreditCardIcon, Globe, Sparkles } from "lucide-react";
 
@@ -20,19 +21,6 @@ export type TransferPageViewMode = "bonuses" | "wallet_cards" | "all_ecosystems"
 export type MatrixViewMode = "wallet_cards" | "all_ecosystems";
 
 type TransferCatalogModule = typeof import("@/lib/transfer-catalog");
-
-function TabPanelSkeleton() {
-  return (
-    <div aria-hidden="true" className="space-y-4">
-      <div className="h-14 animate-pulse rounded-xl border border-default bg-surface" />
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
-        <div className="h-52 animate-pulse rounded-xl border border-default bg-surface" />
-        <div className="h-52 animate-pulse rounded-xl border border-default bg-surface" />
-        <div className="hidden h-52 animate-pulse rounded-xl border border-default bg-surface xl:block" />
-      </div>
-    </div>
-  );
-}
 
 function TransferPartnersPageSkeleton() {
   return (

@@ -33,57 +33,26 @@ import type { CardWithDetails, CreditCard, SpendCategory } from "@/lib/types";
 
 export { EVERYDAY_SPEND_CATEGORIES, type EverydayCategory };
 
-function OptimizerTabSkeleton() {
-  return (
-    <div
-      aria-hidden="true"
-      className="h-96 animate-pulse rounded-xl border border-border bg-[var(--bg-surface)]"
-    />
-  );
-}
+import { useLocalStorageFlag } from "@/lib/hooks/use-local-storage-flag";
+import { TabPanelSkeleton } from "@/components/ui/tab-panel-skeleton";
 
 const BreakdownTab = dynamic(
   () => import("@/components/optimizer/breakdown-tab").then((mod) => mod.BreakdownTab),
-  { loading: () => <OptimizerTabSkeleton /> }
+  { loading: () => <TabPanelSkeleton variant="cards" /> }
 );
 
 const CheatsheetTab = dynamic(
   () => import("@/components/optimizer/cheatsheet-tab").then((mod) => mod.CheatsheetTab),
-  { loading: () => <OptimizerTabSkeleton /> }
+  { loading: () => <TabPanelSkeleton variant="cards" /> }
 );
 
 const ValuationsTab = dynamic(
   () => import("@/components/optimizer/valuations-tab").then((mod) => mod.ValuationsTab),
-  { loading: () => <OptimizerTabSkeleton /> }
+  { loading: () => <TabPanelSkeleton variant="cards" /> }
 );
 
 const OPTIMIZER_HASH_TABS = new Set(["overview", "breakdown", "portfolio", "valuations"]);
 const RANKING_BANNER_STORAGE_KEY = "howcard:optimizer-ranking-banner-dismissed";
-const RANKING_BANNER_EVENT = "howcard:optimizer-ranking-banner-change";
-
-function subscribeRankingBannerDismissed(callback: () => void) {
-  if (typeof window === "undefined") return () => {};
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === null || e.key === RANKING_BANNER_STORAGE_KEY) {
-      callback();
-    }
-  };
-  window.addEventListener("storage", onStorage);
-  window.addEventListener(RANKING_BANNER_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener(RANKING_BANNER_EVENT, callback);
-  };
-}
-
-function getRankingBannerDismissedSnapshot(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(RANKING_BANNER_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
 
 function subscribeOptimizerHash(callback: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -143,20 +112,14 @@ export default function OptimizerPage() {
   const [purchaseAmount, setPurchaseAmount] = React.useState("100");
   const [includePortalRates, setIncludePortalRates] = React.useState(false);
 
-  const isRankingBannerDismissed = React.useSyncExternalStore(
-    subscribeRankingBannerDismissed,
-    getRankingBannerDismissedSnapshot,
-    () => false
+  const [isRankingBannerDismissed, setRankingBannerDismissed] = useLocalStorageFlag(
+    RANKING_BANNER_STORAGE_KEY,
+    false
   );
-  const dismissRankingBanner = React.useCallback(() => {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(RANKING_BANNER_STORAGE_KEY, "1");
-    } catch {
-      // Ignore storage quota or privacy-mode errors
-    }
-    window.dispatchEvent(new Event(RANKING_BANNER_EVENT));
-  }, []);
+  const dismissRankingBanner = React.useCallback(
+    () => setRankingBannerDismissed(true),
+    [setRankingBannerDismissed]
+  );
 
   const {
     mode: breakEvenMode,
