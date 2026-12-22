@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { FilterModal } from "@/components/ui/filter-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CardChangeCard } from "@/components/cards/card-change-card";
 import {
@@ -176,22 +176,27 @@ export default function CardChangesPage() {
     });
   }, [categoryFilter, impactFilter, issuerFilter, search, sortBy, walletCardIds, walletEcosystemIds, walletPartnerIds, walletOnly]);
 
-  const hasActiveFilters =
-    search.trim() !== "" ||
-    issuerFilter !== "all" ||
-    categoryFilter !== "all" ||
-    impactFilter !== "all" ||
-    walletOnly !== defaultWalletOnly ||
-    sortBy !== "date_desc";
+  const modalFilterCount =
+    (issuerFilter !== "all" ? 1 : 0) +
+    (categoryFilter !== "all" ? 1 : 0) +
+    (impactFilter !== "all" ? 1 : 0) +
+    (walletOnly !== defaultWalletOnly ? 1 : 0) +
+    (sortBy !== "date_desc" ? 1 : 0);
 
-  const resetFilters = () => {
-    setSearch("");
+  const hasActiveFilters = search.trim() !== "" || modalFilterCount > 0;
+
+  const resetModalFilters = () => {
     setIssuerFilter("all");
     setCategoryFilter("all");
     setImpactFilter("all");
     setWalletOnlyOverride(null);
     setSortBy("date_desc");
     setVisibleCount(PAGE_SIZE);
+  };
+
+  const resetFilters = () => {
+    setSearch("");
+    resetModalFilters();
   };
 
   const displayedChanges = React.useMemo(
@@ -304,84 +309,92 @@ export default function CardChangesPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <Card className="border-default bg-surface">
-        <CardContent className="p-4 pt-4 sm:p-5 sm:pt-5 space-y-3.5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-12">
-            {/* Search Input */}
-            <div className="relative sm:col-span-3 xl:col-span-5">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                aria-label="Search credit card changes"
-                placeholder="Search by card name, credit, partner, or keyword..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setVisibleCount(PAGE_SIZE);
-                }}
-                className="pl-9"
-              />
-            </div>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Search credit card changes"
+            placeholder="Search by card name, credit, partner, or keyword..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            className="pl-9"
+          />
+        </div>
 
-            {/* Scope Button */}
-            <div className="xl:col-span-2">
+        <div className="flex shrink-0 items-center gap-2">
+          <FilterModal
+            title="Filter Card Changes"
+            description="Filter and sort tracked policy, fee, benefit, and partner changes. Changes apply immediately."
+            activeCount={modalFilterCount}
+            onReset={resetModalFilters}
+          >
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-muted-foreground">Scope</span>
               <Button
                 type="button"
                 variant="outline"
                 aria-pressed={walletOnly}
                 onClick={toggleWalletOnly}
                 className={cn(
-                  "w-full gap-1.5 text-xs font-medium transition-colors",
+                  "w-full justify-between gap-1.5 text-xs font-medium transition-colors",
                   walletOnly
                     ? "border-border-strong bg-elevated text-foreground font-semibold"
                     : "border-default hover:bg-hover"
                 )}
               >
-                <CreditCard className="h-3.5 w-3.5" />
-                <span>{walletOnly ? "Wallet Only" : "All Cards"}</span>
-                {walletOnly && (
-                  <span className="rounded bg-subtle px-1.5 py-0.5 text-xs font-semibold text-foreground tabular-nums">
-                    {stats.walletCount}
-                  </span>
-                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <CreditCard className="h-3.5 w-3.5" />
+                  <span>{walletOnly ? "Wallet Only" : "All Cards"}</span>
+                </span>
+                <span className="rounded bg-subtle px-1.5 py-0.5 text-xs font-semibold text-foreground tabular-nums">
+                  {walletOnly ? stats.walletCount : stats.total}
+                </span>
               </Button>
             </div>
 
-            {/* Issuer Filter */}
-            <div className="xl:col-span-2">
-              <Select
-                aria-label="Filter by issuer"
-                wrapperClassName="w-full"
-                options={ISSUER_OPTIONS}
-                value={issuerFilter}
-                onChange={(e) => {
-                  setIssuerFilter(e.target.value);
-                  setVisibleCount(PAGE_SIZE);
-                }}
-              />
-            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-muted-foreground">
+                  Issuer
+                </label>
+                <Select
+                  aria-label="Filter by issuer"
+                  wrapperClassName="w-full"
+                  options={ISSUER_OPTIONS}
+                  value={issuerFilter}
+                  onChange={(e) => {
+                    setIssuerFilter(e.target.value);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
+                />
+              </div>
 
-            {/* Category Filter */}
-            <div className="xl:col-span-3">
-              <Select
-                aria-label="Filter by category"
-                wrapperClassName="w-full"
-                options={CARD_CHANGE_CATEGORY_OPTIONS}
-                value={categoryFilter}
-                onChange={(e) => {
-                  setCategoryFilter(e.target.value);
-                  setVisibleCount(PAGE_SIZE);
-                }}
-              />
-            </div>
-          </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-muted-foreground">
+                  Category
+                </label>
+                <Select
+                  aria-label="Filter by category"
+                  wrapperClassName="w-full"
+                  options={CARD_CHANGE_CATEGORY_OPTIONS}
+                  value={categoryFilter}
+                  onChange={(e) => {
+                    setCategoryFilter(e.target.value);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
+                />
+              </div>
 
-          <div className="flex flex-col gap-2.5 pt-3 border-t border-default text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <div className="flex items-center gap-2">
-                <span className="shrink-0 font-medium text-muted-foreground">Impact:</span>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-muted-foreground">
+                  Impact
+                </label>
                 <Select
                   aria-label="Filter by impact"
-                  wrapperClassName="min-w-0 flex-1 sm:w-48 sm:flex-none"
+                  wrapperClassName="w-full"
                   options={IMPACT_OPTIONS}
                   value={impactFilter}
                   onChange={(e) => {
@@ -391,11 +404,13 @@ export default function CardChangesPage() {
                 />
               </div>
 
-              <div className="flex items-center gap-2 sm:ml-2">
-                <span className="shrink-0 font-medium text-muted-foreground">Sort:</span>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-muted-foreground">
+                  Sort
+                </label>
                 <Select
                   aria-label="Sort changes"
-                  wrapperClassName="min-w-0 flex-1 sm:w-56 sm:flex-none"
+                  wrapperClassName="w-full"
                   options={SORT_OPTIONS}
                   value={sortBy}
                   onChange={(e) => {
@@ -405,21 +420,22 @@ export default function CardChangesPage() {
                 />
               </div>
             </div>
+          </FilterModal>
 
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={resetFilters}
-                className="min-h-10 sm:min-h-9 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <XCircle className="h-3.5 w-3.5 mr-1" />
-                Reset Filters
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="min-h-10 sm:min-h-9 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <XCircle className="h-3.5 w-3.5 mr-1" />
+              Reset
+            </Button>
+          )}
+        </div>
+      </div>
 
       {/* Results Header */}
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1">

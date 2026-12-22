@@ -14,6 +14,7 @@ import { CalloutBanner } from "@/components/ui/callout-banner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { FilterModal } from "@/components/ui/filter-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import {
@@ -443,13 +444,59 @@ export function BonusesTab() {
 
   return (
     <div className="space-y-5">
-      {/* Top Toolbar: Active | Past + Search + Wallet Filter + Cards | Table + Log Bonus */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+      {/* Top Toolbar: Search + Filter + Log Bonus */}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              aria-label="Filter bonuses by partner or card"
+              placeholder="Search partner or card..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 text-base sm:text-sm"
+            />
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <FilterModal
+              title="Filter Transfer Bonuses"
+              description="Filter bonuses by wallet ownership. Changes apply immediately."
+              activeCount={bonusWalletOnly ? 1 : 0}
+              onReset={() => setBonusWalletOnly(false)}
+            >
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-muted-foreground">
+                  Wallet Scope
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={bonusWalletOnly ? "subtle" : "outline"}
+                  onClick={() => setBonusWalletOnly((v) => !v)}
+                  aria-pressed={bonusWalletOnly}
+                  className="w-full justify-between"
+                >
+                  <span>{bonusWalletOnly ? "My wallet only" : "All bonuses"}</span>
+                  <Badge variant={bonusWalletOnly ? "default" : "secondary"} className="text-[11px]">
+                    {bonusWalletOnly ? "Active" : "Off"}
+                  </Badge>
+                </Button>
+              </div>
+            </FilterModal>
+
+            <Button size="default" onClick={() => openNewBonusModal()} className="whitespace-nowrap">
+              <Plus className="h-4 w-4" />
+              Log Bonus
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
           <div
             role="tablist"
             aria-label="Bonus status filter"
-            className="inline-flex h-10 lg:h-9 items-center rounded-lg border border-default bg-subtle p-1"
+            className="inline-flex items-center gap-4 border-b border-transparent text-sm"
           >
             <button
               type="button"
@@ -457,16 +504,16 @@ export function BonusesTab() {
               aria-selected={bonusTab === "active"}
               onClick={() => setBonusTab("active")}
               className={cn(
-                "inline-flex h-full items-center gap-1.5 rounded-md border px-3 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "relative inline-flex items-center gap-1.5 pb-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 bonusTab === "active"
-                  ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <span>Active</span>
-              <Badge variant="success" className="px-1.5 py-0 text-[11px]">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {visibleActiveBonuses.length + visibleUpcomingBonuses.length}
-              </Badge>
+              </span>
             </button>
             <button
               type="button"
@@ -474,85 +521,55 @@ export function BonusesTab() {
               aria-selected={bonusTab === "past"}
               onClick={() => setBonusTab("past")}
               className={cn(
-                "inline-flex h-full items-center gap-1.5 rounded-md border px-3 text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "relative inline-flex items-center gap-1.5 pb-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 bonusTab === "past"
-                  ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <span>Past</span>
-              <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {visibleExpiredBonuses.length}
-              </Badge>
+              </span>
             </button>
           </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Filter bonuses by partner or card"
-              placeholder="Filter partner or card..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-10 lg:h-9 pl-9 text-base sm:text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant={bonusWalletOnly ? "subtle" : "outline"}
-            onClick={() => setBonusWalletOnly((v) => !v)}
-            title={
-              bonusWalletOnly
-                ? "Click to show all bonuses"
-                : "Click to show only cards in wallet"
-            }
-            className="whitespace-nowrap"
-          >
-            {bonusWalletOnly ? "Showing: My wallet only" : "Showing: All bonuses"}
-          </Button>
 
           <div
             role="group"
             aria-label="Bonus display layout"
-            className="inline-flex h-10 lg:h-9 items-center rounded-lg border border-default bg-subtle p-1"
+            className="inline-flex h-9 items-center rounded-lg border border-default bg-subtle p-0.5"
           >
             <button
               type="button"
+              aria-label="Cards view"
+              title="Cards view"
               aria-pressed={bonusDisplayMode === "cards"}
               onClick={() => setBonusDisplayMode("cards")}
               className={cn(
-                "inline-flex h-full items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full w-8 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 bonusDisplayMode === "cards"
-                  ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+                  ? "border-border-strong bg-elevated text-foreground shadow-xs"
                   : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              <span>Cards</span>
             </button>
             <button
               type="button"
+              aria-label="Table view"
+              title="Table view"
               aria-pressed={bonusDisplayMode === "table"}
               onClick={() => setBonusDisplayMode("table")}
               className={cn(
-                "inline-flex h-full items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full w-8 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 bonusDisplayMode === "table"
-                  ? "border-border-strong bg-elevated font-semibold text-foreground shadow-xs"
+                  ? "border-border-strong bg-elevated text-foreground shadow-xs"
                   : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
               <Table2 className="h-3.5 w-3.5" />
-              <span>Table</span>
             </button>
           </div>
-
-          <Button size="sm" onClick={() => openNewBonusModal()}>
-            <Plus className="h-4 w-4" />
-            Log Transfer Bonus
-          </Button>
         </div>
       </div>
 

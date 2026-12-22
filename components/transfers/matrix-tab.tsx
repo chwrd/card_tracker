@@ -9,11 +9,12 @@ import {
   useValuationsSettings,
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, getButtonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { FilterModal } from "@/components/ui/filter-modal";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { TpgValuationHelp } from "@/components/valuations/tpg-valuation-help";
@@ -575,6 +576,12 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
     activeWalletCards.length > 0 &&
     activeWalletCards.every(({ card }) => card.transfers.length === 0);
 
+  const activeModalFilterCount =
+    (deselectedCardIds.size > 0 ? 1 : 0) +
+    (sharedOnly ? 1 : 0) +
+    (typeFilter !== "all" ? 1 : 0) +
+    (allianceFilter !== "all" ? 1 : 0);
+
   return (
     <div className="space-y-6">
       {isCashBackWalletOnly && (
@@ -596,117 +603,144 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
       )}
 
       {/* Controls */}
-      <Card>
-        <CardContent className="p-4 pt-4 sm:p-6 sm:pt-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {walletCardColumns.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Search transfer partners"
+            placeholder="Search partner, loyalty program, or alliance..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 text-base sm:text-sm"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterModal
+            title="Filter Transfer Partners"
+            description="Choose which wallet cards to compare and filter by partner type, alliance, or overlap. Changes apply immediately."
+            activeCount={activeModalFilterCount}
+            dialogClassName="max-w-xl"
+            onReset={() => {
+              setDeselectedCardIds(new Set());
+              setSharedOnly(false);
+              setTypeFilter("all");
+              setAllianceFilter("all");
+            }}
+          >
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-muted-foreground">
-                  Selected cards ({selectedColumns.length}/{walletCardColumns.length}):
+                  Selected cards ({selectedColumns.length}/{walletCardColumns.length})
                 </span>
-                {walletCardColumns.map((col) => (
-                  <ColumnTogglePill
-                    key={col.id}
-                    column={col}
-                    selected={!deselectedCardIds.has(col.id)}
-                    onToggle={toggleColumnSelection}
-                  />
-                ))}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-9 sm:h-7 px-2 text-xs"
-                  onClick={toggleSelectAll}
-                >
-                  {isAllSelected ? "Unselect All" : "Select All"}
-                </Button>
-                {!isAllSelected && selectedColumns.length > 0 && (
+                {walletCardColumns.length > 0 && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="min-h-9 sm:h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                    onClick={unselectAllColumns}
+                    className="h-7 px-2 text-xs"
+                    onClick={toggleSelectAll}
                   >
-                    Unselect All
+                    {isAllSelected ? "Unselect All" : "Select All"}
                   </Button>
                 )}
               </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-                <span>
-                  {transferPartners.length === 0
-                    ? "Local data cleared — no cards or transfer partners loaded"
-                    : "No cards in wallet — view all supported ecosystems in All Ecosystems"}
-                </span>
-                <Link
-                  href="/cards"
-                  className={getButtonClasses({
-                    variant: "outline",
-                    size: "sm",
-                    className: "min-h-9 sm:h-7 px-2.5 text-xs",
-                  })}
-                >
-                  My Cards
-                </Link>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-9 sm:h-7 px-2.5 text-xs"
-                  onClick={() => void restoreDefaultWalletCards()}
-                >
-                  Load Sample 5 Cards
-                </Button>
-              </div>
-            )}
 
-            <div className="flex flex-wrap items-center gap-2">
+              {walletCardColumns.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {walletCardColumns.map((col) => (
+                    <ColumnTogglePill
+                      key={col.id}
+                      column={col}
+                      selected={!deselectedCardIds.has(col.id)}
+                      onToggle={toggleColumnSelection}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span>
+                    {transferPartners.length === 0
+                      ? "Local data cleared — no cards or transfer partners loaded"
+                      : "No cards in wallet — view all supported ecosystems in All Ecosystems"}
+                  </span>
+                  <Link
+                    href="/cards"
+                    className={getButtonClasses({
+                      variant: "outline",
+                      size: "sm",
+                      className: "min-h-9 sm:h-7 px-2.5 text-xs",
+                    })}
+                  >
+                    My Cards
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-9 sm:h-7 px-2.5 text-xs"
+                    onClick={() => void restoreDefaultWalletCards()}
+                  >
+                    Load Sample 5 Cards
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-muted-foreground">
+                  Partner Type
+                </label>
+                <Select
+                  aria-label="Filter by partner type"
+                  wrapperClassName="w-full"
+                  options={typeOptions}
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as "all" | PartnerType)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-muted-foreground">
+                  Alliance
+                </label>
+                <Select
+                  aria-label="Filter by alliance"
+                  wrapperClassName="w-full"
+                  options={allianceOptions}
+                  value={allianceFilter}
+                  onChange={(e) => setAllianceFilter(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-muted-foreground">Overlap</span>
               <Button
+                type="button"
                 size="sm"
                 variant={sharedOnly ? "default" : "outline"}
                 disabled={selectedColumns.length < 2}
                 onClick={() => setSharedOnly((v) => !v)}
+                className="w-full justify-between"
               >
-                <Layers className="h-3.5 w-3.5" />
-                Shared Only ({selectedColumns.length >= 2 ? sharedPartnersCount : 0})
-              </Button>
-              <Button size="sm" onClick={openAddPartnerModal}>
-                <Plus className="h-4 w-4" />
-                Add Partner
+                <span className="inline-flex items-center gap-1.5">
+                  <Layers className="h-3.5 w-3.5" />
+                  <span>Shared Only</span>
+                </span>
+                <span className="text-xs tabular-nums">
+                  {selectedColumns.length >= 2 ? sharedPartnersCount : 0}
+                </span>
               </Button>
             </div>
-          </div>
+          </FilterModal>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="relative sm:col-span-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                aria-label="Search transfer partners"
-                placeholder="Search partner, loyalty program, or alliance..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 text-base sm:text-sm"
-              />
-            </div>
-            <Select
-              aria-label="Filter by partner type"
-              wrapperClassName="w-full"
-              options={typeOptions}
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as "all" | PartnerType)}
-            />
-            <Select
-              aria-label="Filter by alliance"
-              wrapperClassName="w-full"
-              options={allianceOptions}
-              value={allianceFilter}
-              onChange={(e) => setAllianceFilter(e.target.value)}
-            />
-          </div>
-        </CardContent>
-      </Card>
+          <Button size="sm" onClick={openAddPartnerModal} className="min-h-10 sm:min-h-9">
+            <Plus className="h-4 w-4" />
+            Add Partner
+          </Button>
+        </div>
+      </div>
 
       {/* Matrix Table */}
       <Card className="overflow-hidden">

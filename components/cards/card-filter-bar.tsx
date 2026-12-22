@@ -5,6 +5,7 @@ import { Search, X, RotateCcw, CreditCard } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { FilterModal } from "@/components/ui/filter-modal";
 import { IssuerLogo } from "@/components/partners/issuer-logo";
 import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import { cn, isCuratedCatalogCard } from "@/lib/utils";
@@ -154,24 +155,30 @@ export function CardFilterBar({
   className,
   compact = false,
 }: CardFilterBarProps) {
-  const hasActiveFilters = search.trim() !== "" || issuer !== "all" || feeTier !== "all";
+  const modalFilterCount =
+    (issuer !== "all" ? 1 : 0) + (feeTier !== "all" ? 1 : 0);
+  const hasActiveFilters = search.trim() !== "" || modalFilterCount > 0;
+
+  const handleResetModalFilters = () => {
+    onIssuerChange("all");
+    onFeeTierChange("all");
+  };
 
   const handleReset = () => {
     onSearchChange("");
-    onIssuerChange("all");
-    onFeeTierChange("all");
+    handleResetModalFilters();
     if (onReset) onReset();
   };
 
   return (
     <div
       className={cn(
-        "rounded-xl border border-default bg-surface p-4 shadow-sm transition-all space-y-3.5",
-        compact && "p-3 space-y-2.5",
+        "rounded-xl border border-default bg-surface p-4 shadow-sm transition-all",
+        compact && "p-3",
         className
       )}
     >
-      {/* Top Search Input & Controls */}
+      {/* Inline Search + Filters Modal Trigger */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -194,7 +201,7 @@ export function CardFilterBar({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:justify-end">
           {totalCards !== undefined && (
             <span className="text-xs text-muted-foreground whitespace-nowrap">
               {filteredCount !== undefined && filteredCount !== totalCards ? (
@@ -210,6 +217,51 @@ export function CardFilterBar({
             </span>
           )}
 
+          <FilterModal
+            title="Filter Cards"
+            description="Narrow cards by issuer and annual fee tier. Changes apply immediately."
+            activeCount={modalFilterCount}
+            onReset={handleResetModalFilters}
+          >
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-muted-foreground">
+                Issuer
+              </label>
+              <Select
+                aria-label="Filter by issuer"
+                wrapperClassName="w-full"
+                options={ISSUER_FILTER_CHIPS.map((chip) => ({
+                  value: chip.id,
+                  label: chip.label,
+                  icon:
+                    chip.id === "all" || chip.id === "custom" ? (
+                      <CreditCard className="h-4 w-4 text-muted-foreground" />
+                    ) : (
+                      <IssuerLogo issuer={chip.label} size="sm" />
+                    ),
+                }))}
+                value={issuer}
+                onChange={(e) => onIssuerChange(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-muted-foreground">
+                Annual Fee
+              </label>
+              <Select
+                aria-label="Filter by annual fee"
+                wrapperClassName="w-full"
+                options={FEE_TIER_FILTER_CHIPS.map((chip) => ({
+                  value: chip.id,
+                  label: chip.label,
+                }))}
+                value={feeTier}
+                onChange={(e) => onFeeTierChange(e.target.value)}
+              />
+            </div>
+          </FilterModal>
+
           {hasActiveFilters && (
             <Button
               type="button"
@@ -222,38 +274,6 @@ export function CardFilterBar({
               <span>Reset</span>
             </Button>
           )}
-        </div>
-      </div>
-
-      {/* Issuer & Fee Tier Dropdown Filters */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <div className="min-w-0">
-          <Select
-            aria-label="Filter by issuer"
-            options={ISSUER_FILTER_CHIPS.map((chip) => ({
-              value: chip.id,
-              label: chip.label,
-              icon:
-                chip.id === "all" || chip.id === "custom" ? (
-                  <CreditCard className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                  <IssuerLogo issuer={chip.label} size="sm" />
-                ),
-            }))}
-            value={issuer}
-            onChange={(e) => onIssuerChange(e.target.value)}
-          />
-        </div>
-        <div className="min-w-0">
-          <Select
-            aria-label="Filter by annual fee"
-            options={FEE_TIER_FILTER_CHIPS.map((chip) => ({
-              value: chip.id,
-              label: chip.label,
-            }))}
-            value={feeTier}
-            onChange={(e) => onFeeTierChange(e.target.value)}
-          />
         </div>
       </div>
     </div>

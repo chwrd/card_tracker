@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
+import { FilterModal } from "@/components/ui/filter-modal";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import {
   Dialog,
@@ -105,9 +106,15 @@ export default function CalendarPage() {
     return { hasWalletCredits: creditsFound, hasWalletPerks: perksFound };
   }, [activeWalletCards, today]);
 
+  const defaultKindFilter: "credits" | "benefits" | "all" =
+    !hasWalletCredits && hasWalletPerks ? "all" : "credits";
   const kindFilter: "credits" | "benefits" | "all" =
-    kindFilterOverride ?? (!hasWalletCredits && hasWalletPerks ? "all" : "credits");
+    kindFilterOverride ?? defaultKindFilter;
   const setKindFilter = setKindFilterOverride;
+  const activeCalendarFilterCount =
+    (cardFilter !== "all" ? 1 : 0) +
+    (kindFilter !== defaultKindFilter ? 1 : 0) +
+    (statusFilter !== "all" ? 1 : 0);
 
   const [pinnedStatuses, setPinnedStatuses] = React.useState<Record<string, boolean>>({});
   const filterScopeKey = `${selectedYear}-${selectedMonth}-${cardFilter}-${kindFilter}-${statusFilter}`;
@@ -781,54 +788,84 @@ export default function CalendarPage() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-        <Select
-          wrapperClassName="w-full"
-          options={[
-            {
-              value: "all",
-              label: "All Wallet Cards",
-              icon: (
-                <span className="inline-flex w-5 items-center justify-center text-muted-foreground">
-                  <CreditCard className="h-3.5 w-3.5" />
-                </span>
-              ),
-            },
-            ...activeWalletCards.map(({ card }) => ({
-              value: card.id,
-              label: card.name,
-              icon: <CardArtwork card={card} size="2xs" />,
-            })),
-          ]}
-          value={cardFilter}
-          onChange={(e) => setCardFilter(e.target.value)}
-        />
-        <Select
-          wrapperClassName="w-full"
-          options={[
-            { value: "credits", label: "Credits Only (Statement Credits)" },
-            { value: "benefits", label: "Benefits & Perks Only" },
-            { value: "all", label: "All Credits & Benefits" },
-          ]}
-          value={kindFilter}
-          onChange={(e) =>
-            setKindFilter(e.target.value as "credits" | "benefits" | "all")
-          }
-        />
-        <Select
-          wrapperClassName="w-full"
-          options={[
-            { value: "all", label: "All Statuses" },
-            { value: "remaining", label: "Unused / Available Only" },
-            { value: "completed", label: "Fully Used Only" },
-          ]}
-          value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(e.target.value as "all" | "remaining" | "completed")
-          }
-        />
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+      {/* Filters & Month Navigation */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <FilterModal
+          title="Filter Calendar"
+          description="Narrow credits and benefits by card, type, and completion status. Changes apply immediately."
+          activeCount={activeCalendarFilterCount}
+          onReset={() => {
+            setCardFilter("all");
+            setKindFilterOverride(null);
+            setStatusFilter("all");
+          }}
+        >
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-muted-foreground">
+              Card
+            </label>
+            <Select
+              aria-label="Filter by card"
+              wrapperClassName="w-full"
+              options={[
+                {
+                  value: "all",
+                  label: "All Wallet Cards",
+                  icon: (
+                    <span className="inline-flex w-5 items-center justify-center text-muted-foreground">
+                      <CreditCard className="h-3.5 w-3.5" />
+                    </span>
+                  ),
+                },
+                ...activeWalletCards.map(({ card }) => ({
+                  value: card.id,
+                  label: card.name,
+                  icon: <CardArtwork card={card} size="2xs" />,
+                })),
+              ]}
+              value={cardFilter}
+              onChange={(e) => setCardFilter(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-muted-foreground">
+              Type
+            </label>
+            <Select
+              aria-label="Filter by benefit type"
+              wrapperClassName="w-full"
+              options={[
+                { value: "credits", label: "Credits Only (Statement Credits)" },
+                { value: "benefits", label: "Benefits & Perks Only" },
+                { value: "all", label: "All Credits & Benefits" },
+              ]}
+              value={kindFilter}
+              onChange={(e) =>
+                setKindFilter(e.target.value as "credits" | "benefits" | "all")
+              }
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-muted-foreground">
+              Status
+            </label>
+            <Select
+              aria-label="Filter by completion status"
+              wrapperClassName="w-full"
+              options={[
+                { value: "all", label: "All Statuses" },
+                { value: "remaining", label: "Unused / Available Only" },
+                { value: "completed", label: "Fully Used Only" },
+              ]}
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as "all" | "remaining" | "completed")
+              }
+            />
+          </div>
+        </FilterModal>
+
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex min-w-0 items-center gap-1 rounded-lg border border-default bg-surface p-0.5">
             <Button
               variant="ghost"

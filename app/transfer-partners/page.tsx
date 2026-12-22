@@ -3,19 +3,12 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import {
-  useCatalogData,
-  useSyncMetadata,
-  useTransferBonuses,
-  useWalletCards,
-} from "@/lib/hooks/use-tracker-data";
+import { useSyncMetadata } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { loadTransferCatalog } from "@/lib/data-loaders";
-import { Badge } from "@/components/ui/badge";
 import { DynamicTabErrorBoundary } from "@/components/ui/dynamic-tab-error-boundary";
 import { TabPanelSkeleton } from "@/components/ui/tab-panel-skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CreditCard as CreditCardIcon, Globe, Sparkles } from "lucide-react";
 
 export type TransferPageViewMode = "bonuses" | "wallet_cards" | "all_ecosystems";
 export type MatrixViewMode = "wallet_cards" | "all_ecosystems";
@@ -71,10 +64,6 @@ function TransferPartnersContent() {
   const urlParam = searchParams?.get("view") || searchParams?.get("tab");
 
   const { loading } = useSyncMetadata();
-  const { activeBonuses } = useTransferBonuses();
-  const { transferEcosystems, ecosystemTransfers, partnerMap } = useCatalogData();
-  const { activeWalletCards } = useWalletCards();
-
   const [transferCatalog, setTransferCatalog] = React.useState<TransferCatalogModule | null>(null);
 
   React.useEffect(() => {
@@ -150,55 +139,6 @@ function TransferPartnersContent() {
     }
   };
 
-  const walletCardColumnsCount = React.useMemo(() => {
-    const withTransfers = activeWalletCards.filter(({ card }) => card.transfers.length > 0);
-    const eligible = withTransfers.length > 0 ? withTransfers : activeWalletCards;
-    const currencyToEco = transferCatalog?.CURRENCY_TO_DEFAULT_ECOSYSTEM_ID;
-    const keys = new Set<string>();
-
-    for (const { card } of eligible) {
-      const ecoId =
-        card.ecosystemId ||
-        (card.pointsCurrency !== "hotel_points" &&
-        card.pointsCurrency !== "airline_miles" &&
-        card.pointsCurrency !== "cash_back"
-          ? currencyToEco?.[card.pointsCurrency]
-          : undefined);
-
-      const groupKey = ecoId
-        ? `eco:${ecoId}`
-        : card.pointsCurrency !== "hotel_points" &&
-            card.pointsCurrency !== "airline_miles" &&
-            card.pointsCurrency !== "cash_back"
-          ? `currency:${card.pointsCurrency}`
-          : `card:${card.id}`;
-      keys.add(groupKey);
-    }
-
-    return keys.size;
-  }, [activeWalletCards, transferCatalog]);
-
-  const allEcosystemsCount = React.useMemo(() => {
-    const ecosystems =
-      transferEcosystems && transferEcosystems.length > 0
-        ? transferEcosystems
-        : (transferCatalog?.getDefaultTransferEcosystems() ?? []);
-    const etList =
-      ecosystemTransfers && ecosystemTransfers.length > 0
-        ? ecosystemTransfers
-        : (transferCatalog?.getDefaultEcosystemTransfers() ?? []);
-
-    if (etList.length === 0) return ecosystems.length;
-
-    const ecoIdsWithPartners = new Set<string>();
-    for (const et of etList) {
-      if (partnerMap.size === 0 || partnerMap.has(et.partnerId)) {
-        ecoIdsWithPartners.add(et.ecosystemId);
-      }
-    }
-    return ecosystems.filter((e) => ecoIdsWithPartners.has(e.id)).length;
-  }, [ecosystemTransfers, partnerMap, transferCatalog, transferEcosystems]);
-
   if (loading || !isHydrated) {
     return <TransferPartnersPageSkeleton />;
   }
@@ -236,33 +176,21 @@ function TransferPartnersContent() {
           <TabsList aria-label="Transfer partner views" className="h-auto min-w-max">
             <TabsTrigger
               value="bonuses"
-              className="min-h-10 sm:min-h-9 shrink-0 gap-1.5 px-3.5 text-xs sm:text-sm"
+              className="min-h-10 sm:min-h-9 shrink-0 px-3.5 text-xs sm:text-sm"
             >
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-              <span>Transfer Bonuses</span>
-              <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
-                {activeBonuses.length}
-              </Badge>
+              Transfer Bonuses
             </TabsTrigger>
             <TabsTrigger
               value="wallet_cards"
-              className="min-h-10 sm:min-h-9 shrink-0 gap-1.5 px-3.5 text-xs sm:text-sm"
+              className="min-h-10 sm:min-h-9 shrink-0 px-3.5 text-xs sm:text-sm"
             >
-              <CreditCardIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Transfer Partners</span>
-              <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
-                {walletCardColumnsCount}
-              </Badge>
+              My Partners
             </TabsTrigger>
             <TabsTrigger
               value="all_ecosystems"
-              className="min-h-10 sm:min-h-9 shrink-0 gap-1.5 px-3.5 text-xs sm:text-sm"
+              className="min-h-10 sm:min-h-9 shrink-0 px-3.5 text-xs sm:text-sm"
             >
-              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>All Ecosystems</span>
-              <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[11px]">
-                {allEcosystemsCount}
-              </Badge>
+              All Ecosystems
             </TabsTrigger>
           </TabsList>
         </div>

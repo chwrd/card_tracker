@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { MultiSelect } from "@/components/ui/multi-select";
+import { FilterModal } from "@/components/ui/filter-modal";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -262,6 +263,8 @@ export default function CardsPage() {
   } else if (selectedIssuers.length === 1) {
     issuerButtonLabel = selectedIssuers[0].label;
   }
+  const activeModalFilterCount =
+    (!allIssuersSelected ? 1 : 0) + (feeFilter !== "all" ? 1 : 0);
 
   if (loading) {
     return (
@@ -432,8 +435,8 @@ export default function CardsPage() {
 
       {/* Filters */}
       {walletCards.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="relative sm:col-span-2">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by card name, issuer, or points currency..."
@@ -442,46 +445,68 @@ export default function CardsPage() {
               className="pl-9"
             />
           </div>
-          <MultiSelect
-            options={ISSUER_FILTER_OPTIONS.map((opt) => ({
-              value: opt.value,
-              label: opt.label,
-              icon: <IssuerLogo issuer={opt.label} size="sm" />,
-            }))}
-            deselectedIds={deselectedIssuers}
-            onToggle={(val) =>
-              setDeselectedIssuers((prev) => {
-                const next = new Set(prev);
-                if (next.has(val)) next.delete(val);
-                else next.add(val);
-                return next;
-              })
-            }
-            presets={[
-              {
-                id: "all",
-                label: "All Issuers",
-                active: allIssuersSelected,
-                onSelect: () => setDeselectedIssuers(new Set()),
-              },
-              {
-                id: "clear",
-                label: "Clear",
-                active: selectedIssuers.length === 0,
-                onSelect: () =>
-                  setDeselectedIssuers(new Set(ISSUER_FILTER_OPTIONS.map((o) => o.value))),
-              },
-            ]}
-            leadingIcon={<CreditCard className="h-4 w-4 text-muted-foreground" />}
-            buttonLabel={issuerButtonLabel}
-            ariaLabel="Filter by issuer"
-          />
-          <Select
-            options={FEE_FILTER_OPTIONS}
-            value={feeFilter}
-            onChange={(e) => setFeeFilter(e.target.value)}
-            wrapperClassName="w-full"
-          />
+          <FilterModal
+            title="Filter Wallet Cards"
+            description="Narrow your wallet by issuer and annual fee tier. Changes apply immediately."
+            activeCount={activeModalFilterCount}
+            onReset={() => {
+              setDeselectedIssuers(new Set());
+              setFeeFilter("all");
+            }}
+          >
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-muted-foreground">
+                Issuer
+              </label>
+              <MultiSelect
+                className="w-full"
+                options={ISSUER_FILTER_OPTIONS.map((opt) => ({
+                  value: opt.value,
+                  label: opt.label,
+                  icon: <IssuerLogo issuer={opt.label} size="sm" />,
+                }))}
+                deselectedIds={deselectedIssuers}
+                onToggle={(val) =>
+                  setDeselectedIssuers((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(val)) next.delete(val);
+                    else next.add(val);
+                    return next;
+                  })
+                }
+                presets={[
+                  {
+                    id: "all",
+                    label: "All Issuers",
+                    active: allIssuersSelected,
+                    onSelect: () => setDeselectedIssuers(new Set()),
+                  },
+                  {
+                    id: "clear",
+                    label: "Clear",
+                    active: selectedIssuers.length === 0,
+                    onSelect: () =>
+                      setDeselectedIssuers(new Set(ISSUER_FILTER_OPTIONS.map((o) => o.value))),
+                  },
+                ]}
+                leadingIcon={<CreditCard className="h-4 w-4 text-muted-foreground" />}
+                buttonLabel={issuerButtonLabel}
+                ariaLabel="Filter by issuer"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-muted-foreground">
+                Annual Fee
+              </label>
+              <Select
+                aria-label="Filter by annual fee"
+                options={FEE_FILTER_OPTIONS}
+                value={feeFilter}
+                onChange={(e) => setFeeFilter(e.target.value)}
+                wrapperClassName="w-full"
+              />
+            </div>
+          </FilterModal>
         </div>
       )}
 

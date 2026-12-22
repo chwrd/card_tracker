@@ -7,12 +7,13 @@ import {
   useTransferBonuses,
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { MultiSelect } from "@/components/ui/multi-select";
+import { FilterModal } from "@/components/ui/filter-modal";
 import {
   Dialog,
   DialogClose,
@@ -594,115 +595,158 @@ export function EcosystemsTab({ transferCatalog }: EcosystemsTabProps) {
     ecoButtonLabel = selectedEcoCols[0].shortTitle ?? selectedEcoCols[0].title;
   }
 
+  const activeModalFilterCount =
+    (deselectedEcosystemIdsState !== null ? 1 : 0) +
+    (sharedOnly ? 1 : 0) +
+    (typeFilter !== "all" ? 1 : 0) +
+    (allianceFilter !== "all" ? 1 : 0);
+
   return (
     <div className="space-y-6">
       {/* Controls */}
-      <Card>
-        <CardContent className="p-4 pt-4 sm:p-6 sm:pt-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              {transferCatalog?.TPG_TRANSFER_GUIDE_URL && (
-                <a
-                  href={transferCatalog.TPG_TRANSFER_GUIDE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {transferCatalog?.TPG_TRANSFER_GUIDE_URL && (
+            <a
+              href={transferCatalog.TPG_TRANSFER_GUIDE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
+            >
+              <span>TPG Transfer Guide</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+          {transferCatalog?.TPG_TRANSFER_GUIDE_UPDATED_AT && (
+            <span>• Guide updated {formatDate(transferCatalog.TPG_TRANSFER_GUIDE_UPDATED_AT)}</span>
+          )}
+          {transferCatalog?.TPG_VALUATIONS_UPDATED_AT && (
+            <span className="inline-flex items-center gap-1">
+              • Valuations {formatDate(transferCatalog.TPG_VALUATIONS_UPDATED_AT)}
+              <TpgValuationHelp align="left" />
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              aria-label="Search transfer partners"
+              placeholder="Search partner, loyalty program, or alliance..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 text-base sm:text-sm"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterModal
+              title="Filter Ecosystems"
+              description="Choose ecosystems to compare and filter by partner type, alliance, or overlap. Changes apply immediately."
+              activeCount={activeModalFilterCount}
+              onReset={() => {
+                setDeselectedEcosystemIdsState(null);
+                setSharedOnly(false);
+                setTypeFilter("all");
+                setAllianceFilter("all");
+              }}
+            >
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-muted-foreground">
+                  Ecosystems
+                </label>
+                <MultiSelect
+                  className="w-full"
+                  options={allEcosystemColumns.map((col) => ({
+                    value: col.id,
+                    label: col.shortTitle ?? col.title,
+                    icon: <IssuerLogo ecosystemId={col.ecosystemId} issuer={col.issuer} size="sm" />,
+                    meta: col.tpgValuationCpp != null ? `${col.tpgValuationCpp}¢` : undefined,
+                  }))}
+                  deselectedIds={deselectedEcosystemIds}
+                  onToggle={toggleColumnSelection}
+                  buttonLabel={ecoButtonLabel}
+                  ariaLabel="Filter ecosystems"
+                  minWidth={260}
+                  presets={[
+                    {
+                      id: "major",
+                      label: "Major US",
+                      active: isMajorOnly && !allEcoSelected,
+                      onSelect: selectMajorEcosystems,
+                    },
+                    {
+                      id: "all",
+                      label: "All",
+                      active: allEcoSelected,
+                      onSelect: selectAllColumns,
+                    },
+                    {
+                      id: "clear",
+                      label: "Clear",
+                      active: selectedEcoCols.length === 0,
+                      onSelect: unselectAllColumns,
+                    },
+                  ]}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-muted-foreground">
+                    Partner Type
+                  </label>
+                  <Select
+                    aria-label="Filter by partner type"
+                    wrapperClassName="w-full"
+                    options={typeOptions}
+                    value={typeFilter}
+                    onChange={(e) => setTypeFilter(e.target.value as "all" | PartnerType)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-muted-foreground">
+                    Alliance
+                  </label>
+                  <Select
+                    aria-label="Filter by alliance"
+                    wrapperClassName="w-full"
+                    options={allianceOptions}
+                    value={allianceFilter}
+                    onChange={(e) => setAllianceFilter(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-muted-foreground">Overlap</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={sharedOnly ? "default" : "outline"}
+                  disabled={selectedColumns.length < 2}
+                  onClick={() => setSharedOnly((v) => !v)}
+                  className="w-full justify-between"
                 >
-                  <span>TPG Transfer Guide</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-              {transferCatalog?.TPG_TRANSFER_GUIDE_UPDATED_AT && (
-                <span>• Guide updated {formatDate(transferCatalog.TPG_TRANSFER_GUIDE_UPDATED_AT)}</span>
-              )}
-              {transferCatalog?.TPG_VALUATIONS_UPDATED_AT && (
-                <span className="inline-flex items-center gap-1">
-                  • Valuations {formatDate(transferCatalog.TPG_VALUATIONS_UPDATED_AT)}
-                  <TpgValuationHelp align="left" />
-                </span>
-              )}
-            </div>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5" />
+                    <span>Shared Only</span>
+                  </span>
+                  <span className="text-xs tabular-nums">
+                    {selectedColumns.length >= 2 ? sharedPartnersCount : 0}
+                  </span>
+                </Button>
+              </div>
+            </FilterModal>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant={sharedOnly ? "default" : "outline"}
-                disabled={selectedColumns.length < 2}
-                onClick={() => setSharedOnly((v) => !v)}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                Shared Only ({selectedColumns.length >= 2 ? sharedPartnersCount : 0})
-              </Button>
-              <Button size="sm" onClick={openAddPartnerModal}>
-                <Plus className="h-4 w-4" />
-                Add Partner
-              </Button>
-            </div>
+            <Button size="sm" onClick={openAddPartnerModal} className="min-h-10 sm:min-h-9">
+              <Plus className="h-4 w-4" />
+              Add Partner
+            </Button>
           </div>
-
-          <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
-            <div className="relative sm:col-span-3 xl:col-span-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                aria-label="Search transfer partners"
-                placeholder="Search partner, loyalty program, or alliance..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 text-base sm:text-sm"
-              />
-            </div>
-
-            <MultiSelect
-              options={allEcosystemColumns.map((col) => ({
-                value: col.id,
-                label: col.shortTitle ?? col.title,
-                icon: <IssuerLogo ecosystemId={col.ecosystemId} issuer={col.issuer} size="sm" />,
-                meta: col.tpgValuationCpp != null ? `${col.tpgValuationCpp}¢` : undefined,
-              }))}
-              deselectedIds={deselectedEcosystemIds}
-              onToggle={toggleColumnSelection}
-              buttonLabel={ecoButtonLabel}
-              ariaLabel="Filter ecosystems"
-              minWidth={260}
-              presets={[
-                {
-                  id: "major",
-                  label: "Major US",
-                  active: isMajorOnly && !allEcoSelected,
-                  onSelect: selectMajorEcosystems,
-                },
-                {
-                  id: "all",
-                  label: "All",
-                  active: allEcoSelected,
-                  onSelect: selectAllColumns,
-                },
-                {
-                  id: "clear",
-                  label: "Clear",
-                  active: selectedEcoCols.length === 0,
-                  onSelect: unselectAllColumns,
-                },
-              ]}
-            />
-
-            <Select
-              aria-label="Filter by partner type"
-              wrapperClassName="w-full"
-              options={typeOptions}
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as "all" | PartnerType)}
-            />
-            <Select
-              aria-label="Filter by alliance"
-              wrapperClassName="w-full"
-              options={allianceOptions}
-              value={allianceFilter}
-              onChange={(e) => setAllianceFilter(e.target.value)}
-            />
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Matrix Table */}
       <Card className="overflow-hidden">
