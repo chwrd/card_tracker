@@ -21,7 +21,7 @@ const ROOT_DIR = process.cwd();
 const CARDS_DIR = path.join(ROOT_DIR, "public", "cards");
 
 const FILES_TO_REWRITE = [
-  path.join(ROOT_DIR, "components", "cards", "card-artwork.tsx"),
+  path.join(ROOT_DIR, "lib", "card-artwork.ts"),
   path.join(ROOT_DIR, "lib", "seed-data.ts"),
 ];
 

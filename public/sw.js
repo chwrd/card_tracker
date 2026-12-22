@@ -20,7 +20,6 @@ const PRECACHE_ROUTES = [
 ];
 
 const PRECACHE_STATIC = [
-  '/787fav.png',
   '/icon-192.png',
   '/icon-512.png',
   '/icon-maskable-512.png',

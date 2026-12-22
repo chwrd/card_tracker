@@ -41,7 +41,7 @@ yarn-error.log*
 .eslintcache
 next-env.d.ts
 
-# local weekly server cache
+# local daily server cache
 /data/
 
 # markdown documentation folder

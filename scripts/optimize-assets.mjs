@@ -4,7 +4,7 @@
  * and high-level PNG compression while preserving alpha transparency and exact filenames.
  *
  * Usage:
- *   node scripts/optimize-assets.mjs            # optimize public/787fav.png and public/icon-512.png
+ *   node scripts/optimize-assets.mjs            # optimize public/icon-512.png
  *   node scripts/optimize-assets.mjs --dry-run  # preview byte savings without writing files
  */
 
@@ -15,19 +15,6 @@ import process from "node:process";
 const ROOT_DIR = process.cwd();
 
 const ASSET_TARGETS = [
-  {
-    relativePath: "public/787fav.png",
-    width: 256,
-    height: 256,
-    maxBytes: 30 * 1024,
-    pngOptions: {
-      palette: true,
-      colours: 128,
-      quality: 85,
-      compressionLevel: 9,
-      effort: 10,
-    },
-  },
   {
     relativePath: "public/icon-512.png",
     width: 512,
