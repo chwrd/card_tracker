@@ -27,7 +27,7 @@ export {
   getDefaultTransferPartners,
 };
 
-export const SEED_VERSION = 261216;
+export const SEED_VERSION = 261217;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -3097,12 +3097,13 @@ export function getDefaultBenefits(): Benefit[] {
     // Amex Business Gold & Platinum
     makeBenefit('benefit-amex-bg-credit', CARD_IDS.AMEX_BG, '$20 Flexible Business Credit', '$240 total annual, $20/month credit at UPS.com, Grubhub, and U.S. Office Supply Stores (enrollment required)', 'credit', 240, 'monthly'),
     makeBenefit('benefit-amex-bg-walmart', CARD_IDS.AMEX_BG, '$12.95 Walmart+ Credit', '$155 total annual, Monthly credit for Walmart+ membership', 'credit', 155, 'monthly'),
-    makeBenefit('benefit-amex-bg-chatgpt', CARD_IDS.AMEX_BG, '$300 ChatGPT Business Credit', 'Up to $300 annual credit on U.S. ChatGPT Business subscriptions (enrollment required)', 'credit', 300, 'calendar_year'),
+    makeBenefit('benefit-amex-bg-chatgpt', CARD_IDS.AMEX_BG, '$300 ChatGPT Business Credit', 'Up to $300 annual credit on U.S. ChatGPT Business subscriptions (enrollment required; 2+ seats in a single transaction required)', 'credit', 300, 'calendar_year'),
     makeBenefit('benefit-amex-bg-squarespace', CARD_IDS.AMEX_BG, '$150 Squarespace Credit', 'Up to $150 annual credit on U.S. Squarespace purchases (enrollment required)', 'credit', 150, 'calendar_year'),
     makeBenefit('benefit-amex-bg-cell', CARD_IDS.AMEX_BG, 'Cell Phone Protection', 'Up to $800/claim ($50 deductible, max 2 claims/12 mo) when paying monthly wireless bill', 'insurance', 0, 'annual'),
     makeBenefit('benefit-amex-bp-hotel', CARD_IDS.AMEX_BP, '$300 Hotel Credit', '$600 total annual, $300 semiannually for prepaid Fine Hotels + Resorts or 2+ night The Hotel Collection bookings via Amex Travel (2-night FHR min & Airbnb Luxe starting 2027-01-01)', 'credit', 600, 'semi_annual'),
     makeBenefit('benefit-amex-bp-dell', CARD_IDS.AMEX_BP, '$150 Dell Credit', '$150 annual statement credit for U.S. Dell purchases (plus $1,000 extra credit after $5,000+ annual Dell spend)', 'credit', 150, 'calendar_year'),
     makeBenefit('benefit-amex-bp-adobe', CARD_IDS.AMEX_BP, '$250 Adobe Credit', '$250 annual statement credit after $600+ in U.S. Adobe purchases', 'credit', 250, 'calendar_year'),
+    makeBenefit('benefit-amex-bp-chatgpt', CARD_IDS.AMEX_BP, '$300 ChatGPT Business Credit', 'Up to $300 annual credit on U.S. ChatGPT Business subscriptions (enrollment required; 2+ seats in a single transaction required)', 'credit', 300, 'calendar_year'),
     makeBenefit('benefit-amex-bp-indeed', CARD_IDS.AMEX_BP, '$90 Indeed Credit', '$360 total annual, up to $90/quarter on Indeed hiring services', 'credit', 360, 'quarterly'),
     makeBenefit('benefit-amex-bp-hilton', CARD_IDS.AMEX_BP, '$50 Hilton Credit', '$200 total annual, up to $50/quarter on Hilton purchases (Hilton for Business enrollment required)', 'credit', 200, 'quarterly'),
     makeBenefit('benefit-amex-bp-airline', CARD_IDS.AMEX_BP, '$200 Airline Fee Credit', '$200 annual credit for airline incidental fees', 'credit', 200, 'calendar_year'),
