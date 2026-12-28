@@ -95,7 +95,11 @@ export function EditWalletCardDialog({
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          {error && <CalloutBanner variant="error">{error}</CalloutBanner>}
+          {error && (
+            <div id="edit-wallet-renewal-error">
+              <CalloutBanner variant="error">{error}</CalloutBanner>
+            </div>
+          )}
           <div>
             <label
               htmlFor="edit-wallet-renewal-date"
@@ -107,6 +111,8 @@ export function EditWalletCardDialog({
               id="edit-wallet-renewal-date"
               type="date"
               value={draftRenewal}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "edit-wallet-renewal-error" : undefined}
               onChange={(e) => {
                 setDraftRenewal(e.target.value);
                 if (error) setError(null);

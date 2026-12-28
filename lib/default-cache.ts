@@ -240,8 +240,11 @@ export function writeDefaultStateCache(cache: DefaultDeltaCache): void {
       window.localStorage.removeItem(key);
     }
     window.localStorage.setItem(DEFAULT_CACHE_STORAGE_KEY, JSON.stringify(cache));
-  } catch {
-    // Ignore storage quota or private-mode errors
+  } catch (err) {
+    const isQuota = err instanceof DOMException && err.name === "QuotaExceededError";
+    if (isQuota) {
+      console.warn("[default-cache] localStorage quota exceeded when writing default cache.");
+    }
   }
 }
 

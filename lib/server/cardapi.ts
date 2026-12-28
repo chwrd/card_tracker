@@ -5,10 +5,10 @@ import type {
   LiveCardCandidate,
   PointsCurrency,
   SpendCategory,
-} from "@/lib/types";
-import { CARDAPI_SLUG_TO_CARD_ID } from "@/lib/cardapi-mapping";
-import { getUpstreamFetchCacheInit } from "@/lib/server/storage";
-import { getIssuerColor } from "@/lib/utils";
+} from "../types";
+import { CARDAPI_SLUG_TO_CARD_ID } from "../cardapi-mapping";
+import { getUpstreamFetchCacheInit } from "./storage";
+import { getIssuerColor } from "../utils";
 
 const CARDAPI_BASE_URL = "https://api.cardapi.dev";
 
@@ -78,6 +78,7 @@ export async function cardApiFetch<T>(
         Authorization: `Bearer ${key}`,
         Accept: "application/json",
       },
+      signal: AbortSignal.timeout(10_000),
       ...getUpstreamFetchCacheInit(options?.revalidateSeconds),
     });
 
@@ -268,7 +269,10 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
   const cardId = canonicalId ?? `cardapi-${raw.slug}`;
   const nowIso = new Date().toISOString();
 
-  const rawAnnualFee = Number(raw.annual_fee ?? 0);
+  const rawAnnualFee =
+    raw.annual_fee === null || raw.annual_fee === undefined
+      ? undefined
+      : Number(raw.annual_fee);
   const card: CreditCard = {
     id: cardId,
     name: raw.name.replace(/[®™]/g, "").trim(),
@@ -276,7 +280,11 @@ export function normalizeCardApiCard(raw: CardApiRawCard): LiveCardCandidate {
     network,
     pointsCurrency,
     pointsCurrencyName,
-    annualFee: Number.isFinite(rawAnnualFee) && rawAnnualFee >= 0 ? rawAnnualFee : 0,
+    annualFee: (
+      rawAnnualFee !== undefined && Number.isFinite(rawAnnualFee) && rawAnnualFee >= 0
+        ? rawAnnualFee
+        : undefined
+    ) as number,
     isCustom: false,
     color: getIssuerColor(issuer),
     iconEmoji: chooseEmoji(raw, pointsCurrency),

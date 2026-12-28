@@ -32,6 +32,7 @@ export function BenefitPerceivedValueEditor({
   helperText,
   className,
 }: BenefitPerceivedValueEditorProps) {
+  const errorId = React.useId();
   const showEditor = benefit.type === "credit" || benefit.annualValue > 0;
   const syncKey = `${open}-${benefit.id}-${benefit.perceivedValue ?? ""}-${benefit.annualValue ?? ""}`;
   const [prevSyncKey, setPrevSyncKey] = React.useState<string>("");
@@ -144,6 +145,8 @@ export function BenefitPerceivedValueEditor({
             min="0"
             step="any"
             aria-label="Perceived annual value in dollars"
+            aria-invalid={Boolean(perceivedError)}
+            aria-describedby={perceivedError ? errorId : undefined}
             value={perceivedInput}
             disabled={isSaving}
             onChange={(e) => {
@@ -160,7 +163,7 @@ export function BenefitPerceivedValueEditor({
       </form>
 
       {perceivedError && (
-        <p className="text-xs text-crimson" role="alert">
+        <p id={errorId} className="text-xs text-crimson" role="alert">
           {perceivedError}
         </p>
       )}

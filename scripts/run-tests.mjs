@@ -5,12 +5,7 @@ import path from "node:path";
 
 const rootDir = process.cwd();
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "howcard-tests-"));
-const tscBin = path.join(
-  rootDir,
-  "node_modules",
-  ".bin",
-  process.platform === "win32" ? "tsc.cmd" : "tsc"
-);
+const tscScript = path.join(rootDir, "node_modules", "typescript", "bin", "tsc");
 
 const toPosix = (p) => p.replace(/\\/g, "/");
 
@@ -39,10 +34,9 @@ try {
     )
   );
 
-  execFileSync(tscBin, ["-p", tsconfigPath], {
+  execFileSync(process.execPath, [tscScript, "-p", tsconfigPath], {
     cwd: rootDir,
     stdio: "inherit",
-    shell: process.platform === "win32",
   });
 
   const compiledTestsDir = path.join(outDir, "tests");

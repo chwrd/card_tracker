@@ -105,27 +105,42 @@ export function useReferralLinks() {
     [userReferrals]
   );
 
-  const setCardReferralUrl = React.useCallback((cardId: string, url: string) => {
-    if (typeof window === "undefined") return;
-    try {
-      const current = getClientSnapshot();
-      const updated = { ...current };
-      const trimmed = url.trim();
-      if (trimmed) {
-        if (!isSafeHttpUrl(trimmed)) return;
-        updated[cardId] = trimmed;
-      } else {
-        delete updated[cardId];
+  const setCardReferralUrl = React.useCallback(
+    (cardId: string, url: string): { ok: boolean; error?: string } => {
+      if (typeof window === "undefined") {
+        return { ok: false, error: "Storage is unavailable on the server." };
       }
-      const json = JSON.stringify(updated);
-      localStorage.setItem(STORAGE_KEY_USER_REFERRALS, json);
-      lastRawJson = json;
-      cachedSnapshot = updated;
-      emitChange();
-    } catch (e) {
-      console.error("Failed to save referral link:", e);
-    }
-  }, []);
+      try {
+        const current = getClientSnapshot();
+        const updated = { ...current };
+        const trimmed = url.trim();
+        if (trimmed) {
+          if (!isSafeHttpUrl(trimmed)) {
+            return { ok: false, error: "Please enter a valid http:// or https:// URL." };
+          }
+          updated[cardId] = trimmed;
+        } else {
+          delete updated[cardId];
+        }
+        const json = JSON.stringify(updated);
+        localStorage.setItem(STORAGE_KEY_USER_REFERRALS, json);
+        lastRawJson = json;
+        cachedSnapshot = updated;
+        emitChange();
+        return { ok: true };
+      } catch (e) {
+        const isQuota = e instanceof DOMException && e.name === "QuotaExceededError";
+        console.warn("Failed to save referral link:", e);
+        return {
+          ok: false,
+          error: isQuota
+            ? "Browser storage quota exceeded."
+            : "Failed to save referral link.",
+        };
+      }
+    },
+    []
+  );
 
   const removeCardReferralUrl = React.useCallback((cardId: string) => {
     if (typeof window === "undefined") return;

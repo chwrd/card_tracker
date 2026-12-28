@@ -712,6 +712,18 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       if (p.tpgValuationCpp === null || (isFiniteNumber(p.tpgValuationCpp) && p.tpgValuationCpp > 0)) {
         tp.tpgValuationCpp = p.tpgValuationCpp;
       }
+      if (
+        p.tpgPreviousValuationCpp === null ||
+        (isFiniteNumber(p.tpgPreviousValuationCpp) && p.tpgPreviousValuationCpp > 0)
+      ) {
+        tp.tpgPreviousValuationCpp = p.tpgPreviousValuationCpp;
+      }
+      if (typeof p.tpgValuationUpdatedAt === "string") {
+        tp.tpgValuationUpdatedAt = p.tpgValuationUpdatedAt;
+      }
+      if (typeof p.notes === "string") {
+        tp.notes = p.notes;
+      }
       return { value: tp, uniqueKey: tp.id };
     },
     errors

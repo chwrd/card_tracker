@@ -20,11 +20,13 @@ import { Card } from "@/components/ui/card";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
-import { getDefaultCards } from "@/lib/seed-data";
-import { getDefaultTransferPartners } from "@/lib/transfer-catalog";
-import { DEFAULT_CATALOG_CARD_COUNT, getTotalCatalogCardCount } from "@/lib/utils";
+import {
+  DEFAULT_CATALOG_CARD_COUNT,
+  TRANSFER_PARTNER_COUNT,
+} from "@/lib/catalog-constants";
+import { getTotalCatalogCardCount } from "@/lib/utils";
 import { markHowcardVisited, useLaunchDashboard } from "@/components/landing/first-visit-gate";
-import type { CardWithDetails } from "@/lib/types";
+import type { CardWithDetails, CreditCard as CreditCardType } from "@/lib/types";
 
 interface LandingHeroProps {
   allCardsWithDetails: CardWithDetails[];
@@ -33,14 +35,48 @@ interface LandingHeroProps {
   restoreDefaultWalletCards: () => Promise<void>;
 }
 
-const DEFAULT_PARTNER_COUNT = getDefaultTransferPartners().length;
-const DEFAULT_HERO_CARDS = getDefaultCards().filter((c) =>
-  [
-    "card-amex-gold",
-    "card-chase-sapphire-reserve",
-    "card-capital-one-venture-x",
-  ].includes(c.id)
-);
+const DEFAULT_PARTNER_COUNT = TRANSFER_PARTNER_COUNT;
+const DEFAULT_HERO_CARDS: CreditCardType[] = [
+  {
+    id: "card-amex-gold",
+    name: "American Express Gold Card",
+    issuer: "amex",
+    network: "amex",
+    pointsCurrency: "membership_rewards",
+    pointsCurrencyName: "Membership Rewards",
+    annualFee: 325,
+    isCustom: false,
+    color: "#B48B3E",
+    iconEmoji: "🥇",
+    imageUrl: "/cards/amex-gold.webp",
+  },
+  {
+    id: "card-chase-sapphire-reserve",
+    name: "Chase Sapphire Reserve",
+    issuer: "chase",
+    network: "visa",
+    pointsCurrency: "ultimate_rewards",
+    pointsCurrencyName: "Ultimate Rewards",
+    annualFee: 795,
+    isCustom: false,
+    color: "#1B365D",
+    iconEmoji: "💎",
+    imageUrl: "/cards/chase-sapphire-reserve.webp",
+  },
+  {
+    id: "card-capital-one-venture-x",
+    name: "Capital One Venture X",
+    issuer: "capital_one",
+    network: "visa",
+    pointsCurrency: "capital_one_miles",
+    pointsCurrencyName: "Capital One Miles",
+    annualFee: 395,
+    isCustom: false,
+    color: "#1A2937",
+    iconEmoji: "✈️",
+    imageUrl: "/cards/capital-one-venture-x.webp",
+  },
+];
 
 export function LandingHero({
   allCardsWithDetails,
@@ -59,11 +95,17 @@ export function LandingHero({
   const catalogCount = React.useMemo(
     () =>
       getTotalCatalogCardCount(
-        allCardsWithDetails.length > 0 ? allCardsWithDetails : getDefaultCards(),
+        allCardsWithDetails,
         DEFAULT_CATALOG_CARD_COUNT
       ),
     [allCardsWithDetails]
   );
+
+  const heroCards = React.useMemo(() => {
+    if (allCardsWithDetails.length === 0) return DEFAULT_HERO_CARDS;
+    const byId = new Map(allCardsWithDetails.map((c) => [c.id, c]));
+    return DEFAULT_HERO_CARDS.map((fallback) => byId.get(fallback.id) ?? fallback);
+  }, [allCardsWithDetails]);
 
   const resolvedPartnerCount =
     partnerCount && partnerCount > 0 ? partnerCount : DEFAULT_PARTNER_COUNT;
@@ -240,7 +282,7 @@ export function LandingHero({
                 </div>
 
                 <div className="mt-4 space-y-3">
-                  {DEFAULT_HERO_CARDS.map((card, idx) => {
+                  {heroCards.map((card, idx) => {
                     const sampleStatus =
                       idx === 0
                         ? "112% recovered"

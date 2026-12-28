@@ -1,12 +1,19 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getServerTransferDatabase, getTransferDatabaseKey } from "@/lib/server/transfer-database";
-import { getDailyCatalogSnapshot } from "@/lib/server/daily-sync";
+import { getDailyCatalogSnapshotWithMeta } from "@/lib/server/daily-sync";
 
 const SUCCESS_CACHE_CONTROL = "public, s-maxage=86400, stale-while-revalidate=3600";
 
 export async function GET() {
   try {
-    const snapshot = await getDailyCatalogSnapshot();
+    const { snapshot, isStale, refreshPromise } = await getDailyCatalogSnapshotWithMeta();
+    if (isStale && refreshPromise) {
+      after(async () => {
+        await refreshPromise.catch((err) => {
+          console.warn("[catalog-snapshot] Background refresh failed:", err);
+        });
+      });
+    }
     if (!snapshot) {
       await getServerTransferDatabase();
       return NextResponse.json(
@@ -24,7 +31,7 @@ export async function GET() {
     const hasData = snapshot.cards.length > 0 || snapshot.bonuses.length > 0;
     return NextResponse.json(snapshot, {
       headers: {
-        "Cache-Control": hasData ? SUCCESS_CACHE_CONTROL : "no-store",
+        "Cache-Control": !isStale && hasData ? SUCCESS_CACHE_CONTROL : "no-store",
       },
     });
   } catch (error) {

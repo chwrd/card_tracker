@@ -268,7 +268,7 @@ function normalizeIsoDateOnly(value?: string): string | undefined {
   return isValidIsoDateString(dateOnly) ? dateOnly : undefined;
 }
 
-function addCalendarMonthsClamped(isoDate: string, months: number): string | undefined {
+export function addCalendarMonthsClamped(isoDate: string, months: number): string | undefined {
   const normalized = normalizeIsoDateOnly(isoDate);
   if (!normalized) return undefined;
   const parsed = parseLocalDate(normalized);
@@ -431,7 +431,9 @@ export function getAnnualAnniversaryCycle(
   if (!parsed || Number.isNaN(parsed.getTime())) {
     const startYear = ref.getFullYear();
     const last = new Date(startYear, ref.getMonth(), ref.getDate());
-    const next = new Date(startYear + 1, ref.getMonth(), ref.getDate());
+    const nextYear = startYear + 1;
+    const daysInNextYearMonth = new Date(nextYear, ref.getMonth() + 1, 0).getDate();
+    const next = new Date(nextYear, ref.getMonth(), Math.min(ref.getDate(), daysInNextYearMonth));
     const nextStr = toISODateString(next);
     return {
       lastAnniversaryDate: toISODateString(last),
@@ -1018,7 +1020,10 @@ export function getBenefitMonthlyValue(
 /**
  * Counts how many months of the given year are marked complete for a benefit.
  */
-export function countBenefitCompletedMonths(benefit: Benefit, year: number = 2026): number {
+export function countBenefitCompletedMonths(
+  benefit: Benefit,
+  year: number = new Date().getFullYear()
+): number {
   let count = 0;
   for (let m = 0; m < 12; m++) {
     if (isBenefitMonthCompleted(benefit, year, m)) {
@@ -1129,7 +1134,10 @@ export function getBenefitQuarterlyValue(
 /**
  * Counts how many quarters of the given year are marked complete for a benefit.
  */
-export function countBenefitCompletedQuarters(benefit: Benefit, year: number = 2026): number {
+export function countBenefitCompletedQuarters(
+  benefit: Benefit,
+  year: number = new Date().getFullYear()
+): number {
   let count = 0;
   for (let q = 0; q < 4; q++) {
     if (isBenefitQuarterCompleted(benefit, year, q)) {
@@ -1156,7 +1164,7 @@ export function getBenefitSemiAnnualHalfValue(
 export function isSemiAnnualPeriodCompleted(
   benefit: Benefit,
   monthZeroIndexed: number,
-  year: number = 2026
+  year: number = new Date().getFullYear()
 ): boolean {
   const perceivedMax = getBenefitPerceivedValue(benefit);
   const used = calculateBenefitUsedValue(benefit, year);
@@ -1210,7 +1218,7 @@ export function getAnnualBenefitCycleYear(
  */
 export function calculateBenefitUsedValue(
   benefit: Benefit,
-  year: number = 2026,
+  year: number = new Date().getFullYear(),
   referenceDate?: Date,
   renewalDate?: string
 ): number {

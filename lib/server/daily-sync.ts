@@ -203,6 +203,7 @@ async function fetchDailyTransferBonuses(): Promise<{
   try {
     const res = await fetch("https://windowseatsclub.com/api/v1/bonuses.json", {
       headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
       ...getUpstreamFetchCacheInit(getUpstreamFetchRevalidateSeconds()),
     });
     if (!res.ok) return { bonuses: [] };
@@ -227,7 +228,7 @@ async function fetchDailyTransferBonuses(): Promise<{
         cardId,
         partnerId,
         bonusPercent: b.percent,
-        startDate: b.starts ?? b.ends,
+        startDate: b.starts ?? today,
         endDate: b.ends,
         notes: noteParts.join(" • "),
         // Kill-switch for upstream ended/canceled bonuses; live window is also enforced by getBonusStatus
@@ -236,7 +237,15 @@ async function fetchDailyTransferBonuses(): Promise<{
     }
 
     return { bonuses, attribution: payload.attribution };
-  } catch {
+  } catch (err) {
+    const isAbortOrOffline =
+      err instanceof Error &&
+      (err.name === "AbortError" ||
+        err.name === "TimeoutError" ||
+        /ENOTFOUND|EAI_AGAIN|fetch failed/i.test(err.message));
+    if (!isAbortOrOffline) {
+      console.warn("[daily-sync] Failed to fetch transfer bonuses:", err);
+    }
     return { bonuses: [] };
   }
 }
@@ -302,14 +311,21 @@ async function performDailyRefresh(
   return snapshot;
 }
 
+export interface DailyCatalogSnapshotResult {
+  snapshot: DailyCatalogSnapshot | null;
+  isStale: boolean;
+  refreshPromise: Promise<DailyCatalogSnapshot | null> | null;
+}
+
 /**
- * Returns the server-cached daily snapshot. Only initiates an upstream fetch
- * when no snapshot exists yet or at least 24 hours have passed since the last sync.
+ * Returns the server-cached daily snapshot along with freshness metadata and any
+ * in-flight refresh promise so API routes can schedule serverless continuation.
  */
-export async function getDailyCatalogSnapshot(): Promise<DailyCatalogSnapshot | null> {
+export async function getDailyCatalogSnapshotWithMeta(): Promise<DailyCatalogSnapshotResult> {
   const existing = await readSnapshotFromDisk();
   if (isSnapshotFresh(existing) && existing) {
-    return ensureSnapshotTransferDbRef(existing);
+    const updated = await ensureSnapshotTransferDbRef(existing);
+    return { snapshot: updated, isStale: false, refreshPromise: null };
   }
 
   if (!globalStore.__howCardRefreshPromise) {
@@ -320,10 +336,24 @@ export async function getDailyCatalogSnapshot(): Promise<DailyCatalogSnapshot | 
 
   // Serve stale disk snapshot immediately while upstream refresh writes the updated file
   if (existing) {
-    return existing;
+    return {
+      snapshot: existing,
+      isStale: true,
+      refreshPromise: globalStore.__howCardRefreshPromise,
+    };
   }
 
-  return globalStore.__howCardRefreshPromise;
+  const fresh = await globalStore.__howCardRefreshPromise;
+  return { snapshot: fresh, isStale: false, refreshPromise: null };
+}
+
+/**
+ * Returns the server-cached daily snapshot. Only initiates an upstream fetch
+ * when no snapshot exists yet or at least 24 hours have passed since the last sync.
+ */
+export async function getDailyCatalogSnapshot(): Promise<DailyCatalogSnapshot | null> {
+  const { snapshot } = await getDailyCatalogSnapshotWithMeta();
+  return snapshot;
 }
 
 /**

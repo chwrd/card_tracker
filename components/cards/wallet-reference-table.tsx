@@ -116,14 +116,13 @@ export function WalletReferenceTable({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div
-            role="tablist"
+            role="group"
             aria-label="Filter benefits table"
             className="inline-flex max-w-full items-center overflow-x-auto rounded-lg border border-border bg-muted p-0.5 text-xs"
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={benefitSelection === "all"}
+              aria-pressed={benefitSelection === "all"}
               onClick={() => setBenefitSelection("all")}
               className={cn(
                 "min-h-9 sm:min-h-8 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -136,8 +135,7 @@ export function WalletReferenceTable({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={benefitSelection === "credits"}
+              aria-pressed={benefitSelection === "credits"}
               onClick={() => setBenefitSelection("credits")}
               className={cn(
                 "min-h-9 sm:min-h-8 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -150,8 +148,7 @@ export function WalletReferenceTable({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={benefitSelection === "benefits"}
+              aria-pressed={benefitSelection === "benefits"}
               onClick={() => setBenefitSelection("benefits")}
               className={cn(
                 "min-h-9 sm:min-h-8 rounded-md px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

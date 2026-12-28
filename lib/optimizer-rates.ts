@@ -72,7 +72,7 @@ export function isPortalOrPromoCategoryRate(
   rate: Pick<EarnRate, "category" | "categoryLabel">
 ): boolean {
   const label = (rate.categoryLabel || "").toLowerCase();
-  if (rate.category === "travel") {
+  if (rate.category === "travel" || rate.category === "airfare" || rate.category === "hotels") {
     return PORTAL_OR_PROMO_TRAVEL_KEYWORDS.some((kw) => label.includes(kw));
   }
   if (rate.category === "transit") {

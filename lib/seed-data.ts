@@ -7,7 +7,7 @@ import type {
   BenefitResetPeriod,
   UserCard,
 } from './types';
-import { getNextResetDate, toISODateString } from './utils';
+import { addCalendarMonthsClamped, getNextResetDate, toISODateString } from './utils';
 import { DEFAULT_CARD_IMAGE_URLS } from './card-artwork';
 import { CANONICAL_CARD_ID_TO_SLUG } from './cardapi-mapping';
 import {
@@ -178,15 +178,11 @@ const CARD_IDS = {
   PAYPAL_CASHBACK: 'card-paypal-cashback',
 } as const;
 
-export const TARGET_CARD_IDS = [
-  CARD_IDS.HILTON_SURPASS,
-  CARD_IDS.DELTA_PLAT,
-  CARD_IDS.CAP1_VX,
-  CARD_IDS.CSP,
-  CARD_IDS.UNITED_EXPLORER,
-] as const;
-
-export const TARGET_CARD_ID_SET = new Set<string>(TARGET_CARD_IDS);
+import {
+  TARGET_CARD_IDS,
+  TARGET_CARD_ID_SET,
+} from './catalog-constants';
+export { TARGET_CARD_IDS, TARGET_CARD_ID_SET };
 
 const CARD_ECOSYSTEM_BINDINGS: Record<string, { ecosystemId: string; transferRatioScale?: number }> = {
   [CARD_IDS.CSP]: { ecosystemId: ECOSYSTEM_IDS.CHASE_UR },
@@ -2930,9 +2926,9 @@ function makeBenefit(
 
 // ─── Benefits ────────────────────────────────────────────────────────────────
 export function getDefaultBenefits(): Benefit[] {
-  const now = new Date();
+  const todayIso = toISODateString(new Date());
   const addMonths = (m: number) =>
-    toISODateString(new Date(now.getFullYear(), now.getMonth() + m, now.getDate()));
+    addCalendarMonthsClamped(todayIso, m) ?? todayIso;
 
   return [
     // Chase Sapphire Preferred
@@ -3697,10 +3693,9 @@ export function getDefaultUserCards(): UserCard[] {
 
 // ─── Starter Sample Cards (Optional 5-Card Starter Pack) ────────────────────
 export function getStarterUserCards(): UserCard[] {
-  const now = new Date();
-  const addedDate = toISODateString(now);
+  const addedDate = toISODateString(new Date());
   const addMonths = (m: number) =>
-    toISODateString(new Date(now.getFullYear(), now.getMonth() + m, now.getDate()));
+    addCalendarMonthsClamped(addedDate, m) ?? addedDate;
 
   return [
     {

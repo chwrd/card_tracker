@@ -11,7 +11,12 @@ import {
   type BreakEvenResult,
   type BreakEvenRewardCard,
 } from "@/lib/break-even";
-import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import {
+  useCatalogData,
+  useSyncMetadata,
+  useValuationsSettings,
+  useWalletCards,
+} from "@/lib/hooks/use-tracker-data";
 import { parseLocalDate } from "@/lib/utils";
 import type { ValuationResolverContext } from "@/lib/valuations";
 import type {
@@ -106,22 +111,32 @@ export interface BreakEvenHookResult {
 export function useBreakEven(
   overrides?: UseBreakEvenOverrides
 ): BreakEvenHookResult {
-  const tracker = useTrackerData();
+  const { loading: syncLoading, todayStr: syncTodayStr } = useSyncMetadata();
+  const { activeWalletCards: walletActiveCards } = useWalletCards();
+  const {
+    optimizerMonthlySpend: valMonthlySpend,
+    pointValuations: valPointValuations,
+    programValuations: valProgramValuations,
+  } = useValuationsSettings();
+  const {
+    transferPartners: catTransferPartners,
+    transferEcosystems: catTransferEcosystems,
+  } = useCatalogData();
   const { mode, setMode } = useBreakEvenMode();
 
   const activeWalletCards =
-    overrides?.activeWalletCards ?? tracker.activeWalletCards;
+    overrides?.activeWalletCards ?? walletActiveCards;
   const optimizerMonthlySpend =
-    overrides?.optimizerMonthlySpend ?? tracker.optimizerMonthlySpend;
-  const pointValuations = overrides?.pointValuations ?? tracker.pointValuations;
+    overrides?.optimizerMonthlySpend ?? valMonthlySpend;
+  const pointValuations = overrides?.pointValuations ?? valPointValuations;
   const programValuations =
-    overrides?.programValuations ?? tracker.programValuations;
+    overrides?.programValuations ?? valProgramValuations;
   const transferPartners =
-    overrides?.transferPartners ?? tracker.transferPartners;
+    overrides?.transferPartners ?? catTransferPartners;
   const transferEcosystems =
-    overrides?.transferEcosystems ?? tracker.transferEcosystems;
-  const todayStr = overrides?.todayStr ?? tracker.todayStr;
-  const loading = overrides?.loading ?? tracker.loading;
+    overrides?.transferEcosystems ?? catTransferEcosystems;
+  const todayStr = overrides?.todayStr ?? syncTodayStr;
+  const loading = overrides?.loading ?? syncLoading;
   const includePortalAndPromoRates = overrides?.includePortalAndPromoRates;
 
   const valuationCtx = React.useMemo<ValuationResolverContext>(

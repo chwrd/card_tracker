@@ -124,6 +124,7 @@ export function BenefitDialogShell({
               <span className="font-semibold text-foreground">{progressSummary.right}</span>
             </div>
             <Progress
+              aria-label={`${benefit.name} utilization progress`}
               value={progressSummary.value}
               max={progressSummary.max}
               className="h-2"

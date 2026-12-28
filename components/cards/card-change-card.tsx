@@ -4,6 +4,7 @@ import * as React from "react";
 import { Calendar, Clock, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { getCategoryLabel, getImpactBadgeInfo } from "@/lib/card-changes-data";
+import { isSafeHttpUrl } from "@/lib/input-validation";
 import type { CreditCardChange } from "@/lib/types";
 import { cn, formatDate, getIssuerLabel } from "@/lib/utils";
 
@@ -27,11 +28,12 @@ export function CardChangeCard({
   footer,
 }: CardChangeCardProps) {
   const impact = getImpactBadgeInfo(change.impact);
-  const HeadingTag = titleSize === "base" ? "h3" : "h4";
+  const safeSourceUrl = isSafeHttpUrl(change.sourceUrl) ? change.sourceUrl : undefined;
+  const HeadingTag = titleSize === "base" ? "h2" : "h4";
   const headingClass = cn(
     "flex items-start justify-between gap-2 font-semibold tracking-tight text-foreground leading-snug",
     titleSize === "base" ? "text-base" : "text-sm",
-    change.sourceUrl && "transition-colors hover:text-primary"
+    safeSourceUrl && "transition-colors hover:text-primary"
   );
 
   return (
@@ -68,9 +70,9 @@ export function CardChangeCard({
               </span>
             )}
           </div>
-          {change.sourceUrl ? (
+          {safeSourceUrl ? (
             <a
-              href={change.sourceUrl}
+              href={safeSourceUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-1 block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

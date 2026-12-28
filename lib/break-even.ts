@@ -1,10 +1,6 @@
 import { selectBestCategoryRate } from "./optimizer-rates";
 import {
-  calculateBenefitUsedValue,
-  getAnnualBenefitCycleYear,
-  getBenefitPerceivedValue,
-  isAnnualCredit,
-  isBenefitEnded,
+  calculateCardCreditStats,
   parseLocalDate,
 } from "./utils";
 import {
@@ -81,6 +77,7 @@ export interface CalculateCardBreakEvenInput {
   card: BreakEvenCard;
   mode?: BreakEvenMode;
   referenceDate?: Date;
+  renewalDate?: string;
   estimatedRewardsYield?: number;
   hasBudgetData?: boolean;
   optimizerMonthlySpend?: Partial<Record<SpendCategory, number>>;
@@ -95,6 +92,7 @@ export interface CalculateWalletBreakEvenInput {
   valuationCtx: ValuationResolverContext;
   mode?: BreakEvenMode;
   referenceDate?: Date;
+  renewalDatesByCardId?: Map<string, string> | Record<string, string>;
   includePortalAndPromoRates?: boolean;
 }
 
@@ -366,27 +364,14 @@ export function calculateCardBreakEven(
 ): BreakEvenResult {
   const mode: BreakEvenMode = input.mode ?? "combined";
   const referenceDate = resolveReferenceDate(input.referenceDate);
-  const year = referenceDate.getFullYear();
 
-  const activeCredits = input.card.benefits.filter(
-    (b) => b.type === "credit" && !isBenefitEnded(b, referenceDate)
+  const creditStats = calculateCardCreditStats(
+    input.card,
+    referenceDate,
+    input.renewalDate
   );
-  const creditsPotential = activeCredits.reduce(
-    (sum, b) => sum + getBenefitPerceivedValue(b),
-    0
-  );
-  const creditsUsed = activeCredits.reduce((sum, b) => {
-    const benefitYear = isAnnualCredit(b)
-      ? getAnnualBenefitCycleYear(b, undefined, referenceDate)
-      : year;
-    return (
-      sum +
-      Math.min(
-        calculateBenefitUsedValue(b, benefitYear, referenceDate),
-        getBenefitPerceivedValue(b)
-      )
-    );
-  }, 0);
+  const creditsPotential = creditStats.totalCreditValue;
+  const creditsUsed = creditStats.totalUsedValue;
 
   let estimatedRewardsYield = 0;
   let hasBudgetData = input.hasBudgetData ?? false;
@@ -439,10 +424,15 @@ export function calculateWalletBreakEven(
   let totalCreditsPotential = 0;
 
   for (const card of input.cards) {
+    const renewalDate =
+      input.renewalDatesByCardId instanceof Map
+        ? input.renewalDatesByCardId.get(card.id)
+        : input.renewalDatesByCardId?.[card.id];
     const cardResult = calculateCardBreakEven({
       card,
       mode,
       referenceDate,
+      renewalDate,
       estimatedRewardsYield: yieldByCardId.get(card.id) ?? 0,
       hasBudgetData,
     });

@@ -1,8 +1,8 @@
-import { db } from "@/lib/db";
+import { db } from "./db";
 import {
   CARDAPI_SLUG_TO_CARD_ID,
   matchCandidateToExistingCard,
-} from "@/lib/cardapi-mapping";
+} from "./cardapi-mapping";
 import type {
   CreditCard,
   EcosystemTransfer,
@@ -11,7 +11,7 @@ import type {
   TransferBonus,
   TransferEcosystem,
   TransferPartner,
-} from "@/lib/types";
+} from "./types";
 
 /**
  * Builds the synced metadata patch copied from a live catalog candidate onto an existing card.
@@ -21,8 +21,11 @@ export function buildSyncedCardMetadataPatch(
   existingCardType?: CreditCard["cardType"],
   annualFee?: number
 ): Partial<CreditCard> {
+  const resolvedFee = annualFee ?? candidate.card.annualFee;
   return {
-    annualFee: annualFee ?? candidate.card.annualFee,
+    ...(resolvedFee !== undefined && Number.isFinite(resolvedFee) && resolvedFee >= 0
+      ? { annualFee: resolvedFee }
+      : {}),
     externalSlug: candidate.slug,
     signupBonus: candidate.card.signupBonus,
     signupBonusPoints: candidate.card.signupBonusPoints,
@@ -159,7 +162,8 @@ export async function mergeDailySnapshotIntoDb(payload: {
 
           const canonicalId = candidate.slug ? CARDAPI_SLUG_TO_CARD_ID[candidate.slug] : undefined;
           const finalCardId = matched ? matched.id : (canonicalId ?? candidate.card.id);
-          const rawAnnualFee = Number(candidate.card.annualFee);
+          const rawAnnualFee =
+            candidate.card.annualFee == null ? NaN : Number(candidate.card.annualFee);
           const safeAnnualFee =
             Number.isFinite(rawAnnualFee) && rawAnnualFee >= 0
               ? rawAnnualFee

@@ -1,9 +1,11 @@
-const SHELL_CACHE = 'howcard-shell-v3';
-const STATIC_CACHE = 'howcard-static-v3';
-const API_CACHE = 'howcard-api-v3';
-const ACTIVE_CACHES = new Set([SHELL_CACHE, STATIC_CACHE, API_CACHE]);
+const SHELL_CACHE = 'howcard-shell-v4';
+const STATIC_CACHE = 'howcard-static-v4';
+const MEDIA_CACHE = 'howcard-media-v4';
+const API_CACHE = 'howcard-api-v4';
+const ACTIVE_CACHES = new Set([SHELL_CACHE, STATIC_CACHE, MEDIA_CACHE, API_CACHE]);
 
-const MAX_STATIC_ENTRIES = 300;
+const MAX_STATIC_ENTRIES = 250;
+const MAX_MEDIA_ENTRIES = 350;
 const API_TIMEOUT_MS = 3500;
 
 const PRECACHE_ROUTES = [
@@ -26,8 +28,7 @@ const PRECACHE_STATIC = [
   '/apple-touch-icon.png',
 ];
 
-const STATIC_MEDIA_PREFIXES = [
-  '/_next/static/',
+const MEDIA_PREFIXES = [
   '/cards/',
   '/airlines/',
   '/hotels/',
@@ -121,10 +122,14 @@ function isCacheableResponse(response) {
   return true;
 }
 
-function isStaticOrMediaAsset(pathname) {
+function isNextStaticAsset(pathname) {
+  return pathname.startsWith('/_next/static/');
+}
+
+function isMediaAsset(pathname) {
   if (STATIC_EXACT_ASSETS.has(pathname)) return true;
   if (pathname.startsWith('/cards/')) return pathname.endsWith('.webp');
-  return STATIC_MEDIA_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  return MEDIA_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
 function isRscRequest(request, url) {
@@ -172,6 +177,28 @@ async function handleStaticCacheFirst(request) {
   } catch {
     return Response.error();
   }
+}
+
+async function handleMediaStaleWhileRevalidate(request) {
+  const cache = await caches.open(MEDIA_CACHE);
+  const cached = await cache.match(request);
+
+  const networkPromise = fetch(request)
+    .then(async (response) => {
+      if (isCacheableResponse(response)) {
+        await cache.put(request, response.clone());
+        await trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES);
+      }
+      return response;
+    })
+    .catch(() => null);
+
+  if (cached) {
+    return cached;
+  }
+
+  const networkResponse = await networkPromise;
+  return networkResponse || Response.error();
 }
 
 async function handleApiNetworkFirst(request) {
@@ -236,9 +263,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     Promise.all([
       precacheUrls(SHELL_CACHE, PRECACHE_ROUTES),
-      precacheUrls(STATIC_CACHE, PRECACHE_STATIC),
-    ]).then(() => self.skipWaiting())
+      precacheUrls(MEDIA_CACHE, PRECACHE_STATIC),
+    ])
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -278,7 +311,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (isStaticOrMediaAsset(url.pathname)) {
+  if (isNextStaticAsset(url.pathname)) {
     event.respondWith(handleStaticCacheFirst(event.request));
+    return;
+  }
+
+  if (isMediaAsset(url.pathname)) {
+    event.respondWith(handleMediaStaleWhileRevalidate(event.request));
   }
 });

@@ -1299,8 +1299,11 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         if (!cancelled && !options?.skipRefresh) {
           refresh();
         }
-      } catch {
+      } catch (error) {
         // Offline or server unavailable; local IndexedDB data remains ready
+        if (typeof navigator === "undefined" || navigator.onLine) {
+          console.warn("[database-provider] Background daily sync failed:", error);
+        }
       }
     }
 
@@ -1722,29 +1725,46 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     return map;
   }, [earnRates]);
 
-  const benefitsByCard = React.useMemo(() => {
-    const userCardRenewalMap = new Map(userCards.map((u) => [u.cardId, u.renewalDate]));
-    const refDate = todayStr ? parseLocalDate(todayStr) : null;
+  const rawBenefitsByCard = React.useMemo(() => {
     const map = new Map<string, Benefit[]>();
     for (const benefit of benefits) {
-      let b = benefit;
-      const cardRenewal = userCardRenewalMap.get(benefit.cardId);
-      if (cardRenewal && isAnnualCredit(benefit) && refDate) {
-        const cycle = getAnnualAnniversaryCycle(cardRenewal, refDate);
-        const currentCycleUsed = getBenefitRawAnnualValueUsed(
-          benefit,
-          cycle.cycleStartYear,
-          cardRenewal,
-          refDate
-        );
-        b = { ...benefit, resetDate: cycle.nextAnniversaryDate, usedValue: currentCycleUsed };
-      }
       const list = map.get(benefit.cardId) ?? [];
-      list.push(b);
+      list.push(benefit);
       map.set(benefit.cardId, list);
     }
     return map;
-  }, [benefits, userCards, todayStr]);
+  }, [benefits]);
+
+  const benefitsByCard = React.useMemo(() => {
+    const userCardRenewalMap = new Map(userCards.map((u) => [u.cardId, u.renewalDate]));
+    const refDate = todayStr ? parseLocalDate(todayStr) : null;
+    if (userCardRenewalMap.size === 0 || !refDate) {
+      return rawBenefitsByCard;
+    }
+    const map = new Map<string, Benefit[]>();
+    for (const [cardId, list] of rawBenefitsByCard) {
+      const cardRenewal = userCardRenewalMap.get(cardId);
+      if (!cardRenewal) {
+        map.set(cardId, list);
+        continue;
+      }
+      map.set(
+        cardId,
+        list.map((benefit) => {
+          if (!isAnnualCredit(benefit)) return benefit;
+          const cycle = getAnnualAnniversaryCycle(cardRenewal, refDate);
+          const currentCycleUsed = getBenefitRawAnnualValueUsed(
+            benefit,
+            cycle.cycleStartYear,
+            cardRenewal,
+            refDate
+          );
+          return { ...benefit, resetDate: cycle.nextAnniversaryDate, usedValue: currentCycleUsed };
+        })
+      );
+    }
+    return map;
+  }, [rawBenefitsByCard, userCards, todayStr]);
 
   const { joinedCardTransfers, transfersByCard } = React.useMemo(() => {
     const ecoMap = new Map<string, TransferEcosystem>();
@@ -1833,14 +1853,42 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     return { joinedCardTransfers: joined, transfersByCard: byCard };
   }, [cards, transferEcosystems, ecosystemTransfers, rawCardTransfers, partnerMap]);
 
-  const { allCardsWithDetails, cardDetailsMap, cardsWithDetails } = React.useMemo(() => {
+  const {
+    catalogAllCardsWithDetails,
+    catalogCardDetailsMap,
+    catalogCardsWithDetails,
+  } = React.useMemo(() => {
     const all: CardWithDetails[] = cards.map((card) => ({
       ...card,
-      earnRates: (earnRatesByCard.get(card.id) ?? []).sort((a, b) => b.multiplier - a.multiplier),
-      benefits: benefitsByCard.get(card.id) ?? [],
-      transfers: (transfersByCard.get(card.id) ?? []).sort((a, b) =>
+      earnRates: [...(earnRatesByCard.get(card.id) ?? [])].sort((a, b) => b.multiplier - a.multiplier),
+      benefits: rawBenefitsByCard.get(card.id) ?? [],
+      transfers: [...(transfersByCard.get(card.id) ?? [])].sort((a, b) =>
         a.partner.name.localeCompare(b.partner.name)
       ),
+    }));
+
+    const detailsMap = new Map<string, CardWithDetails>();
+    for (const c of all) detailsMap.set(c.id, c);
+
+    const targetCards = all.filter((card) => TARGET_CARD_ID_SET.has(card.id));
+    return {
+      catalogAllCardsWithDetails: all,
+      catalogCardDetailsMap: detailsMap,
+      catalogCardsWithDetails: targetCards,
+    };
+  }, [cards, earnRatesByCard, rawBenefitsByCard, transfersByCard]);
+
+  const { allCardsWithDetails, cardDetailsMap, cardsWithDetails } = React.useMemo(() => {
+    if (benefitsByCard === rawBenefitsByCard) {
+      return {
+        allCardsWithDetails: catalogAllCardsWithDetails,
+        cardDetailsMap: catalogCardDetailsMap,
+        cardsWithDetails: catalogCardsWithDetails,
+      };
+    }
+    const all: CardWithDetails[] = catalogAllCardsWithDetails.map((card) => ({
+      ...card,
+      benefits: benefitsByCard.get(card.id) ?? card.benefits,
     }));
 
     const detailsMap = new Map<string, CardWithDetails>();
@@ -1852,7 +1900,13 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       cardDetailsMap: detailsMap,
       cardsWithDetails: targetCards,
     };
-  }, [cards, earnRatesByCard, benefitsByCard, transfersByCard]);
+  }, [
+    benefitsByCard,
+    rawBenefitsByCard,
+    catalogAllCardsWithDetails,
+    catalogCardDetailsMap,
+    catalogCardsWithDetails,
+  ]);
 
   const { walletByCardId, activeCardIds } = React.useMemo(() => {
     const map = new Map<string, UserCard>();
@@ -1916,10 +1970,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     };
     const resolveCardVal = createValuationResolver(valuationCtx);
     const cvMap = new Map<string, CardValuationEntry>();
-    for (const card of allCardsWithDetails) {
+    for (const card of cards) {
       cvMap.set(card.id, resolveCardVal(card));
     }
-    const visible = getVisibleCardValuations(allCardsWithDetails, valuationCtx);
+    const visible = getVisibleCardValuations(cards, valuationCtx);
     return {
       valuationsMap: vMap,
       cardValuationsMap: cvMap,
@@ -1930,7 +1984,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     programValuations,
     transferPartners,
     transferEcosystems,
-    allCardsWithDetails,
+    cards,
   ]);
 
   const { activeBonuses, upcomingBonuses, expiredBonuses } = React.useMemo(() => {
@@ -3564,9 +3618,9 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       cardTransfers: joinedCardTransfers,
       cardMap,
       partnerMap,
-      cardsWithDetails,
-      allCardsWithDetails,
-      cardDetailsMap,
+      cardsWithDetails: catalogCardsWithDetails,
+      allCardsWithDetails: catalogAllCardsWithDetails,
+      cardDetailsMap: catalogCardDetailsMap,
     }),
     [
       loading,
@@ -3579,9 +3633,9 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       joinedCardTransfers,
       cardMap,
       partnerMap,
-      cardsWithDetails,
-      allCardsWithDetails,
-      cardDetailsMap,
+      catalogCardsWithDetails,
+      catalogAllCardsWithDetails,
+      catalogCardDetailsMap,
     ]
   );
 

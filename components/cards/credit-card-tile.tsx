@@ -200,7 +200,7 @@ export function CreditCardTile({
     .sort((a, b) => b.multiplier - a.multiplier);
 
   return (
-    <div className="group flex h-full flex-col overflow-hidden rounded-xl border border-default bg-surface shadow-sm transition-all hover:shadow-md">
+    <div className="group flex h-full flex-col overflow-hidden rounded-xl border border-default bg-surface shadow-sm transition-all hover:shadow-md motion-reduce:transition-none">
       {/* Card Visual Header */}
       <Link
         href={`/cards/${card.id}`}
@@ -237,7 +237,7 @@ export function CreditCardTile({
           <CardArtwork
             card={card}
             size="lg"
-            className="w-56 sm:w-60 max-w-full rounded-xl ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03]"
+            className="w-56 sm:w-60 max-w-full rounded-xl ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         </div>
 
@@ -293,6 +293,7 @@ export function CreditCardTile({
                     </span>
                   </div>
                   <Progress
+                    aria-label={`${card.name} credits used`}
                     value={totalUsedValue}
                     max={Math.max(1, totalCreditValue)}
                     indicatorClassName={totalUsedValue > 0 ? "min-w-1.5" : undefined}
@@ -304,7 +305,7 @@ export function CreditCardTile({
                     <span className="text-muted-foreground">Statement Credits</span>
                     <span className="font-medium text-muted-foreground">$0 / $0</span>
                   </div>
-                  <Progress value={0} max={1} />
+                  <Progress aria-label={`${card.name} credits used`} value={0} max={1} />
                 </>
               )}
             </div>

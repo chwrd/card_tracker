@@ -43,7 +43,6 @@ import {
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isOtherCredit,
-  isSemiAnnualPeriodCompleted,
   MONTH_NAMES,
   parseLocalDate,
 } from "@/lib/utils";
@@ -129,7 +128,6 @@ export default function CalendarPage() {
   const [isResetting, setIsResetting] = React.useState(false);
 
   const [isTipDismissed, setIsTipDismissed] = useLocalStorageFlag(TIP_DISMISS_KEY, true, true);
-  const isTipOpen = !isTipDismissed;
   const tipDismissed = isTipDismissed;
 
   const handleDismissTip = React.useCallback(() => {

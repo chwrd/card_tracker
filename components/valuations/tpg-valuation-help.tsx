@@ -49,8 +49,24 @@ export function TpgValuationHelp({
   React.useEffect(() => {
     if (!open) return;
 
+    const focusFrame = requestAnimationFrame(() => {
+      popoverRef.current?.focus({ preventScroll: true });
+    });
+
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
+      if (
+        buttonRef.current?.contains(target) ||
+        popoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
       if (
         buttonRef.current?.contains(target) ||
         popoverRef.current?.contains(target)
@@ -65,19 +81,23 @@ export function TpgValuationHelp({
         e.preventDefault();
         e.stopPropagation();
         setOpen(false);
+        requestAnimationFrame(() => buttonRef.current?.focus());
       }
     };
 
     const handleReposition = () => updatePosition();
 
     document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("focusin", handleFocusIn, true);
     document.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("scroll", handleReposition, true);
     window.addEventListener("resize", handleReposition);
     window.visualViewport?.addEventListener("resize", handleReposition);
     window.visualViewport?.addEventListener("scroll", handleReposition);
     return () => {
+      cancelAnimationFrame(focusFrame);
       document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("focusin", handleFocusIn, true);
       document.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("scroll", handleReposition, true);
       window.removeEventListener("resize", handleReposition);
@@ -116,10 +136,12 @@ export function TpgValuationHelp({
           <div
             ref={popoverRef}
             role="dialog"
+            aria-modal="false"
             aria-label="TPG Valuation Explanation"
+            tabIndex={-1}
             style={{ top: coords.top, left: coords.left, width: coords.width }}
             onClick={(e) => e.stopPropagation()}
-            className="fixed z-[9999] rounded-xl border border-default bg-surface p-3.5 text-left text-xs text-foreground shadow-xl"
+            className="fixed z-[9999] rounded-xl border border-default bg-surface p-3.5 text-left text-xs text-foreground shadow-xl focus-visible:outline-none"
           >
             <div className="font-semibold text-foreground">
               What is TPG Valuation?

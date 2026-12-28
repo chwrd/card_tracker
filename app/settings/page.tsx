@@ -36,7 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn, exportFileBlob, formatDateTime, getTotalCatalogCardCount, toISODateString } from "@/lib/utils";
-import { TARGET_CARD_IDS } from "@/lib/seed-data";
+import { TARGET_CARD_IDS } from "@/lib/catalog-constants";
 import { getVisibleCardValuations } from "@/lib/valuations";
 import type { ThemeMode } from "@/lib/types";
 import {

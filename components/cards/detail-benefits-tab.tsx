@@ -22,10 +22,7 @@ import {
   getSemiAnnualCompletionTargetRaw,
   hasCustomPerceivedValue,
   isBenefitCompleteForPeriod,
-  isBenefitMonthCompleted,
-  isBenefitQuarterCompleted,
   isCuratedCatalogCard,
-  isSemiAnnualPeriodCompleted,
   MONTH_NAMES,
   QUARTER_DEFINITIONS,
 } from "@/lib/utils";

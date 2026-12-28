@@ -16,7 +16,12 @@ import { Badge } from "@/components/ui/badge";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
 import { CardFilterBar, filterCards } from "@/components/cards/card-filter-bar";
-import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import {
+  useCatalogData,
+  useDatabaseActions,
+  useSyncMetadata,
+  useWalletMembership,
+} from "@/lib/hooks/use-tracker-data";
 import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import {
   cn,
@@ -207,15 +212,22 @@ function CardSearchDialogBody({
               return (
                 <div
                   key={card.id}
-                  onClick={() => onCardSelect?.(card)}
                   className={cn(
                     "group relative flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-default bg-surface p-3.5 transition-all hover:border-border-strong hover:shadow-sm",
                     onCardSelect && "cursor-pointer",
                     isInWallet && "border-emerald/30 bg-emerald/8"
                   )}
                 >
+                  {onCardSelect && (
+                    <button
+                      type="button"
+                      onClick={() => onCardSelect(card)}
+                      aria-label={`Select ${card.name}`}
+                      className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                  )}
                   {/* Left: Card Identification */}
-                  <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className="pointer-events-none relative z-10 flex items-start sm:items-center gap-3 min-w-0">
                     <div className="shrink-0">
                       <CardArtwork card={card} size="sm" />
                     </div>
@@ -245,7 +257,7 @@ function CardSearchDialogBody({
                             e.stopPropagation();
                             onClose();
                           }}
-                          className="truncate text-sm font-semibold text-foreground hover:underline"
+                          className="pointer-events-auto relative z-10 truncate text-sm font-semibold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                         >
                           {card.name}
                         </Link>
@@ -273,7 +285,7 @@ function CardSearchDialogBody({
                   </div>
 
                   {/* Right: Actions */}
-                  <div className="flex items-center justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/60">
+                  <div className="relative z-10 flex items-center justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/60">
                     {isInWallet ? (
                       <Badge
                         variant="success"
@@ -340,13 +352,10 @@ export function CardSearchDialog({
   onCardSelect,
   title = "Search Credit Cards Catalog",
 }: CardSearchDialogProps) {
-  const {
-    allCardsWithDetails,
-    walletByCardId,
-    addCardToWallet,
-    createCustomCard,
-    loading,
-  } = useTrackerData();
+  const { allCardsWithDetails } = useCatalogData();
+  const { walletByCardId } = useWalletMembership();
+  const { addCardToWallet, createCustomCard } = useDatabaseActions();
+  const { loading } = useSyncMetadata();
 
   const [customDialogOpen, setCustomDialogOpen] = React.useState(false);
 

@@ -117,9 +117,32 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("appinstalled", handleAppInstalled);
 
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch((err) => {
-        console.warn("Service worker registration failed:", err);
-      });
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((registration) => {
+          const activateWaiting = (worker: ServiceWorker | null) => {
+            if (worker && navigator.serviceWorker.controller) {
+              worker.postMessage({ type: "SKIP_WAITING" });
+            }
+          };
+
+          if (registration.waiting) {
+            activateWaiting(registration.waiting);
+          }
+
+          registration.addEventListener("updatefound", () => {
+            const installing = registration.installing;
+            if (!installing) return;
+            installing.addEventListener("statechange", () => {
+              if (installing.state === "installed") {
+                activateWaiting(registration.waiting ?? installing);
+              }
+            });
+          });
+        })
+        .catch((err) => {
+          console.warn("Service worker registration failed:", err);
+        });
     }
 
     return () => {
@@ -150,16 +173,19 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     return "browser-menu";
   }, [deferredPrompt, hydrated, isInstalled]);
 
+  const contextValue = React.useMemo<PwaContextValue>(
+    () => ({
+      canInstall: deferredPrompt !== null,
+      isInstalled,
+      isOnline,
+      installHintMode,
+      promptInstall,
+    }),
+    [deferredPrompt, isInstalled, isOnline, installHintMode, promptInstall]
+  );
+
   return (
-    <PwaContext.Provider
-      value={{
-        canInstall: deferredPrompt !== null,
-        isInstalled,
-        isOnline,
-        installHintMode,
-        promptInstall,
-      }}
-    >
+    <PwaContext.Provider value={contextValue}>
       {children}
     </PwaContext.Provider>
   );

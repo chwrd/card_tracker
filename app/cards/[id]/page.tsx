@@ -28,9 +28,7 @@ import {
 import {
   calculateBenefitUsedValue,
   cleanBenefitDescription,
-  daysUntil,
   formatCurrency,
-  formatDate,
   getBenefitPerceivedValue,
   getNextAnnualRefreshDate,
   getNextResetDate,
@@ -175,9 +173,6 @@ function CardDetailContent() {
 
   // Edit wallet renewal
   const [walletEditOpen, setWalletEditOpen] = React.useState(false);
-  const [wRenewal, setWRenewal] = React.useState("");
-  const [wNotes, setWNotes] = React.useState("");
-  const [walletError, setWalletError] = React.useState<string | null>(null);
 
   // Benefit breakdown dialog
   const [modalBenefit, setModalBenefit] = React.useState<Benefit | null>(null);
@@ -463,9 +458,6 @@ function CardDetailContent() {
         onDeleteCustomCard={handleDeleteCustom}
         onOpenWalletEdit={() => {
           if (!userCard) return;
-          setWRenewal(userCard.renewalDate || "");
-          setWNotes(userCard.notes || "");
-          setWalletError(null);
           setWalletEditOpen(true);
         }}
         onAddCardToWallet={() => addCardToWallet(card.id)}

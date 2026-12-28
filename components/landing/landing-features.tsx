@@ -19,8 +19,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CREDIT_CARD_CHANGES } from "@/lib/card-changes-data";
-import { getDefaultTransferPartners } from "@/lib/transfer-catalog";
+import {
+  CREDIT_CARD_CHANGES_COUNT,
+  TRANSFER_PARTNER_COUNT,
+} from "@/lib/catalog-constants";
 import { markHowcardVisited, useLaunchDashboard } from "@/components/landing/first-visit-gate";
 
 interface LandingFeaturesProps {
@@ -29,7 +31,7 @@ interface LandingFeaturesProps {
   restoreDefaultWalletCards: () => Promise<void>;
 }
 
-const DEFAULT_PARTNER_COUNT = getDefaultTransferPartners().length;
+const DEFAULT_PARTNER_COUNT = TRANSFER_PARTNER_COUNT;
 
 export function LandingFeatures({
   partnerCount,
@@ -41,7 +43,7 @@ export function LandingFeatures({
 
   const resolvedPartnerCount =
     partnerCount && partnerCount > 0 ? partnerCount : DEFAULT_PARTNER_COUNT;
-  const changesCount = CREDIT_CARD_CHANGES.length;
+  const changesCount = CREDIT_CARD_CHANGES_COUNT;
 
   const pillars = [
     {

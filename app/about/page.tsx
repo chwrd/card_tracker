@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { getButtonClasses } from "@/components/ui/button";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
-import { CREDIT_CARD_CHANGES } from "@/lib/card-changes-data";
+import { CREDIT_CARD_CHANGES_COUNT } from "@/lib/catalog-constants";
 import { DEFAULT_CATALOG_CARD_COUNT, getTotalCatalogCardCount } from "@/lib/utils";
 import {
   ArrowRight,
@@ -55,7 +55,7 @@ export default function AboutPage() {
   const { allCardsWithDetails, transferPartners } = useTrackerData();
   const catalogCount = getTotalCatalogCardCount(allCardsWithDetails, DEFAULT_CATALOG_CARD_COUNT);
   const partnerCount = transferPartners.length || 59;
-  const changesCount = CREDIT_CARD_CHANGES.length;
+  const changesCount = CREDIT_CARD_CHANGES_COUNT;
 
   const quickSteps: QuickStep[] = [
     {

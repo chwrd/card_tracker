@@ -10,7 +10,7 @@ import {
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
 import { loadSeedCatalog } from "@/lib/data-loaders";
-import { TARGET_CARD_IDS } from "@/lib/seed-data";
+import { TARGET_CARD_IDS } from "@/lib/catalog-constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, getButtonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

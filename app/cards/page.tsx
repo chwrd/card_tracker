@@ -15,8 +15,8 @@ import { SampleCardsBanner } from "@/components/cards/sample-cards-banner";
 import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
 import { EditWalletCardDialog } from "@/components/cards/edit-wallet-card-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { TARGET_CARD_IDS } from "@/lib/seed-data";
-import { getCardIssuerDisplayLabel, isValidIsoDateString } from "@/lib/input-validation";
+import { TARGET_CARD_IDS } from "@/lib/catalog-constants";
+import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import { Button, getButtonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,21 +27,9 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   calculateWalletCreditSummary,
   cn,
-  daysUntil,
   formatCurrency,
-  formatDate,
-  getNextAnnualRefreshDate,
   getTotalCatalogCardCount,
   parseLocalDate,
 } from "@/lib/utils";
@@ -105,7 +93,6 @@ export default function CardsPage() {
     () => (todayStr ? parseLocalDate(todayStr) : isHydrated ? new Date() : null),
     [isHydrated, todayStr]
   );
-  const currentYear = today?.getFullYear();
 
   const {
     mode: breakEvenMode,
@@ -157,43 +144,10 @@ export default function CardsPage() {
     userCard: UserCard;
     cardName: string;
   } | null>(null);
-  const [editRenewalDate, setEditRenewalDate] = React.useState("");
-  const [editNotes, setEditNotes] = React.useState("");
-  const [editActive, setEditActive] = React.useState(true);
-  const [editWalletError, setEditWalletError] = React.useState<string | null>(null);
 
   const openEditWallet = (userCard: UserCard, cardName: string) => {
     setEditingWallet({ userCard, cardName });
-    setEditRenewalDate(userCard.renewalDate || "");
-    setEditNotes(userCard.notes || "");
-    setEditActive(userCard.isActive);
-    setEditWalletError(null);
   };
-
-  const handleSaveWalletEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingWallet) return;
-    const trimmedRenewal = editRenewalDate.trim();
-    if (!trimmedRenewal || !isValidIsoDateString(trimmedRenewal)) {
-      setEditWalletError("Please enter a valid renewal date.");
-      return;
-    }
-    setEditWalletError(null);
-    await updateUserCard(editingWallet.userCard.id, {
-      renewalDate: trimmedRenewal,
-      notes: editNotes,
-      isActive: editActive,
-    });
-    setEditingWallet(null);
-  };
-
-  const editNextRefreshDate = React.useMemo(
-    () =>
-      editRenewalDate && isValidIsoDateString(editRenewalDate.trim())
-        ? getNextAnnualRefreshDate(editRenewalDate.trim(), today ?? undefined)
-        : null,
-    [editRenewalDate, today]
-  );
 
   const walletEcosystemIds = React.useMemo(
     () =>

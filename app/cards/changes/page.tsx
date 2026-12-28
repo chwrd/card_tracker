@@ -3,36 +3,28 @@
 import * as React from "react";
 import Link from "next/link";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FilterModal } from "@/components/ui/filter-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CardChangeCard } from "@/components/cards/card-change-card";
-import {
-  CARD_CHANGE_CATEGORY_OPTIONS,
-  CREDIT_CARD_CHANGES,
-  filterCardChanges,
-  getCategoryLabel,
-  getImpactBadgeInfo,
-  isChangeRelevantToWallet,
-} from "@/lib/card-changes-data";
-import { cn, formatDate, getIssuerLabel } from "@/lib/utils";
+import { loadCardChangesData } from "@/lib/data-loaders";
+import { cn, getIssuerLabel } from "@/lib/utils";
 import type { CardIssuer } from "@/lib/types";
 import {
   ArrowUpRight,
-  Calendar,
   ChevronDown,
   ChevronUp,
   Clock,
   CreditCard,
-  ExternalLink,
   History,
   Search,
   TrendingUp,
   XCircle,
 } from "lucide-react";
+
+type CardChangesModule = typeof import("@/lib/card-changes-data");
 
 const PAGE_SIZE = 12;
 
@@ -69,6 +61,7 @@ const SORT_OPTIONS = [
 export default function CardChangesPage() {
   const { walletByCardId, activeWalletCards, loading } = useTrackerData();
 
+  const [changesMod, setChangesMod] = React.useState<CardChangesModule | null>(null);
   const [search, setSearch] = React.useState("");
   const [issuerFilter, setIssuerFilter] = React.useState("all");
   const [categoryFilter, setCategoryFilter] = React.useState("all");
@@ -77,6 +70,29 @@ export default function CardChangesPage() {
   const [sortBy, setSortBy] = React.useState("date_desc");
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
   const [expandedIds, setExpandedIds] = React.useState<Set<string>>(() => new Set());
+
+  React.useEffect(() => {
+    let cancelled = false;
+    loadCardChangesData()
+      .then((mod) => {
+        if (!cancelled) setChangesMod(mod);
+      })
+      .catch((err) => {
+        console.error("Failed to load card changes data:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const allChanges = React.useMemo(
+    () => changesMod?.CREDIT_CARD_CHANGES ?? [],
+    [changesMod]
+  );
+  const categoryOptions = React.useMemo(
+    () => changesMod?.CARD_CHANGE_CATEGORY_OPTIONS ?? [{ value: "all", label: "All Categories" }],
+    [changesMod]
+  );
 
   const toggleDetails = React.useCallback((id: string) => {
     setExpandedIds((prev) => {
@@ -116,25 +132,33 @@ export default function CardChangesPage() {
     let upcomingCount = 0;
     const issuers = new Set<string>();
 
-    for (const c of CREDIT_CARD_CHANGES) {
-      if (c.issuer) issuers.add(c.issuer);
-      if (isChangeRelevantToWallet(c, { walletCardIds, walletEcosystemIds, walletPartnerIds })) {
-        walletCount++;
+    if (changesMod) {
+      for (const c of allChanges) {
+        if (c.issuer) issuers.add(c.issuer);
+        if (
+          changesMod.isChangeRelevantToWallet(c, {
+            walletCardIds,
+            walletEcosystemIds,
+            walletPartnerIds,
+          })
+        ) {
+          walletCount++;
+        }
+        if (c.impact === "positive") positiveCount++;
+        if (c.impact === "negative") negativeCount++;
+        if (c.isUpcoming) upcomingCount++;
       }
-      if (c.impact === "positive") positiveCount++;
-      if (c.impact === "negative") negativeCount++;
-      if (c.isUpcoming) upcomingCount++;
     }
 
     return {
-      total: CREDIT_CARD_CHANGES.length,
+      total: allChanges.length,
       walletCount,
       positiveCount,
       negativeCount,
       upcomingCount,
       uniqueIssuers: issuers.size,
     };
-  }, [walletCardIds, walletEcosystemIds, walletPartnerIds]);
+  }, [allChanges, changesMod, walletCardIds, walletEcosystemIds, walletPartnerIds]);
 
   const defaultWalletOnly = walletCardIds.size > 0 && stats.walletCount > 0;
   const walletOnly = walletOnlyOverride ?? defaultWalletOnly;
@@ -146,7 +170,8 @@ export default function CardChangesPage() {
 
   // Filtered and sorted changes
   const filteredChanges = React.useMemo(() => {
-    const list = filterCardChanges(CREDIT_CARD_CHANGES, {
+    if (!changesMod) return [];
+    const list = changesMod.filterCardChanges(allChanges, {
       query: search,
       issuer: issuerFilter,
       category: categoryFilter,
@@ -174,7 +199,7 @@ export default function CardChangesPage() {
       if (cmp !== 0) return cmp;
       return a.cardName.localeCompare(b.cardName) || a.title.localeCompare(b.title);
     });
-  }, [categoryFilter, impactFilter, issuerFilter, search, sortBy, walletCardIds, walletEcosystemIds, walletPartnerIds, walletOnly]);
+  }, [allChanges, categoryFilter, changesMod, impactFilter, issuerFilter, search, sortBy, walletCardIds, walletEcosystemIds, walletPartnerIds, walletOnly]);
 
   const modalFilterCount =
     (issuerFilter !== "all" ? 1 : 0) +
@@ -205,7 +230,7 @@ export default function CardChangesPage() {
   );
   const remainingCount = Math.max(0, filteredChanges.length - displayedChanges.length);
 
-  if (loading) {
+  if (loading || !changesMod) {
     return (
       <div className="space-y-6">
         <div className="space-y-2">
@@ -379,7 +404,7 @@ export default function CardChangesPage() {
                 <Select
                   aria-label="Filter by category"
                   wrapperClassName="w-full"
-                  options={CARD_CHANGE_CATEGORY_OPTIONS}
+                  options={categoryOptions}
                   value={categoryFilter}
                   onChange={(e) => {
                     setCategoryFilter(e.target.value);
@@ -438,6 +463,7 @@ export default function CardChangesPage() {
       </div>
 
       {/* Results Header */}
+      <h2 className="sr-only">Tracked Credit Card Changes</h2>
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
         <span className="tabular-nums">
           Showing <span className="font-semibold text-foreground">{displayedChanges.length}</span> of{" "}
@@ -464,7 +490,6 @@ export default function CardChangesPage() {
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {displayedChanges.map((change) => {
-              const impact = getImpactBadgeInfo(change.impact);
               const inWallet = change.cardId ? walletCardIds.has(change.cardId) : false;
               const hasDetails = Boolean(change.details && change.details.length > 0);
               const isExpanded = expandedIds.has(change.id);

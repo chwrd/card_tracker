@@ -2,30 +2,24 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { getButtonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { CardChangeCard } from "@/components/cards/card-change-card";
-import {
-  CARD_CHANGE_CATEGORY_OPTIONS,
-  CREDIT_CARD_CHANGES,
-  filterCardChanges,
-  getCategoryLabel,
-  getImpactBadgeInfo,
-  isChangeRelevantToWallet,
-} from "@/lib/card-changes-data";
-import { cn, formatDate, getIssuerLabel } from "@/lib/utils";
+import { CREDIT_CARD_CHANGES_COUNT } from "@/lib/catalog-constants";
+import { loadCardChangesData } from "@/lib/data-loaders";
+import { isSafeHttpUrl } from "@/lib/input-validation";
+import { getIssuerLabel } from "@/lib/utils";
 import {
   ArrowRight,
   ArrowUpRight,
-  Calendar,
-  Clock,
   CreditCard as CreditCardIcon,
   ExternalLink,
   History,
   Sparkles,
 } from "lucide-react";
+
+type CardChangesModule = typeof import("@/lib/card-changes-data");
 
 interface SelectedCardChangesProps {
   walletCardIds: Set<string>;
@@ -42,19 +36,43 @@ export function SelectedCardChanges({
   cardNamesById,
   limit = 6,
 }: SelectedCardChangesProps) {
+  const [changesMod, setChangesMod] = React.useState<CardChangesModule | null>(null);
   const [scopeOverride, setScopeOverride] = React.useState<"wallet" | "all" | null>(null);
   const scope: "wallet" | "all" = scopeOverride ?? (walletCardIds.size > 0 ? "wallet" : "all");
   const [selectedCardId, setSelectedCardId] = React.useState<string>("all");
   const [categoryFilter, setCategoryFilter] = React.useState<string>("all");
 
-  const totalChangesCount = CREDIT_CARD_CHANGES.length;
+  React.useEffect(() => {
+    let cancelled = false;
+    loadCardChangesData()
+      .then((mod) => {
+        if (!cancelled) setChangesMod(mod);
+      })
+      .catch((err) => {
+        console.error("Failed to load card changes data:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const allChanges = React.useMemo(
+    () => changesMod?.CREDIT_CARD_CHANGES ?? [],
+    [changesMod]
+  );
+  const categoryOptions = React.useMemo(
+    () => changesMod?.CARD_CHANGE_CATEGORY_OPTIONS ?? [{ value: "all", label: "All Categories" }],
+    [changesMod]
+  );
+
+  const totalChangesCount = changesMod ? allChanges.length : CREDIT_CARD_CHANGES_COUNT;
 
   // Filter options for the card dropdown
   const cardFilterOptions = React.useMemo(() => {
     const options = [{ value: "all", label: "All Cards in View" }];
     const seenCardIds = new Set<string>();
 
-    for (const change of CREDIT_CARD_CHANGES) {
+    for (const change of allChanges) {
       if (!change.cardId) continue;
       if (scope === "wallet" && !walletCardIds.has(change.cardId)) continue;
       if (seenCardIds.has(change.cardId)) continue;
@@ -64,10 +82,11 @@ export function SelectedCardChanges({
       options.push({ value: change.cardId, label });
     }
     return options;
-  }, [cardNamesById, scope, walletCardIds]);
+  }, [allChanges, cardNamesById, scope, walletCardIds]);
 
   const filteredChanges = React.useMemo(() => {
-    const list = filterCardChanges(CREDIT_CARD_CHANGES, {
+    if (!changesMod) return [];
+    const list = changesMod.filterCardChanges(allChanges, {
       walletOnly: scope === "wallet",
       walletCardIds,
       walletEcosystemIds,
@@ -82,17 +101,18 @@ export function SelectedCardChanges({
       }
       return b.effectiveDate.localeCompare(a.effectiveDate);
     });
-  }, [categoryFilter, scope, selectedCardId, walletCardIds, walletEcosystemIds, walletPartnerIds]);
+  }, [allChanges, categoryFilter, changesMod, scope, selectedCardId, walletCardIds, walletEcosystemIds, walletPartnerIds]);
 
   const displayedChanges = React.useMemo(() => {
     return filteredChanges.slice(0, limit);
   }, [filteredChanges, limit]);
 
   const walletMatchesCount = React.useMemo(() => {
-    return CREDIT_CARD_CHANGES.filter((c) =>
-      isChangeRelevantToWallet(c, { walletCardIds, walletEcosystemIds, walletPartnerIds })
+    if (!changesMod) return 0;
+    return allChanges.filter((c) =>
+      changesMod.isChangeRelevantToWallet(c, { walletCardIds, walletEcosystemIds, walletPartnerIds })
     ).length;
-  }, [walletCardIds, walletEcosystemIds, walletPartnerIds]);
+  }, [allChanges, changesMod, walletCardIds, walletEcosystemIds, walletPartnerIds]);
 
   return (
     <Card className="border-border">
@@ -132,14 +152,19 @@ export function SelectedCardChanges({
         {/* Quick Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
           {/* Scope Selector */}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-subtle p-0.5 text-xs font-medium">
+          <div
+            role="group"
+            aria-label="Filter changes by wallet"
+            className="flex flex-wrap items-center gap-1.5 rounded-lg bg-subtle p-0.5 text-xs font-medium"
+          >
             <button
               type="button"
+              aria-pressed={scope === "wallet"}
               onClick={() => {
                 setScopeOverride("wallet");
                 setSelectedCardId("all");
               }}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`flex min-h-10 sm:min-h-8 items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 scope === "wallet"
                   ? "bg-elevated text-foreground shadow-sm font-semibold"
                   : "text-muted-foreground hover:text-foreground"
@@ -153,11 +178,12 @@ export function SelectedCardChanges({
             </button>
             <button
               type="button"
+              aria-pressed={scope === "all"}
               onClick={() => {
                 setScopeOverride("all");
                 setSelectedCardId("all");
               }}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`flex min-h-10 sm:min-h-8 items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 scope === "all"
                   ? "bg-elevated text-foreground shadow-sm font-semibold"
                   : "text-muted-foreground hover:text-foreground"
@@ -184,7 +210,7 @@ export function SelectedCardChanges({
 
             <Select
               wrapperClassName="w-full sm:w-44"
-              options={CARD_CHANGE_CATEGORY_OPTIONS}
+              options={categoryOptions}
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
             />
@@ -192,15 +218,21 @@ export function SelectedCardChanges({
         </div>
 
         {/* Change List */}
-        {displayedChanges.length === 0 ? (
+        {!changesMod ? (
+          <div className="grid gap-3 sm:grid-cols-2" aria-hidden="true">
+            {[1, 2].map((i) => (
+              <div key={i} className="h-36 animate-pulse rounded-xl bg-muted" />
+            ))}
+          </div>
+        ) : displayedChanges.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground">
             No card changes found for the selected filter. Try switching between wallet cards and all selected.
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {displayedChanges.map((change) => {
-              const impact = getImpactBadgeInfo(change.impact);
               const isWalletCard = change.cardId ? walletCardIds.has(change.cardId) : false;
+              const safeSourceUrl = isSafeHttpUrl(change.sourceUrl) ? change.sourceUrl : undefined;
 
               return (
                 <CardChangeCard
@@ -225,9 +257,9 @@ export function SelectedCardChanges({
                         </span>
                       )}
 
-                      {change.sourceUrl ? (
+                      {safeSourceUrl ? (
                         <a
-                          href={change.sourceUrl}
+                          href={safeSourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex min-h-10 sm:min-h-8 items-center gap-1 rounded-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-xs font-medium"

@@ -24,7 +24,7 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 |---|---|
 | **Asset Optimization** | Converted all card images from PNG (**43.24 MB** initial 68-card suite) to 640px-wide transparent WebP (**1.52 MB** initial — **-96.5% / 41.73 MB saved**, now **110 unique WebPs** covering 112 cards) and compressed app icons, served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
 | **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js), split read/write context selectors preventing unrelated re-renders, lazy `next/dynamic` route tabs, dynamic static-catalog loaders, and edge-cached `/api/catalog-snapshot` & `/api/transfer-database` (`s-maxage=86400, stale-while-revalidate=3600`). |
-| **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, segmented offline SW (`howcard-shell-v3` / `howcard-static-v3` / `howcard-api-v3`), and compact v4 delta JSON backups (`schemaVersion: 4`, `format: "delta"`, ~5–20 KB, plus v3 full snapshots) with dry-run preview. |
+| **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, segmented offline SW (`howcard-shell-v4` / `howcard-static-v4` / `howcard-media-v4` / `howcard-api-v4`), and compact v4 delta JSON backups (`schemaVersion: 4`, `format: "delta"`, ~5–20 KB, plus v3 full snapshots) with dry-run preview. |
 | **Catalog & Domain Scale** | **447 total credit cards** (**112** curated cards with **436** earn rates & **425** benefits + **335** live CardAPI cards), **59** transfer partners across **12** ecosystems (**209** links), **20** transfer bonuses, and **138** sourced policy/fee/devaluation updates (2024–2027). |
 | **Engineering Invariants** | React 19 SSR-safe hydration (`useSyncExternalStore`), timezone-safe local date arithmetic, strict isolation of monetary statement credits from soft perks in break-even math, and universal `.ics` calendar export. |
 
@@ -186,7 +186,7 @@ The local database seeds curated, high-accuracy data (`SEED_VERSION = 261215`):
 flowchart TB
   subgraph Client["Client Browser (0ms Local-First)"]
     direction TB
-    Shell["Next.js 16 Static Shell & SW (howcard-shell-v3)<br/>Prerendered App Router · next/dynamic · Asset SWR"]
+    Shell["Next.js 16 Static Shell & SW (howcard-shell-v4)<br/>Prerendered App Router · next/dynamic · Asset SWR"]
     Hooks["Split Context Selectors (use-tracker-data.ts)<br/>Read/Write Isolation · Optimistic UI"]
     Dexie[("Dexie.js IndexedDB (HowCardDB v3)<br/>11 Stores: cards, benefits, userCards, transfers")]
     Merge["Non-Destructive Merge (lib/db-sync.ts)<br/>Updates catalog metadata, preserves user data"]
@@ -230,7 +230,7 @@ flowchart TB
 | **Client Storage** | IndexedDB (`HowCardDB` v3) via Dexie.js 4.4.7 |
 | **PWA & Offline** | Web App Manifest (`app/manifest.ts`), Service Worker (`public/sw.js`) |
 | **Calendar Sync** | Universal iCalendar `.ics` generator (`lib/ics-export.ts`) |
-| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 48 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
+| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 52 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
 | **Server Sync** | Node.js `instrumentation.ts`, CardAPI client, Window Seats Club bonus feed |
 
 ### Request Budget & Privacy Invariants
@@ -319,9 +319,12 @@ app/
   settings/               # Theme, PWA status, validated JSON backup/restore preview, valuations, reset
   transfer-bonuses/       # Redirect route to /transfer-partners
   transfer-partners/      # Unified Transfer Partners & Bonuses Hub (3-way view toggle)
+  error.tsx               # Route-level error boundary recovery UI
+  global-error.tsx        # Root layout fallback error boundary
   globals.css             # Tailwind CSS v4 design system variables & styles
   layout.tsx              # Root layout mounting ThemeProvider, DatabaseProvider & Sidebar
   manifest.ts             # PWA Web App Manifest
+  not-found.tsx           # Custom 404 recovery page
   page.tsx                # Dashboard with KPIs, expiration/renewal alerts & sunset notices
 components/
   bonuses/                # Transfer bonuses table & bonus dialogs
@@ -345,6 +348,7 @@ lib/
   card-artwork.ts         # Pure Node-safe card artwork URL normalization & custom-card isolation
   card-changes-data.ts    # 138 curated policy, fee, devaluation, and ratio changes (138/138 verified sourceUrl)
   cardapi-mapping.ts      # Authoritative CardAPI slug/alias mappings, name normalizers, deduplication
+  catalog-constants.ts    # Lightweight client-safe starter card IDs & curated catalog counts
   data-loaders.ts         # Cached async dynamic-import loaders for heavy static catalogs
   db.ts                   # Dexie IndexedDB v3 schema definitions & backup schema version constants
   db-sync.ts              # Non-destructive snapshot & transfer DB merge logic
@@ -369,7 +373,7 @@ public/
   icon-192.png            # PWA / app icon (192x192)
   icon-512.png            # Compressed PWA / app icon (512x512, 38.7 KB)
   icon-maskable-512.png   # Full-bleed maskable PWA icon (512x512)
-  sw.js                   # Versioned offline service worker (howcard-shell-v3 / static-v3 / api-v3)
+  sw.js                   # Versioned offline service worker (howcard-shell-v4 / static-v4 / media-v4 / api-v4)
 scripts/
   convert-cards-to-webp.mjs # Sharp-based PNG-to-WebP card asset optimizer & path rewriter
   optimize-assets.mjs       # Sharp-based PNG PWA icon optimizer

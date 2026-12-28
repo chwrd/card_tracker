@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { CardArtwork } from "@/components/cards/card-artwork";
-import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useDatabaseActions, useSyncMetadata } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
   calculateBenefitUsedValue,
@@ -77,12 +77,12 @@ export function BenefitTrackerCard({
   onClear,
 }: BenefitTrackerCardProps) {
   const isHydrated = useHydrated();
+  const { todayStr } = useSyncMetadata();
   const {
-    todayStr,
     setBenefitMonthCompletion,
     setBenefitQuarterCompletion,
     updateBenefitUsage,
-  } = useTrackerData();
+  } = useDatabaseActions();
 
   const now = React.useMemo(
     () => referenceDate ?? (todayStr ? parseLocalDate(todayStr) : isHydrated ? new Date() : null),

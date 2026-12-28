@@ -26,7 +26,7 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
       >
         <div
           className={cn(
-            "h-full rounded-full bg-emerald transition-all duration-300",
+            "h-full rounded-full bg-emerald transition-all duration-300 motion-reduce:transition-none",
             indicatorClassName
           )}
           style={{ width: `${percentage}%` }}

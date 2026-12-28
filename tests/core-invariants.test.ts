@@ -3,12 +3,16 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import {
+  addCalendarMonthsClamped,
   advanceResetDate,
   calculateBenefitUsedValue,
+  calculateCardCreditStats,
+  calculateWalletCreditSummary,
   formatBenefitEndNote,
   formatCurrencyExact,
   formatDate,
   formatDaysCountdown,
+  getAnnualAnniversaryCycle,
   getAnnualBenefitCycleYear,
   getBenefitEffectiveEndDate,
   getBenefitMonthlyValue,
@@ -61,8 +65,17 @@ import {
   hasMonthlySpendBudget,
   type BreakEvenCard,
 } from "../lib/break-even";
+import {
+  buildSyncedCardMetadataPatch,
+  getReplacedSnapshotBonusIds,
+} from "../lib/db-sync";
+import {
+  matchCandidateToExistingCard,
+  resolveCanonicalCardId,
+} from "../lib/cardapi-mapping";
+import { normalizeCardApiCard } from "../lib/server/cardapi";
 import type { Benefit } from "../lib/types";
-import { makeTestBenefit } from "./helpers";
+import { makeTestBenefit, makeTestCard } from "./helpers";
 
 test("parseLocalDate and toISODateString preserve local calendar dates without UTC rollback", () => {
   const parsed = parseLocalDate("2026-12-02");
@@ -940,5 +953,143 @@ test("getBonusStatus derives active/upcoming/expired from dates while preserving
   assert.equal(
     getBonusStatus({ startDate: "2026-12-01", endDate: "2026-02-30", isActive: true }, today),
     "expired"
+  );
+});
+
+test("calculateCardBreakEven and calculateWalletBreakEven honor renewalDate !== resetDate and match calculateCardCreditStats", () => {
+  const refDate = parseLocalDate("2026-06-15");
+  const renewalDate = "2025-11-15";
+  const annualBenefit = makeTestBenefit({
+    id: "b-annual-cycle",
+    cardId: "card-be-cycle",
+    type: "credit",
+    annualValue: 300,
+    resetPeriod: "cardmember_year",
+    resetDate: "2026-03-15",
+    usedValue: 0,
+    annualCompletion: { "2025": 300, "2026": 0 },
+  });
+  const card = makeBreakEvenCard({
+    id: "card-be-cycle",
+    annualFee: 450,
+    benefits: [annualBenefit],
+  });
+
+  const creditStats = calculateCardCreditStats(card, refDate, renewalDate);
+  assert.equal(creditStats.totalUsedValue, 300);
+  assert.equal(creditStats.totalCreditValue, 300);
+
+  const cardBe = calculateCardBreakEven({
+    card,
+    mode: "credits-only",
+    referenceDate: refDate,
+    renewalDate,
+  });
+  assert.equal(cardBe.creditsUsed, 300);
+  assert.equal(cardBe.netValue, -150);
+
+  const ctx = {
+    pointValuations: getDefaultPointValuations(),
+    programValuations: {},
+    transferPartners: getDefaultTransferPartners(),
+    transferEcosystems: getDefaultTransferEcosystems(),
+  };
+  const walletBe = calculateWalletBreakEven({
+    cards: [card],
+    optimizerMonthlySpend: {},
+    valuationCtx: ctx,
+    mode: "credits-only",
+    referenceDate: refDate,
+    renewalDatesByCardId: new Map([[card.id, renewalDate]]),
+  });
+  assert.equal(walletBe.summary.creditsUsed, 300);
+
+  const walletSummary = calculateWalletCreditSummary(
+    [{ card, userCard: { renewalDate } }],
+    refDate
+  );
+  assert.equal(walletSummary.totalUsedValue, walletBe.summary.creditsUsed);
+  assert.equal(walletSummary.totalAnnualFees, 450);
+});
+
+test("getAnnualAnniversaryCycle leap-day fallback and addCalendarMonthsClamped preserve month-end bounds", () => {
+  const leapCycle = getAnnualAnniversaryCycle(undefined, parseLocalDate("2024-02-29"));
+  assert.equal(leapCycle.lastAnniversaryDate, "2024-02-29");
+  assert.equal(leapCycle.nextAnniversaryDate, "2025-02-28");
+
+  assert.equal(addCalendarMonthsClamped("2026-01-31", 1), "2026-02-28");
+  assert.equal(addCalendarMonthsClamped("2024-01-31", 1), "2024-02-29");
+  assert.equal(addCalendarMonthsClamped("2026-07-31", 7), "2027-02-28");
+});
+
+test("isPortalOrPromoCategoryRate and selectBestCategoryRate filter portal airfare and hotels rates", () => {
+  const card = {
+    earnRates: [
+      { id: "er-air-portal", cardId: "c1", category: "airfare" as const, categoryLabel: "Flights via Chase Travel", multiplier: 5 },
+      { id: "er-hotel-portal", cardId: "c1", category: "hotels" as const, categoryLabel: "Hotels via Portal", multiplier: 10 },
+      { id: "er-other", cardId: "c1", category: "other" as const, categoryLabel: "Everything Else", multiplier: 1 },
+    ],
+  };
+
+  assert.equal(isPortalOrPromoCategoryRate(card.earnRates[0]), true);
+  assert.equal(isPortalOrPromoCategoryRate(card.earnRates[1]), true);
+  assert.equal(selectBestCategoryRate(card, "airfare")?.multiplier, 1);
+  assert.equal(selectBestCategoryRate(card, "hotels")?.multiplier, 1);
+  assert.equal(selectBestCategoryRate(card, "airfare", { includePortalAndPromoRates: true })?.multiplier, 5);
+  assert.equal(selectBestCategoryRate(card, "hotels", { includePortalAndPromoRates: true })?.multiplier, 10);
+});
+
+test("normalizeCardApiCard, cardapi-mapping, and db-sync preserve curated annualFee when upstream fee is null", () => {
+  const normalizedNullFee = normalizeCardApiCard({
+    slug: "chase-sapphire-preferred-credit-card",
+    name: "Chase Sapphire Preferred® Credit Card",
+    annual_fee: null,
+    issuers: { slug: "chase", name: "Chase" },
+    reward_currency: "Ultimate Rewards",
+    reward_currency_name: "Ultimate Rewards",
+  });
+  assert.equal(normalizedNullFee.card.id, "card-chase-sapphire-preferred");
+  assert.equal(normalizedNullFee.card.annualFee, undefined);
+
+  const patch = buildSyncedCardMetadataPatch(normalizedNullFee, "personal");
+  assert.equal("annualFee" in patch, false);
+
+  const curatedCsp = makeTestCard({
+    id: "card-chase-sapphire-preferred",
+    name: "Chase Sapphire Preferred",
+    issuer: "chase",
+    annualFee: 95,
+  });
+  assert.equal(
+    matchCandidateToExistingCard(
+      { slug: "chase-sapphire-preferred-credit-card", name: "Sapphire Preferred", issuer: "chase" },
+      [curatedCsp]
+    )?.id,
+    "card-chase-sapphire-preferred"
+  );
+  assert.equal(
+    resolveCanonicalCardId("chase-sapphire-preferred-credit-card"),
+    "card-chase-sapphire-preferred"
+  );
+
+  const replaced = getReplacedSnapshotBonusIds(
+    [
+      { id: "sample-bonus-1", cardId: "c1", partnerId: "p1", bonusPercent: 20, startDate: "2026-01-01", endDate: "2026-02-01", notes: "", isActive: true },
+      { id: "live-wsc-old", cardId: "c1", partnerId: "p1", bonusPercent: 25, startDate: "2026-02-01", endDate: "2026-03-01", notes: "", isActive: true },
+      { id: "custom-user-1", cardId: "c1", partnerId: "p1", bonusPercent: 30, startDate: "2026-03-01", endDate: "2026-04-01", notes: "", isActive: true },
+    ],
+    [
+      { id: "live-wsc-new", cardId: "c1", partnerId: "p1", bonusPercent: 30, startDate: "2026-12-01", endDate: "2026-12-31", notes: "", isActive: true },
+    ]
+  );
+  assert.equal(replaced.has("sample-bonus-1"), true);
+  assert.equal(replaced.has("live-wsc-old"), true);
+  assert.equal(replaced.has("custom-user-1"), false);
+
+  // Fallback for active bonus missing `starts` uses today's date so status is 'active', not 'upcoming'
+  const today = "2026-12-21";
+  assert.equal(
+    getBonusStatus({ startDate: today, endDate: "2027-01-15", isActive: true }, today),
+    "active"
   );
 });

@@ -7,12 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
 import { calculateCardBreakEven, type BreakEvenMode } from "@/lib/break-even";
-import { getDefaultBenefits, getDefaultCards, getDefaultEarnRates } from "@/lib/seed-data";
-import {
-  getDefaultPointValuations,
-  getDefaultTransferEcosystems,
-  getDefaultTransferPartners,
-} from "@/lib/transfer-catalog";
+import { loadSeedCatalog, loadTransferCatalog } from "@/lib/data-loaders";
 import type { Benefit, CardWithDetails, SpendCategory } from "@/lib/types";
 import {
   cn,
@@ -34,33 +29,9 @@ const SIMULATOR_CARD_IDS = [
 const SIM_YEAR = 2026;
 const SIM_REFERENCE_DATE = new Date(2026, 5, 15);
 
-const ALL_DEFAULT_CARDS = getDefaultCards();
-const ALL_DEFAULT_BENEFITS = getDefaultBenefits();
-const ALL_DEFAULT_EARN_RATES = getDefaultEarnRates();
-
-const SIMULATOR_CARDS: CardWithDetails[] = SIMULATOR_CARD_IDS.flatMap((id) => {
-  const card = ALL_DEFAULT_CARDS.find((c) => c.id === id);
-  if (!card) return [];
-  return [
-    {
-      ...card,
-      earnRates: ALL_DEFAULT_EARN_RATES.filter((r) => r.cardId === card.id),
-      benefits: ALL_DEFAULT_BENEFITS.filter((b) => b.cardId === card.id),
-      transfers: [],
-    },
-  ];
-});
-
-const SIMULATOR_VALUATION_CTX: ValuationResolverContext = {
-  pointValuations: getDefaultPointValuations(),
-  programValuations: {},
-  transferPartners: getDefaultTransferPartners(),
-  transferEcosystems: getDefaultTransferEcosystems(),
-};
-
-function getInitialEnabledCreditIds(): Record<string, boolean> {
+function getInitialEnabledCreditIds(simulatorCards: CardWithDetails[]): Record<string, boolean> {
   const initial: Record<string, boolean> = {};
-  for (const card of SIMULATOR_CARDS) {
+  for (const card of simulatorCards) {
     const activeCredits = card.benefits.filter(
       (b) => b.type === "credit" && !isBenefitEnded(b, SIM_REFERENCE_DATE)
     );
@@ -136,19 +107,57 @@ function formatResetPeriodLabel(period: Benefit["resetPeriod"]): string {
 }
 
 export function LandingPreview() {
-  const [selectedCardId, setSelectedCardId] = React.useState<string>(
-    SIMULATOR_CARDS[0]?.id ?? "card-amex-gold"
-  );
-  const [enabledCredits, setEnabledCredits] = React.useState<Record<string, boolean>>(
-    getInitialEnabledCreditIds
-  );
+  const [simData, setSimData] = React.useState<{
+    cards: CardWithDetails[];
+    valuationCtx: ValuationResolverContext;
+  } | null>(null);
+  const [selectedCardId, setSelectedCardId] = React.useState<string>(SIMULATOR_CARD_IDS[0]);
+  const [enabledCredits, setEnabledCredits] = React.useState<Record<string, boolean>>({});
   const [monthlySpend, setMonthlySpend] = React.useState<number>(1500);
   const [mode, setMode] = React.useState<BreakEvenMode>("combined");
 
+  React.useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadSeedCatalog(), loadTransferCatalog()])
+      .then(([seed, transfer]) => {
+        if (cancelled) return;
+        const allCards = seed.getDefaultCards();
+        const allBenefits = seed.getDefaultBenefits();
+        const allEarnRates = seed.getDefaultEarnRates();
+        const simulatorCards: CardWithDetails[] = SIMULATOR_CARD_IDS.flatMap((id) => {
+          const card = allCards.find((c) => c.id === id);
+          if (!card) return [];
+          return [
+            {
+              ...card,
+              earnRates: allEarnRates.filter((r) => r.cardId === card.id),
+              benefits: allBenefits.filter((b) => b.cardId === card.id),
+              transfers: [],
+            },
+          ];
+        });
+        const valuationCtx: ValuationResolverContext = {
+          pointValuations: transfer.getDefaultPointValuations(),
+          programValuations: {},
+          transferPartners: transfer.getDefaultTransferPartners(),
+          transferEcosystems: transfer.getDefaultTransferEcosystems(),
+        };
+        setSimData({ cards: simulatorCards, valuationCtx });
+        setEnabledCredits(getInitialEnabledCreditIds(simulatorCards));
+      })
+      .catch((err) => {
+        console.error("Failed to load landing simulator catalog:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const simulatorCards = React.useMemo(() => simData?.cards ?? [], [simData]);
+
   const activeCard = React.useMemo(
-    () =>
-      SIMULATOR_CARDS.find((c) => c.id === selectedCardId) ?? SIMULATOR_CARDS[0],
-    [selectedCardId]
+    () => simulatorCards.find((c) => c.id === selectedCardId) ?? simulatorCards[0],
+    [simulatorCards, selectedCardId]
   );
 
   const activeCredits = React.useMemo(() => {
@@ -187,15 +196,15 @@ export function LandingPreview() {
   }, [monthlySpend]);
 
   const breakEvenResult = React.useMemo(() => {
-    if (!simulatedCard) return null;
+    if (!simulatedCard || !simData) return null;
     return calculateCardBreakEven({
       card: simulatedCard,
       mode,
       referenceDate: SIM_REFERENCE_DATE,
       optimizerMonthlySpend,
-      valuationCtx: SIMULATOR_VALUATION_CTX,
+      valuationCtx: simData.valuationCtx,
     });
-  }, [simulatedCard, mode, optimizerMonthlySpend]);
+  }, [simulatedCard, simData, mode, optimizerMonthlySpend]);
 
   const toggleCredit = (benefitId: string) => {
     setEnabledCredits((prev) => ({
@@ -204,7 +213,29 @@ export function LandingPreview() {
     }));
   };
 
-  if (!activeCard || !breakEvenResult) return null;
+  if (!activeCard || !breakEvenResult) {
+    return (
+      <section
+        id="break-even"
+        aria-hidden="true"
+        className="relative scroll-mt-20 overflow-hidden border-b border-default bg-canvas py-16 sm:py-20"
+      >
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl space-y-3 text-center">
+            <div className="mx-auto h-6 w-52 animate-pulse rounded-full bg-muted" />
+            <div className="mx-auto h-9 w-80 max-w-full animate-pulse rounded-lg bg-muted" />
+            <div className="mx-auto h-5 w-96 max-w-full animate-pulse rounded bg-muted" />
+          </div>
+          <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />
+            ))}
+          </div>
+          <div className="mt-6 h-80 animate-pulse rounded-2xl bg-muted" />
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -232,7 +263,7 @@ export function LandingPreview() {
           aria-label="Sample cards for break-even simulator"
           className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
         >
-          {SIMULATOR_CARDS.map((card) => {
+          {simulatorCards.map((card) => {
             const isSelected = card.id === activeCard.id;
             return (
               <button

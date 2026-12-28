@@ -322,6 +322,9 @@ export function resolveEffectiveWalletCardValuation(
           (other.transferRatioScale ?? 1) >= 1
       );
       if (!hasTransferableHub) {
+        if (base && base.centsPerPoint === 0) {
+          return base;
+        }
         return base
           ? { ...base, centsPerPoint: 1.0 }
           : {

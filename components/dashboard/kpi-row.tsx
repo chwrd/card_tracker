@@ -86,6 +86,7 @@ export const KpiRow = React.memo(function KpiRow() {
         </div>
         <div className="mt-auto flex items-center gap-2 pt-1.5">
           <Progress
+            aria-label="Credits used"
             value={stats.totalUsedValue}
             max={Math.max(1, stats.totalCreditValue)}
             indicatorClassName={stats.totalUsedValue > 0 ? "min-w-1.5" : undefined}
