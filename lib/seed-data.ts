@@ -27,7 +27,7 @@ export {
   getDefaultTransferPartners,
 };
 
-export const SEED_VERSION = 261215;
+export const SEED_VERSION = 261216;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -3073,7 +3073,7 @@ export function getDefaultBenefits(): Benefit[] {
 
     // Amex Platinum
     makeBenefit('benefit-amex-plat-airline-fee', CARD_IDS.AMEX_PLAT, '$200 Airline Fee Credit', '$200 annual credit for incidental fees on one selected qualifying airline', 'credit', 200, 'calendar_year'),
-    makeBenefit('benefit-amex-plat-hotel-credit', CARD_IDS.AMEX_PLAT, '$300 Hotel Credit', '$600 total annual, $300 semiannually for prepaid Fine Hotels + Resorts or 2+ night The Hotel Collection bookings via Amex Travel', 'credit', 600, 'semi_annual'),
+    makeBenefit('benefit-amex-plat-hotel-credit', CARD_IDS.AMEX_PLAT, '$300 Hotel Credit', '$600 total annual, $300 semiannually for prepaid Fine Hotels + Resorts or 2+ night The Hotel Collection bookings via Amex Travel (2-night FHR min & Airbnb Luxe starting 2027-01-01)', 'credit', 600, 'semi_annual'),
     makeBenefit('benefit-amex-plat-resy', CARD_IDS.AMEX_PLAT, '$100 Resy Credit', '$400 total annual, $100/quarter at U.S. Resy/Tock restaurants (enrollment required)', 'credit', 400, 'quarterly'),
     makeBenefit('benefit-amex-plat-lululemon', CARD_IDS.AMEX_PLAT, '$75 lululemon Credit', '$300 total annual, $75/quarter at U.S. lululemon retail/online excl. outlets (enrollment required)', 'credit', 300, 'quarterly'),
     makeBenefit('benefit-amex-plat-digital', CARD_IDS.AMEX_PLAT, '$25 Digital Entertainment Credit', '$300 total annual, $25/month credit for Disney+, Hulu, ESPN+, NYT, WSJ, Peacock, Paramount+, YouTube Premium, and YouTube TV', 'credit', 300, 'monthly'),
@@ -3100,7 +3100,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-amex-bg-chatgpt', CARD_IDS.AMEX_BG, '$300 ChatGPT Business Credit', 'Up to $300 annual credit on U.S. ChatGPT Business subscriptions (enrollment required)', 'credit', 300, 'calendar_year'),
     makeBenefit('benefit-amex-bg-squarespace', CARD_IDS.AMEX_BG, '$150 Squarespace Credit', 'Up to $150 annual credit on U.S. Squarespace purchases (enrollment required)', 'credit', 150, 'calendar_year'),
     makeBenefit('benefit-amex-bg-cell', CARD_IDS.AMEX_BG, 'Cell Phone Protection', 'Up to $800/claim ($50 deductible, max 2 claims/12 mo) when paying monthly wireless bill', 'insurance', 0, 'annual'),
-    makeBenefit('benefit-amex-bp-hotel', CARD_IDS.AMEX_BP, '$300 Hotel Credit', '$600 total annual, $300 semiannually for prepaid Fine Hotels + Resorts or 2+ night The Hotel Collection bookings via Amex Travel', 'credit', 600, 'semi_annual'),
+    makeBenefit('benefit-amex-bp-hotel', CARD_IDS.AMEX_BP, '$300 Hotel Credit', '$600 total annual, $300 semiannually for prepaid Fine Hotels + Resorts or 2+ night The Hotel Collection bookings via Amex Travel (2-night FHR min & Airbnb Luxe starting 2027-01-01)', 'credit', 600, 'semi_annual'),
     makeBenefit('benefit-amex-bp-dell', CARD_IDS.AMEX_BP, '$150 Dell Credit', '$150 annual statement credit for U.S. Dell purchases (plus $1,000 extra credit after $5,000+ annual Dell spend)', 'credit', 150, 'calendar_year'),
     makeBenefit('benefit-amex-bp-adobe', CARD_IDS.AMEX_BP, '$250 Adobe Credit', '$250 annual statement credit after $600+ in U.S. Adobe purchases', 'credit', 250, 'calendar_year'),
     makeBenefit('benefit-amex-bp-indeed', CARD_IDS.AMEX_BP, '$90 Indeed Credit', '$360 total annual, up to $90/quarter on Indeed hiring services', 'credit', 360, 'quarterly'),
@@ -3349,7 +3349,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-delta-res-biz-companion', CARD_IDS.DELTA_RESERVE_BIZ, 'First Class / Comfort+ Companion Certificate', 'Annual round-trip First Class, Comfort+, or Main Cabin companion certificate upon renewal', 'perk', 400, 'cardmember_year'),
 
     // IHG
-    makeBenefit('benefit-ihg-trav-status', CARD_IDS.IHG_TRAVELER, 'IHG Silver Elite Status & 4th Night Free', 'Automatic IHG Silver Elite status, 5 Elite Night Credits/yr, and 4th award night free', 'perk', 0, 'annual'),
+    makeBenefit('benefit-ihg-trav-status', CARD_IDS.IHG_TRAVELER, 'IHG Silver Elite Status & 4th Night Free', 'Automatic IHG Silver Elite status, 5 Elite Night Credits/yr, and 4th award night free ($5,000/yr spend required for 4th night free starting 2027-01-01)', 'perk', 0, 'annual'),
     makeBenefit('benefit-ihg-biz-fb', CARD_IDS.IHG_BIZ, '$25 IHG Food & Beverage Credit', '$100 total annual, $25/quarter in IHG hotel food & beverage vouchers', 'credit', 100, 'quarterly'),
     makeBenefit('benefit-ihg-biz-airline', CARD_IDS.IHG_BIZ, '$100 Airline Statement Credit', 'Up to $100/calendar year when spending $250+ directly with an airline (through 2027-12-31)', 'credit', 100, 'calendar_year', undefined, '2027-12-31', 'Ends Dec 31, 2027'),
     makeBenefit('benefit-ihg-biz-expensify', CARD_IDS.IHG_BIZ, '$100 Expensify Credit', 'Up to $100/calendar year in statement credits on Expensify purchases', 'credit', 100, 'calendar_year'),
@@ -3410,7 +3410,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-sw-pbiz-ge', CARD_IDS.SW_PERF_BIZ, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years', 'credit', 120, 'four_years'),
 
     // Amex Platinum Schwab
-    makeBenefit('benefit-plat-schwab-hotel', CARD_IDS.AMEX_PLAT_SCHWAB, '$300 Amex Hotel Credit', '$600 total annual, Up to $300 semi-annually on prepaid FHR or Hotel Collection stays', 'credit', 600, 'semi_annual'),
+    makeBenefit('benefit-plat-schwab-hotel', CARD_IDS.AMEX_PLAT_SCHWAB, '$300 Amex Hotel Credit', '$600 total annual, Up to $300 semi-annually on prepaid FHR or Hotel Collection stays (2-night FHR min & Airbnb Luxe starting 2027-01-01)', 'credit', 600, 'semi_annual'),
     makeBenefit('benefit-plat-schwab-resy', CARD_IDS.AMEX_PLAT_SCHWAB, '$100 Resy Dining Credit', '$400 total annual, Up to $100/quarter at eligible U.S. Resy restaurants (enrollment required)', 'credit', 400, 'quarterly'),
     makeBenefit('benefit-plat-schwab-lulu', CARD_IDS.AMEX_PLAT_SCHWAB, '$75 Lululemon Credit', '$300 total annual, Up to $75/quarter at U.S. lululemon stores & online (enrollment required)', 'credit', 300, 'quarterly'),
     makeBenefit('benefit-plat-schwab-digital', CARD_IDS.AMEX_PLAT_SCHWAB, '$25 Digital Entertainment Credit', '$300 total annual, Up to $25/month for Disney+, Hulu, ESPN+, NYT, WSJ, YouTube, Paramount+', 'credit', 300, 'monthly'),

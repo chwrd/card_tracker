@@ -10,7 +10,7 @@ export const TPG_TRANSFER_GUIDE_URL =
   'https://thepointsguy.com/credit-cards/credit-card-transfer-partners';
 export const TPG_VALUATIONS_URL =
   'https://thepointsguy.com/loyalty-programs/monthly-valuations/';
-export const TPG_TRANSFER_GUIDE_UPDATED_AT = '2026-12-08';
+export const TPG_TRANSFER_GUIDE_UPDATED_AT = '2026-12-28';
 export const TPG_VALUATIONS_UPDATED_AT = '2026-12-01';
 
 export const PARTNER_IDS = {
@@ -346,10 +346,10 @@ export function getDefaultTransferEcosystems(): TransferEcosystem[] {
       tpgValuationCpp: 1.6,
       tpgPreviousValuationCpp: null,
       eligibleCards: ['U.S. Bank Altitude Reserve Visa Infinite Card (closed to new applicants)', 'Legacy FlexPerks cards'],
-      airlinePartnerCount: 4,
+      airlinePartnerCount: 5,
       hotelPartnerCount: 1,
       railPartnerCount: 0,
-      notes: 'Launched transfer partners in Aug. 2026 and added to TPG valuations in Nov. 2026 at 1.6¢/pt: 4 airlines at 1:1 (Flying Blue, Avianca, Ethiopian, Qantas) + Accor Live Limitless at 2:1.',
+      notes: 'Launched transfer partners in Aug. 2026 and added to TPG valuations in Nov. 2026 at 1.6¢/pt: 4 airlines at 1:1 (Flying Blue, Avianca, Ethiopian, Qantas), JetBlue TrueBlue at 1000:833 (added Dec. 22, 2026), and Accor Live Limitless at 2:1.',
       inTpgGuide: false,
     },
     {
@@ -695,6 +695,7 @@ export function getDefaultEcosystemTransfers(): EcosystemTransfer[] {
       [PARTNER_IDS.AIR_FRANCE_KLM],
       [PARTNER_IDS.AVIANCA],
       [PARTNER_IDS.ETHIOPIAN],
+      [PARTNER_IDS.JETBLUE, 0.833, '1000:833', { notes: 'Added Dec. 22, 2026.' }],
       [PARTNER_IDS.QANTAS],
       [PARTNER_IDS.ACCOR, 0.5, '2:1'],
     ]),
