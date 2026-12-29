@@ -25,7 +25,7 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 | **Asset Optimization** | Converted all card images from PNG (**43.24 MB** initial 68-card suite) to 640px-wide transparent WebP (**1.52 MB** initial — **-96.5% / 41.73 MB saved**, now **109 unique WebPs** covering 112 cards) and compressed app icons, served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
 | **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js), split read/write context selectors preventing unrelated re-renders, lazy `next/dynamic` route tabs, dynamic static-catalog loaders, and edge-cached `/api/catalog-snapshot` & `/api/transfer-database` (`s-maxage=86400, stale-while-revalidate=3600`). |
 | **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, segmented offline SW (`howcard-shell-v4` / `howcard-static-v4` / `howcard-media-v4` / `howcard-api-v4`), and compact v4 delta JSON backups (`schemaVersion: 4`, `format: "delta"`, ~5–20 KB, plus v3 full snapshots) with dry-run preview. |
-| **Catalog & Domain Scale** | **447 total credit cards** (**112** curated cards with **436** earn rates & **427** benefits + **335** live CardAPI cards), **59** transfer partners across **12** ecosystems (**210** links), **20** transfer bonuses, and **150** sourced policy/fee/devaluation updates (2024–2027). |
+| **Catalog & Domain Scale** | **112** curated cards (**436** earn rates & **427** benefits) + live CardAPI catalog sync (611+ US cards upstream), **59** transfer partners across **12** ecosystems (**210** links), **20** transfer bonuses, and **150** sourced policy/fee/devaluation updates (2024–2027). |
 | **Engineering Invariants** | React 19 SSR-safe hydration (`useSyncExternalStore`), timezone-safe local date arithmetic, strict isolation of monetary statement credits from soft perks in break-even math, and universal `.ics` calendar export. |
 
 ---
@@ -94,7 +94,7 @@ Manage your personal card portfolio with complete visibility:
 
 ### 🔍 Card Catalog Discovery & Custom Cards (`/cards/browse`)
 Explore our pre-loaded library or configure custom cards:
-- **Curated US Card Catalog:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories across 112 curated cards (447 total synced catalog entries, with `Curated | All` filtering and `Rates Only` badges), with a `Grid | Compact List` toggle.
+- **Curated US Card Catalog:** Full-text search and filtering by issuer (Chase, Amex, Capital One, Citi, Bilt, U.S. Bank, Wells Fargo, Bank of America, Barclays, Discover), network, annual fee range, and top spend categories across 112 curated cards (plus live synced CardAPI entries, with `Curated | All` filtering and `Rates Only` badges), with a `Grid | Compact List` toggle.
 - **One-Click Quick Add:** Add any catalog card directly to your wallet with pre-populated earn rates, statement credits, and transfer ecosystems.
 - **Direct Application Links:** Displays "Apply" links on cards with configured referral links, paired with an FTC affiliate disclosure footer.
 - **Custom Card Creator (`CustomCardDialog`):** Build custom cards with custom fees, earn multipliers, statement credits (including optional **Perceived Value ($)**, **End Date**, and **End / Sunset Note**), and card styling.
@@ -210,15 +210,15 @@ flowchart TB
     Scheduler --> ApiTransfer
   end
 
-  subgraph Upstream["Upstream Sources (Max 4 req/day)"]
+  subgraph Upstream["Upstream Sources (Max 11 req/day)"]
     direction LR
-    CardAPI["CardAPI<br/>(Max 3 req/day)"]
+    CardAPI["CardAPI<br/>(Max 10 req/day)"]
     WSC["Window Seats Club<br/>(1 req/day)"]
   end
 
   ApiSnapshot -->|"Background SWR"| Merge
   ApiTransfer -->|"Background SWR"| Merge
-  CardAPI -->|"3 req/day"| Scheduler
+  CardAPI -->|"≤10 req/day"| Scheduler
   WSC -->|"1 req/day"| Scheduler
 ```
 
@@ -235,7 +235,7 @@ flowchart TB
 
 ### Request Budget & Privacy Invariants
 - **Zero Client API Requests:** The browser never makes requests to third-party card APIs or financial data aggregators. All communication is with the local read-only endpoints `/api/catalog-snapshot` and `/api/transfer-database`.
-- **Strict Server Budget:** The daily server sync makes at most 4 requests per day (3 to CardAPI, 1 to Window Seats Club), completely insulating the application from rate limits.
+- **Strict Server Budget:** The daily server sync makes at most 11 requests per day (up to 10 paginated CardAPI requests with `offset < 1000`, 1 to Window Seats Club), completely insulating the application from rate limits.
 - **Serverless Resilience:** Filesystem operations gracefully detect serverless environments (e.g. Vercel) and fall back to `os.tmpdir()/howcard-data` with Next.js revalidation.
 - **Non-Destructive Merge:** Client updates from snapshots only update catalog metadata; your custom cards, logged statement credits, active statuses, and personal notes are never overwritten.
 
@@ -258,20 +258,11 @@ pnpm install
 ```
 
 ### Environment Variables (Optional)
-To enable daily server-side sync with CardAPI or customize personal referral and creator support links, create a `.env` file:
+To enable daily server-side sync with CardAPI, create a `.env` file:
 
 ```env
 # Server-only CardAPI Key (optional daily sync)
 CARD_API=your_cardapi_key
-
-# Creator Support Links (optional donation buttons)
-NEXT_PUBLIC_BUY_ME_A_COFFEE_URL=https://buymeacoffee.com/yourusername
-NEXT_PUBLIC_GITHUB_SPONSORS_URL=https://github.com/sponsors/yourusername
-
-# Credit Card Referral Links (optional environment overrides)
-NEXT_PUBLIC_REF_CSP=https://www.referyourchasecard.com/...
-NEXT_PUBLIC_REF_VX=https://capital.one/...
-NEXT_PUBLIC_REF_AMEX_PLAT=https://americanexpress.com/refer/...
 ```
 
 > **Note on Privacy & Security:** `CARD_API` is read exclusively on the server in `lib/server/cardapi.ts` and is never sent to the browser.

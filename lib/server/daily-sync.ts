@@ -165,7 +165,7 @@ async function fetchCardApiDailyCards(): Promise<LiveCardCandidate[]> {
   let total = Infinity;
   const revalidateSeconds = getUpstreamFetchRevalidateSeconds();
 
-  while (offset < total && offset < 500) {
+  while (offset < total && offset < 1000) {
     const res = await cardApiFetch<RawListResponse>(
       `/v1/cards?country=US&limit=${limit}&offset=${offset}`,
       { revalidateSeconds }
