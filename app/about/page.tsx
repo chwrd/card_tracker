@@ -400,12 +400,25 @@ export default function AboutPage() {
             <AffiliateDisclosure />
             <div className="flex flex-wrap gap-2 pt-1">
               <Link
+                href="/support"
+                className={getButtonClasses({
+                  variant: "default",
+                  size: "sm",
+                })}
+              >
+                <Heart className="h-3.5 w-3.5 fill-current/20" />
+                <span>Support howcard</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
                 href="/settings"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-default bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-hover transition-colors"
+                className={getButtonClasses({
+                  variant: "outline",
+                  size: "sm",
+                })}
               >
                 <Settings className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>Manage Support &amp; Preferences in Settings</span>
-                <ArrowRight className="h-3 w-3 opacity-60" />
+                <span>Manage Preferences in Settings</span>
               </Link>
             </div>
           </CardContent>

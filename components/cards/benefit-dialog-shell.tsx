@@ -82,7 +82,7 @@ export function BenefitDialogShell({
         <DialogClose onClose={() => onOpenChange(false)} />
 
         <DialogHeader>
-          <div className="flex items-start gap-3 pr-8">
+          <div className="flex items-start gap-3">
             {card && (
               <CardArtwork
                 card={card}
@@ -158,7 +158,9 @@ export function BenefitDialogShell({
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
-            {yearBar.actions && <div className="flex items-center gap-2">{yearBar.actions}</div>}
+            {yearBar.actions && (
+              <div className="flex flex-wrap items-center gap-2">{yearBar.actions}</div>
+            )}
           </div>
         )}
 
@@ -169,7 +171,7 @@ export function BenefitDialogShell({
               type="button"
               variant="default"
               size="sm"
-              className="h-10 sm:h-9 px-5"
+              className="h-10 w-full px-5 sm:h-9 sm:w-auto"
               onClick={() => onOpenChange(false)}
             >
               Done

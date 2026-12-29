@@ -170,24 +170,35 @@ export function EditTransferCellDialog({
             </div>
           </div>
           {cellError && <CalloutBanner variant="error">{cellError}</CalloutBanner>}
-          <DialogFooter className="flex-wrap justify-between">
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-between">
             {editCell?.existing ? (
               <Button
                 type="button"
                 variant="destructive"
+                className="w-full sm:w-auto"
                 onClick={onRemove}
                 disabled={isSavingCell}
               >
                 Remove Link
               </Button>
             ) : (
-              <span />
+              <span className="hidden sm:inline" />
             )}
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={onClose} disabled={isSavingCell}>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                onClick={onClose}
+                disabled={isSavingCell}
+              >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSavingCell}>
+              <Button
+                type="submit"
+                className="w-full sm:w-auto"
+                disabled={isSavingCell}
+              >
                 {isSavingCell ? "Saving..." : "Save Ratio"}
               </Button>
             </div>

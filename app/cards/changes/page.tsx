@@ -261,7 +261,7 @@ export default function CardChangesPage() {
             <History className="h-7 w-7 shrink-0 text-primary" />
             <span>Credit Card Changes</span>
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             Comprehensive log of annual fee adjustments, newly added statement credits, benefit devaluations, and transfer partner ratio updates.
           </p>
         </div>

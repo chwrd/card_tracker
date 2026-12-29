@@ -51,7 +51,7 @@ export function DashboardCardTile({
       {/* Card Visual Header (My Cards gradient + scrim, artwork only) */}
       <Link
         href={`/cards/${card.id}`}
-        className="relative flex items-center justify-center p-3 transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="relative flex items-center justify-center px-5 py-4 transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-3 sm:py-5 lg:py-3 xl:py-5"
         style={{
           background: getCardSurfaceGradient(card.color),
         }}
@@ -61,11 +61,11 @@ export function DashboardCardTile({
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/35 via-white/10 to-white/5 dark:from-black/55 dark:via-black/15 dark:to-black/70"
           aria-hidden="true"
         />
-        <div className="relative z-10 flex items-center justify-center">
+        <div className="relative z-10 flex w-full items-center justify-center sm:w-auto">
           <CardArtwork
             card={card}
             size="lg"
-            className="w-56 sm:w-60 max-w-full rounded-xl ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03]"
+            className="w-full max-w-[264px] rounded-xl ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03] sm:w-60 sm:max-w-full"
           />
         </div>
       </Link>

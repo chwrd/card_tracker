@@ -615,11 +615,12 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 sm:flex-wrap">
           <FilterModal
             title="Filter Transfer Partners"
             description="Choose which wallet cards to compare and filter by partner type, alliance, or overlap. Changes apply immediately."
             activeCount={activeModalFilterCount}
+            triggerClassName="flex-1 sm:flex-initial"
             dialogClassName="max-w-xl"
             onReset={() => {
               setDeselectedCardIds(new Set());
@@ -735,7 +736,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
             </div>
           </FilterModal>
 
-          <Button size="sm" onClick={openAddPartnerModal} className="min-h-10 sm:min-h-9">
+          <Button size="sm" onClick={openAddPartnerModal} className="min-h-10 flex-1 sm:min-h-9 sm:flex-initial">
             <Plus className="h-4 w-4" />
             Add Partner
           </Button>
@@ -758,6 +759,9 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                   ? "No columns selected — showing all transfer partners. Select a column above to compare ratios."
                   : `Comparing ratios for ${selectedColumns.length} wallet card${selectedColumns.length === 1 ? "" : "s"}.`}
               </CardDescription>
+              <p className="mt-1 text-[11px] text-muted-foreground sm:hidden">
+                Scroll horizontally to compare all cards.
+              </p>
             </div>
           </div>
         </CardHeader>
@@ -766,13 +770,13 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-20">
               <tr className="border-y border-border bg-muted text-left text-xs text-muted-foreground">
-                <th className="sticky left-0 top-0 z-30 min-w-[148px] max-w-[168px] sm:min-w-[220px] sm:max-w-[280px] bg-muted px-3 py-3 text-xs font-medium text-muted-foreground shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] sm:px-4">
+                <th className="sticky left-0 top-0 z-30 min-w-[132px] max-w-[152px] sm:min-w-[220px] sm:max-w-[280px] bg-muted px-2.5 sm:px-4 py-3 text-xs font-medium text-muted-foreground shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)]">
                   Transfer Partner
                 </th>
                 {selectedColumns.map((col) => (
                   <th
                     key={col.id}
-                    className="bg-elevated px-3 py-3 text-center min-w-[140px] font-normal normal-case"
+                    className="bg-elevated px-2.5 sm:px-3 py-3 text-center min-w-[116px] sm:min-w-[140px] font-normal normal-case"
                   >
                     <div className="flex flex-col items-center justify-center gap-1">
                       {col.card && <CardArtwork card={col.card} size="xs" />}
@@ -853,7 +857,7 @@ export function MatrixTab({ transferCatalog }: MatrixTabProps) {
                     >
                       <td
                         className={cn(
-                          "sticky left-0 z-10 min-w-[148px] max-w-[168px] sm:min-w-[220px] sm:max-w-[280px] px-3 py-2.5 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] transition-colors sm:px-4",
+                          "sticky left-0 z-10 min-w-[132px] max-w-[152px] sm:min-w-[220px] sm:max-w-[280px] px-2.5 sm:px-4 py-2.5 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] transition-colors",
                           isShared
                             ? "bg-shared-row group-hover:bg-shared-row-hover"
                             : "bg-surface group-hover:bg-hover"

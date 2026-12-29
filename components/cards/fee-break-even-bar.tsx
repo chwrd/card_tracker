@@ -19,7 +19,7 @@ export function BreakEvenModeToggle({
   size = "sm",
   className,
 }: BreakEvenModeToggleProps) {
-  const padding = size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-xs";
+  const padding = size === "sm" ? "min-h-9 px-2.5 py-1.5 text-xs sm:min-h-0 sm:py-1" : "min-h-10 px-3 py-1.5 text-xs sm:min-h-0";
 
   return (
     <div
@@ -296,7 +296,7 @@ export function FeeBreakEvenBar({
   return (
     <div
       className={cn(
-        "rounded-xl border border-default bg-surface p-5 space-y-4",
+        "rounded-xl border border-default bg-surface p-3.5 sm:p-5 space-y-4",
         className
       )}
     >
@@ -351,29 +351,29 @@ export function FeeBreakEvenBar({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <div className="rounded-lg border border-default bg-elevated/60 p-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+        <div className="rounded-lg border border-default bg-elevated/60 p-2.5 sm:p-3">
           <div className="text-[11px] font-medium text-muted-foreground">
             Credits Used
           </div>
-          <div className="mt-1 text-base font-semibold text-foreground">
+          <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
             {formatCurrency(result.creditsUsed)}
           </div>
           {result.creditsPotential > 0 && (
-            <div className="mt-0.5 text-[11px] text-muted-foreground">
+            <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
               of {formatCurrency(result.creditsPotential)} potential
             </div>
           )}
         </div>
 
-        <div className="rounded-lg border border-default bg-elevated/60 p-3">
+        <div className="rounded-lg border border-default bg-elevated/60 p-2.5 sm:p-3">
           <div className="text-[11px] font-medium text-muted-foreground">
             Est. Rewards Yield
           </div>
           {activeMode === "combined" ? (
             result.hasBudgetData ? (
               <>
-                <div className="mt-1 text-base font-semibold text-foreground">
+                <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
                   {formatCurrency(result.estimatedRewardsYield)}
                 </div>
                 <div className="mt-0.5 text-[11px] text-muted-foreground">
@@ -382,7 +382,7 @@ export function FeeBreakEvenBar({
               </>
             ) : (
               <>
-                <div className="mt-1 text-base font-semibold text-muted-foreground">
+                <div className="mt-1 text-base font-semibold text-muted-foreground tabular-nums">
                   {formatCurrency(0)}
                 </div>
                 <Link
@@ -406,25 +406,25 @@ export function FeeBreakEvenBar({
           )}
         </div>
 
-        <div className="rounded-lg border border-default bg-elevated/60 p-3">
+        <div className="rounded-lg border border-default bg-elevated/60 p-2.5 sm:p-3">
           <div className="text-[11px] font-medium text-muted-foreground">
             Total Recovered
           </div>
-          <div className="mt-1 text-base font-semibold text-foreground">
+          <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
             {formatCurrency(result.totalRecovered)}
           </div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
             vs. {formatCurrency(result.annualFee)} fee
           </div>
         </div>
 
-        <div className="rounded-lg border border-default bg-elevated/60 p-3">
+        <div className="rounded-lg border border-default bg-elevated/60 p-2.5 sm:p-3">
           <div className="text-[11px] font-medium text-muted-foreground">
             Net Value
           </div>
           <div
             className={cn(
-              "mt-1 text-base font-semibold",
+              "mt-1 text-base font-semibold tabular-nums",
               result.netValue >= 0
                 ? "text-emerald-700 dark:text-emerald-400"
                 : "text-amber-700 dark:text-amber-400"

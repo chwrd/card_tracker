@@ -103,7 +103,7 @@ export function DetailCreditsTab({
       {/* Credits Summary Bar */}
       {credits.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3 text-xs">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <div>
               <span className="text-muted-foreground">Total Annual Credits: </span>
               <span className="font-semibold text-foreground">

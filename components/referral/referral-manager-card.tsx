@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -8,7 +9,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getButtonClasses } from "@/components/ui/button";
 import {
+  ArrowRight,
   Coffee,
   Heart,
   ExternalLink,
@@ -56,35 +59,46 @@ export function ReferralManagerCard() {
             howcard is 100% free, offline-first, and private — with no ads, accounts, or data tracking.
           </p>
 
-          {hasSupportLinks && (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {supportConfig.buyMeACoffeeUrl && (
-                <a
-                  href={supportConfig.buyMeACoffeeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-amber px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-xs hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Coffee className="h-3.5 w-3.5" />
-                  <span>Buy Me a Coffee</span>
-                  <ExternalLink className="h-3 w-3 opacity-70" />
-                </a>
-              )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            {hasSupportLinks && supportConfig.buyMeACoffeeUrl && (
+              <a
+                href={supportConfig.buyMeACoffeeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-amber px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-xs hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Coffee className="h-3.5 w-3.5" />
+                <span>Buy Me a Coffee</span>
+                <ExternalLink className="h-3 w-3 opacity-70" />
+              </a>
+            )}
 
-              {supportConfig.githubSponsorsUrl && (
-                <a
-                  href={supportConfig.githubSponsorsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-default bg-surface px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs hover:bg-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Heart className="h-3.5 w-3.5 text-amber fill-amber/20" />
-                  <span>GitHub Sponsors</span>
-                  <ExternalLink className="h-3 w-3 opacity-70" />
-                </a>
-              )}
-            </div>
-          )}
+            {hasSupportLinks && supportConfig.githubSponsorsUrl && (
+              <a
+                href={supportConfig.githubSponsorsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-default bg-surface px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs hover:bg-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Heart className="h-3.5 w-3.5 text-amber fill-amber/20" />
+                <span>GitHub Sponsors</span>
+                <ExternalLink className="h-3 w-3 opacity-70" />
+              </a>
+            )}
+
+            <Link
+              href="/support"
+              className={getButtonClasses({
+                variant: "outline",
+                size: "sm",
+                className: "text-xs font-semibold",
+              })}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber" />
+              <span>View Support &amp; Referral Links</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
 
         {/* FTC Affiliate Disclosure */}

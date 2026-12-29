@@ -14,7 +14,6 @@ import {
   ArrowRightLeft,
   Calendar,
   Zap,
-  BookOpen,
   Settings,
   ChevronLeft,
   ChevronRight,
@@ -24,7 +23,6 @@ import {
   Heart,
   Search,
 } from "lucide-react";
-import { hasSupportLink, getPrimarySupportLink } from "@/lib/referral-links";
 
 interface NavItem {
   label: string;
@@ -72,9 +70,8 @@ export function Sidebar() {
   const searchShortcutLabel = isWindows ? "Ctrl K" : "⌘K";
 
   const isLanding = pathname === "/landing";
-  const aboutActive = isActiveRoute(pathname, "/about");
+  const supportActive = isActiveRoute(pathname, "/support");
   const settingsActive = isActiveRoute(pathname, "/settings");
-  const changesActive = isActiveRoute(pathname, "/cards/changes");
 
   React.useEffect(() => {
     if (isLanding) return;
@@ -246,23 +243,6 @@ export function Sidebar() {
           </button>
 
           <Link
-            href="/about"
-            aria-current={aboutActive ? "page" : undefined}
-            className={cn(
-              "flex min-h-9 w-full items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              aboutActive
-                ? "border-default bg-elevated text-foreground font-semibold shadow-xs"
-                : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
-              collapsed && "justify-center px-2"
-            )}
-            title={collapsed ? "How to Use" : undefined}
-            aria-label="How to Use"
-          >
-            <BookOpen className="h-4 w-4 shrink-0" />
-            <span className={cn("truncate", collapsed && "sr-only")}>How to Use</span>
-          </Link>
-
-          <Link
             href="/settings"
             aria-current={settingsActive ? "page" : undefined}
             className={cn(
@@ -279,23 +259,24 @@ export function Sidebar() {
             <span className={cn("truncate", collapsed && "sr-only")}>Settings</span>
           </Link>
 
-          {hasSupportLink() && (
-            <a
-              href={getPrimarySupportLink()?.url || "#"}
-              target="_blank"
-              rel="noopener noreferrer"
+          <div className="pt-1 border-t border-default/60">
+            <Link
+              href="/support"
+              aria-current={supportActive ? "page" : undefined}
               className={cn(
-                "flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex min-h-9 w-full items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                supportActive
+                  ? "border-amber/30 bg-amber/12 text-amber-800 font-semibold shadow-xs dark:text-amber-300"
+                  : "border-transparent text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15",
                 collapsed && "justify-center px-2"
               )}
-              title={getPrimarySupportLink()?.label || "Support howcard"}
+              title={collapsed ? "Support howcard" : undefined}
+              aria-label="Support howcard"
             >
               <Heart className="h-4 w-4 shrink-0 fill-amber-500/20 text-amber-600 dark:text-amber-400" />
-              <span className={cn("truncate", collapsed && "sr-only")}>
-                {getPrimarySupportLink()?.label || "Support"}
-              </span>
-            </a>
-          )}
+              <span className={cn("truncate", collapsed && "sr-only")}>Support howcard</span>
+            </Link>
+          </div>
         </div>
       </aside>
 
@@ -316,7 +297,7 @@ export function Sidebar() {
             priority
             unoptimized
           />
-          <div className="sr-only min-w-0 leading-tight min-[375px]:not-sr-only">
+          <div className="min-w-0 leading-tight">
             <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-foreground">
               <span>howcard</span>
               <span className="hidden min-[425px]:inline-flex rounded-md border border-default bg-elevated px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -339,20 +320,6 @@ export function Sidebar() {
           >
             <Search className="h-4 w-4" />
           </button>
-          <Link
-            href="/cards/changes"
-            aria-current={changesActive ? "page" : undefined}
-            className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11",
-              changesActive
-                ? "border-default bg-elevated text-foreground font-semibold"
-                : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground"
-            )}
-            title="Card Changes"
-            aria-label="Card Changes"
-          >
-            <History className="h-4 w-4" />
-          </Link>
           <button
             type="button"
             onClick={toggleTheme}
@@ -363,18 +330,18 @@ export function Sidebar() {
             <ThemeIcon className="h-4 w-4" />
           </button>
           <Link
-            href="/about"
-            aria-current={aboutActive ? "page" : undefined}
+            href="/support"
+            aria-current={supportActive ? "page" : undefined}
             className={cn(
               "flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11",
-              aboutActive
-                ? "border-default bg-elevated text-foreground font-semibold"
-                : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground"
+              supportActive
+                ? "border-amber/30 bg-amber/12 text-amber-800 font-semibold dark:text-amber-300"
+                : "border-transparent text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15"
             )}
-            title="How to Use"
-            aria-label="How to Use"
+            title="Support howcard"
+            aria-label="Support howcard"
           >
-            <BookOpen className="h-4 w-4" />
+            <Heart className="h-4 w-4 fill-amber-500/20 text-amber-600 dark:text-amber-400" />
           </Link>
           <Link
             href="/settings"
@@ -403,12 +370,12 @@ export function Sidebar() {
           {mobileNavItems.map((item) => {
             const active = isActiveRoute(pathname, item.href);
             return (
-              <li key={item.href} className="relative flex-1">
+              <li key={item.href} className="relative min-w-0 flex-1">
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active
                       ? "text-foreground font-semibold"
                       : "text-muted-foreground hover:text-foreground"
@@ -418,7 +385,7 @@ export function Sidebar() {
                     className={cn("h-5 w-5", active && "drop-shadow-sm")}
                     strokeWidth={active ? 2.5 : 2}
                   />
-                  <span className="truncate">{item.shortLabel}</span>
+                  <span className="max-w-full truncate">{item.shortLabel}</span>
                   {active && (
                     <span className="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-emerald" />
                   )}
@@ -450,7 +417,7 @@ export function AppMainShell({ children }: { children: React.ReactNode }) {
 
   return (
     <main className="min-w-0 flex-1 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pl-0 lg:pr-0 lg:pt-0 lg:pb-0">
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-5 py-5 sm:px-6 sm:py-6 lg:px-8">
         {children}
       </div>
     </main>

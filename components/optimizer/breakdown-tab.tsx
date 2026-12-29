@@ -312,21 +312,21 @@ export function BreakdownTab({
               <div
                 key={item.card.id}
                 className={cn(
-                  "flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3",
+                  "flex flex-col items-stretch justify-between gap-2.5 rounded-lg border p-3 sm:flex-row sm:items-center sm:gap-3",
                   idx === 0 ? "border-emerald/40 bg-emerald/10" : "border-border"
                 )}
               >
-                <div className="flex items-center gap-3 flex-1 min-w-0">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                   <span
                     className={cn(
-                      "w-7 text-center text-xs font-bold shrink-0 rounded py-0.5 tabular-nums",
+                      "w-7 shrink-0 rounded py-0.5 text-center text-xs font-bold tabular-nums",
                       idx === 0 ? "bg-emerald text-white" : "text-muted-foreground"
                     )}
                   >
                     #{idx + 1}
                   </span>
-                  <CardArtwork card={item.card} size="sm" />
-                  <div className="flex-1 min-w-0">
+                  <CardArtwork card={item.card} size="sm" className="shrink-0" />
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <Link
                         href={`/cards/${item.card.id}`}
@@ -335,7 +335,7 @@ export function BreakdownTab({
                         {item.card.name}
                       </Link>
                     </div>
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground min-w-0">
+                    <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                       <span className="truncate tabular-nums">
                         {item.rate?.categoryLabel ?? "Base rate"} •{" "}
                         {item.currencyDisplayName} ({item.cpp.toFixed(2)}¢/pt
@@ -351,19 +351,19 @@ export function BreakdownTab({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 shrink-0 text-right">
+                <div className="grid shrink-0 grid-cols-3 gap-2 border-t border-border/60 pt-2 text-left sm:flex sm:items-center sm:gap-4 sm:border-t-0 sm:pt-0 sm:text-right">
                   <div>
-                    <div className="text-xs text-muted-foreground">Multiplier</div>
+                    <div className="text-[11px] text-muted-foreground sm:text-xs">Multiplier</div>
                     <div className="text-sm font-bold tabular-nums">{item.multiplier}x</div>
                   </div>
                   <div>
-                    <div className="text-xs text-muted-foreground">Eff. Return</div>
+                    <div className="text-[11px] text-muted-foreground sm:text-xs">Eff. Return</div>
                     <div className="text-sm font-bold text-emerald tabular-nums">
                       {item.effectiveReturnPct.toFixed(2)}%
                     </div>
                   </div>
-                  <div className="hidden sm:block">
-                    <div className="text-xs text-muted-foreground tabular-nums">
+                  <div>
+                    <div className="text-[11px] text-muted-foreground tabular-nums sm:text-xs">
                       Value / {formatCurrency(spendNum)}
                     </div>
                     <div className="text-sm font-semibold tabular-nums">

@@ -113,6 +113,9 @@ export function WalletReferenceTable({
         <div>
           <CardTitle className="text-base">{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
+          <p className="mt-1 text-[11px] text-muted-foreground sm:hidden">
+            Scroll horizontally to view all columns.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div
@@ -169,7 +172,7 @@ export function WalletReferenceTable({
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-y border-border bg-surface text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <th className="sticky top-0 left-0 z-30 min-w-[160px] max-w-[168px] sm:min-w-[210px] sm:max-w-[280px] border-b border-border bg-surface px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)]">
+                <th className="sticky top-0 left-0 z-30 min-w-[132px] max-w-[152px] sm:min-w-[210px] sm:max-w-[280px] border-b border-border bg-surface px-2.5 sm:px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)]">
                   Card
                 </th>
                 <th className="sticky top-0 z-20 border-b border-border bg-surface px-3 py-3 text-right whitespace-nowrap">
@@ -286,9 +289,10 @@ export function WalletReferenceTable({
                       !userCard.isActive && "opacity-60"
                     )}
                   >
-                    <td className="sticky left-0 z-10 min-w-[160px] max-w-[168px] sm:min-w-[210px] sm:max-w-[280px] bg-surface px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] transition-colors group-hover:bg-elevated">
-                      <div className="flex items-start gap-2.5">
-                        <CardArtwork card={card} size="sm" className="mt-0.5 shrink-0" />
+                    <td className="sticky left-0 z-10 min-w-[132px] max-w-[152px] sm:min-w-[210px] sm:max-w-[280px] bg-surface px-2.5 sm:px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)] transition-colors group-hover:bg-elevated">
+                      <div className="flex items-start gap-2 sm:gap-2.5">
+                        <CardArtwork card={card} size="xs" className="mt-0.5 shrink-0 sm:hidden" />
+                        <CardArtwork card={card} size="sm" className="mt-0.5 hidden shrink-0 sm:inline-block" />
                         <div className="min-w-0">
                           <Link
                             href={`/cards/${card.id}`}
@@ -321,7 +325,7 @@ export function WalletReferenceTable({
                               type="button"
                               aria-expanded={isCreditsExpanded}
                               onClick={() => toggleCreditsExpanded(userCard.id)}
-                              className="inline-flex items-center rounded-full border border-default bg-transparent px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="inline-flex min-h-7 items-center rounded-full border border-default bg-transparent px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:py-0.5"
                             >
                               {isCreditsExpanded
                                 ? "Show less"
@@ -342,7 +346,7 @@ export function WalletReferenceTable({
                               type="button"
                               aria-expanded={isPerksExpanded}
                               onClick={() => togglePerksExpanded(userCard.id)}
-                              className="inline-flex items-center rounded-full border border-default bg-transparent px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="inline-flex min-h-7 items-center rounded-full border border-default bg-transparent px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:py-0.5"
                             >
                               {isPerksExpanded
                                 ? "Show less"
@@ -450,7 +454,7 @@ export function WalletReferenceTable({
 
             <tfoot>
               <tr className="border-t border-border bg-elevated font-semibold">
-                <td className="sticky left-0 z-10 max-w-[168px] sm:max-w-[280px] bg-elevated px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)]">
+                <td className="sticky left-0 z-10 max-w-[152px] sm:max-w-[280px] bg-elevated px-2.5 sm:px-4 py-3 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.18)]">
                   Total ({totals.activeCount} active card{totals.activeCount === 1 ? "" : "s"})
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">

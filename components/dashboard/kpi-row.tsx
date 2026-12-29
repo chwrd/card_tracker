@@ -50,37 +50,39 @@ export const KpiRow = React.memo(function KpiRow() {
   const utilizationLabel = stats.utilizationDisplay;
 
   return (
-    <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Card className="flex flex-col justify-between p-5">
-        <div className="flex min-h-[20px] items-center justify-between gap-2">
-          <span className="text-sm font-medium text-muted-foreground">
-            Active Wallet Cards
+    <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 xl:grid-cols-4">
+      <Card className="flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
+        <div className="flex min-h-[20px] items-start justify-between gap-1.5 sm:items-center sm:gap-2">
+          <span className="text-xs font-medium leading-tight text-muted-foreground sm:text-sm">
+            Active Cards
           </span>
-          <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <CreditCard className="h-3.5 w-3.5 shrink-0 text-muted-foreground sm:h-4 sm:w-4" />
         </div>
-        <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-          <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+        <div className="mt-1 flex min-h-[28px] flex-wrap items-baseline gap-x-1.5 sm:min-h-[30px]">
+          <span className="text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
             {activeWalletCards.length}
           </span>
         </div>
-        <div className="mt-auto pt-1.5 text-xs text-muted-foreground">
-          Total Annual Fees:{" "}
+        <div className="mt-auto pt-1.5 text-[11px] leading-tight text-muted-foreground sm:text-xs">
+          Annual Fees:{" "}
           <span className="font-semibold text-foreground tabular-nums">
             {formatCurrency(stats.totalAnnualFees)}/yr
           </span>
         </div>
       </Card>
 
-      <Card className="flex flex-col justify-between p-5">
-        <div className="flex min-h-[20px] items-center justify-between gap-2">
-          <span className="text-sm font-medium text-muted-foreground">Credits Used</span>
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <Card className="flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
+        <div className="flex min-h-[20px] items-start justify-between gap-1.5 sm:items-center sm:gap-2">
+          <span className="text-xs font-medium leading-tight text-muted-foreground sm:text-sm">
+            Credits Used
+          </span>
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground sm:h-4 sm:w-4" />
         </div>
-        <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-          <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+        <div className="mt-1 flex min-h-[28px] flex-wrap items-baseline gap-x-1 sm:min-h-[30px] sm:gap-x-1.5">
+          <span className="text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
             {formatCurrency(stats.totalUsedValue)}
           </span>
-          <span className="text-sm font-normal text-muted-foreground tabular-nums">
+          <span className="text-xs font-normal text-muted-foreground tabular-nums sm:text-sm">
             / {formatCurrency(stats.totalCreditValue)}
           </span>
         </div>
@@ -91,40 +93,40 @@ export const KpiRow = React.memo(function KpiRow() {
             max={Math.max(1, stats.totalCreditValue)}
             indicatorClassName={stats.totalUsedValue > 0 ? "min-w-1.5" : undefined}
           />
-          <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+          <span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums sm:text-xs">
             {utilizationLabel}
           </span>
         </div>
       </Card>
 
-      <Card className="flex flex-col justify-between p-5">
-        <div className="flex min-h-[20px] items-center justify-between gap-2">
-          <span className="text-sm font-medium text-muted-foreground">
-            Active Transfer Bonuses
+      <Card className="flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
+        <div className="flex min-h-[20px] items-start justify-between gap-1.5 sm:items-center sm:gap-2">
+          <span className="text-xs font-medium leading-tight text-muted-foreground sm:text-sm">
+            Transfer Bonuses
           </span>
-          <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-muted-foreground sm:h-4 sm:w-4" />
         </div>
-        <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-          <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+        <div className="mt-1 flex min-h-[28px] flex-wrap items-baseline gap-x-1.5 sm:min-h-[30px]">
+          <span className="text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
             {walletActiveBonusesCount}
           </span>
         </div>
-        <div className="mt-auto pt-1.5 text-xs text-muted-foreground tabular-nums">
-          For wallet cards ({activeBonuses.length} total across issuers)
+        <div className="mt-auto pt-1.5 text-[11px] leading-tight text-muted-foreground tabular-nums sm:text-xs">
+          For wallet ({activeBonuses.length} total)
         </div>
       </Card>
 
-      <Card className="flex flex-col justify-between p-5">
-        <div className="flex min-h-[20px] items-center justify-between gap-2">
-          <span className="text-sm font-medium text-muted-foreground">
-            Credits vs. Annual Fees
+      <Card className="flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
+        <div className="flex min-h-[20px] items-start justify-between gap-1.5 sm:items-center sm:gap-2">
+          <span className="text-xs font-medium leading-tight text-muted-foreground sm:text-sm">
+            Credits vs. Fees
           </span>
-          <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <TrendingUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground sm:h-4 sm:w-4" />
         </div>
-        <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+        <div className="mt-1 flex min-h-[28px] flex-wrap items-baseline gap-x-1.5 sm:min-h-[30px]">
           <span
             className={cn(
-              "text-2xl font-bold tracking-tight tabular-nums",
+              "text-xl font-bold tracking-tight tabular-nums sm:text-2xl",
               stats.netUsed >= 0
                 ? "text-emerald-700 dark:text-emerald-400"
                 : "text-amber-700 dark:text-amber-400"
@@ -135,8 +137,8 @@ export const KpiRow = React.memo(function KpiRow() {
               : formatCurrency(stats.netUsed)}
           </span>
         </div>
-        <div className="mt-auto pt-1.5 text-xs text-muted-foreground">
-          Max potential:{" "}
+        <div className="mt-auto pt-1.5 text-[11px] leading-tight text-muted-foreground sm:text-xs">
+          Max:{" "}
           <span className="font-medium text-foreground tabular-nums">
             {stats.netPotential >= 0
               ? `+${formatCurrency(stats.netPotential)}`

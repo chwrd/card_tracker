@@ -685,7 +685,7 @@ export default function CalendarPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Benefit Calendar</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             Track monthly &amp; annual credits, reset dates, and card renewals.
           </p>
         </div>
@@ -694,66 +694,60 @@ export default function CalendarPage() {
     );
   }
 
+  const renderTipButton = (className?: string) => (
+    <Button
+      type="button"
+      variant={tipDismissed ? "outline" : "secondary"}
+      size="sm"
+      onClick={handleToggleTip}
+      className={cn(
+        "min-h-10 shrink-0 gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors sm:min-h-9",
+        !tipDismissed
+          ? "border-amber/35 bg-amber/12 text-amber-800 hover:bg-amber/20 dark:text-amber-300"
+          : "border-default bg-elevated text-muted-foreground hover:bg-hover hover:text-foreground",
+        className
+      )}
+      title={tipDismissed ? "Show statement credit tip" : "Hide statement credit tip"}
+      aria-label={tipDismissed ? "Show statement credit tip" : "Hide statement credit tip"}
+      aria-pressed={!tipDismissed}
+    >
+      <Lightbulb
+        className={cn(
+          "h-3.5 w-3.5 shrink-0 transition-colors",
+          !tipDismissed ? "text-amber fill-amber/30" : "text-muted-foreground"
+        )}
+      />
+      <span>Tip</span>
+    </Button>
+  );
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Benefit Calendar</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Benefit Calendar</h1>
+            {renderTipButton("xl:hidden")}
+          </div>
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             Track expiring credits, recurring resets, and annual fee renewal dates.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant={tipDismissed ? "outline" : "secondary"}
-            size="sm"
-            onClick={handleToggleTip}
-            className={cn(
-              "min-h-10 sm:min-h-9 gap-1.5 px-3 text-xs font-medium rounded-lg transition-colors",
-              !tipDismissed
-                ? "border-amber/35 bg-amber/12 text-amber-800 hover:bg-amber/20 dark:text-amber-300"
-                : "border-default bg-elevated text-muted-foreground hover:bg-hover hover:text-foreground"
-            )}
-            title={tipDismissed ? "Show statement credit tip" : "Hide statement credit tip"}
-            aria-label={tipDismissed ? "Show statement credit tip" : "Hide statement credit tip"}
-            aria-pressed={!tipDismissed}
-          >
-            <Lightbulb
-              className={cn(
-                "h-3.5 w-3.5 shrink-0 transition-colors",
-                !tipDismissed
-                  ? "text-amber fill-amber/30"
-                  : "text-muted-foreground"
-              )}
-            />
-            <span>Tip</span>
-          </Button>
+        <div className="flex items-center justify-end gap-2">
+          {renderTipButton("hidden xl:inline-flex")}
 
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => void handleExportCalendar()}
-            className="min-h-10 sm:min-h-9 gap-1.5 px-3 text-xs font-medium"
+            className="min-h-10 gap-1.5 whitespace-nowrap px-3 text-xs font-medium sm:min-h-9"
             title="Export credit expirations, card renewals, and transfer bonus deadlines to .ics"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5 shrink-0" />
             <span>Add to Calendar (.ics)</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setResetConfirmOpen(true)}
-            className="min-h-10 sm:min-h-9 gap-1.5 px-3 text-xs font-medium"
-            title="Clear all logged used amounts back to $0"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Clear Used Amounts ($0)
           </Button>
         </div>
       </div>
@@ -1022,6 +1016,20 @@ export default function CalendarPage() {
             : null
         }
       />
+
+      <div className="flex justify-end pt-2">
+        <Button
+          type="button"
+          variant="destructive"
+          size="sm"
+          onClick={() => setResetConfirmOpen(true)}
+          className="min-h-10 w-full gap-1.5 whitespace-nowrap px-3 text-xs font-medium sm:min-h-9 sm:w-auto"
+          title="Clear all logged used amounts back to $0"
+        >
+          <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+          <span>Clear Used Amounts ($0)</span>
+        </Button>
+      </div>
 
       {/* Unified Benefit Action Dialog */}
       <BenefitActionDialog

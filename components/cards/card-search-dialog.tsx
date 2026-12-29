@@ -127,7 +127,7 @@ function CardSearchDialogBody({
   };
 
   return (
-    <DialogContent className="relative flex max-h-[85vh] flex-col p-4 sm:p-6">
+    <DialogContent className="relative flex max-h-[88dvh] flex-col p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">
       <DialogClose onClose={onClose} />
 
       <DialogHeader className="flex-col gap-3 space-y-0 pr-10 sm:flex-row sm:items-center sm:justify-between sm:pr-2">
@@ -137,7 +137,7 @@ function CardSearchDialogBody({
           variant="outline"
           size="sm"
           onClick={onOpenCustomDialog}
-          className="mr-8 shrink-0 gap-1.5 self-start sm:self-auto"
+          className="shrink-0 gap-1.5 self-start sm:mr-8 sm:self-auto"
         >
           <Sparkles className="h-3.5 w-3.5" />
           <span>+ Custom Card</span>

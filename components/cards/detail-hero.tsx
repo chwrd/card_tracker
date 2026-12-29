@@ -80,7 +80,7 @@ export function DetailHero({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/cards"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-10 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground sm:min-h-0"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Cards
@@ -109,7 +109,7 @@ export function DetailHero({
       </div>
 
       {/* Hero Card Banner */}
-      <div className="rounded-2xl border border-default bg-gradient-to-br from-white via-zinc-50 to-zinc-100 p-6 text-zinc-900 shadow-md dark:from-zinc-900 dark:via-zinc-950 dark:to-black dark:text-zinc-50">
+      <div className="rounded-2xl border border-default bg-gradient-to-br from-white via-zinc-50 to-zinc-100 p-4 sm:p-6 text-zinc-900 shadow-md dark:from-zinc-900 dark:via-zinc-950 dark:to-black dark:text-zinc-50">
         <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
             <CardArtwork card={card} size="hero" className="shrink-0" />

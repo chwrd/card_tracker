@@ -149,7 +149,7 @@ function TransferPartnersContent() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Transfer Partners</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             {viewMode === "bonuses"
               ? "Track active transfer promotions, expiration countdowns, and historical bonus rates."
               : "Compare airline, hotel & rail transfer partners, live ratios, active bonuses, and shared currency overlaps."}

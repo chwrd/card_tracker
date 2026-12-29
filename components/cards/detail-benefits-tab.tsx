@@ -239,8 +239,8 @@ export function DetailBenefitsTab({
                 )}
               >
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                       <CardArtwork card={card} size="sm" />
                       <span className="text-sm font-semibold [overflow-wrap:anywhere]">{b.name}</span>
                       {getBadge()}
@@ -275,7 +275,7 @@ export function DetailBenefitsTab({
                       variant="ghost"
                       size="icon"
                       onClick={() => onDeleteBenefit(b)}
-                      className="h-11 w-11 text-muted-foreground hover:bg-crimson/15 hover:text-crimson focus-visible:ring-crimson/60 md:h-9 md:w-9 dark:hover:bg-crimson/25 dark:hover:text-red-200"
+                      className="h-11 w-11 shrink-0 text-muted-foreground hover:bg-crimson/15 hover:text-crimson focus-visible:ring-crimson/60 md:h-9 md:w-9 dark:hover:bg-crimson/25 dark:hover:text-red-200"
                       title="Delete benefit"
                       aria-label={`Delete ${b.name}`}
                     >

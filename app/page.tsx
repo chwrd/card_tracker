@@ -248,7 +248,7 @@ export default function DashboardPage() {
     return (
       <div className="space-y-6">
         <div className="h-10 w-48 animate-pulse rounded-lg bg-muted" />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-28 animate-pulse rounded-xl bg-muted" />
           ))}
@@ -263,11 +263,11 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             Track your wallet cards, benefit credits, break-even value, and active transfer bonuses.
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center">
           <Link
             href="/optimizer"
             className={getButtonClasses({
@@ -276,16 +276,16 @@ export default function DashboardPage() {
               className: "min-h-10 whitespace-nowrap sm:min-h-9",
             })}
           >
-            <Zap className="h-4 w-4" />
-            Spend Optimizer
+            <Zap className="h-4 w-4 shrink-0" />
+            <span className="truncate">Spend Optimizer</span>
           </Link>
           <Button
             onClick={() => openCardSearchDialog()}
             size="sm"
             className="min-h-10 whitespace-nowrap sm:min-h-9"
           >
-            <Plus className="h-4 w-4" />
-            Quick Add Card
+            <Plus className="h-4 w-4 shrink-0" />
+            <span className="truncate">Quick Add Card</span>
           </Button>
         </div>
       </div>

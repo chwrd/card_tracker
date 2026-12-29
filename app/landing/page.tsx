@@ -54,6 +54,13 @@ export default function LandingPage() {
               About
             </Link>
             <Link
+              href="/support"
+              onClick={() => markHowcardVisited()}
+              className="transition-colors hover:text-foreground"
+            >
+              Support
+            </Link>
+            <Link
               href="/cards/browse"
               onClick={() => markHowcardVisited()}
               className="transition-colors hover:text-foreground"

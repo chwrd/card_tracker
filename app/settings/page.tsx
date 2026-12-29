@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   useCatalogData,
   useDatabaseActions,
@@ -20,7 +21,7 @@ import { useTheme } from "@/components/providers/theme-provider";
 import { usePwa } from "@/components/providers/pwa-provider";
 import { showToast } from "@/components/providers/database-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, getButtonClasses } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ValuationNumberInput } from "@/components/valuations/valuation-number-input";
 import { ValuationScopeToggle } from "@/components/valuations/valuation-scope-toggle";
@@ -52,6 +53,8 @@ import {
   Smartphone,
   CheckCircle2,
   AlertTriangle,
+  ArrowRight,
+  BookOpen,
   Clock,
 } from "lucide-react";
 
@@ -314,7 +317,7 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
           Manage theme preferences, card database, JSON backup &amp; restore, and offline PWA mode.
         </p>
       </div>
@@ -322,6 +325,34 @@ export default function SettingsPage() {
       {statusMessage && (
         <StatusBanner message={statusMessage} onDismiss={() => setStatusMessage(null)} />
       )}
+
+      {/* Help & Guide */}
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="flex items-start gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-elevated text-foreground">
+              <BookOpen className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-foreground">How to Use &amp; About</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Quick start guide, feature directory, privacy details, and credit tracking tips.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/about"
+            className={getButtonClasses({
+              variant: "outline",
+              size: "sm",
+              className: "min-h-10 w-full shrink-0 sm:min-h-9 sm:w-auto",
+            })}
+          >
+            <span>Open Guide</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </CardContent>
+      </Card>
 
       {/* Appearance & PWA */}
       <div className="grid gap-6 md:grid-cols-2">
@@ -822,10 +853,11 @@ export default function SettingsPage() {
             Choose <strong>Merge</strong> to add/update records from the backup alongside current data,
             or <strong>Replace All</strong> to wipe current data and restore strictly from the backup.
           </p>
-          <DialogFooter className="flex-wrap">
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
             <Button
               type="button"
               variant="outline"
+              className="w-full sm:w-auto"
               disabled={isImporting}
               onClick={() => setPendingImport(null)}
             >
@@ -834,6 +866,7 @@ export default function SettingsPage() {
             <Button
               type="button"
               variant="outline"
+              className="w-full sm:w-auto"
               disabled={isImporting}
               onClick={() => confirmImport("merge")}
             >
@@ -842,6 +875,7 @@ export default function SettingsPage() {
             <Button
               type="button"
               variant="destructive"
+              className="w-full sm:w-auto"
               disabled={isImporting}
               onClick={() => confirmImport("replace")}
             >
@@ -885,10 +919,11 @@ export default function SettingsPage() {
               {resetError}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
+              className="w-full sm:w-auto"
               disabled={isResetting}
               onClick={() => {
                 setResetConfirmOpen(false);
@@ -900,6 +935,7 @@ export default function SettingsPage() {
             <Button
               type="button"
               variant="destructive"
+              className="w-full sm:w-auto"
               disabled={isResetting}
               onClick={async () => {
                 setIsResetting(true);

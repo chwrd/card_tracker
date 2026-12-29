@@ -18,6 +18,7 @@ const PRECACHE_ROUTES = [
   '/transfer-partners',
   '/settings',
   '/about',
+  '/support',
   '/landing',
 ];
 

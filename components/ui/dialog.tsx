@@ -64,7 +64,7 @@ function Dialog({
         ref={dialogRef}
         aria-labelledby={ariaLabelledBy ?? activeTitleId}
         className={cn(
-          "fixed inset-0 z-50 m-auto max-h-[88dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain rounded-xl border border-default bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/55",
+          "fixed inset-0 z-50 m-auto max-h-[88dvh] w-[calc(100%-1rem)] sm:w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain rounded-xl border border-default bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/55",
           className
         )}
         onCancel={(e) => {
@@ -93,7 +93,7 @@ function Dialog({
 
 function DialogContent({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("p-4 sm:p-6", className)} {...props}>
+    <div className={cn("p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6", className)} {...props}>
       {children}
     </div>
   );

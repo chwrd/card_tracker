@@ -126,7 +126,7 @@ export function BenefitPerceivedValueEditor({
             size="sm"
             disabled={isSaving}
             onClick={handleReset}
-            className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+            className="h-9 min-h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground sm:h-7 sm:min-h-0"
           >
             <RotateCcw className="mr-1 h-3.5 w-3.5" />
             Reset ({formatCurrency(benefit.annualValue)})

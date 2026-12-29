@@ -180,7 +180,7 @@ export function MonthlyBenefitDialog({
       }}
     >
         {/* 12-Month Interactive Grid */}
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {MONTH_NAMES.map((name, mIdx) => {
             const isCompleted = isBenefitMonthCompleted(benefit, selectedYear, mIdx);
             const isPostEnd = isMonthPostEnd(mIdx);
@@ -189,7 +189,7 @@ export function MonthlyBenefitDialog({
               <div
                 key={name}
                 className={cn(
-                  "flex items-center justify-between gap-2 rounded-lg border p-2.5 transition-colors",
+                  "flex flex-col items-stretch justify-between gap-2 rounded-lg border p-2.5 transition-colors sm:flex-row sm:items-center",
                   isPostEnd
                     ? "border-border/50 bg-muted/20 opacity-60"
                     : isCompleted
@@ -198,11 +198,11 @@ export function MonthlyBenefitDialog({
                 )}
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                     <span className="text-xs font-semibold leading-none">
                       {name}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
                       ({isLowMonthlyValue ? "<$1" : formatCurrency(monthlyValue)})
                     </span>
                     {isPostEnd && (
@@ -219,7 +219,7 @@ export function MonthlyBenefitDialog({
                   disabled={isPostEnd}
                   variant={isCompleted ? "outline" : "subtle"}
                   className={cn(
-                    "min-h-10 sm:min-h-8 shrink-0 px-2.5 text-xs font-medium transition-colors",
+                    "min-h-9 w-full shrink-0 px-2.5 text-xs font-medium transition-colors sm:min-h-8 sm:w-auto",
                     isCompleted &&
                       "border-emerald/40 bg-emerald/15 text-emerald-700 hover:bg-emerald/25 dark:text-emerald-300"
                   )}

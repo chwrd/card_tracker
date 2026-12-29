@@ -99,7 +99,7 @@ export default function BrowseCardsPage() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Card Catalog &amp; Discovery
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-1 hidden max-w-2xl text-sm text-muted-foreground sm:block">
             Browse all {totalCatalogCards} credit cards across {catalogStats.uniqueIssuers} issuers.
             Compare annual fees, multipliers, and statement credits, and add cards to your wallet with one click.
           </p>

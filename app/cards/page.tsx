@@ -12,7 +12,6 @@ import { SelectedCardChanges } from "@/components/cards/selected-card-changes";
 import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
 import { SampleCardsBanner } from "@/components/cards/sample-cards-banner";
-import { CustomCardDialog } from "@/components/cards/custom-card-dialog";
 import { EditWalletCardDialog } from "@/components/cards/edit-wallet-card-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TARGET_CARD_IDS } from "@/lib/catalog-constants";
@@ -40,7 +39,6 @@ import {
   DollarSign,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   TrendingUp,
   Pencil,
@@ -83,7 +81,6 @@ export default function CardsPage() {
     transferEcosystems,
     removeCardFromWallet,
     updateUserCard,
-    createCustomCard,
     restoreDefaultWalletCards,
     removeStarterWalletCards,
   } = useTrackerData();
@@ -126,7 +123,6 @@ export default function CardsPage() {
   const [deselectedIssuers, setDeselectedIssuers] = React.useState<Set<string>>(() => new Set());
   const [feeFilter, setFeeFilter] = React.useState("all");
   const [cardsView, setCardsView] = React.useState<"grid" | "table">("grid");
-  const [customDialogOpen, setCustomDialogOpen] = React.useState(false);
   const [cardToRemove, setCardToRemove] = React.useState<{
     userCardId: string;
     cardName: string;
@@ -244,35 +240,25 @@ export default function CardsPage() {
             {getTotalCatalogCardCount(allCardsWithDetails)} cards in local database
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center">
           <Link
             href="/cards/browse"
             className={getButtonClasses({
               variant: "outline",
               size: "sm",
-              className: "min-h-10 sm:min-h-9",
+              className: "min-h-10 whitespace-nowrap sm:min-h-9",
             })}
           >
-            <Search className="h-4 w-4" />
-            Browse Catalog
+            <Search className="h-4 w-4 shrink-0" />
+            <span className="truncate">Browse Catalog</span>
           </Link>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setCustomDialogOpen(true)}
-            className="min-h-10 sm:min-h-9"
-          >
-            <Sparkles className="h-4 w-4" />
-            + Custom Card
-          </Button>
           <Button
             onClick={() => openCardSearchDialog()}
             size="sm"
-            className="min-h-10 sm:min-h-9"
+            className="min-h-10 whitespace-nowrap sm:min-h-9"
           >
-            <Plus className="h-4 w-4" />
-            Quick Add Card
+            <Plus className="h-4 w-4 shrink-0" />
+            <span className="truncate">Quick Add Card</span>
           </Button>
         </div>
       </div>
@@ -283,36 +269,36 @@ export default function CardsPage() {
 
       {walletCards.length > 0 && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Card className="flex flex-col justify-between border-default bg-surface p-5">
-              <div className="flex min-h-[20px] items-center justify-between gap-2">
-                <span className="text-sm font-medium text-muted-foreground">
+          <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 xl:grid-cols-4">
+            <Card className="flex min-w-0 flex-col justify-between border-default bg-surface p-3.5 sm:p-5">
+              <div className="flex min-h-[20px] items-start justify-between gap-1.5 sm:items-center sm:gap-2">
+                <span className="text-xs font-medium leading-tight text-muted-foreground sm:text-sm">
                   Credits Available
                 </span>
-                <DollarSign className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <DollarSign className="h-3.5 w-3.5 shrink-0 text-muted-foreground sm:h-4 sm:w-4" />
               </div>
-              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-                <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+              <div className="mt-1 flex min-h-[28px] flex-wrap items-baseline gap-x-1.5 sm:min-h-[30px]">
+                <span className="text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
                   {formatCurrency(walletSummary.totalCreditValue)}
                 </span>
               </div>
-              <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
-                Active wallet statement credits
+              <p className="mt-auto pt-1.5 text-[11px] leading-tight text-muted-foreground sm:text-xs">
+                Active statement credits
               </p>
             </Card>
 
-            <Card className="flex flex-col justify-between border-default bg-surface p-5">
-              <div className="flex min-h-[20px] items-center justify-between gap-2">
-                <span className="text-sm font-medium text-muted-foreground">
+            <Card className="flex min-w-0 flex-col justify-between border-default bg-surface p-3.5 sm:p-5">
+              <div className="flex min-h-[20px] items-start justify-between gap-1.5 sm:items-center sm:gap-2">
+                <span className="text-xs font-medium leading-tight text-muted-foreground sm:text-sm">
                   Credits Used
                 </span>
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground sm:h-4 sm:w-4" />
               </div>
-              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-                <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+              <div className="mt-1 flex min-h-[28px] flex-wrap items-baseline gap-x-1 sm:min-h-[30px] sm:gap-x-1.5">
+                <span className="text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
                   {formatCurrency(walletSummary.totalUsedValue)}
                 </span>
-                <span className="text-sm font-normal text-muted-foreground tabular-nums">
+                <span className="text-xs font-normal text-muted-foreground tabular-nums sm:text-sm">
                   / {formatCurrency(walletSummary.totalCreditValue)}
                 </span>
               </div>
@@ -322,7 +308,7 @@ export default function CardsPage() {
                   max={Math.max(1, walletSummary.totalCreditValue)}
                   indicatorClassName={walletSummary.totalUsedValue > 0 ? "min-w-1.5" : undefined}
                 />
-                <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                <span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums sm:text-xs">
                   {walletSummary.totalUsedValue > 0 && walletSummary.utilizationPct === 0
                     ? "<1%"
                     : `${walletSummary.utilizationPct}%`}
@@ -330,34 +316,34 @@ export default function CardsPage() {
               </div>
             </Card>
 
-            <Card className="flex flex-col justify-between border-default bg-surface p-5">
-              <div className="flex min-h-[20px] items-center justify-between gap-2">
-                <span className="text-sm font-medium text-muted-foreground">
-                  Remaining Credits
+            <Card className="flex min-w-0 flex-col justify-between border-default bg-surface p-3.5 sm:p-5">
+              <div className="flex min-h-[20px] items-start justify-between gap-1.5 sm:items-center sm:gap-2">
+                <span className="text-xs font-medium leading-tight text-muted-foreground sm:text-sm">
+                  Remaining
                 </span>
-                <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <CreditCard className="h-3.5 w-3.5 shrink-0 text-muted-foreground sm:h-4 sm:w-4" />
               </div>
-              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
-                <span className="text-2xl font-bold tracking-tight text-emerald-700 tabular-nums dark:text-emerald-400">
+              <div className="mt-1 flex min-h-[28px] flex-wrap items-baseline gap-x-1.5 sm:min-h-[30px]">
+                <span className="text-xl font-bold tracking-tight text-emerald-700 tabular-nums dark:text-emerald-400 sm:text-2xl">
                   {formatCurrency(walletSummary.remainingValue)}
                 </span>
               </div>
-              <p className="mt-auto pt-1.5 text-xs text-muted-foreground">
-                Left to redeem this cycle
+              <p className="mt-auto pt-1.5 text-[11px] leading-tight text-muted-foreground sm:text-xs">
+                Left this cycle
               </p>
             </Card>
 
-            <Card className="flex flex-col justify-between border-default bg-surface p-5">
-              <div className="flex min-h-[20px] items-center justify-between gap-2">
-                <span className="text-sm font-medium text-muted-foreground">
-                  Break-Even Net Value
+            <Card className="flex min-w-0 flex-col justify-between border-default bg-surface p-3.5 sm:p-5">
+              <div className="flex min-h-[20px] items-start justify-between gap-1.5 sm:items-center sm:gap-2">
+                <span className="text-xs font-medium leading-tight text-muted-foreground sm:text-sm">
+                  Break-Even Net
                 </span>
-                <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <TrendingUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground sm:h-4 sm:w-4" />
               </div>
-              <div className="mt-1 flex min-h-[30px] items-baseline gap-1.5">
+              <div className="mt-1 flex min-h-[28px] flex-wrap items-baseline gap-x-1.5 sm:min-h-[30px]">
                 <span
                   className={cn(
-                    "text-2xl font-bold tracking-tight tabular-nums",
+                    "text-xl font-bold tracking-tight tabular-nums sm:text-2xl",
                     breakEvenSummary.netValue >= 0
                       ? "text-emerald-700 dark:text-emerald-400"
                       : "text-amber-700 dark:text-amber-400"
@@ -368,11 +354,11 @@ export default function CardsPage() {
                     : formatCurrency(breakEvenSummary.netValue)}
                 </span>
               </div>
-              <p className="mt-auto pt-1.5 text-xs text-muted-foreground tabular-nums">
+              <p className="mt-auto pt-1.5 text-[11px] leading-tight text-muted-foreground tabular-nums sm:text-xs">
                 {breakEvenSummary.status === "zero-fee" ||
                 breakEvenSummary.recoveryPercent === null
-                  ? "$0 total annual fees"
-                  : `${breakEvenSummary.recoveryPercent}% of ${formatCurrency(breakEvenSummary.annualFee)} fees recovered`}
+                  ? "$0 annual fees"
+                  : `${breakEvenSummary.recoveryPercent}% of ${formatCurrency(breakEvenSummary.annualFee)} recovered`}
               </p>
             </Card>
           </div>
@@ -605,12 +591,6 @@ export default function CardsPage() {
           if (!editingWallet) return;
           await updateUserCard(editingWallet.userCard.id, patch);
         }}
-      />
-
-      <CustomCardDialog
-        open={customDialogOpen}
-        onOpenChange={setCustomDialogOpen}
-        onCreateCustomCard={createCustomCard}
       />
 
       <ConfirmDialog

@@ -910,8 +910,8 @@ export function CustomCardDialog({
 
           {/* Section 3: Dynamic Category Earn Rates */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   3. Earn Rates &amp; Multipliers
                 </h3>
@@ -924,7 +924,7 @@ export function CustomCardDialog({
                 variant="outline"
                 size="sm"
                 onClick={handleAddEarnRate}
-                className="min-h-10 sm:min-h-8 gap-1 text-xs"
+                className="min-h-10 shrink-0 gap-1 text-xs sm:min-h-8"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Category
@@ -1033,8 +1033,8 @@ export function CustomCardDialog({
 
           {/* Section 4: Dynamic Statement Credits & Benefits */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   4. Statement Credits (Optional)
                 </h3>
@@ -1047,7 +1047,7 @@ export function CustomCardDialog({
                 variant="outline"
                 size="sm"
                 onClick={handleAddCredit}
-                className="min-h-10 sm:min-h-8 gap-1 text-xs"
+                className="min-h-10 shrink-0 gap-1 text-xs sm:min-h-8"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Credit
@@ -1075,7 +1075,7 @@ export function CustomCardDialog({
                     className="space-y-2 rounded-lg border border-border p-2.5 transition-colors hover:bg-muted/20"
                   >
                     <div className="grid grid-cols-12 items-center gap-2">
-                      <div className="col-span-12 sm:col-span-5">
+                      <div className="col-span-10 sm:col-span-5">
                         <Input
                           placeholder="Credit Name (e.g. Dining Credit)"
                           value={cred.name}
@@ -1084,7 +1084,20 @@ export function CustomCardDialog({
                         />
                       </div>
 
-                      <div className="col-span-6 sm:col-span-3">
+                      <div className="col-span-2 flex justify-end sm:order-last sm:col-span-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveCredit(cred.id)}
+                          className="min-h-10 min-w-10 sm:min-h-8 sm:min-w-8 text-muted-foreground hover:bg-crimson/15 hover:text-crimson"
+                          aria-label="Remove credit"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+
+                      <div className="col-span-5 sm:col-span-3">
                         <Input
                           type="number"
                           inputMode="decimal"
@@ -1099,7 +1112,7 @@ export function CustomCardDialog({
                         />
                       </div>
 
-                      <div className="col-span-5 sm:col-span-3">
+                      <div className="col-span-7 sm:col-span-3">
                         <Select
                           options={RESET_PERIOD_OPTIONS}
                           value={cred.resetPeriod}
@@ -1110,19 +1123,6 @@ export function CustomCardDialog({
                           }
                           className="h-10 sm:h-8 text-base sm:text-xs"
                         />
-                      </div>
-
-                      <div className="col-span-1 flex justify-end">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleRemoveCredit(cred.id)}
-                          className="min-h-10 min-w-10 sm:min-h-8 sm:min-w-8 text-muted-foreground hover:bg-crimson/15 hover:text-crimson"
-                          aria-label="Remove credit"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
                       </div>
                     </div>
 
@@ -1192,20 +1192,20 @@ export function CustomCardDialog({
             </label>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
               onClick={handleClose}
               disabled={isSubmitting}
-              className="min-h-10 sm:min-h-8"
+              className="min-h-10 w-full sm:min-h-8 sm:w-auto"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting || hasSubmittedSuccess || !name.trim()}
-              className="min-h-10 sm:min-h-8"
+              className="min-h-10 w-full sm:min-h-8 sm:w-auto"
             >
               {isSubmitting ? "Creating..." : hasSubmittedSuccess ? "Saved!" : "Save Custom Card"}
             </Button>
