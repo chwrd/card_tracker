@@ -12,7 +12,7 @@ An offline-first personal credit card portfolio manager, statement credit tracke
 
 **Live Application:** [https://howcard.vercel.app/](https://howcard.vercel.app/)
 
-**Card database last updated:** December 28, 2026 (`SEED_VERSION = 261217` · TPG transfer guide: December 28, 2026 · TPG valuations: December 1, 2026)
+**Card database last updated:** December 28, 2026 (`SEED_VERSION = 261218` · TPG transfer guide: December 28, 2026 · TPG valuations: December 1, 2026)
 
 ---
 
@@ -22,7 +22,7 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 
 | Area | Metric / Implementation |
 |---|---|
-| **Asset Optimization** | Converted all card images from PNG (**43.24 MB** initial 68-card suite) to 640px-wide transparent WebP (**1.52 MB** initial — **-96.5% / 41.73 MB saved**, now **110 unique WebPs** covering 112 cards) and compressed app icons, served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
+| **Asset Optimization** | Converted all card images from PNG (**43.24 MB** initial 68-card suite) to 640px-wide transparent WebP (**1.52 MB** initial — **-96.5% / 41.73 MB saved**, now **109 unique WebPs** covering 112 cards) and compressed app icons, served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
 | **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js), split read/write context selectors preventing unrelated re-renders, lazy `next/dynamic` route tabs, dynamic static-catalog loaders, and edge-cached `/api/catalog-snapshot` & `/api/transfer-database` (`s-maxage=86400, stale-while-revalidate=3600`). |
 | **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, segmented offline SW (`howcard-shell-v4` / `howcard-static-v4` / `howcard-media-v4` / `howcard-api-v4`), and compact v4 delta JSON backups (`schemaVersion: 4`, `format: "delta"`, ~5–20 KB, plus v3 full snapshots) with dry-run preview. |
 | **Catalog & Domain Scale** | **447 total credit cards** (**112** curated cards with **436** earn rates & **427** benefits + **335** live CardAPI cards), **59** transfer partners across **12** ecosystems (**210** links), **20** transfer bonuses, and **150** sourced policy/fee/devaluation updates (2024–2027). |
@@ -161,14 +161,14 @@ For users looking to explore the app with a realistic multi-issuer wallet:
 
 | Card | Annual Fee | Standout Statement Credits | Key Multipliers | Strategic Role |
 |---|---|---|---|---|
-| **Hilton Honors Surpass** | $150 | $200 Hilton Credit ($50/qtr) | 12x Hilton, 6x Dining, Groceries & Gas, 4x Online Retail | Everyday grocery/gas workhorse; credits exceed fee |
-| **Delta SkyMiles Platinum** | $350 | $150 Delta Stays, $120 Resy ($10/mo), $120 Rideshare ($10/mo), $120 Global Entry | 3x Delta & Hotels, 2x Dining & Supermarkets | Companion certificate, travel perks, and dining credits |
-| **Capital One Venture X** | $395 | $300 Travel Credit, 10,000 Anniversary Miles ($185 value), $120 Global Entry | 10x Hotels/Cars, 5x Flights, 2x Catch-All | Premium 2x catch-all; airport lounge access |
 | **Chase Sapphire Preferred** | $95 | $100 Hotel Credit, $120 DoorDash ($10/mo, ends Dec 2029), $120 Global Entry, 1-yr Apple TV+ | 5x Travel & Lyft, 3x Dining, Online Grocery, Gas & Streaming | Ultimate Rewards transfer hub; primary auto CDW |
+| **Amex Gold** | $325 | $120 Dining ($10/mo), $120 Uber Cash ($10/mo), $100 Resy ($50 semi-annual), $84 Dunkin' ($7/mo) | 5x Prepaid Hotels, 4x Dining & U.S. Supermarkets, 3x Airfare | Everyday dining and grocery powerhouse |
+| **Capital One Venture X** | $395 | $300 Travel Credit, 10,000 Anniversary Miles ($185 value), $120 Global Entry | 10x Hotels/Cars, 5x Flights, 2x Catch-All | Premium 2x catch-all; airport lounge access |
 | **United Explorer** | $150 | $100 United Hotels, $120 Instacart+ ($10/mo), $120 DoorDash ($10/mo), $100 JSX, $60 Rideshare, $50 Avis/Budget, $120 Global Entry | 5x United Hotels, 2x United & Dining, 1x Other | Free checked bags, priority boarding, United Club passes |
+| **World of Hyatt** | $95 | $120 Instacart ($10/mo, ends Dec 2027), $120 DoorDash ($10/mo, ends Dec 2027) | 4x Hyatt, 2x Dining/Airfare/Transit/Fitness | High-value hotel points & annual Cat 1–4 free night cert |
 
 ### Pre-Seeded Catalog Data
-The local database seeds curated, high-accuracy data (`SEED_VERSION = 261217`):
+The local database seeds curated, high-accuracy data (`SEED_VERSION = 261218`):
 - **112 US Credit Cards** across major issuers (**436** earn rates, **427** credits & benefits — 193 statement credits, 234 perks/access/insurance; **41** with scheduled `endDate`/`endNote` tracking).
 - **59 Transfer Partners** (49 airlines, 9 hotels, 1 rail).
 - **12 Transfer Ecosystems** (**210** ecosystem links + **3** card-level overrides).
@@ -359,14 +359,14 @@ lib/
   optimizer-rates.ts      # Category rate matching excluding rotating, entertainment, and portal/promo multipliers
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
-  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261217)
+  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261218)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 210 links, Dec 2026 TPG valuations
   types.ts                # TypeScript interfaces and type definitions
   utils.ts                # Date parsing, reset intervals, semi-annual/credit math, contrast calculations, formatters
   valuations.ts           # Per-program/per-currency valuation resolver, deduplication & presets
 public/
   airlines/               # Theme-aware airline partner logos (48 light & 48 dark PNGs)
-  cards/                  # Standardized retina card artwork (110 optimized 640px-wide transparent WebPs covering 112 cards)
+  cards/                  # Standardized retina card artwork (109 optimized 640px-wide transparent WebPs covering 112 cards)
   hotels/                 # Theme-aware hotel partner logos (9 light & 9 dark PNGs)
   issuers/                # Official bank/issuer logos for transfer ecosystems (14 PNGs)
   rail/                   # Theme-aware rail partner logos (1 light & 1 dark PNG)

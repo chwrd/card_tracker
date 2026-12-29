@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { db } from "@/lib/db";
+import { TARGET_CARD_ID_SET } from "@/lib/catalog-constants";
 import {
   BACKUP_SCHEMA_VERSION,
   LEGACY_FULL_BACKUP_SCHEMA_VERSION,
@@ -90,14 +91,6 @@ import type {
   WalletCardWithDetails,
 } from "@/lib/types";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
-
-const TARGET_CARD_ID_SET = new Set<string>([
-  "card-amex-hilton-surpass",
-  "card-amex-delta-platinum",
-  "card-capital-one-venture-x",
-  "card-chase-sapphire-preferred",
-  "card-chase-united-explorer",
-]);
 
 export const OPTIMIZER_SPEND_CHANGE_EVENT = "howcard-optimizer-spend-change";
 

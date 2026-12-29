@@ -61,7 +61,7 @@ export function DetailPartnersTab({
             const bonus = cardBonuses.find((b) => b.partnerId === tr.partnerId);
             return (
               <Card key={tr.id}>
-                <CardContent className="flex items-center justify-between gap-2 p-4">
+                <CardContent className="flex items-center justify-between gap-2 p-4 sm:p-4">
                   <div className="flex min-w-0 items-center gap-3">
                     <PartnerLogo partner={tr.partner} size="lg" />
                     <div className="min-w-0">

@@ -4,11 +4,11 @@
  */
 
 export const TARGET_CARD_IDS = [
-  'card-amex-hilton-surpass',
-  'card-amex-delta-platinum',
-  'card-capital-one-venture-x',
   'card-chase-sapphire-preferred',
+  'card-amex-gold',
+  'card-capital-one-venture-x',
   'card-chase-united-explorer',
+  'card-chase-world-of-hyatt',
 ] as const;
 
 export const TARGET_CARD_ID_SET = new Set<string>(TARGET_CARD_IDS);

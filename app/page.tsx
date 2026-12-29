@@ -53,14 +53,18 @@ import {
 } from "lucide-react";
 
 const POPULAR_STARTER_IDS: readonly string[] = [
+  "card-chase-sapphire-reserve",
+  "card-chase-sapphire-preferred",
+  "card-amex-gold",
+  "card-amex-platinum",
+  "card-capital-one-venture-x",
+  "card-bilt-palladium",
+  "card-wf-autograph-journey",
+  "card-citi-strata-premier",
   "card-chase-freedom-unlimited",
   "card-citi-double-cash",
   "card-capital-one-savor",
   "card-discover-it-cash-back",
-  "card-wf-active-cash",
-  "card-chase-sapphire-preferred",
-  "card-capital-one-venture-x",
-  "card-amex-gold",
 ];
 
 export default function DashboardPage() {
@@ -302,7 +306,7 @@ export default function DashboardPage() {
                 <div>
                   <h2 className="text-lg font-semibold tracking-tight">Popular Starter Cards</h2>
                   <p className="text-xs text-muted-foreground">
-                    Popular picks across $0-annual-fee cash-back cards, dining, and travel rewards.
+                    Top travel cards and popular $0-annual-fee everyday picks.
                   </p>
                 </div>
                 <Link

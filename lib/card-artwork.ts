@@ -101,7 +101,7 @@ export const DEFAULT_CARD_IMAGE_URLS: Record<string, string> = {
   "card-capital-one-spark-cash-plus": "/cards/capital-one-spark-cash-plus.webp",
   "card-capital-one-spark-2-cash": "/cards/capital-one-spark-cash-plus.webp",
   "card-capital-one-spark-cash-select": "/cards/capital-one-spark-cash-plus.webp",
-  "card-capital-one-ventureone-business": "/cards/capital-one-ventureone-business.webp",
+  "card-capital-one-ventureone-business": "/cards/capital-one-venture-business.webp",
   "card-capital-one-quicksilver-one": "/cards/capital-one-quicksilver-one.webp",
   "card-chase-freedom-rise": "/cards/chase-freedom-rise.webp",
   "card-citi-aa-mileup": "/cards/citi-aa-mileup.webp",

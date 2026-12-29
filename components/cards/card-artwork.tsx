@@ -385,6 +385,9 @@ export function CardArtwork({ card, size = "sm", className }: CardArtworkProps) 
         className={cn(
           "relative inline-block aspect-[1.586/1] shrink-0 select-none",
           SIZE_CLASSES[size],
+          isLarge
+            ? "rounded-xl shadow-[0_10px_20px_rgba(0,0,0,0.42)]"
+            : "rounded-[4px] shadow-[0_2px_4px_rgba(0,0,0,0.22)]",
           className
         )}
       >
@@ -400,12 +403,7 @@ export function CardArtwork({ card, size = "sm", className }: CardArtworkProps) 
               setFailedUrls((prev) => new Set(prev).add(activeSrc));
             }
           }}
-          className={cn(
-            "h-full w-full object-contain",
-            isLarge
-              ? "drop-shadow-[0_10px_20px_rgba(0,0,0,0.42)]"
-              : "drop-shadow-[0_2px_4px_rgba(0,0,0,0.22)]"
-          )}
+          className="h-full w-full object-contain"
         />
       </span>
     );

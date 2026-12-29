@@ -204,7 +204,7 @@ export function CreditCardTile({
       {/* Card Visual Header */}
       <Link
         href={`/cards/${card.id}`}
-        className="relative flex flex-col justify-between p-3 text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="relative isolate flex flex-col justify-between p-3 text-white transition-opacity [transform:translateZ(0)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         style={{
           background: getCardSurfaceGradient(card.color),
         }}
@@ -219,14 +219,14 @@ export function CreditCardTile({
           aria-hidden="true"
         />
 
-        <div className="relative z-10 flex items-start justify-between gap-2 drop-shadow-xs">
+        <div className="relative z-10 flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="truncate text-xs font-medium uppercase tracking-wider text-white/90">
               {getIssuerLabel(card.issuer)}
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="rounded border border-white/15 bg-black/35 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white backdrop-blur-sm">
+            <span className="rounded border border-white/15 bg-black/50 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">
               {card.network}
             </span>
             <ArrowUpRight className="h-4 w-4 text-white/85 opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100" />
@@ -237,11 +237,11 @@ export function CreditCardTile({
           <CardArtwork
             card={card}
             size="lg"
-            className="w-56 sm:w-60 max-w-full rounded-xl ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="w-56 sm:w-60 max-w-full rounded-xl ring-1 ring-white/10 transition-transform duration-300 [backface-visibility:hidden] group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         </div>
 
-        <div className="relative z-10 drop-shadow-xs">
+        <div className="relative z-10">
           <h3 className="text-base font-semibold leading-snug tracking-tight text-white line-clamp-1">
             {card.name}
           </h3>

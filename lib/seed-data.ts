@@ -27,7 +27,7 @@ export {
   getDefaultTransferPartners,
 };
 
-export const SEED_VERSION = 261217;
+export const SEED_VERSION = 261218;
 
 // ─── Card IDs ────────────────────────────────────────────────────────────────
 const CARD_IDS = {
@@ -433,7 +433,7 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'IHG One Rewards',
       annualFee: 150,
       isCustom: false,
-      color: '#6E8996',
+      color: '#8B9BAA',
       iconEmoji: '🛏️',
       cardType: 'personal',
       applicationRules: 'Chase 5/24 rule; 24-month IHG bonus rule',
@@ -820,7 +820,7 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'ThankYou Points',
       annualFee: 95,
       isCustom: false,
-      color: '#EEF2F5',
+      color: '#686868',
       iconEmoji: '🌐',
       cardType: 'personal',
       signupBonus: '60,000 ThankYou Points after $4,000 spend in 3 months',
@@ -1638,7 +1638,7 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'Capital One Miles',
       annualFee: 0,
       isCustom: false,
-      color: '#0D3D75',
+      color: '#0C2547',
       iconEmoji: '🌐',
       cardType: 'business',
       signupBonus: '50,000 Capital One miles after $4,500 spend in 3 months',
@@ -1851,7 +1851,7 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'IHG One Rewards',
       annualFee: 0,
       isCustom: false,
-      color: '#E3E7E9',
+      color: '#ECF0F2',
       iconEmoji: '🏨',
       cardType: 'personal',
       signupBonus: '80,000 IHG points after $2,000 spend in 3 months (+10K for AU)',
@@ -1870,7 +1870,7 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'IHG One Rewards',
       annualFee: 200,
       isCustom: false,
-      color: '#E0E1E2',
+      color: '#EDEEEF',
       iconEmoji: '🏢',
       cardType: 'business',
       signupBonus: '150,000 IHG points after $4,000 spend in 3 months (+10K for employee card)',
@@ -1985,7 +1985,7 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'United MileagePlus',
       annualFee: 0,
       isCustom: false,
-      color: '#96A9AB',
+      color: '#A0AFB5',
       iconEmoji: '🛫',
       cardType: 'personal',
       signupBonus: '40,000 United miles after $1,000 spend in 3 months (+10K for AU)',
@@ -2116,7 +2116,7 @@ export function getDefaultCards(): CreditCard[] {
       pointsCurrencyName: 'Membership Rewards',
       annualFee: 895,
       isCustom: false,
-      color: '#A4A6A7',
+      color: '#C8CACD',
       iconEmoji: '📈',
       cardType: 'personal',
       signupBonus: '80,000–125,000 Membership Rewards points after $8,000 spend in 6 months',
@@ -3700,20 +3700,20 @@ export function getStarterUserCards(): UserCard[] {
 
   return [
     {
-      id: 'wallet-hilton-surpass',
-      cardId: CARD_IDS.HILTON_SURPASS,
+      id: 'wallet-chase-sapphire-preferred',
+      cardId: CARD_IDS.CSP,
+      addedDate,
+      renewalDate: addMonths(10),
+      isActive: true,
+      notes: 'Transfer hub for Chase UR; $100 Chase Travel hotel credit + $10/mo DoorDash promo ($120/yr) + Apple TV+ 1-yr.',
+    },
+    {
+      id: 'wallet-amex-gold',
+      cardId: CARD_IDS.AMEX_GOLD,
       addedDate,
       renewalDate: addMonths(7),
       isActive: true,
-      notes: 'Track quarterly $50 Hilton credit ($200/yr) & $15K Free Night Reward progress.',
-    },
-    {
-      id: 'wallet-delta-platinum',
-      cardId: CARD_IDS.DELTA_PLAT,
-      addedDate,
-      renewalDate: addMonths(9),
-      isActive: true,
-      notes: 'Track monthly $10 Resy ($120/yr) & $10 Rideshare ($120/yr) credits, $150 Delta Stays, Global Entry ($120 / 4 yrs), and Companion Cert.',
+      notes: '4x Dining & U.S. Supermarkets; track $10/mo Dining ($120/yr), $10/mo Uber Cash ($120/yr), $50 semi-annual Resy ($100/yr), and $7/mo Dunkin\' ($84/yr).',
     },
     {
       id: 'wallet-venture-x',
@@ -3724,20 +3724,20 @@ export function getStarterUserCards(): UserCard[] {
       notes: '2x catch-all card; $300 Capital One Travel credit + $120 Global Entry credit (every 4 years).',
     },
     {
-      id: 'wallet-chase-sapphire-preferred',
-      cardId: CARD_IDS.CSP,
-      addedDate,
-      renewalDate: addMonths(10),
-      isActive: true,
-      notes: 'Transfer hub for Chase UR; $100 Chase Travel hotel credit + $10/mo DoorDash promo ($120/yr) + Apple TV+ 1-yr.',
-    },
-    {
       id: 'wallet-united-explorer',
       cardId: CARD_IDS.UNITED_EXPLORER,
       addedDate,
       renewalDate: addMonths(11),
       isActive: true,
       notes: 'Refreshed $150 AF: United Hotels, $10/mo Instacart+ ($120/yr), $100 JSX, $5/mo Rideshare ($60/yr), $50 Avis/Budget, and $120 Global Entry (every 4 yrs).',
+    },
+    {
+      id: 'wallet-world-of-hyatt',
+      cardId: CARD_IDS.HYATT,
+      addedDate,
+      renewalDate: addMonths(8),
+      isActive: true,
+      notes: 'Annual Category 1-4 Free Night Award, Discoverist status, $10/mo Instacart & DoorDash promos (through 2027), plus 5 annual TQNs.',
     },
   ];
 }
