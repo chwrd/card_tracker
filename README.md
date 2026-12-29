@@ -230,7 +230,7 @@ flowchart TB
 | **Client Storage** | IndexedDB (`HowCardDB` v3) via Dexie.js 4.4.7 |
 | **PWA & Offline** | Web App Manifest (`app/manifest.ts`), Service Worker (`public/sw.js`) |
 | **Calendar Sync** | Universal iCalendar `.ics` generator (`lib/ics-export.ts`) |
-| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 52 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
+| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 86 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
 | **Server Sync** | Node.js `instrumentation.ts`, CardAPI client, Window Seats Club bonus feed |
 
 ### Request Budget & Privacy Invariants
@@ -317,6 +317,7 @@ app/
   landing/                # Public landing & product showcase page
   optimizer/              # Category Spend Optimizer page
   settings/               # Theme, PWA status, validated JSON backup/restore preview, valuations, reset
+  support/                # Creator support & card referral links directory (with FTC disclosures)
   transfer-bonuses/       # Redirect route to /transfer-partners
   transfer-partners/      # Unified Transfer Partners & Bonuses Hub (3-way view toggle)
   error.tsx               # Route-level error boundary recovery UI
@@ -379,10 +380,17 @@ scripts/
   optimize-assets.mjs       # Sharp-based PNG PWA icon optimizer
   run-tests.mjs             # Temp-compiled Node test runner auto-discovering tests/*.test.ts
 tests/
+  backup-delta.test.ts      # Delta backup diffing, row equality, user-state detection & tombstone tests
   backup-validation.test.ts # Backup schema validation (v4 delta & v3 full), tombstones, migration & preview tests
+  cardapi-and-sync.test.ts  # CardAPI mapping, normalization, deduplication & snapshot sync patch tests
+  catalog-integrity.test.ts # Full catalog FK integrity, WebP artwork presence & 150 card-change sourceUrl checks
   core-invariants.test.ts   # Unit tests for dates, credits, valuations, break-even & optimizer matching
   ics-export.test.ts        # RFC 5545 iCalendar formatting, escaping & endDate clamping tests
   input-validation.test.ts  # Unit tests for numeric bounds, ISO dates, hex colors, URLs & artwork isolation
+  referral-constants.test.ts # Support page referral card uniqueness, artwork mapping & safe URL tests
+  server-and-misc.test.ts   # Serverless storage fallback, card-change filters & artwork path normalization tests
+  utils-and-dates.test.ts   # Formatting, reset period, renewal tracking & wallet credit summary tests
+  valuations-and-optimizer.test.ts # Valuation resolver, presets, paired pooling & optimizer rate selector tests
 .github/workflows/ci.yml    # GitHub Actions CI (typecheck, lint, unit tests, production build)
 instrumentation.ts          # Node server hook registering the daily server sync scheduler
 ```
