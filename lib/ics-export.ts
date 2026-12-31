@@ -15,6 +15,7 @@ import {
   isAnnualCredit,
   isBenefitEnded,
   isBenefitEndedForMonth,
+  isBenefitHidden,
   MONTH_NAMES,
   parseLocalDate,
   resolveMonthlyResetDay,
@@ -190,6 +191,7 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
       const credits = card.benefits.filter(
         (b) =>
           b.type === "credit" &&
+          !isBenefitHidden(b) &&
           getBenefitPerceivedValue(b) > 0 &&
           !isBenefitEnded(b, refDate)
       );

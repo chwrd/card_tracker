@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, Calendar, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, Calendar, Eye, EyeOff, Pencil, Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { CalloutBanner } from "@/components/ui/callout-banner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
@@ -35,6 +36,7 @@ interface DetailHeroProps {
   onOpenWalletEdit: () => void;
   onAddCardToWallet: () => Promise<void> | void;
   onRemoveCardFromWallet: (userCardId: string) => Promise<void> | void;
+  onToggleHidden?: () => Promise<void> | void;
 }
 
 /**
@@ -56,6 +58,7 @@ export function DetailHero({
   onOpenWalletEdit,
   onAddCardToWallet,
   onRemoveCardFromWallet,
+  onToggleHidden,
 }: DetailHeroProps) {
   const [confirmRemoveOpen, setConfirmRemoveOpen] = React.useState(false);
   const [isAdding, setIsAdding] = React.useState(false);
@@ -112,7 +115,15 @@ export function DetailHero({
       <div className="rounded-2xl border border-default bg-gradient-to-br from-white via-zinc-50 to-zinc-100 p-4 sm:p-6 text-zinc-900 shadow-md dark:from-zinc-900 dark:via-zinc-950 dark:to-black dark:text-zinc-50">
         <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-            <CardArtwork card={card} size="hero" className="shrink-0" />
+            <CardArtwork
+              card={card}
+              size="hero"
+              className={
+                userCard && !userCard.isActive
+                  ? "shrink-0 grayscale brightness-90 contrast-75 opacity-55 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 dark:brightness-100 dark:contrast-100 dark:opacity-60"
+                  : "shrink-0"
+              }
+            />
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100">
@@ -162,6 +173,31 @@ export function DetailHero({
                   </span>
                   <Pencil className="h-3 w-3 opacity-70" />
                 </Button>
+                {onToggleHidden && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void onToggleHidden()}
+                    title={
+                      userCard.isActive
+                        ? "Hide this card from dashboard, calendar, optimizer, and calculations"
+                        : "Unhide this card and include it in dashboard, calendar, optimizer, and calculations"
+                    }
+                    className="border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/20 dark:hover:text-white"
+                  >
+                    {userCard.isActive ? (
+                      <>
+                        <EyeOff className="h-4 w-4" />
+                        Hide from Wallet
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-4 w-4" />
+                        Unhide
+                      </>
+                    )}
+                  </Button>
+                )}
                 <Button
                   variant="destructive"
                   size="sm"
@@ -206,6 +242,25 @@ export function DetailHero({
           </div>
         )}
       </div>
+
+      {userCard && !userCard.isActive && (
+        <CalloutBanner
+          variant="warning"
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+          icon={<EyeOff className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />}
+        >
+          <span>
+            This card is <strong>hidden</strong> from your dashboard, calendar, optimizer, and
+            calculations.
+          </span>
+          {onToggleHidden && (
+            <Button size="sm" variant="outline" onClick={() => void onToggleHidden()}>
+              <Eye className="h-3.5 w-3.5" />
+              Unhide Card
+            </Button>
+          )}
+        </CalloutBanner>
+      )}
 
       {cardReferralUrl && <AffiliateDisclosure variant="card" />}
 

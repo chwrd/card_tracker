@@ -34,6 +34,7 @@ import {
   hasCustomPerceivedValue,
   isAnnualCredit,
   isBenefitEnded,
+  isBenefitHidden,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   parseLocalDate,
@@ -193,6 +194,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
 
       for (const benefit of card.benefits) {
         if (benefit.type !== "credit") continue;
+        if (isBenefitHidden(benefit)) continue;
         if (isBenefitEnded(benefit, today)) continue;
 
         const perceivedValue = getBenefitPerceivedValue(benefit);

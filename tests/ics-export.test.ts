@@ -350,3 +350,84 @@ test("monthly ICS events preserve true end-of-month deadlines when resetDate was
   assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20260430"));
   assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20261231"));
 });
+
+test("generateCalendarIcs omits hidden credits", () => {
+  const wallet = makeWalletCard(
+    { id: "card-amex-gold", name: "Amex Gold", issuer: "amex" },
+    [
+      makeBenefit({
+        id: "b-visible",
+        name: "Visible Credit",
+        resetPeriod: "calendar_year",
+        annualValue: 100,
+        resetDate: "2026-12-31",
+      }),
+      makeBenefit({
+        id: "b-hidden",
+        name: "Hidden Credit",
+        resetPeriod: "calendar_year",
+        annualValue: 120,
+        resetDate: "2026-12-31",
+        isHidden: true,
+      }),
+    ]
+  );
+
+  const ics = generateCalendarIcs({
+    walletCards: [wallet],
+    year: 2026,
+    referenceDate: parseLocalDate("2026-01-15"),
+    includeRenewals: false,
+    includeBonuses: false,
+  });
+
+  const summaries = unfoldIcs(ics).filter((l) => l.startsWith("SUMMARY:"));
+  assert.equal(summaries.length, 1);
+  assert.ok(summaries[0].includes("Visible Credit"));
+  assert.equal(summaries.some((s) => s.includes("Hidden Credit")), false);
+});
+
+test("generateCalendarIcs omits hidden monthly/quarterly/semi-annual credits but keeps card renewal", () => {
+  const wallet = makeWalletCard(
+    { id: "card-amex-plat", name: "Amex Platinum", issuer: "amex" },
+    [
+      makeBenefit({
+        id: "b-hidden-monthly",
+        name: "Hidden Monthly",
+        resetPeriod: "monthly",
+        annualValue: 120,
+        resetDate: "2026-12-31",
+        isHidden: true,
+      }),
+      makeBenefit({
+        id: "b-hidden-quarterly",
+        name: "Hidden Quarterly",
+        resetPeriod: "quarterly",
+        annualValue: 200,
+        resetDate: "2026-12-31",
+        isHidden: true,
+      }),
+      makeBenefit({
+        id: "b-hidden-semi",
+        name: "Hidden Semi",
+        resetPeriod: "semi_annual",
+        annualValue: 100,
+        resetDate: "2026-12-31",
+        isHidden: true,
+      }),
+    ],
+    { renewalDate: "2026-08-15" }
+  );
+
+  const ics = generateCalendarIcs({
+    walletCards: [wallet],
+    year: 2026,
+    referenceDate: parseLocalDate("2026-01-15"),
+    includeRenewals: true,
+    includeBonuses: false,
+  });
+
+  const summaries = unfoldIcs(ics).filter((l) => l.startsWith("SUMMARY:"));
+  assert.equal(summaries.length, 1);
+  assert.ok(summaries[0].toLowerCase().includes("renewal"));
+});

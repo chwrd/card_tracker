@@ -156,7 +156,7 @@ export function EditWalletCardDialog({
                 onChange={(e) => setDraftActive(e.target.checked)}
                 className="h-4 w-4 rounded border-border"
               />
-              <span>Card is active (included in dashboard &amp; optimizer)</span>
+              <span>Visible in wallet (uncheck to hide from dashboard &amp; calculations)</span>
             </label>
           )}
 

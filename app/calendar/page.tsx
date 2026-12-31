@@ -40,6 +40,7 @@ import {
   isBenefitCompleteForPeriod,
   isBenefitEnded,
   isBenefitEndedForMonth,
+  isBenefitHidden,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isOtherCredit,
@@ -97,6 +98,7 @@ export default function CalendarPage() {
     let perksFound = false;
     for (const { card } of activeWalletCards) {
       for (const b of card.benefits) {
+        if (isBenefitHidden(b)) continue;
         if (today && isBenefitEnded(b, today)) continue;
         if (b.type === "credit") creditsFound = true;
         else perksFound = true;
@@ -454,6 +456,7 @@ export default function CalendarPage() {
     for (const { card, userCard } of activeWalletCards) {
       if (cardFilter !== "all" && card.id !== cardFilter) continue;
       for (const b of card.benefits) {
+        if (isBenefitHidden(b)) continue;
         const isEnded =
           isBenefitEnded(b, today) ||
           isBenefitEndedForMonth(b, selectedYear, selectedMonth, today);

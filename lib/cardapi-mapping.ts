@@ -527,13 +527,17 @@ export function matchCandidateToExistingCard(
     existingCards.filter((c) => c.externalSlug).map((c) => [c.externalSlug!, c])
   );
   const byId = new Map(existingCards.map((c) => [c.id, c]));
-  const byNormName = new Map<string, CreditCard>();
+  const byNormName = new Map<string, CreditCard[]>();
+  const addToNameMap = (key: string, card: CreditCard) => {
+    if (!key) return;
+    const list = byNormName.get(key);
+    if (list) list.push(card);
+    else byNormName.set(key, [card]);
+  };
   for (const c of existingCards) {
-    const norm = normalizeCardNameForMatch(c.name);
-    if (norm && !byNormName.has(norm)) byNormName.set(norm, c);
+    addToNameMap(normalizeCardNameForMatch(c.name), c);
     if (c.fullName) {
-      const fullNorm = normalizeCardNameForMatch(c.fullName);
-      if (fullNorm && !byNormName.has(fullNorm)) byNormName.set(fullNorm, c);
+      addToNameMap(normalizeCardNameForMatch(c.fullName), c);
     }
   }
   const byNormNoIssuer = new Map<string, CreditCard[]>();
@@ -544,6 +548,22 @@ export function matchCandidateToExistingCard(
     if (list) list.push(c);
     else byNormNoIssuer.set(key, [c]);
   }
+
+  // Prevent fuzzy name matching from collapsing distinct cardapi-* cards (e.g. network/tier variants).
+  const isDistinctCardApiMatch = (existing: CreditCard): boolean => {
+    if (!existing.id.startsWith("cardapi-")) return false;
+    if (candidate.slug && existing.externalSlug && existing.externalSlug !== candidate.slug) {
+      return true;
+    }
+    if (
+      candidate.id &&
+      candidate.id.startsWith("cardapi-") &&
+      candidate.id !== existing.id
+    ) {
+      return true;
+    }
+    return false;
+  };
 
   // 1. Direct explicit slug mapping
   if (candidate.slug) {
@@ -578,19 +598,26 @@ export function matchCandidateToExistingCard(
     }
   }
 
-  // 3. Normalized full name match
+  // 3. Normalized full name match (prefer curated cards, avoid collapsing distinct cardapi-* cards)
   const normName = normalizeCardNameForMatch(candidate.name);
-  const matchedByName = byNormName.get(normName);
-  if (matchedByName) return matchedByName;
+  const candidatesByName = byNormName.get(normName);
+  if (candidatesByName) {
+    const matchedByName =
+      candidatesByName.find((c) => !c.id.startsWith("cardapi-")) ??
+      candidatesByName.find((c) => !isDistinctCardApiMatch(c));
+    if (matchedByName) return matchedByName;
+  }
 
   // 4. Normalized name without issuer prefix match (scoped to same issuer when known)
   const normNoIssuer = normalizeCardNameWithoutIssuer(candidate.name);
   if (normNoIssuer && normNoIssuer.length > 3) {
     const candidatesByNoIssuer = byNormNoIssuer.get(normNoIssuer);
     if (candidatesByNoIssuer) {
+      const eligible = candidatesByNoIssuer.filter((c) => !isDistinctCardApiMatch(c));
       const matchedByNoIssuer = candidate.issuer
-        ? candidatesByNoIssuer.find((c) => c.issuer === candidate.issuer)
-        : candidatesByNoIssuer[0];
+        ? (eligible.find((c) => c.issuer === candidate.issuer && !c.id.startsWith("cardapi-")) ??
+          eligible.find((c) => c.issuer === candidate.issuer))
+        : (eligible.find((c) => !c.id.startsWith("cardapi-")) ?? eligible[0]);
       if (matchedByNoIssuer) return matchedByNoIssuer;
     }
   }

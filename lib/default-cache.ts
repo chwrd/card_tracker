@@ -158,7 +158,10 @@ export function buildDefaultStateCache(
       );
 
       if (matched) {
-        Object.assign(matched, buildSyncedCardMetadataPatch(candidate, matched.cardType));
+        Object.assign(
+          matched,
+          buildSyncedCardMetadataPatch(candidate, matched.cardType, matched.annualFee, matched)
+        );
       }
     }
 

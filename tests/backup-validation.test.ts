@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BACKUP_SCHEMA_VERSION,
+  LEGACY_FULL_BACKUP_SCHEMA_VERSION,
   summarizeBackupPreview,
   validateBackupPayload,
 } from "../lib/backup-validation";
@@ -751,4 +752,65 @@ test("preserves allowlisted fields, cardTransfers disabled tombstones, safe colo
     },
   });
   assert.equal(badZeroTransfer.valid, false);
+});
+
+test("validateBackupPayload preserves benefit.isHidden, rejects invalid types, and summarizes hidden counts", () => {
+  const valid = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    exportedAt: "2026-12-31T00:00:00.000Z",
+    data: {
+      cards: [makeCard()],
+      benefits: [
+        makeBenefit({ id: "b-visible" }),
+        makeBenefit({ id: "b-hidden", isHidden: true }),
+      ],
+      userCards: [
+        makeUserCard({ id: "uc-active", cardId: "card-test-1", isActive: true }),
+        makeUserCard({ id: "uc-hidden", cardId: "card-test-2", isActive: false }),
+      ],
+    },
+  });
+  assert.equal(valid.valid, true);
+  if (!valid.valid) return;
+
+  assert.equal(valid.payload.data.benefits[1].isHidden, true);
+  assert.equal(valid.payload.data.userCards[1].isActive, false);
+
+  const summary = summarizeBackupPreview(valid.payload);
+  assert.equal(summary.hiddenCardsCount, 1);
+  assert.equal(summary.hiddenBenefitsCount, 1);
+
+  const invalid = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    data: {
+      benefits: [{ ...makeBenefit(), isHidden: "yes" }],
+    },
+  });
+  assert.equal(invalid.valid, false);
+});
+
+test("validateBackupPayload v3 full backup preserves isHidden boolean values and zero hidden summaries", () => {
+  const valid = validateBackupPayload({
+    schemaVersion: LEGACY_FULL_BACKUP_SCHEMA_VERSION,
+    exportedAt: "2026-12-31T00:00:00.000Z",
+    data: {
+      cards: [makeCard()],
+      benefits: [
+        makeBenefit({ id: "b-false", isHidden: false }),
+        makeBenefit({ id: "b-omitted" }),
+      ],
+      userCards: [makeUserCard({ id: "uc-1", cardId: "card-test-1", isActive: true })],
+    },
+  });
+  assert.equal(valid.valid, true);
+  if (!valid.valid) return;
+
+  assert.equal(valid.payload.data.benefits[0].isHidden, false);
+  assert.equal(valid.payload.data.benefits[1].isHidden, undefined);
+
+  const summary = summarizeBackupPreview(valid.payload);
+  assert.equal(summary.hiddenCardsCount, 0);
+  assert.equal(summary.hiddenBenefitsCount, 0);
 });

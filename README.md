@@ -82,7 +82,7 @@ The centralized command center for your credit card wallet:
 Manage your personal card portfolio with complete visibility:
 - **Portfolio Overview:** Filter wallet cards by issuer or annual fee, view an active-wallet statement credit summary bar (`Credits Available`, `Credits Used`, `Remaining`, `Net Value`), inspect renewal dates, and review personal notes across dense full-artwork `CreditCardTile` cards with gradient scrims.
 - **Card Detail View (`/cards/[id]`):** High-contrast dark-graphite hero banner displaying official card artwork and deduplicated issuer/network badges.
-- **Segregated Benefits:** Dedicated sections for **Statement Credits** (monetary value) and **Card Benefits & Perks** (lounge passes, travel protections, status) with frequency and type filters, automatically hiding items past their scheduled `endDate` (with a collapsible `SunsetNoticesCard` showing active end notices and hidden ended counts).
+- **Segregated Benefits:** Dedicated sections for **Statement Credits** (monetary value) and **Card Benefits & Perks** (lounge passes, travel protections, status) with frequency and type filters, per-item **Hide / Unhide** controls (`isHidden`) excluding hidden items from KPIs, break-even math, calendar, dashboard expirations, and `.ics` exports, and automatic hiding past scheduled `endDate` (with a collapsible `SunsetNoticesCard` showing active end notices and hidden ended counts).
 - **Interactive Tracking Dialogs:**
   - `MonthlyBenefitDialog`: 12-month interactive grid to mark monthly credits used month by month, edit benefit descriptions inline (`BenefitDescriptionEditor`), auto-save **Perceived Value ($)** overrides (`BenefitPerceivedValueEditor`), track trial/promo **Activation Date** (`BenefitActivationEditor`), and inspect scheduled end-date notices.
   - `QuarterlyBenefitDialog`: 4-quarter interactive grid (Q1 Jan–Mar, Q2 Apr–Jun, Q3 Jul–Sep, Q4 Oct–Dec) with inline description editing, auto-saving **Perceived Value ($)** customization, activation-date tracking, and sunset advisories.
@@ -145,7 +145,7 @@ Industry-leading tracking directory for credit card policy, fee, and benefit upd
 - **Point Valuations:** Includes Amex Membership Rewards alongside wallet currencies in a balanced 6-card grid with `ValuationNumberInput`.
 - **PWA Capabilities:** Installable web app with full offline support via service worker.
 - **Creator Support & Transparency:** Voluntary creator support URLs (when configured via environment variables) with built-in FTC affiliate disclosures.
-- **JSON Backup & Restore:** Export compact delta backups (`howcard-backup-YYYY-MM-DD.json`, `schemaVersion: 4`, `format: "delta"`, ~5–20 KB) or full catalog snapshots (`howcard-full-backup-YYYY-MM-DD.json`, `schemaVersion: 3`, `format: "full"`), validate imports with inline error reporting and a dry-run count preview modal, and restore via non-destructive `Merge` or full `Replace`.
+- **JSON Backup & Restore:** Export compact delta backups (`howcard-backup-YYYY-MM-DD.json`, `schemaVersion: 4`, `format: "delta"`, ~5–20 KB) or full catalog snapshots (`howcard-full-backup-YYYY-MM-DD.json`, `schemaVersion: 3`, `format: "full"`), validate imports with inline error reporting and a dry-run count preview modal (including hidden card/benefit counts), and restore via non-destructive `Merge` or full `Replace`.
 - **Pre-Loaded Starter Pack:** One-click button to load the 5-card starter wallet.
 - **Local Data Reset:** Wipe local data back to clean defaults anytime via confirmation dialog.
 
@@ -230,7 +230,7 @@ flowchart TB
 | **Client Storage** | IndexedDB (`HowCardDB` v3) via Dexie.js 4.4.7 |
 | **PWA & Offline** | Web App Manifest (`app/manifest.ts`), Service Worker (`public/sw.js`) |
 | **Calendar Sync** | Universal iCalendar `.ics` generator (`lib/ics-export.ts`) |
-| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 86 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
+| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 104 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
 | **Server Sync** | Node.js `instrumentation.ts`, CardAPI client, Window Seats Club bonus feed |
 
 ### Request Budget & Privacy Invariants
@@ -369,17 +369,19 @@ public/
 scripts/
   convert-cards-to-webp.mjs # Sharp-based PNG-to-WebP card asset optimizer & path rewriter
   optimize-assets.mjs       # Sharp-based PNG PWA icon optimizer
-  run-tests.mjs             # Temp-compiled Node test runner auto-discovering tests/*.test.ts
+  run-tests.mjs             # Temp-compiled Node test runner with @/ alias loader auto-discovering tests/*.test.ts
 tests/
   backup-delta.test.ts      # Delta backup diffing, row equality, user-state detection & tombstone tests
   backup-validation.test.ts # Backup schema validation (v4 delta & v3 full), tombstones, migration & preview tests
-  cardapi-and-sync.test.ts  # CardAPI mapping, normalization, deduplication & snapshot sync patch tests
+  cardapi-and-sync.test.ts  # CardAPI mapping, normalization, deduplication & snapshot/transfer DB merge tests
   catalog-integrity.test.ts # Full catalog FK integrity, WebP artwork presence & 150 card-change sourceUrl checks
-  core-invariants.test.ts   # Unit tests for dates, credits, valuations, break-even & optimizer matching
-  ics-export.test.ts        # RFC 5545 iCalendar formatting, escaping & endDate clamping tests
+  core-invariants.test.ts   # Unit tests for dates, credits, hidden-credit exclusion, valuations, break-even & optimizer matching
+  default-cache.test.ts     # Default state cache overlay, localStorage validation, legacy cleanup & quota error tests
+  ics-export.test.ts        # RFC 5545 iCalendar formatting, escaping, hidden-credit omission & endDate clamping tests
   input-validation.test.ts  # Unit tests for numeric bounds, ISO dates, hex colors, URLs & artwork isolation
   referral-constants.test.ts # Support page referral card uniqueness, artwork mapping & safe URL tests
   server-and-misc.test.ts   # Serverless storage fallback, card-change filters & artwork path normalization tests
+  transfer-database.test.ts # Server transfer database schema, key formatting & serverless caching tests
   utils-and-dates.test.ts   # Formatting, reset period, renewal tracking & wallet credit summary tests
   valuations-and-optimizer.test.ts # Valuation resolver, presets, paired pooling & optimizer rate selector tests
 .github/workflows/ci.yml    # GitHub Actions CI (typecheck, lint, unit tests, production build)

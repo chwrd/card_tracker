@@ -46,6 +46,7 @@ interface MonthlyBenefitDialogProps {
     benefitId: string,
     patch: Partial<Omit<Benefit, "id" | "cardId">>
   ) => Promise<void> | void;
+  onDelete?: () => void;
 }
 
 export function MonthlyBenefitDialog({
@@ -57,6 +58,7 @@ export function MonthlyBenefitDialog({
   onToggleMonth,
   onSetAllMonths,
   onUpdateBenefit,
+  onDelete,
 }: MonthlyBenefitDialogProps) {
   const isHydrated = useHydrated();
   const { updateBenefit, todayStr } = useTrackerData();
@@ -110,6 +112,7 @@ export function MonthlyBenefitDialog({
       benefit={benefit}
       card={card}
       badgeLabel="Monthly Credit"
+      onDelete={onDelete}
       description={
         <>
           {card?.name} • {isLowMonthlyValue ? "<$1" : formatCurrency(monthlyValue)}/month (

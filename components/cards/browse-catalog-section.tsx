@@ -26,6 +26,7 @@ import {
   getCardSurfaceGradient,
   getTotalCatalogCardCount,
   isBenefitEnded,
+  isBenefitHidden,
   isCuratedCatalogCard,
   isLightHexColor,
   parseLocalDate,
@@ -238,8 +239,8 @@ export function BrowseCatalogSection({
                 const isAdding = addingCardId === card.id;
 
                 const activeBenefits = today
-                  ? card.benefits.filter((b) => !isBenefitEnded(b, today))
-                  : card.benefits;
+                  ? card.benefits.filter((b) => !isBenefitHidden(b) && !isBenefitEnded(b, today))
+                  : card.benefits.filter((b) => !isBenefitHidden(b));
                 const credits = activeBenefits.filter((b) => b.type === "credit");
                 const perks = activeBenefits.filter((b) => b.type !== "credit");
                 const totalCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
@@ -460,8 +461,8 @@ export function BrowseCatalogSection({
                 const referralUrl = getCardReferralUrl(card.id);
                 const isAdding = addingCardId === card.id;
                 const activeBenefits = today
-                  ? card.benefits.filter((b) => !isBenefitEnded(b, today))
-                  : card.benefits;
+                  ? card.benefits.filter((b) => !isBenefitHidden(b) && !isBenefitEnded(b, today))
+                  : card.benefits.filter((b) => !isBenefitHidden(b));
                 const credits = activeBenefits.filter((b) => b.type === "credit");
                 const totalCreditValue = credits.reduce((sum, b) => sum + b.annualValue, 0);
                 const topEarnRates = card.earnRates

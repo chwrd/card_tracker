@@ -17,6 +17,7 @@ import {
   getIssuerLabel,
   getNextAnnualRefreshDate,
   isBenefitEnded,
+  isBenefitHidden,
   isLightHexColor,
 } from "@/lib/utils";
 import type { CardWithDetails, EarnRate, UserCard } from "@/lib/types";
@@ -173,7 +174,9 @@ export function CreditCardTile({
   breakEven,
 }: CreditCardTileProps) {
   const now = referenceDate ?? new Date();
-  const activeBenefits = card.benefits.filter((b) => !isBenefitEnded(b, now));
+  const activeBenefits = card.benefits.filter(
+    (b) => !isBenefitHidden(b) && !isBenefitEnded(b, now)
+  );
   const stats = calculateCardCreditStats(card, now, userCard?.renewalDate);
   const credits = stats.activeCredits;
   const perks = activeBenefits.filter((b) => b.type !== "credit");

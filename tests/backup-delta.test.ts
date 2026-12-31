@@ -91,6 +91,8 @@ test("hasBenefitUserState detects all user-owned tracking fields", () => {
     hasBenefitUserState(makeTestBenefit({ annualCompletion: { "2026": 50 } })),
     true
   );
+  assert.equal(hasBenefitUserState(makeTestBenefit({ isHidden: true })), true);
+  assert.equal(hasBenefitUserState(makeTestBenefit({ isHidden: false })), false);
 });
 
 test("buildDeltaBackupData strips unchanged defaults, unowned cardapi rows, and merges deletedIds", () => {
@@ -154,4 +156,38 @@ test("buildDeltaBackupData strips unchanged defaults, unowned cardapi rows, and 
   assert.deepEqual(result.data.benefits, [], "auto-advanced resetDate alone should not emit delta");
   assert.deepEqual(result.data.appSettings, [{ key: "theme", value: "dark" }]);
   assert.deepEqual(result.deletedIds, { benefitIds: ["b-new", "b-old"] });
+});
+
+test("buildDeltaBackupData retains catalog benefit whose only modification is isHidden: true", () => {
+  const defaultCard = makeTestCard({ id: "card-default", name: "Default Card" });
+  const visibleDefault = makeTestBenefit({ id: "b-vis", cardId: defaultCard.id });
+  const hiddenDefault = makeTestBenefit({ id: "b-hid", cardId: defaultCard.id });
+
+  const result = buildDeltaBackupData(
+    {
+      cards: [defaultCard],
+      earnRates: [],
+      benefits: [visibleDefault, { ...hiddenDefault, isHidden: true }],
+      transferPartners: [],
+      cardTransfers: [],
+      transferBonuses: [],
+      userCards: [],
+      pointValuations: [],
+      appSettings: [],
+    },
+    {
+      cards: [defaultCard],
+      earnRates: [],
+      benefits: [visibleDefault, hiddenDefault],
+      transferPartners: [],
+      cardTransfers: [],
+      transferBonuses: [],
+    }
+  );
+
+  assert.deepEqual(
+    result.data.benefits.map((b) => b.id),
+    ["b-hid"]
+  );
+  assert.equal(result.data.benefits[0].isHidden, true);
 });

@@ -20,6 +20,7 @@ import {
   getNextAnnualRefreshDate,
   hasCustomPerceivedValue,
   isBenefitEnded,
+  isBenefitHidden,
 } from "@/lib/utils";
 import type { WalletCardWithDetails } from "@/lib/types";
 import { Clock } from "lucide-react";
@@ -202,7 +203,9 @@ export function WalletReferenceTable({
                   userCard.renewalDate
                 );
 
-                const activeBenefits = card.benefits.filter((b) => !isBenefitEnded(b, today));
+                const activeBenefits = card.benefits.filter(
+                  (b) => !isBenefitHidden(b) && !isBenefitEnded(b, today)
+                );
                 const cardCredits = activeBenefits.filter((b) => b.type === "credit");
                 const cardPerks = activeBenefits.filter((b) => b.type !== "credit");
                 const isPerksExpanded = expandedPerksIds.has(userCard.id);

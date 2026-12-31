@@ -57,8 +57,10 @@ export interface BackupPreviewSummary {
   exportedAt: string;
   cardsCount: number;
   walletCardsCount: number;
+  hiddenCardsCount: number;
   benefitLogsCount: number;
   benefitsCount: number;
+  hiddenBenefitsCount: number;
   customValuationsCount: number;
   bonusesCount: number;
   partnersCount: number;
@@ -538,6 +540,9 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       if (b.activatedDate !== undefined && !isValidIsoDateString(b.activatedDate)) {
         return { error: `benefits[${idx}] (${b.id}) has invalid "activatedDate".` };
       }
+      if (b.isHidden !== undefined && typeof b.isHidden !== "boolean") {
+        return { error: `benefits[${idx}] (${b.id}) has invalid "isHidden" boolean.` };
+      }
 
       const monthlyRes = validateBooleanMap(
         b.monthlyCompletion,
@@ -584,6 +589,9 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       }
       if (isValidIsoDateString(b.activatedDate)) {
         benefit.activatedDate = b.activatedDate;
+      }
+      if (typeof b.isHidden === "boolean") {
+        benefit.isHidden = b.isHidden;
       }
       if (monthlyRes.value) {
         benefit.monthlyCompletion = monthlyRes.value;
@@ -1082,8 +1090,10 @@ export function summarizeBackupPreview(
     exportedAt: payload.exportedAt,
     cardsCount: cards.length,
     walletCardsCount: userCards.length,
+    hiddenCardsCount: userCards.filter((uc) => !uc.isActive).length,
     benefitLogsCount: countLoggedBenefits(benefits),
     benefitsCount: benefits.length,
+    hiddenBenefitsCount: benefits.filter((b) => b.isHidden === true).length,
     customValuationsCount: countCustomValuations(pointValuations, d.appSettings),
     bonusesCount: transferBonuses.length,
     partnersCount: transferPartners.length,

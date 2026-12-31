@@ -4,7 +4,8 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useTrackerData, useDatabaseActions } from "@/lib/hooks/use-tracker-data";
+import { loadSeedCatalog } from "@/lib/data-loaders";
 import { useBreakEven } from "@/lib/hooks/use-break-even";
 import { Button, getButtonClasses } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -35,6 +36,7 @@ import {
   getResetPeriodLabel,
   hasCustomPerceivedValue,
   isBenefitEnded,
+  isBenefitHidden,
   isCuratedCatalogCard,
   parseLocalDate,
   SPEND_CATEGORIES,
@@ -101,12 +103,26 @@ function CardDetailContent() {
     setAllBenefitQuartersCompletion,
     resetCardToDefault,
     addBenefit,
+    updateBenefit,
     deleteBenefit,
     addEarnRate,
     deleteEarnRate,
     upsertCardTransfer,
     deleteCardTransfer,
   } = useTrackerData();
+  const { showToast } = useDatabaseActions();
+
+  const [defaultBenefitIds, setDefaultBenefitIds] = React.useState<Set<string> | null>(null);
+  React.useEffect(() => {
+    let cancelled = false;
+    void loadSeedCatalog().then((seed) => {
+      if (cancelled) return;
+      setDefaultBenefitIds(new Set(seed.getDefaultBenefits().map((b) => b.id)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const today = React.useMemo(
     () => (todayStr ? parseLocalDate(todayStr) : new Date()),
@@ -211,12 +227,38 @@ function CardDetailContent() {
 
   const credits = React.useMemo(
     () =>
-      card ? card.benefits.filter((b) => b.type === "credit" && !isBenefitEnded(b, today)) : [],
+      card
+        ? card.benefits.filter(
+            (b) => b.type === "credit" && !isBenefitHidden(b) && !isBenefitEnded(b, today)
+          )
+        : [],
+    [card, today]
+  );
+  const hiddenCredits = React.useMemo(
+    () =>
+      card
+        ? card.benefits.filter(
+            (b) => b.type === "credit" && isBenefitHidden(b) && !isBenefitEnded(b, today)
+          )
+        : [],
     [card, today]
   );
   const benefits = React.useMemo(
     () =>
-      card ? card.benefits.filter((b) => b.type !== "credit" && !isBenefitEnded(b, today)) : [],
+      card
+        ? card.benefits.filter(
+            (b) => b.type !== "credit" && !isBenefitHidden(b) && !isBenefitEnded(b, today)
+          )
+        : [],
+    [card, today]
+  );
+  const hiddenBenefits = React.useMemo(
+    () =>
+      card
+        ? card.benefits.filter(
+            (b) => b.type !== "credit" && isBenefitHidden(b) && !isBenefitEnded(b, today)
+          )
+        : [],
     [card, today]
   );
 
@@ -443,6 +485,58 @@ function CardDetailContent() {
     setDeleteCustomConfirmOpen(true);
   };
 
+  const handleToggleCardHidden = async () => {
+    if (!userCard) return;
+    const nextActive = !userCard.isActive;
+    await updateUserCard(userCard.id, { isActive: nextActive });
+    if (!nextActive) {
+      showToast({
+        type: "info",
+        title: "Card hidden from wallet",
+        message: `${card.name} is hidden from dashboard and calculations.`,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            void updateUserCard(userCard.id, { isActive: true });
+          },
+        },
+      });
+    } else {
+      showToast({
+        type: "success",
+        title: "Card restored to wallet",
+        message: `${card.name} is visible on dashboard and included in calculations.`,
+      });
+    }
+  };
+
+  const handleHideBenefit = async (benefit: Benefit) => {
+    await updateBenefit(benefit.id, { isHidden: true });
+    showToast({
+      type: "info",
+      title: benefit.type === "credit" ? "Credit hidden" : "Benefit hidden",
+      message: `${benefit.name} is excluded from calculations and calendar.`,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          void updateBenefit(benefit.id, { isHidden: undefined });
+        },
+      },
+    });
+  };
+
+  const handleUnhideBenefit = async (benefit: Benefit) => {
+    await updateBenefit(benefit.id, { isHidden: undefined });
+    showToast({
+      type: "success",
+      title: benefit.type === "credit" ? "Credit restored" : "Benefit restored",
+      message: `${benefit.name} is visible again.`,
+    });
+  };
+
+  const isCustomBenefit = (b: Benefit | null): boolean =>
+    Boolean(b && defaultBenefitIds && !defaultBenefitIds.has(b.id));
+
   return (
     <div className="space-y-6">
       <DetailHero
@@ -462,10 +556,14 @@ function CardDetailContent() {
         }}
         onAddCardToWallet={() => addCardToWallet(card.id)}
         onRemoveCardFromWallet={(userCardId) => removeCardFromWallet(userCardId)}
+        onToggleHidden={handleToggleCardHidden}
       />
 
       {/* Detail Tabs */}
-      <Tabs key={card.id} defaultValue={credits.length > 0 ? "credits" : "benefits"}>
+      <Tabs
+        key={card.id}
+        defaultValue={credits.length > 0 || hiddenCredits.length > 0 ? "credits" : "benefits"}
+      >
         <TabsList className="w-full justify-start overflow-x-auto">
           <TabsTrigger value="credits">Credits ({credits.length})</TabsTrigger>
           <TabsTrigger value="benefits">Benefits ({benefits.length})</TabsTrigger>
@@ -481,12 +579,14 @@ function CardDetailContent() {
               card={card}
               userCard={userCard}
               credits={credits}
+              hiddenCredits={hiddenCredits}
               currentYear={currentYear}
               currentMonth={currentMonth}
               today={today}
               onAddCredit={openAddCredit}
               onEditBenefit={setModalBenefit}
-              onDeleteBenefit={setBenefitToDelete}
+              onHideBenefit={(b) => void handleHideBenefit(b)}
+              onUnhideBenefit={(b) => void handleUnhideBenefit(b)}
               onOpenResetCard={() => setResetCardConfirmOpen(true)}
             />
           </DynamicTabErrorBoundary>
@@ -498,13 +598,15 @@ function CardDetailContent() {
               card={card}
               userCard={userCard}
               benefits={benefits}
+              hiddenBenefits={hiddenBenefits}
               currentYear={currentYear}
               currentMonth={currentMonth}
               currentQuarter={currentQuarter}
               today={today}
               onAddBenefit={openAddBenefit}
               onEditBenefit={setModalBenefit}
-              onDeleteBenefit={setBenefitToDelete}
+              onHideBenefit={(b) => void handleHideBenefit(b)}
+              onUnhideBenefit={(b) => void handleUnhideBenefit(b)}
               onOpenResetCard={() => setResetCardConfirmOpen(true)}
               onSetBenefitMonthCompletion={setBenefitMonthCompletion}
               onSetAllBenefitMonthsCompletion={setAllBenefitMonthsCompletion}
@@ -995,6 +1097,14 @@ function CardDetailContent() {
         onOpenChange={(isOpen) => {
           if (!isOpen) setModalBenefit(null);
         }}
+        onDelete={
+          isCustomBenefit(liveModalBenefit)
+            ? (b) => {
+                setModalBenefit(null);
+                setBenefitToDelete(b);
+              }
+            : undefined
+        }
       />
 
       <ConfirmDialog

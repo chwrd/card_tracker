@@ -53,6 +53,7 @@ interface AnnualBenefitDialogProps {
     benefitId: string,
     patch: Partial<Omit<Benefit, "id" | "cardId">>
   ) => Promise<void> | void;
+  onDelete?: () => void;
 }
 
 export function AnnualBenefitDialog({
@@ -64,6 +65,7 @@ export function AnnualBenefitDialog({
   onOpenChange,
   onUpdateUsage,
   onUpdateBenefit,
+  onDelete,
 }: AnnualBenefitDialogProps) {
   const isHydrated = useHydrated();
   const { updateBenefit, todayStr } = useTrackerData();
@@ -206,6 +208,7 @@ export function AnnualBenefitDialog({
       benefit={benefit}
       card={card}
       badgeLabel={getResetPeriodBadge()}
+      onDelete={onDelete}
       description={
         <>
           {card?.name} •{" "}

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
@@ -59,6 +59,8 @@ interface BenefitDialogShellProps {
     actions?: React.ReactNode;
   };
   footer?: React.ReactNode;
+  onDelete?: () => void;
+  deleteLabel?: string;
   children: React.ReactNode;
 }
 
@@ -72,6 +74,8 @@ export function BenefitDialogShell({
   progressSummary,
   yearBar,
   footer,
+  onDelete,
+  deleteLabel,
   children,
 }: BenefitDialogShellProps) {
   const endBannerText = formatBenefitEndNote(benefit);
@@ -166,7 +170,19 @@ export function BenefitDialogShell({
 
         {children}
         {footer ?? (
-          <DialogFooter className="mt-4">
+          <DialogFooter className={onDelete ? "mt-4 flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between" : "mt-4"}>
+            {onDelete && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-10 w-full justify-center text-crimson hover:bg-crimson/15 hover:text-crimson sm:h-9 sm:w-auto sm:justify-start dark:hover:bg-crimson/25 dark:hover:text-red-200"
+                onClick={onDelete}
+              >
+                <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                {deleteLabel ?? `Delete Custom ${benefit.type === "credit" ? "Credit" : "Benefit"}`}
+              </Button>
+            )}
             <Button
               type="button"
               variant="default"

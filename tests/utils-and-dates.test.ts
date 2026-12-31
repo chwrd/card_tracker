@@ -29,6 +29,7 @@ import {
   getTotalCatalogCardCount,
   hasCustomPerceivedValue,
   isBenefitCompleteForPeriod,
+  isBenefitHidden,
   isLightHexColor,
   isOtherCredit,
   isSemiAnnualPeriodCompleted,
@@ -178,12 +179,16 @@ test("period completion, wallet summary, color, label, and catalog count helpers
       [
         monthly,
         makeTestBenefit({ id: "perk", type: "perk", annualValue: 500, usedValue: 500 }),
+        makeTestBenefit({ id: "hidden", type: "credit", annualValue: 200, usedValue: 100, isHidden: true }),
       ]
     ),
   ];
   const summary = calculateWalletCreditSummary(wallet, parseLocalDate("2026-05-15"));
+  assert.equal(isBenefitHidden({ isHidden: true }), true);
+  assert.equal(isBenefitHidden({ isHidden: false }), false);
+  assert.equal(isBenefitHidden({}), false);
   assert.equal(summary.totalAnnualFees, 300);
-  assert.equal(summary.totalCreditValue, 120, "non-monetary perks must be excluded");
+  assert.equal(summary.totalCreditValue, 120, "non-monetary perks and hidden credits must be excluded");
   assert.equal(summary.totalUsedValue, 10);
   assert.equal(summary.netUsed, -290);
   assert.equal(summary.netPotential, -180);

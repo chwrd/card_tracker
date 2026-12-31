@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Eye, EyeOff, Pencil, Plus, RotateCcw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -34,13 +34,15 @@ interface DetailBenefitsTabProps {
   card: CardWithDetails;
   userCard: UserCard | undefined;
   benefits: Benefit[];
+  hiddenBenefits: Benefit[];
   currentYear: number;
   currentMonth: number;
   currentQuarter: number;
   today: Date;
   onAddBenefit: () => void;
   onEditBenefit: (benefit: Benefit) => void;
-  onDeleteBenefit: (benefit: Benefit) => void;
+  onHideBenefit: (benefit: Benefit) => void;
+  onUnhideBenefit: (benefit: Benefit) => void;
   onOpenResetCard: () => void;
   onSetBenefitMonthCompletion: (
     benefitId: string,
@@ -80,13 +82,15 @@ export function DetailBenefitsTab({
   card,
   userCard,
   benefits,
+  hiddenBenefits,
   currentYear,
   currentMonth,
   currentQuarter,
   today,
   onAddBenefit,
   onEditBenefit,
-  onDeleteBenefit,
+  onHideBenefit,
+  onUnhideBenefit,
   onOpenResetCard,
   onSetBenefitMonthCompletion,
   onSetAllBenefitMonthsCompletion,
@@ -161,10 +165,12 @@ export function DetailBenefitsTab({
           <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center text-sm text-muted-foreground">
             <p>
               {benefits.length === 0
-                ? "No benefits or perks tracked for this card yet. Add a custom benefit or restore defaults."
+                ? hiddenBenefits.length > 0
+                  ? "All benefits on this card are currently hidden. Unhide one below to show it here."
+                  : "No benefits or perks tracked for this card yet. Add a custom benefit or restore defaults."
                 : "No benefits match the selected category."}
             </p>
-            {benefits.length === 0 && isCuratedCatalogCard(card) && (
+            {benefits.length === 0 && hiddenBenefits.length === 0 && isCuratedCatalogCard(card) && (
               <Button variant="outline" size="sm" onClick={onOpenResetCard}>
                 <RotateCcw className="h-3.5 w-3.5" />
                 Restore Default Benefits
@@ -274,12 +280,12 @@ export function DetailBenefitsTab({
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => onDeleteBenefit(b)}
-                      className="h-11 w-11 shrink-0 text-muted-foreground hover:bg-crimson/15 hover:text-crimson focus-visible:ring-crimson/60 md:h-9 md:w-9 dark:hover:bg-crimson/25 dark:hover:text-red-200"
-                      title="Delete benefit"
-                      aria-label={`Delete ${b.name}`}
+                      onClick={() => onHideBenefit(b)}
+                      className="h-11 w-11 shrink-0 text-muted-foreground hover:bg-hover hover:text-foreground md:h-9 md:w-9"
+                      title="Hide benefit"
+                      aria-label={`Hide ${b.name}`}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <EyeOff className="h-4 w-4" />
                     </Button>
                   </div>
 
@@ -398,6 +404,69 @@ export function DetailBenefitsTab({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {hiddenBenefits.length > 0 && (
+        <div className="mt-10 space-y-4 rounded-2xl border border-dashed border-zinc-400/70 bg-zinc-200/70 p-5 sm:p-6 dark:border-border-strong dark:bg-muted/25">
+          <div>
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+              <EyeOff className="h-4 w-4 text-muted-foreground" />
+              Hidden Benefits ({hiddenBenefits.length})
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Excluded from active benefit counts, dashboard, and calendar.
+            </p>
+          </div>
+          <div className="grid gap-3.5 md:grid-cols-2">
+            {hiddenBenefits.map((b) => {
+              const detailsText =
+                cleanBenefitDescription(b.description) || getBenefitAnnualLabel(b);
+              return (
+                <div
+                  key={b.id}
+                  className="flex flex-col justify-between gap-3 rounded-lg border border-default bg-surface p-3.5 grayscale brightness-90 contrast-75 opacity-60 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 focus-within:grayscale-0 focus-within:brightness-100 focus-within:contrast-100 focus-within:opacity-100 dark:brightness-100 dark:contrast-100"
+                >
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        <CardArtwork card={card} size="sm" />
+                        <span className="text-sm font-semibold [overflow-wrap:anywhere]">
+                          {b.name}
+                        </span>
+                        <Badge variant="outline">{getBenefitFrequencyBadgeLabel(b)}</Badge>
+                        <Badge variant="secondary">Hidden</Badge>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => onUnhideBenefit(b)}
+                        className="h-11 w-11 shrink-0 text-muted-foreground hover:bg-hover hover:text-foreground md:h-9 md:w-9"
+                        title="Show benefit"
+                        aria-label={`Show ${b.name}`}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                      {detailsText}
+                    </div>
+                  </div>
+                  <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="min-h-10 sm:min-h-8"
+                      onClick={() => onEditBenefit(b)}
+                    >
+                      <Pencil className="mr-1 h-3.5 w-3.5" />
+                      Log / Edit
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

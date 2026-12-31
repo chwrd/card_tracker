@@ -46,6 +46,7 @@ interface QuarterlyBenefitDialogProps {
     benefitId: string,
     patch: Partial<Omit<Benefit, "id" | "cardId">>
   ) => Promise<void> | void;
+  onDelete?: () => void;
 }
 
 export function QuarterlyBenefitDialog({
@@ -57,6 +58,7 @@ export function QuarterlyBenefitDialog({
   onToggleQuarter,
   onSetAllQuarters,
   onUpdateBenefit,
+  onDelete,
 }: QuarterlyBenefitDialogProps) {
   const isHydrated = useHydrated();
   const { updateBenefit, todayStr } = useTrackerData();
@@ -111,6 +113,7 @@ export function QuarterlyBenefitDialog({
       benefit={benefit}
       card={card}
       badgeLabel="Quarterly Credit"
+      onDelete={onDelete}
       description={
         <>
           {card?.name} • {formatCurrency(quarterlyValue)}/quarter (

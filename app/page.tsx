@@ -36,6 +36,7 @@ import {
   formatDate,
   formatRatio,
   isBenefitEnded,
+  isBenefitHidden,
   parseLocalDate,
 } from "@/lib/utils";
 import type {
@@ -189,7 +190,7 @@ export default function DashboardPage() {
     return collectBenefitSunsetNotices(
       activeWalletCards.flatMap(({ card }) =>
         card.benefits
-          .filter((benefit) => !isBenefitEnded(benefit, today))
+          .filter((benefit) => !isBenefitHidden(benefit) && !isBenefitEnded(benefit, today))
           .map((benefit) => ({ card, benefit }))
       )
     );
@@ -404,8 +405,7 @@ export default function DashboardPage() {
                 <CardContent className="flex flex-col items-center justify-center py-8 text-center">
                   <CreditCard className="h-8 w-8 text-muted-foreground" />
                   <p className="mt-3 text-sm font-medium text-foreground">
-                    All cards in your wallet are currently set to inactive. Manage your cards in My
-                    Cards.
+                    All cards in your wallet are currently hidden. Unhide them in My Cards.
                   </p>
                 </CardContent>
               </Card>

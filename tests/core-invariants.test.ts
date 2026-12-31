@@ -1093,3 +1093,88 @@ test("normalizeCardApiCard, cardapi-mapping, and db-sync preserve curated annual
     "active"
   );
 });
+
+test("hidden credits are excluded from calculateCardCreditStats and break-even calculations", () => {
+  const refDate = parseLocalDate("2026-06-15");
+  const mixedCard = makeBreakEvenCard({
+    id: "card-hidden-mixed",
+    annualFee: 300,
+    benefits: [
+      makeTestBenefit({
+        id: "b-visible",
+        type: "credit",
+        annualValue: 150,
+        resetPeriod: "annual",
+        usedValue: 100,
+        annualCompletion: { "2026": 100 },
+      }),
+      makeTestBenefit({
+        id: "b-hidden",
+        type: "credit",
+        annualValue: 200,
+        resetPeriod: "annual",
+        usedValue: 200,
+        annualCompletion: { "2026": 200 },
+        isHidden: true,
+      }),
+    ],
+  });
+
+  const stats = calculateCardCreditStats(mixedCard, refDate);
+  assert.equal(stats.activeCredits.length, 1);
+  assert.equal(stats.activeCredits[0].id, "b-visible");
+  assert.equal(stats.totalCreditValue, 150);
+  assert.equal(stats.totalUsedValue, 100);
+  assert.equal(stats.utilizationPct, 67);
+  assert.equal(stats.netUsed, -200);
+
+  const cardBe = calculateCardBreakEven({
+    card: mixedCard,
+    mode: "credits-only",
+    referenceDate: refDate,
+  });
+  assert.equal(cardBe.creditsUsed, 100);
+  assert.equal(cardBe.creditsPotential, 150);
+  assert.equal(cardBe.totalRecovered, 100);
+  assert.equal(cardBe.netValue, -200);
+
+  const allHiddenCard = makeBreakEvenCard({
+    id: "card-all-hidden",
+    annualFee: 250,
+    benefits: [
+      makeTestBenefit({
+        id: "b-only-hidden",
+        type: "credit",
+        annualValue: 300,
+        resetPeriod: "annual",
+        usedValue: 300,
+        annualCompletion: { "2026": 300 },
+        isHidden: true,
+      }),
+    ],
+  });
+
+  const allHiddenStats = calculateCardCreditStats(allHiddenCard, refDate);
+  assert.equal(allHiddenStats.activeCredits.length, 0);
+  assert.equal(allHiddenStats.totalCreditValue, 0);
+  assert.equal(allHiddenStats.totalUsedValue, 0);
+  assert.equal(allHiddenStats.utilizationPct, 0);
+  assert.equal(allHiddenStats.netUsed, -250);
+
+  const ctx = {
+    pointValuations: getDefaultPointValuations(),
+    programValuations: {},
+    transferPartners: getDefaultTransferPartners(),
+    transferEcosystems: getDefaultTransferEcosystems(),
+  };
+  const walletBe = calculateWalletBreakEven({
+    cards: [mixedCard, allHiddenCard],
+    optimizerMonthlySpend: {},
+    valuationCtx: ctx,
+    mode: "credits-only",
+    referenceDate: refDate,
+  });
+  assert.equal(walletBe.summary.creditsUsed, 100);
+  assert.equal(walletBe.summary.creditsPotential, 150);
+  assert.equal(walletBe.summary.netValue, -450);
+});

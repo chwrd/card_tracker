@@ -35,7 +35,7 @@ import {
   QUARTER_DEFINITIONS,
 } from "@/lib/utils";
 import type { Benefit, CreditCard, UserCard } from "@/lib/types";
-import { Check, Pencil, Trash2 } from "lucide-react";
+import { Check, Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 
 export interface BenefitTrackerCardProps {
   benefit: Benefit;
@@ -49,6 +49,8 @@ export interface BenefitTrackerCardProps {
   className?: string;
   onEdit?: (benefit: Benefit) => void;
   onDelete?: (benefit: Benefit) => void;
+  onHide?: (benefit: Benefit) => void;
+  onUnhide?: (benefit: Benefit) => void;
   onComplete?: (benefit: Benefit) => void;
   onClear?: (benefit: Benefit) => void;
 }
@@ -73,6 +75,8 @@ export function BenefitTrackerCard({
   className,
   onEdit,
   onDelete,
+  onHide,
+  onUnhide,
   onComplete,
   onClear,
 }: BenefitTrackerCardProps) {
@@ -293,6 +297,32 @@ export function BenefitTrackerCard({
             <Badge variant={countdownVariant} className="whitespace-nowrap">
               {countdownLabel}
             </Badge>
+            {onHide && !benefit.isHidden && (
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={disabled}
+                onClick={() => onHide(benefit)}
+                className="text-muted-foreground hover:bg-hover hover:text-foreground"
+                title="Hide credit"
+                aria-label={`Hide ${benefit.name}`}
+              >
+                <EyeOff className="h-4 w-4" />
+              </Button>
+            )}
+            {onUnhide && benefit.isHidden && (
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={disabled}
+                onClick={() => onUnhide(benefit)}
+                className="text-muted-foreground hover:bg-hover hover:text-foreground"
+                title="Show credit"
+                aria-label={`Show ${benefit.name}`}
+              >
+                <Eye className="h-4 w-4" />
+              </Button>
+            )}
             {onDelete && (
               <Button
                 variant="ghost"

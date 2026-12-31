@@ -50,7 +50,25 @@ try {
     throw new Error(`No compiled *.test.js files found in ${compiledTestsDir}`);
   }
 
-  execFileSync(process.execPath, ["--test", ...testFiles], {
+  const resolveAliasPath = path.join(outDir, "resolve-alias.cjs");
+  fs.writeFileSync(
+    resolveAliasPath,
+    [
+      'const Module = require("node:module");',
+      'const path = require("node:path");',
+      "const origResolve = Module._resolveFilename;",
+      "const baseDir = __dirname;",
+      "Module._resolveFilename = function (request, parent, isMain, options) {",
+      '  if (typeof request === "string" && request.startsWith("@/")) {',
+      "    return origResolve.call(this, path.join(baseDir, request.slice(2)), parent, isMain, options);",
+      "  }",
+      "  return origResolve.call(this, request, parent, isMain, options);",
+      "};",
+      "",
+    ].join("\n")
+  );
+
+  execFileSync(process.execPath, ["--require", resolveAliasPath, "--test", ...testFiles], {
     cwd: rootDir,
     stdio: "inherit",
     env: {

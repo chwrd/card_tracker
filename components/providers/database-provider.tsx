@@ -674,6 +674,7 @@ async function runSeedMissingDefaults(
           ...(b.endDate ? { endDate: b.endDate } : {}),
           ...(b.endNote ? { endNote: b.endNote } : {}),
           ...(existing.activatedDate ? { activatedDate: existing.activatedDate } : {}),
+          ...(existing.isHidden ? { isHidden: true } : {}),
           monthlyCompletion: existing.monthlyCompletion ?? b.monthlyCompletion,
           quarterlyCompletion: existing.quarterlyCompletion ?? b.quarterlyCompletion,
           ...(existing.annualCompletion || b.annualCompletion
@@ -1276,7 +1277,18 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         if (sameSnapshot && sameTransferDb) return;
 
         if (!sameSnapshot) {
-          await mergeDailySnapshotIntoDb(snapshot);
+          const deletedSetting = await db.appSettings.get(DELETED_CATALOG_IDS_SETTING_KEY);
+          const deletedBonusIdSet = new Set(parseDeletedCatalogIds(deletedSetting?.value).bonusIds);
+          let deletedBonusKeys: Set<string> | undefined;
+          if (deletedBonusIdSet.size > 0) {
+            const { getDefaultTransferBonuses } = await loadSeedCatalog();
+            deletedBonusKeys = new Set(
+              getDefaultTransferBonuses()
+                .filter((b) => deletedBonusIdSet.has(b.id))
+                .map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
+            );
+          }
+          await mergeDailySnapshotIntoDb(snapshot, { deletedBonusKeys });
         }
         if (!sameTransferDb) {
           const tdbFetchInit: RequestInit | undefined =
@@ -2593,12 +2605,16 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         );
       } else {
         const curBenefits = await db.benefits.where("cardId").equals(cardId).toArray();
-        const resetBenefits = curBenefits.map((b) => ({
-          ...b,
-          usedValue: 0,
-          monthlyCompletion: {},
-          quarterlyCompletion: {},
-        }));
+        const resetBenefits = curBenefits.map((b) => {
+          const rest = { ...b };
+          delete rest.isHidden;
+          return {
+            ...rest,
+            usedValue: 0,
+            monthlyCompletion: {},
+            quarterlyCompletion: {},
+          };
+        });
         if (resetBenefits.length > 0) {
           await db.benefits.bulkPut(resetBenefits);
         }
@@ -2668,6 +2684,9 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         delete next.endNote;
       } else if (next.endNote) {
         next.endNote = next.endNote.trim();
+      }
+      if ("isHidden" in patch && !next.isHidden) {
+        delete next.isHidden;
       }
       if (next.resetPeriod === "monthly" || next.resetPeriod === "quarterly") {
         next.usedValue = calculateBenefitUsedValue(next, new Date().getFullYear());

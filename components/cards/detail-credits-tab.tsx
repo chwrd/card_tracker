@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus, RotateCcw } from "lucide-react";
+import { EyeOff, Plus, RotateCcw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BenefitTrackerCard } from "@/components/cards/benefit-tracker-card";
@@ -21,29 +21,33 @@ interface DetailCreditsTabProps {
   card: CardWithDetails;
   userCard: UserCard | undefined;
   credits: Benefit[];
+  hiddenCredits: Benefit[];
   currentYear: number;
   currentMonth: number;
   today: Date;
   onAddCredit: () => void;
   onEditBenefit: (benefit: Benefit) => void;
-  onDeleteBenefit: (benefit: Benefit) => void;
+  onHideBenefit: (benefit: Benefit) => void;
+  onUnhideBenefit: (benefit: Benefit) => void;
   onOpenResetCard: () => void;
 }
 
 /**
  * Statement Credits tab panel for the card detail route, including perceived-value
- * totals, frequency filter pills, and BenefitTrackerCard list.
+ * totals, frequency filter pills, BenefitTrackerCard list, and hidden credits section.
  */
 export function DetailCreditsTab({
   card,
   userCard,
   credits,
+  hiddenCredits,
   currentYear,
   currentMonth,
   today,
   onAddCredit,
   onEditBenefit,
-  onDeleteBenefit,
+  onHideBenefit,
+  onUnhideBenefit,
   onOpenResetCard,
 }: DetailCreditsTabProps) {
   const [creditFrequencyFilter, setCreditFrequencyFilter] =
@@ -166,10 +170,12 @@ export function DetailCreditsTab({
           <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center text-sm text-muted-foreground">
             <p>
               {credits.length === 0
-                ? "No statement credits tracked for this card yet. Add a custom credit or restore defaults."
+                ? hiddenCredits.length > 0
+                  ? "All statement credits on this card are currently hidden. Unhide one below to include it in totals."
+                  : "No statement credits tracked for this card yet. Add a custom credit or restore defaults."
                 : "No credits match the selected filter."}
             </p>
-            {credits.length === 0 && isCuratedCatalogCard(card) && (
+            {credits.length === 0 && hiddenCredits.length === 0 && isCuratedCatalogCard(card) && (
               <Button variant="outline" size="sm" onClick={onOpenResetCard}>
                 <RotateCcw className="h-3.5 w-3.5" />
                 Restore Default Credits
@@ -189,9 +195,42 @@ export function DetailCreditsTab({
               month={currentMonth}
               referenceDate={today}
               onEdit={onEditBenefit}
-              onDelete={onDeleteBenefit}
+              onHide={onHideBenefit}
             />
           ))}
+        </div>
+      )}
+
+      {hiddenCredits.length > 0 && (
+        <div className="mt-10 space-y-4 rounded-2xl border border-dashed border-zinc-400/70 bg-zinc-200/70 p-5 sm:p-6 dark:border-border-strong dark:bg-muted/25">
+          <div>
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+              <EyeOff className="h-4 w-4 text-muted-foreground" />
+              Hidden Credits ({hiddenCredits.length})
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Excluded from card totals, break-even, dashboard, and calendar.
+            </p>
+          </div>
+          <div className="grid gap-3.5 md:grid-cols-2">
+            {hiddenCredits.map((b) => (
+              <div
+                key={b.id}
+                className="grayscale brightness-90 contrast-75 opacity-60 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 focus-within:grayscale-0 focus-within:brightness-100 focus-within:contrast-100 focus-within:opacity-100 dark:brightness-100 dark:contrast-100"
+              >
+                <BenefitTrackerCard
+                  benefit={b}
+                  card={card}
+                  userCard={userCard}
+                  year={currentYear}
+                  month={currentMonth}
+                  referenceDate={today}
+                  onEdit={onEditBenefit}
+                  onUnhide={onUnhideBenefit}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

@@ -323,6 +323,15 @@ export function getBenefitEffectiveEndDate(
 }
 
 /**
+ * Returns true when the user has explicitly hidden this credit or benefit.
+ */
+export function isBenefitHidden(
+  benefit: Pick<Benefit, 'isHidden'>
+): boolean {
+  return benefit.isHidden === true;
+}
+
+/**
  * Timezone-safe check returning true iff the benefit's effective end date is set and
  * the local calendar date of `referenceDate` is strictly after that date.
  */
@@ -1392,7 +1401,10 @@ export function calculateCardCreditStats(
 ): CardCreditStats {
   const safeFee = Math.max(0, Number.isFinite(card.annualFee) ? card.annualFee : 0);
   const activeCredits = card.benefits.filter(
-    (b) => b.type === "credit" && (!referenceDate || !isBenefitEnded(b, referenceDate))
+    (b) =>
+      b.type === "credit" &&
+      !isBenefitHidden(b) &&
+      (!referenceDate || !isBenefitEnded(b, referenceDate))
   );
   let totalCreditValue = 0;
   let faceCreditValue = 0;

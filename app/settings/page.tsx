@@ -824,10 +824,24 @@ export default function SettingsPage() {
               </p>
               <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/60 p-3 text-sm tabular-nums">
                 <div>Cards: {pendingImport.summary.cardsCount}</div>
-                <div>Wallet Cards: {pendingImport.summary.walletCardsCount}</div>
+                <div>
+                  Wallet Cards: {pendingImport.summary.walletCardsCount}
+                  {pendingImport.summary.hiddenCardsCount > 0 && (
+                    <span className="ml-1 text-muted-foreground">
+                      ({pendingImport.summary.hiddenCardsCount} hidden)
+                    </span>
+                  )}
+                </div>
                 <div>Credit Logs: {pendingImport.summary.benefitLogsCount}</div>
                 <div>Custom Valuations: {pendingImport.summary.customValuationsCount}</div>
-                <div>Benefits: {pendingImport.summary.benefitsCount}</div>
+                <div>
+                  Benefits: {pendingImport.summary.benefitsCount}
+                  {pendingImport.summary.hiddenBenefitsCount > 0 && (
+                    <span className="ml-1 text-muted-foreground">
+                      ({pendingImport.summary.hiddenBenefitsCount} hidden)
+                    </span>
+                  )}
+                </div>
                 <div>Transfer Bonuses: {pendingImport.summary.bonusesCount}</div>
                 <div>Transfer Partners: {pendingImport.summary.partnersCount}</div>
                 {pendingImport.summary.deletedCount > 0 && (

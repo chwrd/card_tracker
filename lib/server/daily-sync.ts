@@ -228,7 +228,7 @@ async function fetchDailyTransferBonuses(): Promise<{
         cardId,
         partnerId,
         bonusPercent: b.percent,
-        startDate: b.starts ?? today,
+        startDate: b.starts ?? (b.ends < today ? b.ends : today),
         endDate: b.ends,
         notes: noteParts.join(" • "),
         // Kill-switch for upstream ended/canceled bonuses; live window is also enforced by getBonusStatus

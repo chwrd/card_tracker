@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useTrackerData } from "@/lib/hooks/use-tracker-data";
+import { useTrackerData, useDatabaseActions } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useBreakEven } from "@/lib/hooks/use-break-even";
 import { CreditCardTile } from "@/components/cards/credit-card-tile";
@@ -22,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { FilterModal } from "@/components/ui/filter-modal";
-import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -37,6 +36,8 @@ import {
   CheckCircle2,
   CreditCard,
   DollarSign,
+  Eye,
+  EyeOff,
   Plus,
   Search,
   Trash2,
@@ -84,6 +85,7 @@ export default function CardsPage() {
     restoreDefaultWalletCards,
     removeStarterWalletCards,
   } = useTrackerData();
+  const { showToast } = useDatabaseActions();
 
   const isHydrated = useHydrated();
   const today = React.useMemo(
@@ -108,8 +110,8 @@ export default function CardsPage() {
   });
 
   const walletCardIds = React.useMemo(() => {
-    return new Set(walletByCardId.keys());
-  }, [walletByCardId]);
+    return new Set(activeWalletCards.map((w) => w.card.id));
+  }, [activeWalletCards]);
 
   const cardNamesById = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -148,21 +150,21 @@ export default function CardsPage() {
   const walletEcosystemIds = React.useMemo(
     () =>
       new Set(
-        walletCards
+        activeWalletCards
           .map((w) => w.card.ecosystemId)
           .filter((id): id is string => Boolean(id))
       ),
-    [walletCards]
+    [activeWalletCards]
   );
 
   const walletPartnerIds = React.useMemo(
     () =>
       new Set(
-        walletCards.flatMap((w) =>
+        activeWalletCards.flatMap((w) =>
           w.card.transfers.filter((t) => !t.disabled).map((t) => t.partnerId)
         )
       ),
-    [walletCards]
+    [activeWalletCards]
   );
 
   const matchesFilters = React.useCallback(
@@ -183,13 +185,49 @@ export default function CardsPage() {
     [deselectedIssuers, feeFilter, search]
   );
 
-  const filteredWallet = React.useMemo(
-    () =>
-      walletCards
-        .filter(({ card }) => matchesFilters(card))
-        .sort((a, b) => Number(b.userCard.isActive) - Number(a.userCard.isActive)),
-    [walletCards, matchesFilters]
+  const hiddenWalletCards = React.useMemo(
+    () => walletCards.filter(({ userCard }) => !userCard.isActive),
+    [walletCards]
   );
+
+  const filteredActiveWallet = React.useMemo(
+    () => activeWalletCards.filter(({ card }) => matchesFilters(card)),
+    [activeWalletCards, matchesFilters]
+  );
+
+  const filteredHiddenWallet = React.useMemo(
+    () => hiddenWalletCards.filter(({ card }) => matchesFilters(card)),
+    [hiddenWalletCards, matchesFilters]
+  );
+
+  const filteredWallet = React.useMemo(
+    () => [...filteredActiveWallet, ...filteredHiddenWallet],
+    [filteredActiveWallet, filteredHiddenWallet]
+  );
+
+  const handleToggleCardHidden = async (userCard: UserCard, cardName: string) => {
+    const nextActive = !userCard.isActive;
+    await updateUserCard(userCard.id, { isActive: nextActive });
+    if (!nextActive) {
+      showToast({
+        type: "info",
+        title: "Card hidden from wallet",
+        message: `${cardName} is hidden from dashboard and calculations.`,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            void updateUserCard(userCard.id, { isActive: true });
+          },
+        },
+      });
+    } else {
+      showToast({
+        type: "success",
+        title: "Card restored to wallet",
+        message: `${cardName} is visible on dashboard and included in calculations.`,
+      });
+    }
+  };
 
   // Hidden: non-target Card Database view
   // const filteredDatabase = React.useMemo(...);
@@ -236,7 +274,10 @@ export default function CardsPage() {
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">My Cards</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {walletCards.length} in wallet ({formatCurrency(totalAnnualFees)}/yr total fees) •{" "}
+            {hiddenWalletCards.length > 0
+              ? `${activeWalletCards.length} active · ${hiddenWalletCards.length} hidden`
+              : `${walletCards.length} in wallet`}{" "}
+            ({formatCurrency(totalAnnualFees)}/yr total fees) •{" "}
             {getTotalCatalogCardCount(allCardsWithDetails)} cards in local database
           </p>
         </div>
@@ -474,7 +515,10 @@ export default function CardsPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Wallet Cards <span className="tabular-nums text-muted-foreground">({filteredWallet.length})</span>
+              Wallet Cards{" "}
+              <span className="tabular-nums text-muted-foreground">
+                ({filteredActiveWallet.length})
+              </span>
             </h2>
             <div
               role="group"
@@ -510,18 +554,30 @@ export default function CardsPage() {
             </div>
           </div>
 
-          {cardsView === "grid" ? (
+          {filteredActiveWallet.length === 0 ? (
+            <Card className="border-dashed">
+              <div className="flex flex-col items-center justify-center px-6 py-8 text-center">
+                <EyeOff className="h-7 w-7 text-muted-foreground" />
+                <p className="mt-2.5 text-sm font-medium text-foreground">
+                  All matching cards are currently hidden.
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  See Hidden Cards below to view or unhide them.
+                </p>
+              </div>
+            </Card>
+          ) : cardsView === "grid" ? (
             <div
               className={cn(
                 "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
-                filteredWallet.length >= 6 &&
-                  !(filteredWallet.length <= 9 && filteredWallet.length % 3 === 0)
+                filteredActiveWallet.length >= 6 &&
+                  !(filteredActiveWallet.length <= 9 && filteredActiveWallet.length % 3 === 0)
                   ? "xl:grid-cols-4"
                   : undefined
               )}
             >
-              {filteredWallet.map(({ userCard, card }) => (
-                <div key={userCard.id} className={!userCard.isActive ? "opacity-65" : undefined}>
+              {filteredActiveWallet.map(({ userCard, card }) => (
+                <div key={userCard.id}>
                   <CreditCardTile
                     card={card}
                     userCard={userCard}
@@ -529,7 +585,16 @@ export default function CardsPage() {
                     breakEven={getCardBreakEven(card)}
                     actions={
                       <>
-                        {!userCard.isActive && <Badge variant="outline">Inactive</Badge>}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => void handleToggleCardHidden(userCard, card.name)}
+                          title="Hide card"
+                          aria-label={`Hide ${card.name}`}
+                          className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground dark:hover:bg-black/45 dark:hover:text-white"
+                        >
+                          <EyeOff className="h-4 w-4" />
+                        </Button>
                         <Button
                           size="icon"
                           variant="ghost"
@@ -560,9 +625,93 @@ export default function CardsPage() {
             </div>
           ) : (
             <WalletReferenceTable
-              walletCards={filteredWallet}
+              walletCards={filteredActiveWallet}
               referenceDate={today ?? undefined}
             />
+          )}
+
+          {filteredHiddenWallet.length > 0 && (
+            <section className="mt-10 space-y-4 rounded-2xl border border-dashed border-zinc-400/70 bg-zinc-200/70 p-5 sm:p-6 dark:border-border-strong dark:bg-muted/25">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <EyeOff className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <h2 className="text-base font-semibold tracking-tight text-muted-foreground">
+                    Hidden Cards{" "}
+                    <span className="tabular-nums">({filteredHiddenWallet.length})</span>
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Excluded from dashboard, calendar, optimizer, fees, and calculations.
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={cn(
+                  "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
+                  filteredActiveWallet.length >= 6 &&
+                    !(filteredActiveWallet.length <= 9 && filteredActiveWallet.length % 3 === 0)
+                    ? "xl:grid-cols-4"
+                    : filteredActiveWallet.length === 0 &&
+                        filteredHiddenWallet.length >= 6 &&
+                        !(
+                          filteredHiddenWallet.length <= 9 &&
+                          filteredHiddenWallet.length % 3 === 0
+                        )
+                      ? "xl:grid-cols-4"
+                      : undefined
+                )}
+              >
+                {filteredHiddenWallet.map(({ userCard, card }) => (
+                  <div
+                    key={userCard.id}
+                    className="grayscale brightness-90 contrast-75 opacity-60 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 focus-within:grayscale-0 focus-within:brightness-100 focus-within:contrast-100 focus-within:opacity-100 dark:brightness-100 dark:contrast-100"
+                  >
+                    <CreditCardTile
+                      card={card}
+                      userCard={userCard}
+                      showPerksCount={false}
+                      breakEven={getCardBreakEven(card)}
+                      actions={
+                        <>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => void handleToggleCardHidden(userCard, card.name)}
+                            title="Show card"
+                            aria-label={`Show ${card.name}`}
+                            className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground dark:hover:bg-black/45 dark:hover:text-white"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => openEditWallet(userCard, card.name)}
+                            title="Edit last annual payment, card open date, or notes"
+                            aria-label={`Edit ${card.name} settings`}
+                            className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground dark:hover:bg-black/45 dark:hover:text-white"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() =>
+                              setCardToRemove({ userCardId: userCard.id, cardName: card.name })
+                            }
+                            title="Remove from wallet"
+                            aria-label={`Remove ${card.name} from wallet`}
+                            className="h-11 w-11 md:h-9 md:w-9 text-crimson hover:bg-crimson/15 hover:text-red-700 dark:hover:bg-crimson/25 dark:hover:text-red-200 focus-visible:ring-crimson/60"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
         </div>
       )}
