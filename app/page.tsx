@@ -545,6 +545,8 @@ export default function DashboardPage() {
                     partnerMap={partnerMap}
                     walletByCardId={activeWalletByCardId}
                     embedded
+                    hideInWalletBadge
+                    hideStatusColumn
                   />
                 )}
               </TabsContent>

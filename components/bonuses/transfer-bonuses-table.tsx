@@ -23,6 +23,7 @@ interface TransferBonusesTableProps {
   embedded?: boolean;
   emptyMessage?: string;
   hideInWalletBadge?: boolean;
+  hideStatusColumn?: boolean;
   onEdit?: (bonus: TransferBonus) => void;
   onToggleHidden?: (bonus: TransferBonus, hide: boolean) => void;
   onDelete?: (bonusId: string) => void;
@@ -39,6 +40,7 @@ export function TransferBonusesTable({
   embedded = false,
   emptyMessage,
   hideInWalletBadge = false,
+  hideStatusColumn = false,
   onEdit,
   onToggleHidden,
   onDelete,
@@ -81,7 +83,9 @@ export function TransferBonusesTable({
             <th className="bg-muted px-3 py-3 text-center">Bonus</th>
             <th className="bg-muted px-3 py-3 text-center">Effective Ratio</th>
             <th className="bg-muted px-4 py-3">Window</th>
-            <th className="bg-muted px-3 py-3 text-center">Status</th>
+            {!hideStatusColumn && (
+              <th className="bg-muted px-3 py-3 text-center">Status</th>
+            )}
             {hasActions && <th className="bg-muted px-4 py-3 text-right">Actions</th>}
           </tr>
         </thead>
@@ -211,36 +215,38 @@ export function TransferBonusesTable({
                   )}
                 </td>
 
-                <td
-                  className={cn(
-                    "px-3 py-3 text-center whitespace-nowrap tabular-nums",
-                    isExpired && "opacity-75 group-hover:opacity-100 transition-opacity"
-                  )}
-                >
-                  {!status && (
-                    <Badge variant="outline" className="opacity-50">
-                      —
-                    </Badge>
-                  )}
-                  {status === "active" && (
-                    <Badge
-                      variant={
-                        daysLeft === 0
-                          ? "destructive"
-                          : daysLeft <= 30
-                            ? "warning"
-                            : "success"
-                      }
-                      className="tabular-nums"
-                    >
-                      {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
-                    </Badge>
-                  )}
-                  {status === "upcoming" && (
-                    <Badge variant="secondary">Upcoming</Badge>
-                  )}
-                  {isExpired && <Badge variant="outline">Historical</Badge>}
-                </td>
+                {!hideStatusColumn && (
+                  <td
+                    className={cn(
+                      "px-3 py-3 text-center whitespace-nowrap tabular-nums",
+                      isExpired && "opacity-75 group-hover:opacity-100 transition-opacity"
+                    )}
+                  >
+                    {!status && (
+                      <Badge variant="outline" className="opacity-50">
+                        —
+                      </Badge>
+                    )}
+                    {status === "active" && (
+                      <Badge
+                        variant={
+                          daysLeft === 0
+                            ? "destructive"
+                            : daysLeft <= 30
+                              ? "warning"
+                              : "success"
+                        }
+                        className="tabular-nums"
+                      >
+                        {daysLeft === 0 ? "Ends today" : `${daysLeft}d left`}
+                      </Badge>
+                    )}
+                    {status === "upcoming" && (
+                      <Badge variant="secondary">Upcoming</Badge>
+                    )}
+                    {isExpired && <Badge variant="outline">Historical</Badge>}
+                  </td>
+                )}
 
                 {hasActions && (
                   <td

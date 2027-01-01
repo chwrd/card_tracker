@@ -56,6 +56,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
+  Bug,
   Clock,
 } from "lucide-react";
 
@@ -319,11 +320,27 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Settings</h1>
-        <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
-          Manage theme preferences, card database, JSON backup &amp; restore, and offline PWA mode.
-        </p>
+      <div className="flex items-start justify-between gap-3 sm:items-center">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Settings</h1>
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
+            Manage theme preferences, card database, JSON backup &amp; restore, and offline PWA mode.
+          </p>
+        </div>
+        <a
+          href="https://github.com/chwrd/card_tracker/issues"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Report Issue on GitHub"
+          className={getButtonClasses({
+            variant: "default",
+            size: "sm",
+            className: "min-h-10 shrink-0 whitespace-nowrap sm:min-h-9",
+          })}
+        >
+          <Bug className="h-4 w-4" />
+          <span>Report Issue</span>
+        </a>
       </div>
 
       {statusMessage && (

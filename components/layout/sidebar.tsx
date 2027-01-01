@@ -22,6 +22,7 @@ import {
   History,
   Heart,
   Search,
+  Bug,
 } from "lucide-react";
 
 interface NavItem {
@@ -259,16 +260,38 @@ export function Sidebar() {
             <span className={cn("truncate", collapsed && "sr-only")}>Settings</span>
           </Link>
 
-          <div className="pt-1 border-t border-default/60">
+          <div className="space-y-1.5 border-t border-default/60 pt-2">
+            <a
+              href="https://github.com/chwrd/card_tracker/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                "group flex min-h-9 w-full items-center justify-center gap-2 rounded-full border border-default px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-border-strong hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                collapsed && "px-2"
+              )}
+              title={collapsed ? "Report Issue" : undefined}
+              aria-label="Report Issue on GitHub"
+            >
+              <Bug className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+              <span
+                className={cn(
+                  "truncate transition-opacity duration-200",
+                  collapsed ? "sr-only" : "opacity-100"
+                )}
+              >
+                Report Issue
+              </span>
+            </a>
+
             <Link
               href="/support"
               aria-current={supportActive ? "page" : undefined}
               className={cn(
-                "flex min-h-9 w-full items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 supportActive
                   ? "border-amber/30 bg-amber/12 text-amber-800 font-semibold shadow-xs dark:text-amber-300"
                   : "border-transparent text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15",
-                collapsed && "justify-center px-2"
+                collapsed && "px-2"
               )}
               title={collapsed ? "Support howcard" : undefined}
               aria-label="Support howcard"
