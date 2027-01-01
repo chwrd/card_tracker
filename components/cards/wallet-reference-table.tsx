@@ -36,9 +36,10 @@ interface WalletReferenceTableProps {
 export function calculateCardStats(
   card: WalletCardWithDetails["card"],
   referenceDate: Date = new Date(),
-  renewalDate?: string
+  renewalDate?: string,
+  annualFeeWaived?: boolean
 ) {
-  const stats = calculateCardCreditStats(card, referenceDate, renewalDate);
+  const stats = calculateCardCreditStats(card, referenceDate, renewalDate, annualFeeWaived);
   return {
     totalValue: stats.totalCreditValue,
     usedValue: stats.totalUsedValue,
@@ -90,7 +91,12 @@ export function WalletReferenceTable({
     for (const { userCard, card } of walletCards) {
       if (!userCard.isActive) continue;
       activeCount++;
-      const stats = calculateCardStats(card, today, userCard.renewalDate);
+      const stats = calculateCardStats(
+        card,
+        today,
+        userCard.renewalDate,
+        userCard.annualFeeWaived
+      );
       annualFees += stats.safeFee;
       totalBenefitValue += stats.totalValue;
       totalUsedValue += stats.usedValue;
@@ -200,7 +206,8 @@ export function WalletReferenceTable({
                 const { totalValue, usedValue, netUsed, safeFee } = calculateCardStats(
                   card,
                   today,
-                  userCard.renewalDate
+                  userCard.renewalDate,
+                  userCard.annualFeeWaived
                 );
 
                 const activeBenefits = card.benefits.filter(
@@ -316,7 +323,21 @@ export function WalletReferenceTable({
                     </td>
 
                     <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums">
-                      {safeFee === 0 ? "$0" : formatCurrency(safeFee)}
+                      {userCard.annualFeeWaived && card.annualFee > 0 ? (
+                        <span
+                          className="inline-flex flex-col items-end leading-tight"
+                          title={`Regular annual fee: ${formatCurrency(card.annualFee)}/yr (waived)`}
+                        >
+                          <span className="text-emerald-600 dark:text-emerald-400">$0</span>
+                          <span className="text-[11px] font-normal text-muted-foreground">
+                            Waived
+                          </span>
+                        </span>
+                      ) : safeFee === 0 ? (
+                        "$0"
+                      ) : (
+                        formatCurrency(safeFee)
+                      )}
                     </td>
 
                     <td className="px-4 py-3">

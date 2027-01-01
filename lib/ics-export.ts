@@ -11,6 +11,7 @@ import {
   getBenefitQuarterlyValue,
   getBenefitSemiAnnualHalfValue,
   getBonusStatus,
+  getEffectiveAnnualFee,
   getNextAnnualRefreshDate,
   isAnnualCredit,
   isBenefitEnded,
@@ -392,7 +393,13 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
       if (!userCard?.renewalDate || !isValidIsoDateString(userCard.renewalDate)) continue;
       const renewalDate = getNextAnnualRefreshDate(userCard.renewalDate, refDate);
       if (!isValidIsoDateString(renewalDate)) continue;
-      const feeStr = card.annualFee > 0 ? formatCurrency(card.annualFee) : "$0";
+      const effectiveFee = getEffectiveAnnualFee(card, userCard);
+      const feeStr =
+        userCard.annualFeeWaived && card.annualFee > 0
+          ? "$0 (Waived)"
+          : effectiveFee > 0
+            ? formatCurrency(effectiveFee)
+            : "$0";
 
       events.push({
         uid: `renewal-${card.id}-${renewalDate}@howcard.app`,

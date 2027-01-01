@@ -272,11 +272,17 @@ export async function mergeDailySnapshotIntoDb(
           parseDeletedCatalogIds(deletedCatalogSetting?.value).bonusIds
         );
         const deletedBonusKeys = options?.deletedBonusKeys;
-        const bonusesToPut = validBonuses.filter(
-          (b) =>
-            !deletedBonusIds.has(b.id) &&
-            !deletedBonusKeys?.has(`${b.cardId}::${b.partnerId}::${b.endDate}`)
-        );
+        const existingBonusMap = new Map(existingBonuses.map((b) => [b.id, b]));
+        const bonusesToPut = validBonuses
+          .filter(
+            (b) =>
+              !deletedBonusIds.has(b.id) &&
+              !deletedBonusKeys?.has(`${b.cardId}::${b.partnerId}::${b.endDate}`)
+          )
+          .map((b) => {
+            const existing = existingBonusMap.get(b.id);
+            return existing?.isHidden ? { ...b, isHidden: true } : b;
+          });
         const replacedIds = getReplacedSnapshotBonusIds(existingBonuses, validBonuses);
 
         if (replacedIds.size > 0) {

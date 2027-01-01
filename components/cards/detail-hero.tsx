@@ -6,7 +6,6 @@ import { ArrowLeft, Calendar, Eye, EyeOff, Pencil, Plus, RotateCcw, Sparkles, Tr
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CalloutBanner } from "@/components/ui/callout-banner";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
 import { CardReferralButton } from "@/components/referral/card-referral-button";
@@ -35,7 +34,6 @@ interface DetailHeroProps {
   onDeleteCustomCard: () => void;
   onOpenWalletEdit: () => void;
   onAddCardToWallet: () => Promise<void> | void;
-  onRemoveCardFromWallet: (userCardId: string) => Promise<void> | void;
   onToggleHidden?: () => Promise<void> | void;
 }
 
@@ -57,10 +55,8 @@ export function DetailHero({
   onDeleteCustomCard,
   onOpenWalletEdit,
   onAddCardToWallet,
-  onRemoveCardFromWallet,
   onToggleHidden,
 }: DetailHeroProps) {
-  const [confirmRemoveOpen, setConfirmRemoveOpen] = React.useState(false);
   const [isAdding, setIsAdding] = React.useState(false);
 
   const issuerLabel = getCardIssuerDisplayLabel(card);
@@ -113,18 +109,18 @@ export function DetailHero({
 
       {/* Hero Card Banner */}
       <div className="rounded-2xl border border-default bg-gradient-to-br from-white via-zinc-50 to-zinc-100 p-4 sm:p-6 text-zinc-900 shadow-md dark:from-zinc-900 dark:via-zinc-950 dark:to-black dark:text-zinc-50">
-        <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-            <CardArtwork
-              card={card}
-              size="hero"
-              className={
-                userCard && !userCard.isActive
-                  ? "shrink-0 grayscale brightness-90 contrast-75 opacity-55 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 dark:brightness-100 dark:contrast-100 dark:opacity-60"
-                  : "shrink-0"
-              }
-            />
-            <div className="min-w-0 space-y-2">
+        <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
+          <CardArtwork
+            card={card}
+            size="hero"
+            className={
+              userCard && !userCard.isActive
+                ? "mx-auto shrink-0 grayscale brightness-90 contrast-75 opacity-55 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 sm:mx-0 dark:brightness-100 dark:contrast-100 dark:opacity-60"
+                : "mx-auto shrink-0 sm:mx-0"
+            }
+          />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100">
                   {issuerLabel}
@@ -140,83 +136,89 @@ export function DetailHero({
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere] text-zinc-950 dark:text-zinc-50 sm:text-3xl">
-                {getCardFullName(card)}
-              </h1>
-              <p className="text-sm text-zinc-600 dark:text-zinc-300">
-                Earns{" "}
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {card.pointsCurrencyName}
-                </span>{" "}
-                • Annual Fee:{" "}
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {card.annualFee === 0 ? "No Annual Fee ($0)" : formatCurrency(card.annualFee)}
-                </span>
-              </p>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <CardReferralButton cardId={card.id} isLightBanner={false} size="sm" />
-            {userCard ? (
-              <>
-                <Button
-                  variant="secondary"
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <CardReferralButton
+                  cardId={card.id}
+                  isLightBanner={false}
                   size="sm"
-                  onClick={onOpenWalletEdit}
-                  title={`Last Annual Payment / Card Open Date: ${formatDate(userCard.renewalDate)}`}
-                  className="border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/20 dark:hover:text-white"
-                >
-                  <Calendar className="h-4 w-4" />
-                  <span>
-                    Renews {formatDate(getNextAnnualRefreshDate(userCard.renewalDate, today))} · Edit
-                  </span>
-                  <Pencil className="h-3 w-3 opacity-70" />
-                </Button>
-                {onToggleHidden && (
+                  className="min-h-10 px-3 text-sm font-medium sm:min-h-9"
+                />
+                {userCard ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="min-h-10 sm:min-h-9"
+                    onClick={onOpenWalletEdit}
+                  >
+                    <Pencil className="mr-1 h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                ) : (
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => void onToggleHidden()}
-                    title={
-                      userCard.isActive
-                        ? "Hide this card from dashboard, calendar, optimizer, and calculations"
-                        : "Unhide this card and include it in dashboard, calendar, optimizer, and calculations"
-                    }
-                    className="border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/20 dark:hover:text-white"
+                    disabled={isAdding}
+                    onClick={() => void handleAddToWallet()}
+                    className="min-h-10 sm:min-h-9 border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/20 dark:hover:text-white"
                   >
-                    {userCard.isActive ? (
-                      <>
-                        <EyeOff className="h-4 w-4" />
-                        Hide from Wallet
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="h-4 w-4" />
-                        Unhide
-                      </>
-                    )}
+                    <Plus className="h-4 w-4" />
+                    {isAdding ? "Adding..." : "Add to My Wallet"}
                   </Button>
                 )}
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setConfirmRemoveOpen(true)}
-                >
-                  Remove from Wallet
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="secondary"
-                disabled={isAdding}
-                onClick={() => void handleAddToWallet()}
-                className="border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/20 dark:hover:text-white"
-              >
-                <Plus className="h-4 w-4" />
-                {isAdding ? "Adding..." : "Add to My Wallet"}
-              </Button>
-            )}
+              </div>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere] text-zinc-950 dark:text-zinc-50 sm:text-3xl">
+              {getCardFullName(card)}
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-zinc-600 dark:text-zinc-300">
+              <span>
+                Earns{" "}
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {card.pointsCurrencyName}
+                </span>
+              </span>
+              <span className="text-zinc-400 dark:text-zinc-500" aria-hidden="true">
+                •
+              </span>
+              <span className="whitespace-nowrap">
+                Annual Fee:{" "}
+                {userCard?.annualFeeWaived && card.annualFee > 0 ? (
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    $0 (Waived)
+                    <span className="ml-1.5 font-normal text-zinc-500 line-through dark:text-zinc-400">
+                      {formatCurrency(card.annualFee)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                    {card.annualFee === 0 ? "No Annual Fee ($0)" : formatCurrency(card.annualFee)}
+                  </span>
+                )}
+              </span>
+              {userCard && (
+                <>
+                  <span
+                    className="hidden text-zinc-400 dark:text-zinc-500 lg:inline"
+                    aria-hidden="true"
+                  >
+                    •
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1 whitespace-nowrap"
+                    title={`Last Annual Payment / Card Open Date: ${formatDate(userCard.renewalDate)}`}
+                  >
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
+                    <span>
+                      Renews{" "}
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                        {formatDate(getNextAnnualRefreshDate(userCard.renewalDate, today))}
+                      </span>
+                    </span>
+                  </span>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -310,17 +312,6 @@ export function DetailHero({
         </Card>
       )}
 
-      {userCard && (
-        <ConfirmDialog
-          open={confirmRemoveOpen}
-          onOpenChange={setConfirmRemoveOpen}
-          title={`Remove ${card.name}?`}
-          description="This removes the card from your wallet. You can add it back from the catalog anytime."
-          confirmLabel="Remove"
-          variant="destructive"
-          onConfirm={() => onRemoveCardFromWallet(userCard.id)}
-        />
-      )}
     </>
   );
 }

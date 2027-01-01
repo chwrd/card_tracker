@@ -630,6 +630,9 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       if (typeof u.isActive !== "boolean") {
         return { error: `userCards[${idx}] (${u.id}) must have a boolean "isActive".` };
       }
+      if (u.annualFeeWaived !== undefined && typeof u.annualFeeWaived !== "boolean") {
+        return { error: `userCards[${idx}] (${u.id}) has invalid "annualFeeWaived".` };
+      }
 
       const uc: UserCard = {
         id: u.id.trim(),
@@ -639,6 +642,9 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
         isActive: u.isActive,
         notes: typeof u.notes === "string" ? u.notes : "",
       };
+      if (u.annualFeeWaived === true) {
+        uc.annualFeeWaived = true;
+      }
       if (isValidIsoDateString(u.lastPaymentDate)) {
         uc.lastPaymentDate = u.lastPaymentDate;
       }
@@ -797,6 +803,10 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
         return { error: `transferBonuses[${idx}] (${b.id}) must have valid YYYY-MM-DD "startDate" and "endDate".` };
       }
 
+      if (b.isHidden !== undefined && typeof b.isHidden !== "boolean") {
+        return { error: `transferBonuses[${idx}] (${b.id}) has invalid "isHidden".` };
+      }
+
       const tb: TransferBonus = {
         id: b.id.trim(),
         cardId: b.cardId.trim(),
@@ -806,6 +816,7 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
         endDate: b.endDate,
         notes: typeof b.notes === "string" ? b.notes : "",
         isActive: typeof b.isActive === "boolean" ? b.isActive : true,
+        ...(b.isHidden === true ? { isHidden: true } : {}),
       };
       return { value: tb, uniqueKey: tb.id };
     },

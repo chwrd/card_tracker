@@ -45,8 +45,10 @@ import {
   getBenefitRawAnnualValueUsed,
   getNextAnnualRefreshDate,
   getNextResetDate,
+  HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY,
   isAnnualCredit,
   isBenefitEnded,
+  isTrustedTravelerCredit,
   parseLocalDate,
   toISODateString,
 } from "@/lib/utils";
@@ -956,6 +958,7 @@ export interface ValuationsSettingsSlice {
   cardValuationsMap: Map<string, CardValuationEntry>;
   visibleCardValuations: CardValuationEntry[];
   optimizerMonthlySpend: Record<SpendCategory, number>;
+  hideGlobalEntryCredits: boolean;
 }
 
 export interface SyncMetadataSlice {
@@ -1023,7 +1026,9 @@ export interface DatabaseActionsValue {
   removeCardFromWallet: (userCardId: string) => Promise<void>;
   updateUserCard: (
     userCardId: string,
-    patch: Partial<Pick<UserCard, "renewalDate" | "isActive" | "notes" | "addedDate">>
+    patch: Partial<
+      Pick<UserCard, "renewalDate" | "isActive" | "notes" | "addedDate" | "annualFeeWaived">
+    >
   ) => Promise<void>;
   createCustomCard: (input: CreateCustomCardInput) => Promise<string>;
   updateCard: (cardId: string, patch: Partial<Omit<CreditCard, "id">>) => Promise<void>;
@@ -1113,6 +1118,7 @@ export interface DatabaseActionsValue {
   resetPointValuations: () => Promise<void>;
   updateOptimizerMonthlySpend: (next: Record<SpendCategory, number>) => Promise<void>;
   resetOptimizerMonthlySpend: (mode?: "default" | "empty") => Promise<void>;
+  setHideGlobalEntryCredits: (hide: boolean) => Promise<void>;
   exportDatabaseBackup: (options?: { format?: "delta" | "full" }) => Promise<ValidatedBackupPayload>;
   importDatabaseBackup: (backup: DatabaseBackup | unknown, mode: "replace" | "merge") => Promise<void>;
   syncDefaultCatalog: () => Promise<void>;
@@ -1218,6 +1224,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const [optimizerMonthlySpend, setOptimizerMonthlySpend] = React.useState<
     Record<SpendCategory, number>
   >(() => ({ ...EMPTY_MONTHLY_SPEND }));
+  const [hideGlobalEntryCredits, setHideGlobalEntryCreditsState] = React.useState(false);
 
   const refresh = React.useCallback(() => {
     setRefreshKey((k) => k + 1);
@@ -1532,6 +1539,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           nextPointValuations,
           programValuationsSetting,
           spendSetting,
+          hideGlobalEntrySetting,
           optimizerZeroSetting,
           lastSyncSetting,
           nextSyncSetting,
@@ -1550,6 +1558,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           db.pointValuations.toArray(),
           db.appSettings.get(PROGRAM_VALUATIONS_SETTING_KEY),
           db.appSettings.get("optimizerMonthlySpend"),
+          db.appSettings.get(HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY),
           db.appSettings.get("optimizerDefaultZeroReset_v1"),
           db.appSettings.get("lastDailySyncAt"),
           db.appSettings.get("nextDailySyncAt"),
@@ -1656,6 +1665,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           setPointValuations(nextPointValuations);
           setProgramValuations(nextProgramValuations);
           setOptimizerMonthlySpend(nextSpend);
+          setHideGlobalEntryCreditsState(hideGlobalEntrySetting?.value === "true");
           setTodayStr(toISODateString(new Date()));
           setLastDailySyncAt(lastSyncSetting?.value ?? legacyLastSyncSetting?.value ?? null);
           setNextDailySyncAt(nextSyncSetting?.value ?? legacyNextSyncSetting?.value ?? null);
@@ -1677,6 +1687,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           setPointValuations(fallback.pointValuations);
           setProgramValuations({});
           setOptimizerMonthlySpend(fallback.optimizerMonthlySpend);
+          setHideGlobalEntryCreditsState(false);
           setTodayStr(toISODateString(new Date()));
           setLastDailySyncAt(fallback.snapshotFetchedAt);
           setNextDailySyncAt(fallback.nextDailySyncAt);
@@ -1740,14 +1751,26 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     return map;
   }, [benefits]);
 
+  const visibleBenefitsByCard = React.useMemo(() => {
+    if (!hideGlobalEntryCredits) return rawBenefitsByCard;
+    const map = new Map<string, Benefit[]>();
+    for (const [cardId, list] of rawBenefitsByCard) {
+      const filtered = list.filter((b) => !isTrustedTravelerCredit(b));
+      if (filtered.length > 0) {
+        map.set(cardId, filtered);
+      }
+    }
+    return map;
+  }, [rawBenefitsByCard, hideGlobalEntryCredits]);
+
   const benefitsByCard = React.useMemo(() => {
     const userCardRenewalMap = new Map(userCards.map((u) => [u.cardId, u.renewalDate]));
     const refDate = todayStr ? parseLocalDate(todayStr) : null;
     if (userCardRenewalMap.size === 0 || !refDate) {
-      return rawBenefitsByCard;
+      return visibleBenefitsByCard;
     }
     const map = new Map<string, Benefit[]>();
-    for (const [cardId, list] of rawBenefitsByCard) {
+    for (const [cardId, list] of visibleBenefitsByCard) {
       const cardRenewal = userCardRenewalMap.get(cardId);
       if (!cardRenewal) {
         map.set(cardId, list);
@@ -1769,7 +1792,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       );
     }
     return map;
-  }, [rawBenefitsByCard, userCards, todayStr]);
+  }, [visibleBenefitsByCard, userCards, todayStr]);
 
   const { joinedCardTransfers, transfersByCard } = React.useMemo(() => {
     const ecoMap = new Map<string, TransferEcosystem>();
@@ -1866,7 +1889,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     const all: CardWithDetails[] = cards.map((card) => ({
       ...card,
       earnRates: [...(earnRatesByCard.get(card.id) ?? [])].sort((a, b) => b.multiplier - a.multiplier),
-      benefits: rawBenefitsByCard.get(card.id) ?? [],
+      benefits: visibleBenefitsByCard.get(card.id) ?? [],
       transfers: [...(transfersByCard.get(card.id) ?? [])].sort((a, b) =>
         a.partner.name.localeCompare(b.partner.name)
       ),
@@ -1881,10 +1904,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       catalogCardDetailsMap: detailsMap,
       catalogCardsWithDetails: targetCards,
     };
-  }, [cards, earnRatesByCard, rawBenefitsByCard, transfersByCard]);
+  }, [cards, earnRatesByCard, visibleBenefitsByCard, transfersByCard]);
 
   const { allCardsWithDetails, cardDetailsMap, cardsWithDetails } = React.useMemo(() => {
-    if (benefitsByCard === rawBenefitsByCard) {
+    if (benefitsByCard === visibleBenefitsByCard) {
       return {
         allCardsWithDetails: catalogAllCardsWithDetails,
         cardDetailsMap: catalogCardDetailsMap,
@@ -1907,7 +1930,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     };
   }, [
     benefitsByCard,
-    rawBenefitsByCard,
+    visibleBenefitsByCard,
     catalogAllCardsWithDetails,
     catalogCardDetailsMap,
     catalogCardsWithDetails,
@@ -1999,6 +2022,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
     if (todayStr) {
       for (const b of transferBonuses) {
+        if (b.isHidden) continue;
         const status = getBonusStatus(b, todayStr);
         if (status === "active") active.push(b);
         else if (status === "upcoming") upcoming.push(b);
@@ -2157,7 +2181,9 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const updateUserCard = React.useCallback(
     async (
       userCardId: string,
-      patch: Partial<Pick<UserCard, "renewalDate" | "isActive" | "notes" | "addedDate">>
+      patch: Partial<
+        Pick<UserCard, "renewalDate" | "isActive" | "notes" | "addedDate" | "annualFeeWaived">
+      >
     ) => {
       await db.userCards.update(userCardId, patch);
       let updatedAnnualIds: Set<string> | null = null;
@@ -3106,6 +3132,19 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const setHideGlobalEntryCredits = React.useCallback(async (hide: boolean) => {
+    setHideGlobalEntryCreditsState(hide);
+    try {
+      await db.appSettings.put({
+        key: HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY,
+        value: hide ? "true" : "false",
+      });
+    } catch (err) {
+      setHideGlobalEntryCreditsState(!hide);
+      throw err;
+    }
+  }, []);
+
   const exportDatabaseBackup = React.useCallback(
     async (options?: { format?: "delta" | "full" }): Promise<ValidatedBackupPayload> => {
       const requestedFormat = options?.format ?? "delta";
@@ -3376,6 +3415,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       );
     }
     await restoreCachedDefaultStateToDb();
+    setHideGlobalEntryCreditsState(false);
     refresh();
   }, [refresh]);
 
@@ -3474,6 +3514,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       resetPointValuations,
       updateOptimizerMonthlySpend,
       resetOptimizerMonthlySpend,
+      setHideGlobalEntryCredits,
       exportDatabaseBackup,
       importDatabaseBackup,
       syncDefaultCatalog,
@@ -3518,6 +3559,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       resetPointValuations,
       updateOptimizerMonthlySpend,
       resetOptimizerMonthlySpend,
+      setHideGlobalEntryCredits,
       exportDatabaseBackup,
       importDatabaseBackup,
       syncDefaultCatalog,
@@ -3594,6 +3636,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       cardValuationsMap,
       visibleCardValuations,
       optimizerMonthlySpend,
+      hideGlobalEntryCredits,
     }),
     [
       loading,
@@ -3603,6 +3646,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       cardValuationsMap,
       visibleCardValuations,
       optimizerMonthlySpend,
+      hideGlobalEntryCredits,
     ]
   );
 

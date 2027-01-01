@@ -11,6 +11,7 @@ import {
   formatCurrency,
   formatSignedCurrency,
   getCardSurfaceGradient,
+  getEffectiveAnnualFee,
   getIssuerLabel,
 } from "@/lib/utils";
 import type { CardWithDetails, UserCard } from "@/lib/types";
@@ -27,7 +28,14 @@ export function DashboardCardTile({
   referenceDate,
 }: DashboardCardTileProps) {
   const now = referenceDate ?? new Date();
-  const stats = calculateCardCreditStats(card, now, userCard?.renewalDate);
+  const isFeeWaived = Boolean(userCard?.annualFeeWaived && card.annualFee > 0);
+  const effectiveFee = getEffectiveAnnualFee(card, userCard);
+  const stats = calculateCardCreditStats(
+    card,
+    now,
+    userCard?.renewalDate,
+    userCard?.annualFeeWaived
+  );
   const credits = stats.activeCredits;
   const totalCreditValue = stats.totalCreditValue;
   const faceCreditValue = stats.faceCreditValue;
@@ -41,7 +49,7 @@ export function DashboardCardTile({
   const breakEvenVariant = netValue >= 0 ? "success" : "warning";
   const formattedNet = `${formatSignedCurrency(netValue)} net`;
   const breakEvenLabel =
-    card.annualFee === 0 && totalCreditValue === 0 ? "No AF" : formattedNet;
+    effectiveFee === 0 && totalCreditValue === 0 ? "No AF" : formattedNet;
 
   return (
     <div
@@ -84,9 +92,11 @@ export function DashboardCardTile({
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {getIssuerLabel(card.issuer)} &bull;{" "}
               <span className="tabular-nums">
-                {card.annualFee === 0
-                  ? "No AF"
-                  : `${formatCurrency(card.annualFee)}/yr`}
+                {isFeeWaived
+                  ? "$0 (Waived)"
+                  : effectiveFee === 0
+                    ? "No AF"
+                    : `${formatCurrency(effectiveFee)}/yr`}
               </span>
             </p>
           </div>
@@ -95,8 +105,10 @@ export function DashboardCardTile({
             variant={breakEvenVariant}
             className="shrink-0 text-[11px] tabular-nums"
             title={
-              card.annualFee === 0 && totalCreditValue === 0
-                ? "No annual fee"
+              effectiveFee === 0 && totalCreditValue === 0
+                ? isFeeWaived
+                  ? "Annual fee waived"
+                  : "No annual fee"
                 : `Break-even net value (credits used minus annual fee): ${breakEvenLabel}`
             }
           >

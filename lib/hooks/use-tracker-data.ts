@@ -71,6 +71,7 @@ export interface TrackerState {
   pointValuations: PointValuation[];
   programValuations: Record<string, number>;
   optimizerMonthlySpend: Record<SpendCategory, number>;
+  hideGlobalEntryCredits: boolean;
   todayStr: string;
   lastDailySyncAt: string | null;
   nextDailySyncAt: string | null;
@@ -107,6 +108,7 @@ export function useTrackerData() {
       pointValuations: valuations.pointValuations,
       programValuations: valuations.programValuations,
       optimizerMonthlySpend: valuations.optimizerMonthlySpend,
+      hideGlobalEntryCredits: valuations.hideGlobalEntryCredits,
       todayStr: syncMeta.todayStr,
       lastDailySyncAt: syncMeta.lastDailySyncAt,
       nextDailySyncAt: syncMeta.nextDailySyncAt,
@@ -162,6 +164,7 @@ export function useTrackerData() {
       resetPointValuations: actions.resetPointValuations,
       updateOptimizerMonthlySpend: actions.updateOptimizerMonthlySpend,
       resetOptimizerMonthlySpend: actions.resetOptimizerMonthlySpend,
+      setHideGlobalEntryCredits: actions.setHideGlobalEntryCredits,
       exportDatabaseBackup: actions.exportDatabaseBackup,
       importDatabaseBackup: actions.importDatabaseBackup,
       syncDefaultCatalog: actions.syncDefaultCatalog,

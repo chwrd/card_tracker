@@ -81,7 +81,7 @@ The centralized command center for your credit card wallet:
 ### 💳 My Cards & Card Details (`/cards` & `/cards/[id]`)
 Manage your personal card portfolio with complete visibility:
 - **Portfolio Overview:** Filter wallet cards by issuer or annual fee, view an active-wallet statement credit summary bar (`Credits Available`, `Credits Used`, `Remaining`, `Net Value`), inspect renewal dates, and review personal notes across dense full-artwork `CreditCardTile` cards with gradient scrims.
-- **Card Detail View (`/cards/[id]`):** High-contrast dark-graphite hero banner displaying official card artwork and deduplicated issuer/network badges.
+- **Card Detail View (`/cards/[id]`):** High-contrast dark-graphite hero banner displaying official card artwork, deduplicated issuer/network badges, inline renewal date and `$0 (Waived)` fee status, and a single `Edit` wallet settings modal (with **Annual fee waived**, visibility toggle, and `Remove from Wallet` confirmation).
 - **Segregated Benefits:** Dedicated sections for **Statement Credits** (monetary value) and **Card Benefits & Perks** (lounge passes, travel protections, status) with frequency and type filters, per-item **Hide / Unhide** controls (`isHidden`) excluding hidden items from KPIs, break-even math, calendar, dashboard expirations, and `.ics` exports, and automatic hiding past scheduled `endDate` (with a collapsible `SunsetNoticesCard` showing active end notices and hidden ended counts).
 - **Interactive Tracking Dialogs:**
   - `MonthlyBenefitDialog`: 12-month interactive grid to mark monthly credits used month by month, edit benefit descriptions inline (`BenefitDescriptionEditor`), auto-save **Perceived Value ($)** overrides (`BenefitPerceivedValueEditor`), track trial/promo **Activation Date** (`BenefitActivationEditor`), and inspect scheduled end-date notices.
@@ -103,7 +103,7 @@ Explore our pre-loaded library or configure custom cards:
 ### ✈️ Unified Transfer Partners & Bonuses Hub (`/transfer-partners`)
 A unified command center for airline, hotel, and rail loyalty transfers:
 - **3-Way View Switcher:**
-  - **Transfer Bonuses (Default):** Real-time tracker with `Active | Past` tabs and a `Cards | Table` view toggle for promotional transfer bonuses with countdown badges, effective ratio previews, and add/edit/delete management.
+  - **Transfer Bonuses (Default):** Real-time tracker with `Active | Past` tabs and a `Cards | Table` view toggle for promotional transfer bonuses with countdown badges, effective ratio previews, **Hide / Show** toggles (moving hidden promos into a collapsible-style `Hidden Bonuses` section excluded from dashboard counts and preserved across snapshot syncs), `Activate Now` for upcoming promos, and `Custom Bonus` / `Reset Default` actions.
   - **Transfer Partners:** Sticky-header, sticky-first-column matrix comparing transfer options across the ecosystems in your wallet (dynamically scoped to the highest annual fee card per ecosystem to prevent table clutter), with bonus expiry details folded into ratio badges/tooltips.
   - **All Ecosystems:** Comprehensive sticky-scroll matrix across all 12 ecosystems and 59 partners with a multi-select checkbox dropdown (defaulting to Major US Banks) and neutral-backed official issuer logos.
 - **Dynamic Partner Matrix:**
@@ -145,6 +145,7 @@ Industry-leading tracking directory for credit card policy, fee, and benefit upd
 - **Point Valuations:** Includes Amex Membership Rewards alongside wallet currencies in a balanced 6-card grid with `ValuationNumberInput`.
 - **PWA Capabilities:** Installable web app with full offline support via service worker.
 - **Creator Support & Transparency:** Voluntary creator support URLs (when configured via environment variables) with built-in FTC affiliate disclosures.
+- **Credit Display Preferences:** Optional **Hide Global Entry / TSA PreCheck credits** toggle excluding every-4-year Global Entry, TSA PreCheck, NEXUS, and SENTRI statement credits from cards, KPIs, break-even calculations, and calendar exports while preserving saved progress.
 - **JSON Backup & Restore:** Export compact delta backups (`howcard-backup-YYYY-MM-DD.json`, `schemaVersion: 4`, `format: "delta"`, ~5–20 KB) or full catalog snapshots (`howcard-full-backup-YYYY-MM-DD.json`, `schemaVersion: 3`, `format: "full"`), validate imports with inline error reporting and a dry-run count preview modal (including hidden card/benefit counts), and restore via non-destructive `Merge` or full `Replace`.
 - **Pre-Loaded Starter Pack:** One-click button to load the 5-card starter wallet.
 - **Local Data Reset:** Wipe local data back to clean defaults anytime via confirmation dialog.
@@ -230,7 +231,7 @@ flowchart TB
 | **Client Storage** | IndexedDB (`HowCardDB` v3) via Dexie.js 4.4.7 |
 | **PWA & Offline** | Web App Manifest (`app/manifest.ts`), Service Worker (`public/sw.js`) |
 | **Calendar Sync** | Universal iCalendar `.ics` generator (`lib/ics-export.ts`) |
-| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 104 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
+| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 108 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
 | **Server Sync** | Node.js `instrumentation.ts`, CardAPI client, Window Seats Club bonus feed |
 
 ### Request Budget & Privacy Invariants

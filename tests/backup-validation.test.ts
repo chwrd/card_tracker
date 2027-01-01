@@ -814,3 +814,54 @@ test("validateBackupPayload v3 full backup preserves isHidden boolean values and
   assert.equal(summary.hiddenCardsCount, 0);
   assert.equal(summary.hiddenBenefitsCount, 0);
 });
+
+test("validateBackupPayload validates userCards.annualFeeWaived and transferBonuses.isHidden", () => {
+  const valid = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    exportedAt: "2026-12-31T00:00:00.000Z",
+    data: {
+      cards: [makeCard({ id: "card-1" }), makeCard({ id: "card-2" }), makeCard({ id: "card-3" })],
+      userCards: [
+        makeUserCard({ id: "uc-waived", cardId: "card-1", annualFeeWaived: true }),
+        makeUserCard({ id: "uc-not-waived", cardId: "card-2", annualFeeWaived: false }),
+        makeUserCard({ id: "uc-omitted", cardId: "card-3" }),
+      ],
+      transferBonuses: [
+        makeBonus({ id: "tb-hidden", isHidden: true }),
+        makeBonus({ id: "tb-visible", isHidden: false }),
+        makeBonus({ id: "tb-omitted" }),
+      ],
+    },
+  });
+  assert.equal(valid.valid, true);
+  if (!valid.valid) return;
+
+  assert.equal(valid.payload.data.userCards[0].annualFeeWaived, true);
+  assert.equal(valid.payload.data.userCards[1].annualFeeWaived, undefined);
+  assert.equal(valid.payload.data.userCards[2].annualFeeWaived, undefined);
+
+  assert.equal(valid.payload.data.transferBonuses[0].isHidden, true);
+  assert.equal(valid.payload.data.transferBonuses[1].isHidden, undefined);
+  assert.equal(valid.payload.data.transferBonuses[2].isHidden, undefined);
+
+  const invalidWaived = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    data: {
+      userCards: [{ ...makeUserCard(), annualFeeWaived: "yes" }],
+    },
+  });
+  assert.equal(invalidWaived.valid, false);
+  assert.ok(invalidWaived.errors.some((e) => e.includes("annualFeeWaived")));
+
+  const invalidHiddenBonus = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    data: {
+      transferBonuses: [{ ...makeBonus(), isHidden: 1 }],
+    },
+  });
+  assert.equal(invalidHiddenBonus.valid, false);
+  assert.ok(invalidHiddenBonus.errors.some((e) => e.includes("isHidden")));
+});

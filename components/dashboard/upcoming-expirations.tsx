@@ -28,6 +28,7 @@ import {
   getBenefitQuarterKey,
   getBenefitQuarterlyValue,
   getBenefitTermResetInfo,
+  getEffectiveAnnualFee,
   getNextAnnualRefreshDate,
   getResetPeriodLabel,
   getSemiAnnualCompletionTargetRaw,
@@ -97,6 +98,7 @@ type UpcomingItem =
       cardColor: string;
       cardImageUrl?: string;
       annualFee: number;
+      feeWaived?: boolean;
     };
 
 function getUpcomingItemValue(item: UpcomingItem): number {
@@ -177,18 +179,20 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
       const nextRenewalDate = getNextAnnualRefreshDate(userCard.renewalDate, today);
       const renewalDays = daysUntil(nextRenewalDate, today);
       if (renewalDays <= 90) {
+        const effectiveFee = getEffectiveAnnualFee(card, userCard);
         items.push({
           kind: "renewal",
           id: `renewal-${userCard.id}`,
           date: nextRenewalDate,
           days: renewalDays,
-          title: card.annualFee > 0 ? "Annual fee renewal" : "Card anniversary",
+          title: effectiveFee > 0 ? "Annual fee renewal" : "Card anniversary",
           cardId: card.id,
           cardName: card.name,
           cardEmoji: card.iconEmoji,
           cardColor: card.color,
           cardImageUrl: card.imageUrl,
-          annualFee: card.annualFee,
+          annualFee: effectiveFee,
+          feeWaived: Boolean(userCard.annualFeeWaived && card.annualFee > 0),
         });
       }
 
@@ -770,9 +774,11 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                       ) : (
                         <div className="truncate text-xs leading-snug">
                           <span className="font-semibold text-foreground tabular-nums">
-                            {item.annualFee > 0
-                              ? `${formatCurrency(item.annualFee)}/yr`
-                              : "No Annual Fee"}
+                            {item.feeWaived
+                              ? "$0 (Waived)"
+                              : item.annualFee > 0
+                                ? `${formatCurrency(item.annualFee)}/yr`
+                                : "No Annual Fee"}
                           </span>{" "}
                           <span className="text-muted-foreground">
                             &bull; {formatDate(item.date)}

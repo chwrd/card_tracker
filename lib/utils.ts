@@ -862,9 +862,22 @@ export function getResetPeriodLabel(period: BenefitResetPeriod): string {
   return labels[period] || period;
 }
 
+export const HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY = 'hideGlobalEntryCredits';
+
 const TRUSTED_TRAVELER_RE = /global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/;
 const ONE_TIME_CREDIT_RE = /one[\s-]time|single[\s-]use/;
 const MULTI_YEAR_CREDIT_RE = /every\s+(?:2|3|4|5)\s+years?|multi[\s-]year|once\s+every/;
+
+/**
+ * Returns true if the benefit is a Global Entry, TSA PreCheck, NEXUS, or SENTRI credit.
+ */
+export function isTrustedTravelerCredit(
+  benefit: Pick<Benefit, 'type' | 'name' | 'description'>
+): boolean {
+  if (benefit.type !== 'credit') return false;
+  const text = `${benefit.name} ${benefit.description || ''}`.toLowerCase();
+  return TRUSTED_TRAVELER_RE.test(text);
+}
 
 /**
  * Returns true if the credit/benefit is considered an "Other Credit"
@@ -1394,12 +1407,21 @@ export interface CardCreditStats {
   safeFee: number;
 }
 
+export function getEffectiveAnnualFee(
+  card: Pick<CreditCard, "annualFee">,
+  userCard?: { annualFeeWaived?: boolean }
+): number {
+  if (userCard?.annualFeeWaived) return 0;
+  return Math.max(0, Number.isFinite(card.annualFee) ? card.annualFee : 0);
+}
+
 export function calculateCardCreditStats(
   card: Pick<CreditCard, "annualFee"> & { benefits: Benefit[] },
   referenceDate?: Date | null,
-  renewalDate?: string
+  renewalDate?: string,
+  annualFeeWaived?: boolean
 ): CardCreditStats {
-  const safeFee = Math.max(0, Number.isFinite(card.annualFee) ? card.annualFee : 0);
+  const safeFee = getEffectiveAnnualFee(card, { annualFeeWaived });
   const activeCredits = card.benefits.filter(
     (b) =>
       b.type === "credit" &&
@@ -1454,7 +1476,7 @@ export interface WalletCreditSummary {
 export function calculateWalletCreditSummary(
   walletCards: Array<{
     card: Pick<CreditCard, "annualFee"> & { benefits: Benefit[] };
-    userCard?: { renewalDate?: string };
+    userCard?: { renewalDate?: string; annualFeeWaived?: boolean };
   }>,
   referenceDate?: Date | null
 ): WalletCreditSummary {
@@ -1463,7 +1485,12 @@ export function calculateWalletCreditSummary(
   let totalUsedValue = 0;
 
   for (const { card, userCard } of walletCards) {
-    const stats = calculateCardCreditStats(card, referenceDate, userCard?.renewalDate);
+    const stats = calculateCardCreditStats(
+      card,
+      referenceDate,
+      userCard?.renewalDate,
+      userCard?.annualFeeWaived
+    );
     totalAnnualFees += stats.safeFee;
     totalCreditValue += stats.totalCreditValue;
     totalUsedValue += stats.totalUsedValue;

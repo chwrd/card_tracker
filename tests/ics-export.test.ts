@@ -431,3 +431,38 @@ test("generateCalendarIcs omits hidden monthly/quarterly/semi-annual credits but
   assert.equal(summaries.length, 1);
   assert.ok(summaries[0].toLowerCase().includes("renewal"));
 });
+
+test("generateCalendarIcs renders waived annual fee renewals accurately", () => {
+  const wallet = [
+    makeWalletCard(
+      { id: "card-waived-paid", name: "Waived Platinum", issuer: "amex", annualFee: 695 },
+      [],
+      { renewalDate: "2026-07-01", annualFeeWaived: true }
+    ),
+    makeWalletCard(
+      { id: "card-waived-free", name: "No Fee Card", issuer: "chase", annualFee: 0 },
+      [],
+      { renewalDate: "2026-08-01", annualFeeWaived: true }
+    ),
+    makeWalletCard(
+      { id: "card-regular-paid", name: "Venture X", issuer: "capital_one", annualFee: 395 },
+      [],
+      { renewalDate: "2026-09-01", annualFeeWaived: false }
+    ),
+  ];
+
+  const ics = generateCalendarIcs({
+    walletCards: wallet,
+    year: 2026,
+    referenceDate: parseLocalDate("2026-01-15"),
+    includeRenewals: true,
+    includeBonuses: false,
+  });
+
+  const summaries = unfoldIcs(ics).filter((l) => l.startsWith("SUMMARY:"));
+  assert.deepEqual(summaries, [
+    "SUMMARY:Waived Platinum - Annual Fee Renewal ($0 (Waived))",
+    "SUMMARY:No Fee Card - Annual Fee Renewal ($0)",
+    "SUMMARY:Venture X - Annual Fee Renewal ($395)",
+  ]);
+});

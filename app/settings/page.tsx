@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
+  useBenefitUsage,
   useCatalogData,
   useDatabaseActions,
   useSyncMetadata,
@@ -108,12 +109,18 @@ export default function SettingsPage() {
     transferEcosystems,
   } = useCatalogData();
   const { walletCards, activeWalletCards, walletByCardId } = useWalletCards();
+  const { benefits } = useBenefitUsage();
   const { activeBonuses, expiredBonuses } = useTransferBonuses();
-  const { pointValuations, programValuations, visibleCardValuations } =
-    useValuationsSettings();
+  const {
+    pointValuations,
+    programValuations,
+    visibleCardValuations,
+    hideGlobalEntryCredits,
+  } = useValuationsSettings();
   const {
     updateCardValuation,
     resetPointValuations,
+    setHideGlobalEntryCredits,
     exportDatabaseBackup,
     importDatabaseBackup,
     resetAllData,
@@ -149,10 +156,7 @@ export default function SettingsPage() {
     [walletByCardId]
   );
 
-  const visibleBenefitsCount = React.useMemo(
-    () => allCardsWithDetails.reduce((sum, c) => sum + c.benefits.length, 0),
-    [allCardsWithDetails]
-  );
+  const visibleBenefitsCount = benefits.length;
 
   const visibleEarnRatesCount = React.useMemo(
     () => allCardsWithDetails.reduce((sum, c) => sum + c.earnRates.length, 0),
@@ -642,6 +646,57 @@ export default function SettingsPage() {
 
       {/* Creator Support */}
       <ReferralManagerCard />
+
+      {/* Credit Display Preferences */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Credit Display</CardTitle>
+          <CardDescription>
+            Customize which statement credits appear across your dashboard, wallet, calendar, and calculations.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <label
+            htmlFor="hide-global-entry-credits"
+            className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
+          >
+            <input
+              id="hide-global-entry-credits"
+              type="checkbox"
+              checked={hideGlobalEntryCredits}
+              onChange={async (e) => {
+                const next = e.target.checked;
+                try {
+                  await setHideGlobalEntryCredits(next);
+                  setStatusMessage(null);
+                  showToast({
+                    type: "success",
+                    message: next
+                      ? "Global Entry / TSA PreCheck credits are now hidden."
+                      : "Global Entry / TSA PreCheck credits are now visible.",
+                  });
+                } catch {
+                  setStatusMessage({
+                    type: "error",
+                    text: "Failed to save credit display preference.",
+                  });
+                }
+              }}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-emerald"
+            />
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-foreground">
+                Hide Global Entry / TSA PreCheck credits
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Excludes every-4-year Global Entry, TSA PreCheck, NEXUS, and SENTRI statement
+                credits from cards, KPIs, break-even calculations, and calendar exports. Your saved
+                progress is preserved if you turn this back off.
+              </p>
+            </div>
+          </label>
+        </CardContent>
+      </Card>
 
       {/* Sample Cards (Demo Mode) */}
       <Card>

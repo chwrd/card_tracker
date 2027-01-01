@@ -99,7 +99,11 @@ export interface BreakEvenHookResult {
   byCardId: Map<string, BreakEvenResult>;
   getCardBreakEven: (
     card: BreakEvenCard,
-    options?: { walletCardsForPooling?: BreakEvenRewardCard[] }
+    options?: {
+      walletCardsForPooling?: BreakEvenRewardCard[];
+      annualFeeWaived?: boolean;
+      renewalDate?: string;
+    }
   ) => BreakEvenResult;
   valuationCtx: ValuationResolverContext;
 }
@@ -154,10 +158,21 @@ export function useBreakEven(
     [todayStr]
   );
 
-  const walletCards = React.useMemo(
-    () => activeWalletCards.map((w) => w.card),
-    [activeWalletCards]
-  );
+  const { walletCards, renewalDatesByCardId, annualFeeWaivedByCardId } = React.useMemo(() => {
+    const cardsList: BreakEvenCard[] = [];
+    const renewals = new Map<string, string>();
+    const waived = new Map<string, boolean>();
+    for (const w of activeWalletCards) {
+      cardsList.push(w.card);
+      if (w.userCard.renewalDate) renewals.set(w.card.id, w.userCard.renewalDate);
+      if (w.userCard.annualFeeWaived) waived.set(w.card.id, true);
+    }
+    return {
+      walletCards: cardsList,
+      renewalDatesByCardId: renewals,
+      annualFeeWaivedByCardId: waived,
+    };
+  }, [activeWalletCards]);
 
   const walletResult = React.useMemo(
     () =>
@@ -167,6 +182,8 @@ export function useBreakEven(
         valuationCtx,
         mode,
         referenceDate,
+        renewalDatesByCardId,
+        annualFeeWaivedByCardId,
         includePortalAndPromoRates,
       }),
     [
@@ -175,6 +192,8 @@ export function useBreakEven(
       valuationCtx,
       mode,
       referenceDate,
+      renewalDatesByCardId,
+      annualFeeWaivedByCardId,
       includePortalAndPromoRates,
     ]
   );
@@ -182,16 +201,31 @@ export function useBreakEven(
   const getCardBreakEven = React.useCallback(
     (
       card: BreakEvenCard,
-      options?: { walletCardsForPooling?: BreakEvenRewardCard[] }
+      options?: {
+        walletCardsForPooling?: BreakEvenRewardCard[];
+        annualFeeWaived?: boolean;
+        renewalDate?: string;
+      }
     ): BreakEvenResult => {
       const existing = walletResult.byCardId.get(card.id);
-      if (existing && !options?.walletCardsForPooling) {
+      if (
+        existing &&
+        !options?.walletCardsForPooling &&
+        options?.annualFeeWaived === undefined &&
+        options?.renewalDate === undefined
+      ) {
         return existing;
       }
+      const waived =
+        options?.annualFeeWaived ?? annualFeeWaivedByCardId.get(card.id) ?? false;
+      const renewalDate =
+        options?.renewalDate ?? renewalDatesByCardId.get(card.id);
       return calculateCardBreakEven({
         card,
         mode,
         referenceDate,
+        renewalDate,
+        annualFeeWaived: waived,
         estimatedRewardsYield: existing?.estimatedRewardsYield,
         hasBudgetData: walletResult.summary.hasBudgetData,
         optimizerMonthlySpend,
@@ -203,6 +237,8 @@ export function useBreakEven(
     [
       walletResult.byCardId,
       walletResult.summary.hasBudgetData,
+      annualFeeWaivedByCardId,
+      renewalDatesByCardId,
       mode,
       referenceDate,
       optimizerMonthlySpend,

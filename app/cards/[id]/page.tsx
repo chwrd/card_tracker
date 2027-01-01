@@ -189,6 +189,7 @@ function CardDetailContent() {
 
   // Edit wallet renewal
   const [walletEditOpen, setWalletEditOpen] = React.useState(false);
+  const [removeWalletConfirmOpen, setRemoveWalletConfirmOpen] = React.useState(false);
 
   // Benefit breakdown dialog
   const [modalBenefit, setModalBenefit] = React.useState<Benefit | null>(null);
@@ -298,7 +299,10 @@ function CardDetailContent() {
     );
   }
 
-  const cardBreakEven = getCardBreakEven(card);
+  const cardBreakEven = getCardBreakEven(card, {
+    annualFeeWaived: userCard?.annualFeeWaived,
+    renewalDate: userCard?.renewalDate,
+  });
   const cardBonuses = activeBonuses.filter((b) => b.cardId === card.id);
 
   const openAddCredit = () => {
@@ -555,7 +559,6 @@ function CardDetailContent() {
           setWalletEditOpen(true);
         }}
         onAddCardToWallet={() => addCardToWallet(card.id)}
-        onRemoveCardFromWallet={(userCardId) => removeCardFromWallet(userCardId)}
         onToggleHidden={handleToggleCardHidden}
       />
 
@@ -1075,6 +1078,10 @@ function CardDetailContent() {
         title="Wallet Settings"
         renewalDate={userCard?.renewalDate ?? ""}
         notes={userCard?.notes ?? ""}
+        annualFee={card.annualFee}
+        annualFeeWaived={userCard?.annualFeeWaived ?? false}
+        isActive={userCard?.isActive ?? true}
+        showActiveToggle
         today={today}
         saveLabel="Save"
         notesPlaceholder="Retention offers, downgrade plans, etc."
@@ -1083,9 +1090,33 @@ function CardDetailContent() {
           await updateUserCard(userCard.id, {
             renewalDate: patch.renewalDate,
             notes: patch.notes,
+            ...(patch.annualFeeWaived !== undefined
+              ? { annualFeeWaived: patch.annualFeeWaived }
+              : {}),
+            ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
           });
         }}
+        onRemove={
+          userCard
+            ? () => {
+                setWalletEditOpen(false);
+                setRemoveWalletConfirmOpen(true);
+              }
+            : undefined
+        }
       />
+
+      {userCard && (
+        <ConfirmDialog
+          open={removeWalletConfirmOpen}
+          onOpenChange={setRemoveWalletConfirmOpen}
+          title={`Remove ${card.name}?`}
+          description="This removes the card from your wallet. You can add it back from the catalog anytime."
+          confirmLabel="Remove"
+          variant="destructive"
+          onConfirm={() => removeCardFromWallet(userCard.id)}
+        />
+      )}
 
       {/* Unified Benefit Action Dialog */}
       <BenefitActionDialog

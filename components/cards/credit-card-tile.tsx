@@ -14,6 +14,7 @@ import {
   formatCurrency,
   formatDate,
   getCardSurfaceGradient,
+  getEffectiveAnnualFee,
   getIssuerLabel,
   getNextAnnualRefreshDate,
   isBenefitEnded,
@@ -177,7 +178,14 @@ export function CreditCardTile({
   const activeBenefits = card.benefits.filter(
     (b) => !isBenefitHidden(b) && !isBenefitEnded(b, now)
   );
-  const stats = calculateCardCreditStats(card, now, userCard?.renewalDate);
+  const isFeeWaived = Boolean(userCard?.annualFeeWaived && card.annualFee > 0);
+  const effectiveFee = getEffectiveAnnualFee(card, userCard);
+  const stats = calculateCardCreditStats(
+    card,
+    now,
+    userCard?.renewalDate,
+    userCard?.annualFeeWaived
+  );
   const credits = stats.activeCredits;
   const perks = activeBenefits.filter((b) => b.type !== "credit");
   const totalCreditValue = stats.totalCreditValue;
@@ -193,6 +201,8 @@ export function CreditCardTile({
       card,
       mode: "credits-only",
       referenceDate: now,
+      renewalDate: userCard?.renewalDate,
+      annualFeeWaived: userCard?.annualFeeWaived,
     });
   const nextRefreshDate = userCard ? getNextAnnualRefreshDate(userCard.renewalDate, now) : null;
   const renewalDays = nextRefreshDate ? daysUntil(nextRefreshDate, now) : null;
@@ -251,7 +261,11 @@ export function CreditCardTile({
           <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/90">
             <span className="truncate">{card.pointsCurrencyName}</span>
             <span className="font-semibold shrink-0 tabular-nums">
-              {card.annualFee === 0 ? "No AF" : `${formatCurrency(card.annualFee)}/yr`}
+              {isFeeWaived
+                ? "$0 (Waived)"
+                : effectiveFee === 0
+                  ? "No AF"
+                  : `${formatCurrency(effectiveFee)}/yr`}
             </span>
           </div>
         </div>

@@ -34,10 +34,11 @@ import type { TransferBonus } from "@/lib/types";
 import {
   AlertTriangle,
   Calendar,
+  Eye,
+  EyeOff,
   LayoutGrid,
   Pencil,
   Plus,
-  Power,
   RotateCcw,
   Sparkles,
   Table2,
@@ -47,7 +48,7 @@ import {
 
 export function BonusesTab() {
   const bonusFormId = React.useId();
-  const { activeBonuses, upcomingBonuses, expiredBonuses } = useTransferBonuses();
+  const { transferBonuses, activeBonuses, upcomingBonuses, expiredBonuses } = useTransferBonuses();
   const {
     transferPartners,
     allCardsWithDetails,
@@ -229,30 +230,28 @@ export function BonusesTab() {
     () => filterBonusList(expiredBonuses),
     [expiredBonuses, filterBonusList]
   );
+  const visibleHiddenBonuses = React.useMemo(
+    () =>
+      filterBonusList(transferBonuses.filter((b) => b.isHidden === true))
+        .slice()
+        .sort((a, b) => b.endDate.localeCompare(a.endDate)),
+    [filterBonusList, transferBonuses]
+  );
 
-  const handleToggleBonusActive = (
-    bonus: TransferBonus,
-    makeActive: boolean,
-    activateNow = false
-  ) => {
+  const handleToggleBonusHidden = (bonus: TransferBonus, hide: boolean) => {
+    void updateTransferBonus(bonus.id, { isHidden: hide ? true : undefined });
+  };
+
+  const handleActivateNow = (bonus: TransferBonus) => {
     const today = toISODateString(new Date());
-    if (!makeActive) {
-      void updateTransferBonus(bonus.id, { isActive: false });
-    } else {
-      const future = new Date();
-      future.setDate(future.getDate() + 30);
-      const nextStart = activateNow
-        ? today
-        : bonus.endDate < today
-          ? today
-          : bonus.startDate;
-      const nextEnd = bonus.endDate < nextStart ? toISODateString(future) : bonus.endDate;
-      void updateTransferBonus(bonus.id, {
-        isActive: true,
-        startDate: nextStart,
-        endDate: nextEnd,
-      });
-    }
+    const future = new Date();
+    future.setDate(future.getDate() + 30);
+    const nextEnd = bonus.endDate < today ? toISODateString(future) : bonus.endDate;
+    void updateTransferBonus(bonus.id, {
+      isActive: true,
+      startDate: today,
+      endDate: nextEnd,
+    });
   };
 
   const renderBonusCard = (bonus: TransferBonus, mode: "active" | "upcoming" | "expired") => {
@@ -363,53 +362,40 @@ export function BonusesTab() {
               Edit
             </Button>
 
-            {mode === "upcoming" ? (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-10 min-h-10 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:px-3 lg:h-9 lg:min-h-9"
-                  onClick={() => handleToggleBonusActive(bonus, true, true)}
-                  title="Start promotion today"
-                >
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
-                  Activate Now
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-10 min-h-10 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:px-3 lg:h-9 lg:min-h-9"
-                  onClick={() => handleToggleBonusActive(bonus, false)}
-                  title="End promotion"
-                >
-                  <Power className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
-                  End
-                </Button>
-              </>
-            ) : (
+            {mode === "upcoming" && !bonus.isHidden && (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
                 className="h-10 min-h-10 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:px-3 lg:h-9 lg:min-h-9"
-                onClick={() => handleToggleBonusActive(bonus, mode !== "active")}
-                title={mode === "active" ? "End promotion early" : "Reactivate promotion"}
+                onClick={() => handleActivateNow(bonus)}
+                title="Start promotion today"
               >
-                {mode === "active" ? (
-                  <>
-                    <Power className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
-                    End
-                  </>
-                ) : (
-                  <>
-                    <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
-                    Reactivate
-                  </>
-                )}
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
+                Activate Now
               </Button>
             )}
+
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-10 min-h-10 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:px-3 lg:h-9 lg:min-h-9"
+              onClick={() => handleToggleBonusHidden(bonus, !bonus.isHidden)}
+              title={bonus.isHidden ? "Show bonus" : "Hide bonus"}
+            >
+              {bonus.isHidden ? (
+                <>
+                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  Show
+                </>
+              ) : (
+                <>
+                  <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                  Hide
+                </>
+              )}
+            </Button>
 
             <Button
               type="button"
@@ -538,7 +524,7 @@ export function BonusesTab() {
 
             <Button size="default" onClick={() => openNewBonusModal()} className="flex-1 whitespace-nowrap sm:flex-initial">
               <Plus className="h-4 w-4" />
-              Log Bonus
+              Custom Bonus
             </Button>
 
             <div
@@ -598,7 +584,7 @@ export function BonusesTab() {
                             className="min-h-10 sm:min-h-9"
                             onClick={() => setBonusWalletOnly(false)}
                           >
-                            Show All {activeBonuses.length + upcomingBonuses.length} Bonuses
+                            Show All ({activeBonuses.length + upcomingBonuses.length})
                           </Button>
                         ),
                       }
@@ -621,19 +607,15 @@ export function BonusesTab() {
                     <div className="flex flex-wrap justify-center gap-2">
                       {bonusWalletOnly && activeBonuses.length > 0 && (
                         <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
-                          Show All {activeBonuses.length} Bonuses
+                          Show All ({activeBonuses.length})
                         </Button>
                       )}
                       <Button
                         variant={bonusWalletOnly && activeBonuses.length > 0 ? "outline" : "default"}
-                        onClick={() => openNewBonusModal()}
+                        onClick={() => void seedSampleBonusesOnly()}
                       >
-                        <Plus className="h-4 w-4" />
-                        Add Transfer Bonus
-                      </Button>
-                      <Button variant="outline" onClick={() => void seedSampleBonusesOnly()}>
                         <RotateCcw className="h-4 w-4" />
-                        Load Default Bonuses
+                        Reset Default
                       </Button>
                     </div>
                   }
@@ -677,12 +659,9 @@ export function BonusesTab() {
                 : "No current transfer bonuses."
             }
             onEdit={(bonus) => openNewBonusModal(bonus)}
-            onToggleActive={handleToggleBonusActive}
+            onToggleHidden={handleToggleBonusHidden}
             onDelete={(id) => {
-              const b =
-                activeBonuses.find((item) => item.id === id) ??
-                upcomingBonuses.find((item) => item.id === id) ??
-                expiredBonuses.find((item) => item.id === id);
+              const b = transferBonuses.find((item) => item.id === id);
               if (b) setBonusToDelete(b);
               else void deleteTransferBonus(id);
             }}
@@ -702,7 +681,7 @@ export function BonusesTab() {
                         className="min-h-10 sm:min-h-9"
                         onClick={() => setBonusWalletOnly(false)}
                       >
-                        Show All {expiredBonuses.length} Bonuses
+                        Show All ({expiredBonuses.length})
                       </Button>
                     ),
                   }
@@ -724,7 +703,7 @@ export function BonusesTab() {
               action={
                 bonusWalletOnly && expiredBonuses.length > 0 ? (
                   <Button variant="outline" onClick={() => setBonusWalletOnly(false)}>
-                    Show All {expiredBonuses.length} Bonuses
+                    Show All ({expiredBonuses.length})
                   </Button>
                 ) : undefined
               }
@@ -745,15 +724,66 @@ export function BonusesTab() {
           hideInWalletBadge={bonusWalletOnly}
           emptyMessage="No past bonuses yet — ended or expired transfer bonuses appear here."
           onEdit={(bonus) => openNewBonusModal(bonus)}
-          onToggleActive={handleToggleBonusActive}
+          onToggleHidden={handleToggleBonusHidden}
           onDelete={(id) => {
-            const b =
-              expiredBonuses.find((item) => item.id === id) ??
-              activeBonuses.find((item) => item.id === id);
+            const b = transferBonuses.find((item) => item.id === id);
             if (b) setBonusToDelete(b);
             else void deleteTransferBonus(id);
           }}
         />
+      )}
+
+      {/* Hidden Bonuses Section */}
+      {visibleHiddenBonuses.length > 0 && (
+        <div className="mt-10 space-y-4 rounded-2xl border border-dashed border-zinc-400/70 bg-zinc-200/70 p-5 sm:p-6 dark:border-border-strong dark:bg-muted/25">
+          <div>
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+              <EyeOff className="h-4 w-4 text-muted-foreground" />
+              Hidden Bonuses ({visibleHiddenBonuses.length})
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Excluded from active, upcoming, past lists, and your dashboard.
+            </p>
+          </div>
+          {bonusDisplayMode === "cards" ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
+              {visibleHiddenBonuses.map((b) => {
+                const today = toISODateString(new Date());
+                const mode = !b.isActive || b.endDate < today
+                  ? "expired"
+                  : b.startDate > today
+                    ? "upcoming"
+                    : "active";
+                return (
+                  <div
+                    key={b.id}
+                    className="grayscale brightness-90 contrast-75 opacity-60 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 focus-within:grayscale-0 focus-within:brightness-100 focus-within:contrast-100 focus-within:opacity-100 dark:brightness-100 dark:contrast-100"
+                  >
+                    {renderBonusCard(b, mode)}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grayscale brightness-90 contrast-75 opacity-80 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 focus-within:grayscale-0 focus-within:brightness-100 focus-within:contrast-100 focus-within:opacity-100 dark:brightness-100 dark:contrast-100">
+              <TransferBonusesTable
+                bonuses={visibleHiddenBonuses}
+                cardDetailsMap={cardDetailsMap}
+                partnerMap={partnerMap}
+                walletByCardId={walletByCardId}
+                embedded
+                hideInWalletBadge={bonusWalletOnly}
+                onEdit={(bonus) => openNewBonusModal(bonus)}
+                onToggleHidden={handleToggleBonusHidden}
+                onDelete={(id) => {
+                  const b = transferBonuses.find((item) => item.id === id);
+                  if (b) setBonusToDelete(b);
+                  else void deleteTransferBonus(id);
+                }}
+              />
+            </div>
+          )}
+        </div>
       )}
 
       {/* Add / Edit Bonus Modal */}

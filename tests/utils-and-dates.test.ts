@@ -21,6 +21,7 @@ import {
   getCardFullName,
   getCategoryLabel,
   getCurrencyLabel,
+  getEffectiveAnnualFee,
   getIssuerColor,
   getNextResetDate,
   getQuarterIndexFromMonth,
@@ -28,11 +29,13 @@ import {
   getSemiAnnualCompletionTargetRaw,
   getTotalCatalogCardCount,
   hasCustomPerceivedValue,
+  HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY,
   isBenefitCompleteForPeriod,
   isBenefitHidden,
   isLightHexColor,
   isOtherCredit,
   isSemiAnnualPeriodCompleted,
+  isTrustedTravelerCredit,
   parseLocalDate,
   toISODateString,
   trackAnnualCreditRenewal,
@@ -193,6 +196,33 @@ test("period completion, wallet summary, color, label, and catalog count helpers
   assert.equal(summary.netUsed, -290);
   assert.equal(summary.netPotential, -180);
 
+  assert.equal(getEffectiveAnnualFee({ annualFee: 695 }), 695);
+  assert.equal(getEffectiveAnnualFee({ annualFee: 695 }, { annualFeeWaived: true }), 0);
+  assert.equal(getEffectiveAnnualFee({ annualFee: 695 }, { annualFeeWaived: false }), 695);
+  assert.equal(getEffectiveAnnualFee({ annualFee: 0 }, { annualFeeWaived: true }), 0);
+  assert.equal(getEffectiveAnnualFee({ annualFee: -25 }), 0);
+  assert.equal(getEffectiveAnnualFee({ annualFee: Number.NaN }), 0);
+
+  const waivedWallet = [
+    makeTestWalletCard(
+      { annualFee: 300 },
+      [monthly],
+      { annualFeeWaived: true }
+    ),
+    makeTestWalletCard(
+      { id: "card-normal", annualFee: 95 },
+      []
+    ),
+  ];
+  const waivedSummary = calculateWalletCreditSummary(waivedWallet, parseLocalDate("2026-05-15"));
+  assert.equal(
+    waivedSummary.totalAnnualFees,
+    95,
+    "waived fee must apply only to the waived card, leaving other cards unchanged"
+  );
+  assert.equal(waivedSummary.netUsed, 10 - 95);
+  assert.equal(waivedSummary.netPotential, 120 - 95);
+
   assert.equal(isLightHexColor("#FFFFFF"), true);
   assert.equal(isLightHexColor("#111827"), false);
   assert.equal(getIssuerColor("chase"), "#003087");
@@ -207,6 +237,48 @@ test("period completion, wallet summary, color, label, and catalog count helpers
   assert.equal(getBenefitActivationDurationMonths({ name: "Annual Credit" }), null);
   assert.equal(isOtherCredit({ name: "Uber Cash", description: "", resetPeriod: "monthly" }), false);
   assert.equal(isOtherCredit({ name: "One-Time Bonus", description: "", resetPeriod: "one_time" }), true);
+  assert.equal(HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY, "hideGlobalEntryCredits");
+  assert.equal(
+    isTrustedTravelerCredit({
+      type: "credit",
+      name: "Global Entry / TSA PreCheck / NEXUS Credit",
+      description: "Up to $120 statement credit every 4 years",
+    }),
+    true
+  );
+  assert.equal(
+    isTrustedTravelerCredit({
+      type: "credit",
+      name: "TSA PreCheck Fee Reimbursement",
+      description: "",
+    }),
+    true
+  );
+  assert.equal(
+    isTrustedTravelerCredit({
+      type: "credit",
+      name: "Application Fee Credit",
+      description: "Reimburses NEXUS or SENTRI enrollment fee every 4 years",
+    }),
+    true
+  );
+  assert.equal(
+    isTrustedTravelerCredit({
+      type: "perk",
+      name: "Global Entry / TSA PreCheck Benefit",
+      description: "",
+    }),
+    false,
+    "non-credit benefits must not match isTrustedTravelerCredit"
+  );
+  assert.equal(
+    isTrustedTravelerCredit({
+      type: "credit",
+      name: "$219 CLEAR Plus Credit",
+      description: "Annual statement credit for CLEAR Plus membership",
+    }),
+    false
+  );
   assert.equal(getBenefitFrequencyBadgeLabel(monthly), "Monthly");
   assert.equal(getBenefitAnnualLabel(monthly), "$120 total annual credit");
   assert.equal(cleanBenefitDescription("Per month ($120/yr annualized credit)"), "Per month");

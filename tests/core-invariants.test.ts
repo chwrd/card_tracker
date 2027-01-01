@@ -1178,3 +1178,90 @@ test("hidden credits are excluded from calculateCardCreditStats and break-even c
   assert.equal(walletBe.summary.creditsPotential, 150);
   assert.equal(walletBe.summary.netValue, -450);
 });
+
+test("annualFeeWaived zeroes only the waived card fee in card and wallet break-even calculations", () => {
+  const refDate = new Date(2026, 4, 15);
+  const waivedCard = makeBreakEvenCard({
+    id: "card-waived",
+    annualFee: 350,
+    benefits: [
+      makeTestBenefit({
+        id: "b-waived-credit",
+        cardId: "card-waived",
+        type: "credit",
+        annualValue: 120,
+        resetPeriod: "annual",
+        usedValue: 100,
+        annualCompletion: { "2026": 100 },
+      }),
+    ],
+  });
+  const regularCard = makeBreakEvenCard({
+    id: "card-regular",
+    annualFee: 95,
+    benefits: [
+      makeTestBenefit({
+        id: "b-regular-credit",
+        cardId: "card-regular",
+        type: "credit",
+        annualValue: 50,
+        resetPeriod: "annual",
+        usedValue: 20,
+        annualCompletion: { "2026": 20 },
+      }),
+    ],
+  });
+
+  const ctx = {
+    pointValuations: getDefaultPointValuations(),
+    programValuations: {},
+    transferPartners: getDefaultTransferPartners(),
+    transferEcosystems: getDefaultTransferEcosystems(),
+  };
+
+  const singleWaived = calculateCardBreakEven({
+    card: waivedCard,
+    annualFeeWaived: true,
+    mode: "credits-only",
+    referenceDate: refDate,
+  });
+  assert.equal(singleWaived.annualFee, 0);
+  assert.equal(singleWaived.status, "zero-fee");
+  assert.equal(singleWaived.recoveryPercent, null);
+  assert.equal(singleWaived.netValue, 100);
+
+  const singleUnwaived = calculateCardBreakEven({
+    card: waivedCard,
+    annualFeeWaived: false,
+    mode: "credits-only",
+    referenceDate: refDate,
+  });
+  assert.equal(singleUnwaived.annualFee, 350);
+  assert.equal(singleUnwaived.netValue, -250);
+
+  const walletWaived = calculateWalletBreakEven({
+    cards: [waivedCard, regularCard],
+    optimizerMonthlySpend: {},
+    valuationCtx: ctx,
+    mode: "credits-only",
+    referenceDate: refDate,
+    annualFeeWaivedByCardId: new Map([["card-waived", true]]),
+  });
+  assert.equal(walletWaived.summary.annualFee, 95);
+  assert.equal(walletWaived.summary.creditsUsed, 120);
+  assert.equal(walletWaived.summary.netValue, 25);
+  assert.equal(walletWaived.byCardId.get("card-waived")?.annualFee, 0);
+  assert.equal(walletWaived.byCardId.get("card-regular")?.annualFee, 95);
+
+  const walletWaivedRecord = calculateWalletBreakEven({
+    cards: [waivedCard, regularCard],
+    optimizerMonthlySpend: {},
+    valuationCtx: ctx,
+    mode: "credits-only",
+    referenceDate: refDate,
+    annualFeeWaivedByCardId: { "card-waived": true, "card-regular": false },
+  });
+  assert.equal(walletWaivedRecord.summary.annualFee, 95);
+  assert.equal(walletWaivedRecord.byCardId.get("card-waived")?.annualFee, 0);
+  assert.equal(walletWaivedRecord.byCardId.get("card-regular")?.annualFee, 95);
+});

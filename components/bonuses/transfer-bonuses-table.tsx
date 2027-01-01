@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { cn, daysUntil, formatDate, formatRatio, getBonusStatus, toISODateString } from "@/lib/utils";
 import type { CardWithDetails, TransferBonus, TransferPartner, UserCard } from "@/lib/types";
-import { Pencil, Power, RotateCcw, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 
 interface TransferBonusesTableProps {
   bonuses: TransferBonus[];
@@ -24,7 +24,7 @@ interface TransferBonusesTableProps {
   emptyMessage?: string;
   hideInWalletBadge?: boolean;
   onEdit?: (bonus: TransferBonus) => void;
-  onToggleActive?: (bonus: TransferBonus, makeActive: boolean) => void;
+  onToggleHidden?: (bonus: TransferBonus, hide: boolean) => void;
   onDelete?: (bonusId: string) => void;
 }
 
@@ -40,7 +40,7 @@ export function TransferBonusesTable({
   emptyMessage,
   hideInWalletBadge = false,
   onEdit,
-  onToggleActive,
+  onToggleHidden,
   onDelete,
 }: TransferBonusesTableProps) {
   const mounted = useHydrated();
@@ -48,7 +48,7 @@ export function TransferBonusesTable({
     () => (mounted ? toISODateString(new Date()) : ""),
     [mounted]
   );
-  const hasActions = Boolean(onEdit || onToggleActive || onDelete);
+  const hasActions = Boolean(onEdit || onToggleHidden || onDelete);
 
   const sortedBonuses = React.useMemo(() => {
     if (!todayStr) return bonuses;
@@ -261,20 +261,19 @@ export function TransferBonusesTable({
                           <Pencil className="h-4 w-4" />
                         </Button>
                       )}
-                      {onToggleActive && (
+                      {onToggleHidden && (
                         <Button
                           size="icon"
                           variant="ghost"
-                          onClick={() =>
-                            onToggleActive(bonus, status !== "active")
-                          }
-                          title={status === "active" ? "End early" : "Reactivate"}
-                          aria-label={status === "active" ? "End bonus early" : "Reactivate bonus"}
+                          onClick={() => onToggleHidden(bonus, !bonus.isHidden)}
+                          className="text-muted-foreground hover:bg-hover hover:text-foreground"
+                          title={bonus.isHidden ? "Show bonus" : "Hide bonus"}
+                          aria-label={bonus.isHidden ? "Show bonus" : "Hide bonus"}
                         >
-                          {status === "active" ? (
-                            <Power className="h-4 w-4 text-amber-500" />
+                          {bonus.isHidden ? (
+                            <Eye className="h-4 w-4" />
                           ) : (
-                            <RotateCcw className="h-4 w-4 text-emerald-500" />
+                            <EyeOff className="h-4 w-4" />
                           )}
                         </Button>
                       )}

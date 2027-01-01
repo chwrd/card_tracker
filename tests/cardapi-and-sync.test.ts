@@ -1091,3 +1091,74 @@ test("mergeTransferDatabaseIntoDb preserves user valuation overrides and updates
     Object.defineProperty(db, "transaction", { value: originals.transaction, configurable: true });
   }
 });
+
+test("mergeDailySnapshotIntoDb preserves local isHidden flag on matching transfer bonuses", async () => {
+  const mock = createInMemoryDbMock({
+    cards: [],
+    earnRates: [],
+    transferBonuses: [
+      {
+        id: "live-wsc-hidden-bonus",
+        cardId: "card-chase-sapphire-preferred",
+        partnerId: "partner-virgin-atlantic",
+        bonusPercent: 30,
+        startDate: "2026-12-01",
+        endDate: "2026-12-31",
+        notes: "Old note",
+        isActive: true,
+        isHidden: true,
+      },
+      {
+        id: "live-wsc-visible-bonus",
+        cardId: "card-amex-gold",
+        partnerId: "partner-air-france-klm",
+        bonusPercent: 25,
+        startDate: "2026-12-01",
+        endDate: "2026-12-31",
+        notes: "Visible note",
+        isActive: true,
+      },
+    ],
+    appSettings: [],
+  });
+
+  try {
+    await mergeDailySnapshotIntoDb({
+      fetchedAt: "2026-12-31T12:00:00.000Z",
+      nextSyncAt: "2027-01-01T12:00:00.000Z",
+      cards: [],
+      bonuses: [
+        {
+          id: "live-wsc-hidden-bonus",
+          cardId: "card-chase-sapphire-preferred",
+          partnerId: "partner-virgin-atlantic",
+          bonusPercent: 30,
+          startDate: "2026-12-01",
+          endDate: "2026-12-31",
+          notes: "Updated note from snapshot",
+          isActive: true,
+        },
+        {
+          id: "live-wsc-visible-bonus",
+          cardId: "card-amex-gold",
+          partnerId: "partner-air-france-klm",
+          bonusPercent: 25,
+          startDate: "2026-12-01",
+          endDate: "2026-12-31",
+          notes: "Updated visible note",
+          isActive: true,
+        },
+      ],
+    });
+
+    const hidden = mock.transferBonuses.get("live-wsc-hidden-bonus");
+    assert.equal(hidden?.isHidden, true, "existing local isHidden must survive snapshot merge");
+    assert.equal(hidden?.notes, "Updated note from snapshot");
+
+    const visible = mock.transferBonuses.get("live-wsc-visible-bonus");
+    assert.equal(visible?.isHidden, undefined);
+    assert.equal(visible?.notes, "Updated visible note");
+  } finally {
+    mock.restore();
+  }
+});

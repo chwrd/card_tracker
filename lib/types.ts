@@ -177,6 +177,7 @@ export interface TransferBonus {
   notes: string;
   /** Manual kill-switch (`false` forces expired/archived); runtime active/upcoming/expired status is otherwise date-derived via `getBonusStatus`. */
   isActive: boolean;
+  isHidden?: boolean; // true when user hides the bonus from active views and Dashboard
 }
 
 export interface UserCard {
@@ -187,6 +188,7 @@ export interface UserCard {
   lastPaymentDate?: string; // Optional explicit last annual fee payment date
   openDate?: string; // Optional explicit card open date
   isActive: boolean;
+  annualFeeWaived?: boolean; // true when the user's annual fee is waived (e.g., SCRA/MLA, retention, first-year promo)
   notes: string;
 }
 

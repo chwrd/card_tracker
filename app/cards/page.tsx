@@ -28,6 +28,7 @@ import {
   calculateWalletCreditSummary,
   cn,
   formatCurrency,
+  getEffectiveAnnualFee,
   getTotalCatalogCardCount,
   parseLocalDate,
 } from "@/lib/utils";
@@ -141,10 +142,11 @@ export default function CardsPage() {
   const [editingWallet, setEditingWallet] = React.useState<{
     userCard: UserCard;
     cardName: string;
+    annualFee: number;
   } | null>(null);
 
-  const openEditWallet = (userCard: UserCard, cardName: string) => {
-    setEditingWallet({ userCard, cardName });
+  const openEditWallet = (userCard: UserCard, cardName: string, annualFee: number) => {
+    setEditingWallet({ userCard, cardName, annualFee });
   };
 
   const walletEcosystemIds = React.useMemo(
@@ -168,11 +170,12 @@ export default function CardsPage() {
   );
 
   const matchesFilters = React.useCallback(
-    (card: (typeof allCardsWithDetails)[number]) => {
+    (card: (typeof allCardsWithDetails)[number], userCard?: UserCard) => {
+      const effectiveFee = getEffectiveAnnualFee(card, userCard);
       if (deselectedIssuers.has(card.issuer)) return false;
-      if (feeFilter === "zero" && card.annualFee !== 0) return false;
-      if (feeFilter === "mid" && (card.annualFee === 0 || card.annualFee >= 200)) return false;
-      if (feeFilter === "premium" && card.annualFee < 200) return false;
+      if (feeFilter === "zero" && effectiveFee !== 0) return false;
+      if (feeFilter === "mid" && (effectiveFee === 0 || effectiveFee >= 200)) return false;
+      if (feeFilter === "premium" && effectiveFee < 200) return false;
 
       const q = search.trim().toLowerCase();
       if (!q) return true;
@@ -191,12 +194,12 @@ export default function CardsPage() {
   );
 
   const filteredActiveWallet = React.useMemo(
-    () => activeWalletCards.filter(({ card }) => matchesFilters(card)),
+    () => activeWalletCards.filter(({ card, userCard }) => matchesFilters(card, userCard)),
     [activeWalletCards, matchesFilters]
   );
 
   const filteredHiddenWallet = React.useMemo(
-    () => hiddenWalletCards.filter(({ card }) => matchesFilters(card)),
+    () => hiddenWalletCards.filter(({ card, userCard }) => matchesFilters(card, userCard)),
     [hiddenWalletCards, matchesFilters]
   );
 
@@ -598,7 +601,7 @@ export default function CardsPage() {
                         <Button
                           size="icon"
                           variant="ghost"
-                          onClick={() => openEditWallet(userCard, card.name)}
+                          onClick={() => openEditWallet(userCard, card.name, card.annualFee)}
                           title="Edit last annual payment, card open date, or notes"
                           aria-label={`Edit ${card.name} settings`}
                           className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground dark:hover:bg-black/45 dark:hover:text-white"
@@ -670,7 +673,10 @@ export default function CardsPage() {
                       card={card}
                       userCard={userCard}
                       showPerksCount={false}
-                      breakEven={getCardBreakEven(card)}
+                      breakEven={getCardBreakEven(card, {
+                        annualFeeWaived: userCard.annualFeeWaived,
+                        renewalDate: userCard.renewalDate,
+                      })}
                       actions={
                         <>
                           <Button
@@ -686,7 +692,7 @@ export default function CardsPage() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            onClick={() => openEditWallet(userCard, card.name)}
+                            onClick={() => openEditWallet(userCard, card.name, card.annualFee)}
                             title="Edit last annual payment, card open date, or notes"
                             aria-label={`Edit ${card.name} settings`}
                             className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground dark:hover:bg-black/45 dark:hover:text-white"
@@ -733,6 +739,8 @@ export default function CardsPage() {
         description={editingWallet?.cardName}
         renewalDate={editingWallet?.userCard.renewalDate ?? ""}
         notes={editingWallet?.userCard.notes ?? ""}
+        annualFee={editingWallet?.annualFee}
+        annualFeeWaived={editingWallet?.userCard.annualFeeWaived ?? false}
         isActive={editingWallet?.userCard.isActive ?? true}
         showActiveToggle
         today={today}

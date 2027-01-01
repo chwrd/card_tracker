@@ -78,6 +78,7 @@ export interface CalculateCardBreakEvenInput {
   mode?: BreakEvenMode;
   referenceDate?: Date;
   renewalDate?: string;
+  annualFeeWaived?: boolean;
   estimatedRewardsYield?: number;
   hasBudgetData?: boolean;
   optimizerMonthlySpend?: Partial<Record<SpendCategory, number>>;
@@ -93,6 +94,7 @@ export interface CalculateWalletBreakEvenInput {
   mode?: BreakEvenMode;
   referenceDate?: Date;
   renewalDatesByCardId?: Map<string, string> | Record<string, string>;
+  annualFeeWaivedByCardId?: Map<string, boolean> | Record<string, boolean>;
   includePortalAndPromoRates?: boolean;
 }
 
@@ -368,7 +370,8 @@ export function calculateCardBreakEven(
   const creditStats = calculateCardCreditStats(
     input.card,
     referenceDate,
-    input.renewalDate
+    input.renewalDate,
+    input.annualFeeWaived
   );
   const creditsPotential = creditStats.totalCreditValue;
   const creditsUsed = creditStats.totalUsedValue;
@@ -392,7 +395,7 @@ export function calculateCardBreakEven(
   }
 
   return buildBreakEvenResult({
-    annualFee: input.card.annualFee,
+    annualFee: input.annualFeeWaived ? 0 : input.card.annualFee,
     creditsUsed,
     creditsPotential,
     estimatedRewardsYield,
@@ -428,11 +431,16 @@ export function calculateWalletBreakEven(
       input.renewalDatesByCardId instanceof Map
         ? input.renewalDatesByCardId.get(card.id)
         : input.renewalDatesByCardId?.[card.id];
+    const annualFeeWaived =
+      input.annualFeeWaivedByCardId instanceof Map
+        ? input.annualFeeWaivedByCardId.get(card.id)
+        : input.annualFeeWaivedByCardId?.[card.id];
     const cardResult = calculateCardBreakEven({
       card,
       mode,
       referenceDate,
       renewalDate,
+      annualFeeWaived,
       estimatedRewardsYield: yieldByCardId.get(card.id) ?? 0,
       hasBudgetData,
     });
