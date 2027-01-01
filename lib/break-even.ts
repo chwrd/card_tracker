@@ -2,6 +2,7 @@ import { selectBestCategoryRate } from "./optimizer-rates";
 import {
   calculateCardCreditStats,
   parseLocalDate,
+  type CreditRecoveryPeriod,
 } from "./utils";
 import {
   createValuationResolver,
@@ -79,6 +80,7 @@ export interface CalculateCardBreakEvenInput {
   referenceDate?: Date;
   renewalDate?: string;
   annualFeeWaived?: boolean;
+  creditRecoveryPeriod?: CreditRecoveryPeriod;
   estimatedRewardsYield?: number;
   hasBudgetData?: boolean;
   optimizerMonthlySpend?: Partial<Record<SpendCategory, number>>;
@@ -95,6 +97,7 @@ export interface CalculateWalletBreakEvenInput {
   referenceDate?: Date;
   renewalDatesByCardId?: Map<string, string> | Record<string, string>;
   annualFeeWaivedByCardId?: Map<string, boolean> | Record<string, boolean>;
+  creditRecoveryPeriod?: CreditRecoveryPeriod;
   includePortalAndPromoRates?: boolean;
 }
 
@@ -371,7 +374,8 @@ export function calculateCardBreakEven(
     input.card,
     referenceDate,
     input.renewalDate,
-    input.annualFeeWaived
+    input.annualFeeWaived,
+    input.creditRecoveryPeriod
   );
   const creditsPotential = creditStats.totalCreditValue;
   const creditsUsed = creditStats.totalUsedValue;
@@ -441,6 +445,7 @@ export function calculateWalletBreakEven(
       referenceDate,
       renewalDate,
       annualFeeWaived,
+      creditRecoveryPeriod: input.creditRecoveryPeriod,
       estimatedRewardsYield: yieldByCardId.get(card.id) ?? 0,
       hasBudgetData,
     });

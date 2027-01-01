@@ -513,10 +513,32 @@ export default function DashboardPage() {
             <CardContent>
               <TabsContent value="active" className="mt-0">
                 {walletActiveBonuses.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">
-                    No active transfer bonuses logged for your wallet cards. Visit Transfer Bonuses
-                    to see all promotions.
-                  </p>
+                  <div className="flex flex-col items-center gap-3 py-6 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      {activeBonuses.length > 0
+                        ? "No active transfer bonuses for your wallet cards."
+                        : "No active transfer bonuses right now. Check back after the daily sync."}
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {walletExpiredBonuses.length > 0 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setBonusesTab("past")}
+                        >
+                          View Past ({walletExpiredBonuses.length})
+                        </Button>
+                      )}
+                      {activeBonuses.length > 0 && (
+                        <Link
+                          href="/transfer-partners"
+                          className={getButtonClasses({ variant: "outline", size: "sm" })}
+                        >
+                          View All Active ({activeBonuses.length})
+                        </Link>
+                      )}
+                    </div>
+                  </div>
                 ) : bonusesView === "table" ? (
                   <TransferBonusesTable
                     bonuses={walletActiveBonuses}

@@ -205,7 +205,7 @@ export function getDefaultTransferEcosystems(): TransferEcosystem[] {
       airlinePartnerCount: 21,
       hotelPartnerCount: 7,
       railPartnerCount: 1,
-      notes: 'TPG Oct 2026 guide lists 19 airlines (incl. Virgin Red), 7 hotels, and 1 rail partner (Amtrak 2:1); Spirit Free Spirit (Dec. 2025) and Lufthansa Miles & More (Dec. 10, 2026) also launched at 1:1. World of Hyatt changes from 1:1 to 4:3 on Jan. 1, 2027.',
+      notes: 'TPG Oct 2026 guide lists 19 airlines (incl. Virgin Red), 7 hotels, and 1 rail partner (Amtrak 2:1); Spirit Free Spirit (Dec. 2025) and Lufthansa Miles & More (Dec. 10, 2026) also launched at 1:1. World of Hyatt changed from 1:1 to 4:3 on Jan. 1, 2027.',
       inTpgGuide: true,
     },
     {
@@ -602,7 +602,7 @@ export function getDefaultEcosystemTransfers(): EcosystemTransfer[] {
       [PARTNER_IDS.IHG],
       [PARTNER_IDS.I_PREFER, 2, '1:2'],
       [PARTNER_IDS.MARRIOTT],
-      [PARTNER_IDS.HYATT, 1, '1:1', { notes: 'Changes from 1:1 to 4:3 (0.75) effective Jan. 1, 2027.' }],
+      [PARTNER_IDS.HYATT, 0.75, '4:3', { notes: 'Changed from 1:1 to 4:3 (0.75) effective Jan. 1, 2027.' }],
       [PARTNER_IDS.WYNDHAM],
       [PARTNER_IDS.AMTRAK, 0.5, '2:1'],
     ]),

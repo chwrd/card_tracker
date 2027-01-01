@@ -21,6 +21,8 @@ import {
   getDefaultTransferPartners,
   getDefaultUserCards,
   getStarterUserCards,
+  RETIRED_BENEFIT_IDS,
+  RETIRED_EARN_RATE_IDS,
   SEED_VERSION,
 } from "../lib/seed-data";
 import { CREDIT_CARD_CHANGES } from "../lib/card-changes-data";
@@ -157,6 +159,20 @@ test("earn rates and benefits have unique IDs, valid card foreign keys, and vali
         `invalid endDate for ${benefit.id}: ${benefit.endDate}`
       );
     }
+  }
+
+  const retiredBenefitIds = new Set<string>();
+  for (const id of RETIRED_BENEFIT_IDS) {
+    assert.equal(retiredBenefitIds.has(id), false, `duplicate retired benefit id: ${id}`);
+    retiredBenefitIds.add(id);
+    assert.equal(benefitIds.has(id), false, `retired benefit id still in default seed: ${id}`);
+  }
+
+  const retiredEarnIds = new Set<string>();
+  for (const id of RETIRED_EARN_RATE_IDS) {
+    assert.equal(retiredEarnIds.has(id), false, `duplicate retired earnRate id: ${id}`);
+    retiredEarnIds.add(id);
+    assert.equal(earnIds.has(id), false, `retired earnRate id still in default seed: ${id}`);
   }
 });
 
@@ -302,5 +318,51 @@ test("credit card changes have unique IDs, valid dates/enums, and safe verified 
       true,
       `sourceUrl should use https:// for ${change.id}: ${change.sourceUrl}`
     );
+  }
+});
+
+test("January 2027 rollover state is consistent across transfers, bonuses, benefits, and changes", () => {
+  assert.equal(SEED_VERSION >= 270104, true);
+
+  const biltHyatt = getDefaultEcosystemTransfers().find(
+    (link) => link.ecosystemId === "bilt" && link.partnerId === "partner-world-of-hyatt"
+  );
+  assert.ok(biltHyatt, "expected Bilt -> Hyatt ecosystem transfer link");
+  assert.equal(biltHyatt.ratio, 0.75);
+  assert.equal(biltHyatt.ratioDisplay, "4:3");
+
+  const bonuses = getDefaultTransferBonuses();
+  const bonusesById = new Map(bonuses.map((b) => [b.id, b]));
+  for (const expiredId of [
+    "bonus-ur-virgin-2026-11",
+    "bonus-cap1-copa-2026-12",
+    "bonus-amex-hilton-2026-12",
+  ]) {
+    const bonus = bonusesById.get(expiredId);
+    assert.ok(bonus, `expected bonus ${expiredId}`);
+    assert.equal(bonus.isActive, false, `expected expired bonus ${expiredId} to be inactive`);
+  }
+  for (const bonus of bonuses) {
+    if (bonus.endDate <= "2026-12-31") {
+      assert.equal(bonus.isActive, false, `expected ended bonus ${bonus.id} to be inactive`);
+    }
+  }
+
+  for (const change of CREDIT_CARD_CHANGES) {
+    if (change.effectiveDate <= "2027-01-01") {
+      assert.equal(
+        Boolean(change.isUpcoming),
+        false,
+        `expected change effective ${change.effectiveDate} (${change.id}) not to be marked upcoming`
+      );
+    }
+  }
+
+  const benefitsById = new Map(getDefaultBenefits().map((b) => [b.id, b]));
+  for (const discontinuedId of ["benefit-amex-plat-saks", "benefit-plat-schwab-saks"]) {
+    const b = benefitsById.get(discontinuedId);
+    assert.ok(b, `expected discontinued credit ${discontinuedId}`);
+    assert.equal(b.endDate, "2026-06-30");
+    assert.equal(Boolean(b.endNote && b.endNote.trim().length > 0), true);
   }
 });

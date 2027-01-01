@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { CardArtwork } from "@/components/cards/card-artwork";
+import { DiscontinuedBenefitsSection } from "@/components/cards/discontinued-benefits-section";
 import {
   calculateBenefitUsedValue,
   cleanBenefitDescription,
@@ -25,6 +26,7 @@ import {
   isCuratedCatalogCard,
   MONTH_NAMES,
   QUARTER_DEFINITIONS,
+  resolveBenefitUsageYear,
 } from "@/lib/utils";
 import type { Benefit, CardWithDetails, UserCard } from "@/lib/types";
 
@@ -35,6 +37,7 @@ interface DetailBenefitsTabProps {
   userCard: UserCard | undefined;
   benefits: Benefit[];
   hiddenBenefits: Benefit[];
+  endedBenefits: Benefit[];
   currentYear: number;
   currentMonth: number;
   currentQuarter: number;
@@ -83,6 +86,7 @@ export function DetailBenefitsTab({
   userCard,
   benefits,
   hiddenBenefits,
+  endedBenefits,
   currentYear,
   currentMonth,
   currentQuarter,
@@ -170,7 +174,7 @@ export function DetailBenefitsTab({
                   : "No benefits or perks tracked for this card yet. Add a custom benefit or restore defaults."
                 : "No benefits match the selected category."}
             </p>
-            {benefits.length === 0 && hiddenBenefits.length === 0 && isCuratedCatalogCard(card) && (
+            {benefits.length === 0 && hiddenBenefits.length === 0 && endedBenefits.length === 0 && isCuratedCatalogCard(card) && (
               <Button variant="outline" size="sm" onClick={onOpenResetCard}>
                 <RotateCcw className="h-3.5 w-3.5" />
                 Restore Default Benefits
@@ -188,10 +192,11 @@ export function DetailBenefitsTab({
               today,
               userCard?.renewalDate
             );
+            const usageYear = resolveBenefitUsageYear(b, currentYear, userCard?.renewalDate, today);
             const perceivedMax = getBenefitPerceivedValue(b);
             const displayedUsed = calculateBenefitUsedValue(
               b,
-              currentYear,
+              usageYear,
               today,
               userCard?.renewalDate
             );
@@ -204,7 +209,7 @@ export function DetailBenefitsTab({
                   : 0;
             const isBenefitComplete = isBenefitCompleteForPeriod(
               b,
-              currentYear,
+              usageYear,
               currentMonth,
               today,
               userCard?.renewalDate
@@ -356,7 +361,7 @@ export function DetailBenefitsTab({
                             b.id,
                             getSemiAnnualCompletionTargetRaw(b, currentMonth),
                             undefined,
-                            currentYear,
+                            usageYear,
                             "face"
                           );
                         } else {
@@ -364,7 +369,7 @@ export function DetailBenefitsTab({
                             b.id,
                             b.annualValue > 0 ? b.annualValue : 1,
                             undefined,
-                            currentYear,
+                            usageYear,
                             "face"
                           );
                         }
@@ -393,7 +398,7 @@ export function DetailBenefitsTab({
                         } else if (b.resetPeriod === "quarterly") {
                           void onSetAllBenefitQuartersCompletion(b.id, currentYear, false);
                         } else {
-                          void onUpdateBenefitUsage(b.id, 0, undefined, currentYear, "face");
+                          void onUpdateBenefitUsage(b.id, 0, undefined, usageYear, "face");
                         }
                       }}
                     >
@@ -469,6 +474,13 @@ export function DetailBenefitsTab({
           </div>
         </div>
       )}
+
+      <DiscontinuedBenefitsSection
+        card={card}
+        benefits={endedBenefits}
+        kind="benefit"
+        onEditBenefit={onEditBenefit}
+      />
     </div>
   );
 }

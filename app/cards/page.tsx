@@ -81,6 +81,7 @@ export default function CardsPage() {
     programValuations,
     transferPartners,
     transferEcosystems,
+    creditRecoveryPeriod,
     removeCardFromWallet,
     updateUserCard,
     restoreDefaultWalletCards,
@@ -236,12 +237,12 @@ export default function CardsPage() {
   // const filteredDatabase = React.useMemo(...);
 
   const walletSummary = React.useMemo(() => {
-    const summary = calculateWalletCreditSummary(activeWalletCards, today);
+    const summary = calculateWalletCreditSummary(activeWalletCards, today, creditRecoveryPeriod);
     return {
       ...summary,
       remainingValue: Math.max(0, summary.totalCreditValue - summary.totalUsedValue),
     };
-  }, [activeWalletCards, today]);
+  }, [activeWalletCards, today, creditRecoveryPeriod]);
 
   const totalAnnualFees = walletSummary.totalAnnualFees;
 

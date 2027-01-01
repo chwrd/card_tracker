@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { FeeBreakEvenBar } from "@/components/cards/fee-break-even-bar";
+import { useValuationsSettings } from "@/lib/hooks/use-tracker-data";
 import { calculateCardBreakEven, type BreakEvenResult } from "@/lib/break-even";
 import {
   calculateCardCreditStats,
@@ -174,6 +175,7 @@ export function CreditCardTile({
   referenceDate,
   breakEven,
 }: CreditCardTileProps) {
+  const { creditRecoveryPeriod } = useValuationsSettings();
   const now = referenceDate ?? new Date();
   const activeBenefits = card.benefits.filter(
     (b) => !isBenefitHidden(b) && !isBenefitEnded(b, now)
@@ -184,7 +186,8 @@ export function CreditCardTile({
     card,
     now,
     userCard?.renewalDate,
-    userCard?.annualFeeWaived
+    userCard?.annualFeeWaived,
+    creditRecoveryPeriod
   );
   const credits = stats.activeCredits;
   const perks = activeBenefits.filter((b) => b.type !== "credit");
@@ -203,6 +206,7 @@ export function CreditCardTile({
       referenceDate: now,
       renewalDate: userCard?.renewalDate,
       annualFeeWaived: userCard?.annualFeeWaived,
+      creditRecoveryPeriod,
     });
   const nextRefreshDate = userCard ? getNextAnnualRefreshDate(userCard.renewalDate, now) : null;
   const renewalDays = nextRefreshDate ? daysUntil(nextRefreshDate, now) : null;

@@ -14,7 +14,7 @@ import { BenefitActivationEditor } from "@/components/cards/benefit-activation-e
 import { BenefitPerceivedValueEditor } from "@/components/cards/benefit-perceived-value-editor";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
-import { parseBoundedNumber } from "@/lib/input-validation";
+import { isValidIsoDateString, parseBoundedNumber } from "@/lib/input-validation";
 import {
   convertPerceivedUsedToRawUsed,
   formatCurrency,
@@ -25,13 +25,15 @@ import {
   getBenefitPerceivedValue,
   getBenefitRawAnnualValueUsed,
   getBenefitTermResetInfo,
+  getNextResetDate,
   hasCustomPerceivedValue,
   isAnnualCredit,
   parseLocalDate,
+  toISODateString,
   cn,
 } from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
-import { CalendarClock, Check, RotateCcw } from "lucide-react";
+import { CalendarCheck, CalendarClock, Check, RotateCcw, X } from "lucide-react";
 
 interface AnnualBenefitDialogProps {
   benefit: Benefit | null;
@@ -83,6 +85,7 @@ export function AnnualBenefitDialog({
   );
 
   const isAnniversaryCredit = benefit ? isAnnualCredit(benefit) : false;
+  const isFourYearCredit = benefit?.resetPeriod === "four_years";
   const fallbackYear = year ?? (referenceDate ? referenceDate.getFullYear() : null);
   const defaultYear = isAnniversaryCredit ? (cycle?.cycleStartYear ?? fallbackYear) : fallbackYear;
 
@@ -91,8 +94,29 @@ export function AnnualBenefitDialog({
   const [prevTrackKey, setPrevTrackKey] = React.useState<string>("");
   const [customAmount, setCustomAmount] = React.useState<string>("");
   const [usageError, setUsageError] = React.useState<string | null>(null);
+  const [redemptionDraft, setRedemptionDraft] = React.useState<string>("");
+  const [redemptionError, setRedemptionError] = React.useState<string | null>(null);
 
-  const currentTrackKey = `${open}-${benefit?.id ?? ""}-${selectedYear ?? ""}-${Boolean(referenceDate)}-${benefit?.perceivedValue ?? ""}-${benefit?.annualValue ?? ""}`;
+  const derivedRedemptionDate = React.useMemo(() => {
+    if (!benefit || !isFourYearCredit || selectedYear === null || !referenceDate) return "";
+    const used = getBenefitRawAnnualValueUsed(
+      benefit,
+      selectedYear,
+      effectiveBaseDate,
+      referenceDate
+    );
+    if (used <= 0 || !isValidIsoDateString(benefit.resetDate)) return "";
+    const parsedReset = parseLocalDate(benefit.resetDate);
+    if (Number.isNaN(parsedReset.getTime())) return "";
+    const targetYear = parsedReset.getFullYear() - 4;
+    const targetMonth = parsedReset.getMonth();
+    const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+    return toISODateString(
+      new Date(targetYear, targetMonth, Math.min(parsedReset.getDate(), daysInMonth))
+    );
+  }, [benefit, isFourYearCredit, selectedYear, effectiveBaseDate, referenceDate]);
+
+  const currentTrackKey = `${open}-${benefit?.id ?? ""}-${selectedYear ?? ""}-${Boolean(referenceDate)}-${benefit?.perceivedValue ?? ""}-${benefit?.annualValue ?? ""}-${derivedRedemptionDate}`;
   if (prevTrackKey !== currentTrackKey) {
     setPrevTrackKey(currentTrackKey);
     const initialUsed =
@@ -101,6 +125,8 @@ export function AnnualBenefitDialog({
         : 0;
     setCustomAmount(benefit ? String(initialUsed) : "");
     setUsageError(null);
+    setRedemptionDraft(derivedRedemptionDate);
+    setRedemptionError(null);
   }
 
   if (!benefit || selectedYear === null || !referenceDate || !cycle) return null;
@@ -158,11 +184,23 @@ export function AnnualBenefitDialog({
     return "Annual Benefit";
   };
 
-  const handleSetUsage = async (newPerceivedVal: number) => {
+  const handleSetUsage = async (newPerceivedVal: number, redemptionDateOverride?: string) => {
     setUsageError(null);
-    const nextResetDateArg = isAnniversaryCredit ? cycle.nextAnniversaryDate : undefined;
+    const activeRedemptionDate = isFourYearCredit
+      ? (redemptionDateOverride && isValidIsoDateString(redemptionDateOverride)
+          ? redemptionDateOverride
+          : derivedRedemptionDate || toISODateString(referenceDate))
+      : undefined;
+    const nextResetDateArg = isFourYearCredit
+      ? newPerceivedVal <= 0
+        ? toISODateString(referenceDate)
+        : getNextResetDate("four_years", parseLocalDate(activeRedemptionDate!))
+      : isAnniversaryCredit && selectedYear === cycle.cycleStartYear
+        ? cycle.nextAnniversaryDate
+        : undefined;
     if (newPerceivedVal <= 0) {
       setCustomAmount("0");
+      if (isFourYearCredit) setRedemptionDraft("");
       await onUpdateUsage(benefit.id, 0, nextResetDateArg, selectedYear);
       return;
     }
@@ -175,7 +213,24 @@ export function AnnualBenefitDialog({
     const clamped = Math.min(totalValue, Math.max(0, newPerceivedVal));
     const rawTarget = convertPerceivedUsedToRawUsed(benefit, clamped);
     setCustomAmount(String(clamped));
+    if (isFourYearCredit && activeRedemptionDate) setRedemptionDraft(activeRedemptionDate);
     await onUpdateUsage(benefit.id, rawTarget, nextResetDateArg, selectedYear);
+  };
+
+  const handleCommitRedemptionDate = async (nextDate: string | undefined) => {
+    if (nextDate === undefined) {
+      setRedemptionError(null);
+      setRedemptionDraft("");
+      await handleSetUsage(0);
+      return;
+    }
+    if (!isValidIsoDateString(nextDate)) {
+      setRedemptionError("Enter a valid redemption date.");
+      return;
+    }
+    setRedemptionError(null);
+    setRedemptionDraft(nextDate);
+    await handleSetUsage(totalValue > 0 ? totalValue : 1, nextDate);
   };
 
   const handleAddIncrement = async (increment: number) => {
@@ -275,26 +330,32 @@ export function AnnualBenefitDialog({
               </span>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <CalendarClock className="h-3.5 w-3.5" />
-                <span>Resets {formatDate(nextResetDisplayDate)}</span>
-                <Badge
-                  variant={
-                    isCompleted
-                      ? "outline"
-                      : daysLeft <= 0
-                        ? "destructive"
-                        : daysLeft <= 30
-                          ? "warning"
-                          : "secondary"
-                  }
-                  className="px-2 py-0.5 text-xs"
-                >
-                  {isCompleted
-                    ? "Cycle Complete"
-                    : daysLeft > 0
-                      ? `${formatDaysCountdown(daysLeft)} left`
-                      : "Resets Today"}
-                </Badge>
+                {isFourYearCredit && !isCompleted && daysLeft <= 0 ? (
+                  <span>Available to redeem</span>
+                ) : (
+                  <>
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    <span>Resets {formatDate(nextResetDisplayDate)}</span>
+                    <Badge
+                      variant={
+                        isCompleted
+                          ? "outline"
+                          : daysLeft <= 0
+                            ? "destructive"
+                            : daysLeft <= 30
+                              ? "warning"
+                              : "secondary"
+                      }
+                      className="px-2 py-0.5 text-xs"
+                    >
+                      {isCompleted
+                        ? "Cycle Complete"
+                        : daysLeft > 0
+                          ? `${formatDaysCountdown(daysLeft)} left`
+                          : "Resets Today"}
+                    </Badge>
+                  </>
+                )}
               </div>
             </div>
 
@@ -313,7 +374,7 @@ export function AnnualBenefitDialog({
                     : benefit.resetPeriod === "calendar_year"
                       ? "Calendar year schedule (Jan 1 – Dec 31)"
                       : benefit.resetPeriod === "four_years"
-                        ? "Every 4 years schedule"
+                        ? "Resets 4 years after redemption date"
                         : benefit.resetPeriod === "one_time"
                           ? "One-time benefit"
                           : "Recurring benefit"}
@@ -366,8 +427,8 @@ export function AnnualBenefitDialog({
       }}
     >
 
-        {/* Quick Amount Logging & Presets */}
-        {totalValue > 0 && (
+        {/* Quick Amount Logging & Presets (only for recurring monetary credits) */}
+        {totalValue > 0 && benefit.type === "credit" && benefit.resetPeriod !== "one_time" && (
           <div className="rounded-lg border border-border bg-subtle/50 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-foreground">
@@ -453,6 +514,87 @@ export function AnnualBenefitDialog({
           </div>
         )}
 
+        {/* 4-Year Redemption Date Editor */}
+        {isFourYearCredit && (
+          <div className="rounded-lg border border-border bg-subtle/50 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="text-xs font-semibold text-foreground">
+                  Redemption Date
+                </span>
+                {derivedRedemptionDate ? (
+                  <Badge variant="success" className="text-xs px-2 py-0.5 font-medium">
+                    Next eligible {formatDate(nextResetDisplayDate)}
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="bg-surface text-xs px-2 py-0.5 font-medium text-muted-foreground">
+                    Not redeemed
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {!derivedRedemptionDate ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleCommitRedemptionDate(toISODateString(referenceDate))}
+                    className="h-9 min-h-9 sm:min-h-0 sm:h-7 lg:h-7 px-2.5 text-xs font-medium"
+                  >
+                    Set Today
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleCommitRedemptionDate(undefined)}
+                    className="h-9 min-h-9 sm:min-h-0 sm:h-7 lg:h-7 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="mr-1 h-3.5 w-3.5" />
+                    Clear
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <Input
+              type="date"
+              aria-label="Credit redemption date"
+              value={redemptionDraft}
+              onChange={(e) => {
+                const next = e.target.value;
+                setRedemptionDraft(next);
+                if (redemptionError) setRedemptionError(null);
+                const trimmed = next.trim();
+                if (!trimmed) {
+                  if (derivedRedemptionDate) void handleCommitRedemptionDate(undefined);
+                  return;
+                }
+                if (isValidIsoDateString(trimmed) && trimmed !== derivedRedemptionDate) {
+                  void handleCommitRedemptionDate(trimmed);
+                }
+              }}
+              onBlur={() => {
+                const trimmed = redemptionDraft.trim();
+                if (trimmed && !isValidIsoDateString(trimmed)) {
+                  setRedemptionError("Enter a valid redemption date.");
+                }
+              }}
+              className="h-10 sm:h-9 w-full text-base sm:text-sm"
+            />
+            {redemptionError && (
+              <p className="text-xs text-crimson" role="alert">
+                {redemptionError}
+              </p>
+            )}
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Sets the next eligible reset date to 4 years from the date your credit posted.
+            </p>
+          </div>
+        )}
+
         {/* Secondary Details & Settings */}
         <div className="space-y-3 border-t border-border/60 pt-3.5">
           <BenefitPerceivedValueEditor
@@ -466,9 +608,18 @@ export function AnnualBenefitDialog({
           <BenefitActivationEditor
             benefit={benefit}
             open={open}
-            onSave={(activatedDate) =>
-              handleUpdateBenefit(benefit.id, { activatedDate })
-            }
+            onSave={async (activatedDate) => {
+              await handleUpdateBenefit(benefit.id, { activatedDate });
+              if (benefit.resetPeriod === "one_time") {
+                if (activatedDate && !isCompleted) {
+                  const fullRaw =
+                    benefit.annualValue > 0 ? benefit.annualValue : Math.max(1, totalValue);
+                  await onUpdateUsage(benefit.id, fullRaw, undefined, selectedYear);
+                } else if (!activatedDate && isCompleted) {
+                  await onUpdateUsage(benefit.id, 0, undefined, selectedYear);
+                }
+              }
+            }}
           />
 
           <BenefitDescriptionEditor

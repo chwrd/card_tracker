@@ -17,7 +17,7 @@ import {
   useValuationsSettings,
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
-import { parseLocalDate } from "@/lib/utils";
+import { parseLocalDate, type CreditRecoveryPeriod } from "@/lib/utils";
 import type { ValuationResolverContext } from "@/lib/valuations";
 import type {
   PointValuation,
@@ -88,6 +88,7 @@ export interface UseBreakEvenOverrides {
   todayStr?: string;
   loading?: boolean;
   includePortalAndPromoRates?: boolean;
+  creditRecoveryPeriod?: CreditRecoveryPeriod;
 }
 
 export interface BreakEvenHookResult {
@@ -121,6 +122,7 @@ export function useBreakEven(
     optimizerMonthlySpend: valMonthlySpend,
     pointValuations: valPointValuations,
     programValuations: valProgramValuations,
+    creditRecoveryPeriod: valCreditRecoveryPeriod,
   } = useValuationsSettings();
   const {
     transferPartners: catTransferPartners,
@@ -142,6 +144,8 @@ export function useBreakEven(
   const todayStr = overrides?.todayStr ?? syncTodayStr;
   const loading = overrides?.loading ?? syncLoading;
   const includePortalAndPromoRates = overrides?.includePortalAndPromoRates;
+  const creditRecoveryPeriod =
+    overrides?.creditRecoveryPeriod ?? valCreditRecoveryPeriod;
 
   const valuationCtx = React.useMemo<ValuationResolverContext>(
     () => ({
@@ -184,6 +188,7 @@ export function useBreakEven(
         referenceDate,
         renewalDatesByCardId,
         annualFeeWaivedByCardId,
+        creditRecoveryPeriod,
         includePortalAndPromoRates,
       }),
     [
@@ -194,6 +199,7 @@ export function useBreakEven(
       referenceDate,
       renewalDatesByCardId,
       annualFeeWaivedByCardId,
+      creditRecoveryPeriod,
       includePortalAndPromoRates,
     ]
   );
@@ -226,6 +232,7 @@ export function useBreakEven(
         referenceDate,
         renewalDate,
         annualFeeWaived: waived,
+        creditRecoveryPeriod,
         estimatedRewardsYield: existing?.estimatedRewardsYield,
         hasBudgetData: walletResult.summary.hasBudgetData,
         optimizerMonthlySpend,
@@ -241,6 +248,7 @@ export function useBreakEven(
       renewalDatesByCardId,
       mode,
       referenceDate,
+      creditRecoveryPeriod,
       optimizerMonthlySpend,
       valuationCtx,
       walletCards,

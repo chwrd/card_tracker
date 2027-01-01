@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import {
   useSyncMetadata,
   useTransferBonuses,
+  useValuationsSettings,
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
@@ -24,6 +25,7 @@ import {
 export const KpiRow = React.memo(function KpiRow() {
   const { activeWalletCards } = useWalletCards();
   const { activeBonuses } = useTransferBonuses();
+  const { creditRecoveryPeriod } = useValuationsSettings();
   const { todayStr } = useSyncMetadata();
   const isHydrated = useHydrated();
 
@@ -43,8 +45,8 @@ export const KpiRow = React.memo(function KpiRow() {
   );
 
   const stats = React.useMemo(
-    () => calculateWalletCreditSummary(activeWalletCards, today),
-    [activeWalletCards, today]
+    () => calculateWalletCreditSummary(activeWalletCards, today, creditRecoveryPeriod),
+    [activeWalletCards, today, creditRecoveryPeriod]
   );
 
   const utilizationLabel = stats.utilizationDisplay;

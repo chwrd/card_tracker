@@ -6,21 +6,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { CardArtwork } from "@/components/cards/card-artwork";
 import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
+import { useValuationsSettings } from "@/lib/hooks/use-tracker-data";
 import {
-  calculateBenefitUsedValue,
+  calculateBenefitUsedValueForRecovery,
   calculateCardCreditStats,
   cleanBenefitDescription,
   cn,
   formatBenefitEndNote,
   formatCurrency,
   formatDate,
-  getAnnualBenefitCycleYear,
   getBenefitAnnualLabel,
   getBenefitPerceivedValue,
   getNextAnnualRefreshDate,
   hasCustomPerceivedValue,
   isBenefitEnded,
   isBenefitHidden,
+  type CreditRecoveryPeriod,
 } from "@/lib/utils";
 import type { WalletCardWithDetails } from "@/lib/types";
 import { Clock } from "lucide-react";
@@ -37,9 +38,16 @@ export function calculateCardStats(
   card: WalletCardWithDetails["card"],
   referenceDate: Date = new Date(),
   renewalDate?: string,
-  annualFeeWaived?: boolean
+  annualFeeWaived?: boolean,
+  creditRecoveryPeriod: CreditRecoveryPeriod = "cardmember"
 ) {
-  const stats = calculateCardCreditStats(card, referenceDate, renewalDate, annualFeeWaived);
+  const stats = calculateCardCreditStats(
+    card,
+    referenceDate,
+    renewalDate,
+    annualFeeWaived,
+    creditRecoveryPeriod
+  );
   return {
     totalValue: stats.totalCreditValue,
     usedValue: stats.totalUsedValue,
@@ -57,6 +65,7 @@ export function WalletReferenceTable({
   headerAction,
   referenceDate,
 }: WalletReferenceTableProps) {
+  const { creditRecoveryPeriod } = useValuationsSettings();
   const [benefitSelection, setBenefitSelection] = React.useState<"all" | "credits" | "benefits">(
     "all"
   );
@@ -207,7 +216,8 @@ export function WalletReferenceTable({
                   card,
                   today,
                   userCard.renewalDate,
-                  userCard.annualFeeWaived
+                  userCard.annualFeeWaived,
+                  creditRecoveryPeriod
                 );
 
                 const activeBenefits = card.benefits.filter(
@@ -241,9 +251,13 @@ export function WalletReferenceTable({
 
                 const renderCreditBadge = (b: WalletCardWithDetails["card"]["benefits"][number]) => {
                   const perceived = getBenefitPerceivedValue(b);
-                  const cycleYear = getAnnualBenefitCycleYear(b, userCard.renewalDate, today);
                   const used = Math.min(
-                    calculateBenefitUsedValue(b, cycleYear, today, userCard.renewalDate),
+                    calculateBenefitUsedValueForRecovery(
+                      b,
+                      today,
+                      userCard.renewalDate,
+                      creditRecoveryPeriod
+                    ),
                     perceived
                   );
                   const isFull =

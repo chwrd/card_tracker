@@ -26,10 +26,13 @@ import {
 } from "@/lib/default-cache";
 import {
   advanceResetDate,
+  benefitNeedsActivationDate,
   calculateBenefitUsedValue,
   cn,
   convertPerceivedUsedToRawUsed,
+  CREDIT_RECOVERY_PERIOD_SETTING_KEY,
   CURATED_CATALOG_CARD_COUNT,
+  type CreditRecoveryPeriod,
   formatCurrency,
   formatRatio,
   generateId,
@@ -46,11 +49,17 @@ import {
   getNextAnnualRefreshDate,
   getNextResetDate,
   HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY,
+  HIDE_REPORT_ISSUE_SETTING_KEY,
+  HIDE_THEME_TOGGLE_SETTING_KEY,
+  HIDDEN_NAV_ROUTES_SETTING_KEY,
   isAnnualCredit,
   isBenefitEnded,
   isTrustedTravelerCredit,
+  isYearTrackedCredit,
+  parseHiddenNavRoutes,
   parseLocalDate,
   toISODateString,
+  type HideableNavRoute,
 } from "@/lib/utils";
 import {
   mergeTransferDatabaseIntoDb,
@@ -345,6 +354,34 @@ export async function checkAndResetExpiredBenefits(): Promise<{
       let updatedAnnualCompletion = b.annualCompletion;
       if (b.resetPeriod === "monthly" || b.resetPeriod === "quarterly") {
         updatedUsedValue = calculateBenefitUsedValue(b, today.getFullYear());
+      } else if (b.resetPeriod === "semi_annual") {
+        const parsedOldReset = parseLocalDate(b.resetDate);
+        const oldResetYear = Number.isNaN(parsedOldReset.getTime())
+          ? today.getFullYear() - 1
+          : parsedOldReset.getFullYear();
+        const currentYearKey = String(today.getFullYear());
+        if (oldResetYear === today.getFullYear()) {
+          // H1 -> H2 inside the same calendar year: keep H1 usage in annual total
+          updatedUsedValue =
+            b.annualCompletion && currentYearKey in b.annualCompletion
+              ? Math.max(0, Number(b.annualCompletion[currentYearKey]) || 0)
+              : Math.max(0, b.usedValue);
+        } else if (
+          b.annualCompletion &&
+          Object.prototype.hasOwnProperty.call(b.annualCompletion, currentYearKey)
+        ) {
+          updatedAnnualCompletion = { ...b.annualCompletion };
+          delete updatedAnnualCompletion[currentYearKey];
+        }
+      } else if (b.resetPeriod === "calendar_year") {
+        const currentYearKey = String(today.getFullYear());
+        if (
+          b.annualCompletion &&
+          Object.prototype.hasOwnProperty.call(b.annualCompletion, currentYearKey)
+        ) {
+          updatedAnnualCompletion = { ...b.annualCompletion };
+          delete updatedAnnualCompletion[currentYearKey];
+        }
       } else if (isAnn) {
         const parsedOldReset = parseLocalDate(b.resetDate);
         const oldRefDate = Number.isNaN(parsedOldReset.getTime())
@@ -491,6 +528,8 @@ async function runSeedMissingDefaults(
 ) {
   const {
     PARTNER_IDS,
+    RETIRED_BENEFIT_IDS,
+    RETIRED_EARN_RATE_IDS,
     SEED_VERSION,
     TARGET_CARD_ID_SET: SEED_TARGET_CARD_ID_SET,
     getDefaultCards,
@@ -653,22 +692,54 @@ async function runSeedMissingDefaults(
         const isPeriodUpdated = existing.resetPeriod !== b.resetPeriod;
         const isOneTimeDateUpdated =
           b.resetPeriod === "one_time" && existing.resetDate !== b.resetDate;
+        const today = new Date();
+        const todayStr = toISODateString(today);
+        const isAnnualDue = Boolean(
+          isAnnualCredit(b) &&
+            cardRenewalDate &&
+            existing.resetDate &&
+            existing.resetDate <= todayStr
+        );
         const isAnnualRenewalMisaligned = Boolean(
           isAnnualCredit(b) &&
             cardRenewalDate &&
-            existing.resetDate !== getNextAnnualRefreshDate(cardRenewalDate)
+            existing.resetDate !== getNextAnnualRefreshDate(cardRenewalDate, today)
         );
         const shouldUpdateResetDate =
           isPeriodUpdated || isOneTimeDateUpdated || isAnnualRenewalMisaligned;
         const resetDate =
           isAnnualRenewalMisaligned && cardRenewalDate
-            ? getNextAnnualRefreshDate(cardRenewalDate)
+            ? getNextAnnualRefreshDate(cardRenewalDate, today)
             : shouldUpdateResetDate
               ? b.resetDate
               : existing.resetDate;
+        let nextUsedValue = existing.usedValue;
+        let nextAnnualCompletion = existing.annualCompletion ?? b.annualCompletion;
+        if (isAnnualDue && cardRenewalDate) {
+          const parsedOldReset = parseLocalDate(existing.resetDate);
+          const oldRefDate = Number.isNaN(parsedOldReset.getTime())
+            ? today
+            : new Date(
+                parsedOldReset.getFullYear(),
+                parsedOldReset.getMonth(),
+                parsedOldReset.getDate() - 1
+              );
+          const oldCycleStartYear = getAnnualBenefitCycleYear(b, cardRenewalDate, oldRefDate);
+          const newCycleStartYear = getAnnualBenefitCycleYear(b, cardRenewalDate, today);
+          if (oldCycleStartYear !== newCycleStartYear) {
+            nextUsedValue = 0;
+            if (
+              nextAnnualCompletion &&
+              Object.prototype.hasOwnProperty.call(nextAnnualCompletion, String(newCycleStartYear))
+            ) {
+              nextAnnualCompletion = { ...nextAnnualCompletion };
+              delete nextAnnualCompletion[String(newCycleStartYear)];
+            }
+          }
+        }
         return {
           ...b,
-          usedValue: existing.usedValue,
+          usedValue: nextUsedValue,
           resetDate,
           ...(typeof existing.perceivedValue === "number" && Number.isFinite(existing.perceivedValue)
             ? { perceivedValue: existing.perceivedValue }
@@ -679,9 +750,7 @@ async function runSeedMissingDefaults(
           ...(existing.isHidden ? { isHidden: true } : {}),
           monthlyCompletion: existing.monthlyCompletion ?? b.monthlyCompletion,
           quarterlyCompletion: existing.quarterlyCompletion ?? b.quarterlyCompletion,
-          ...(existing.annualCompletion || b.annualCompletion
-            ? { annualCompletion: existing.annualCompletion ?? b.annualCompletion }
-            : {}),
+          ...(nextAnnualCompletion ? { annualCompletion: nextAnnualCompletion } : {}),
         };
       }
       if (isAnnualCredit(b) && cardRenewalDate) {
@@ -832,8 +901,12 @@ async function runSeedMissingDefaults(
         }
       }
 
-      await db.earnRates.bulkDelete(["earn-uexp-hotels"]);
-      await db.benefits.bulkDelete(["benefit-csp-travel-boost"]);
+      if (RETIRED_EARN_RATE_IDS.length > 0) {
+        await db.earnRates.bulkDelete([...RETIRED_EARN_RATE_IDS]);
+      }
+      if (RETIRED_BENEFIT_IDS.length > 0) {
+        await db.benefits.bulkDelete([...RETIRED_BENEFIT_IDS]);
+      }
       if (missingEarnRates.length > 0) await db.earnRates.bulkPut(missingEarnRates);
       if (earnRatesNeedingSync.length > 0) await db.earnRates.bulkPut(earnRatesNeedingSync);
       if (missingOrUpdatedBenefits.length > 0) {
@@ -959,6 +1032,10 @@ export interface ValuationsSettingsSlice {
   visibleCardValuations: CardValuationEntry[];
   optimizerMonthlySpend: Record<SpendCategory, number>;
   hideGlobalEntryCredits: boolean;
+  creditRecoveryPeriod: CreditRecoveryPeriod;
+  hiddenNavRoutes: HideableNavRoute[];
+  hideThemeToggle: boolean;
+  hideReportIssue: boolean;
 }
 
 export interface SyncMetadataSlice {
@@ -1119,6 +1196,10 @@ export interface DatabaseActionsValue {
   updateOptimizerMonthlySpend: (next: Record<SpendCategory, number>) => Promise<void>;
   resetOptimizerMonthlySpend: (mode?: "default" | "empty") => Promise<void>;
   setHideGlobalEntryCredits: (hide: boolean) => Promise<void>;
+  setCreditRecoveryPeriod: (period: CreditRecoveryPeriod) => Promise<void>;
+  setHiddenNavRoutes: (routes: HideableNavRoute[]) => Promise<void>;
+  setHideThemeToggle: (hide: boolean) => Promise<void>;
+  setHideReportIssue: (hide: boolean) => Promise<void>;
   exportDatabaseBackup: (options?: { format?: "delta" | "full" }) => Promise<ValidatedBackupPayload>;
   importDatabaseBackup: (backup: DatabaseBackup | unknown, mode: "replace" | "merge") => Promise<void>;
   syncDefaultCatalog: () => Promise<void>;
@@ -1225,6 +1306,11 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     Record<SpendCategory, number>
   >(() => ({ ...EMPTY_MONTHLY_SPEND }));
   const [hideGlobalEntryCredits, setHideGlobalEntryCreditsState] = React.useState(false);
+  const [creditRecoveryPeriod, setCreditRecoveryPeriodState] =
+    React.useState<CreditRecoveryPeriod>("cardmember");
+  const [hiddenNavRoutes, setHiddenNavRoutesState] = React.useState<HideableNavRoute[]>([]);
+  const [hideThemeToggle, setHideThemeToggleState] = React.useState(false);
+  const [hideReportIssue, setHideReportIssueState] = React.useState(false);
 
   const refresh = React.useCallback(() => {
     setRefreshKey((k) => k + 1);
@@ -1355,6 +1441,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               includeValuations: true,
             });
           } else if (needsSeed) {
+            // Reset overdue credits BEFORE seedMissingDefaults refreshes catalog metadata / resetDates
+            await checkAndResetExpiredBenefits();
             if (currentVersion < 24) {
               const legacyDefaultIds = new Set([
                 "wallet-hilton-surpass",
@@ -1377,6 +1465,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               includeValuations: true,
             });
           } else {
+            // Reset overdue credits BEFORE any metadata sync can advance resetDate
+            await checkAndResetExpiredBenefits();
             const [
               valCount,
               ecoCount,
@@ -1540,6 +1630,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           programValuationsSetting,
           spendSetting,
           hideGlobalEntrySetting,
+          creditRecoveryPeriodSetting,
+          hiddenNavRoutesSetting,
+          hideThemeToggleSetting,
+          hideReportIssueSetting,
           optimizerZeroSetting,
           lastSyncSetting,
           nextSyncSetting,
@@ -1559,6 +1653,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           db.appSettings.get(PROGRAM_VALUATIONS_SETTING_KEY),
           db.appSettings.get("optimizerMonthlySpend"),
           db.appSettings.get(HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY),
+          db.appSettings.get(CREDIT_RECOVERY_PERIOD_SETTING_KEY),
+          db.appSettings.get(HIDDEN_NAV_ROUTES_SETTING_KEY),
+          db.appSettings.get(HIDE_THEME_TOGGLE_SETTING_KEY),
+          db.appSettings.get(HIDE_REPORT_ISSUE_SETTING_KEY),
           db.appSettings.get("optimizerDefaultZeroReset_v1"),
           db.appSettings.get("lastDailySyncAt"),
           db.appSettings.get("nextDailySyncAt"),
@@ -1666,6 +1764,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           setProgramValuations(nextProgramValuations);
           setOptimizerMonthlySpend(nextSpend);
           setHideGlobalEntryCreditsState(hideGlobalEntrySetting?.value === "true");
+          setCreditRecoveryPeriodState(
+            creditRecoveryPeriodSetting?.value === "calendar" ? "calendar" : "cardmember"
+          );
+          setHiddenNavRoutesState(parseHiddenNavRoutes(hiddenNavRoutesSetting?.value));
+          setHideThemeToggleState(hideThemeToggleSetting?.value === "true");
+          setHideReportIssueState(hideReportIssueSetting?.value === "true");
           setTodayStr(toISODateString(new Date()));
           setLastDailySyncAt(lastSyncSetting?.value ?? legacyLastSyncSetting?.value ?? null);
           setNextDailySyncAt(nextSyncSetting?.value ?? legacyNextSyncSetting?.value ?? null);
@@ -1688,6 +1792,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           setProgramValuations({});
           setOptimizerMonthlySpend(fallback.optimizerMonthlySpend);
           setHideGlobalEntryCreditsState(false);
+          setCreditRecoveryPeriodState("cardmember");
+          setHiddenNavRoutesState([]);
+          setHideThemeToggleState(false);
+          setHideReportIssueState(false);
           setTodayStr(toISODateString(new Date()));
           setLastDailySyncAt(fallback.snapshotFetchedAt);
           setNextDailySyncAt(fallback.nextDailySyncAt);
@@ -1755,10 +1863,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     if (!hideGlobalEntryCredits) return rawBenefitsByCard;
     const map = new Map<string, Benefit[]>();
     for (const [cardId, list] of rawBenefitsByCard) {
-      const filtered = list.filter((b) => !isTrustedTravelerCredit(b));
-      if (filtered.length > 0) {
-        map.set(cardId, filtered);
-      }
+      map.set(
+        cardId,
+        list.map((b) =>
+          isTrustedTravelerCredit(b) && b.isHidden === undefined ? { ...b, isHidden: true } : b
+        )
+      );
     }
     return map;
   }, [rawBenefitsByCard, hideGlobalEntryCredits]);
@@ -2186,31 +2296,35 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       >
     ) => {
       await db.userCards.update(userCardId, patch);
-      let updatedAnnualIds: Set<string> | null = null;
-      let nextRefresh = "";
+      let updatedBenefitsMap: Map<string, Benefit> | null = null;
       if (patch.renewalDate) {
         const userCard = await db.userCards.get(userCardId);
         if (userCard) {
-          nextRefresh = getNextAnnualRefreshDate(patch.renewalDate);
+          const today = new Date();
+          const nextRefresh = getNextAnnualRefreshDate(patch.renewalDate, today);
+          const newCycle = getAnnualAnniversaryCycle(patch.renewalDate, today);
           const annualBenefits = await db.benefits.where("cardId").equals(userCard.cardId).toArray();
           const toUpdate = annualBenefits.filter(isAnnualCredit);
           if (toUpdate.length > 0) {
-            await db.benefits.bulkPut(
-              toUpdate.map((b) => ({
-                ...b,
-                resetDate: nextRefresh,
-              }))
-            );
-            updatedAnnualIds = new Set(toUpdate.map((b) => b.id));
+            const updatedRows = toUpdate.map((b) => ({
+              ...b,
+              resetDate: nextRefresh,
+              usedValue: getBenefitRawAnnualValueUsed(
+                b,
+                newCycle.cycleStartYear,
+                patch.renewalDate,
+                today
+              ),
+            }));
+            await db.benefits.bulkPut(updatedRows);
+            updatedBenefitsMap = new Map(updatedRows.map((b) => [b.id, b]));
           }
         }
       }
       setUserCards((prev) => prev.map((u) => (u.id === userCardId ? { ...u, ...patch } : u)));
-      if (updatedAnnualIds && updatedAnnualIds.size > 0) {
-        const ids = updatedAnnualIds;
-        setBenefits((prev) =>
-          prev.map((b) => (ids.has(b.id) ? { ...b, resetDate: nextRefresh } : b))
-        );
+      if (updatedBenefitsMap && updatedBenefitsMap.size > 0) {
+        const nextMap = updatedBenefitsMap;
+        setBenefits((prev) => prev.map((b) => nextMap.get(b.id) ?? b));
       }
     },
     []
@@ -2353,10 +2467,28 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         benefit && valueSpace === "perceived"
           ? convertPerceivedUsedToRawUsed(benefit, clampedInput)
           : clampedInput;
+      const effectiveResetDate =
+        resetDate ??
+        (benefit?.resetPeriod === "four_years"
+          ? rawUsed > 0
+            ? getNextResetDate("four_years", new Date())
+            : toISODateString(new Date())
+          : undefined);
       const updates: Partial<Benefit> = {
         usedValue: rawUsed,
-        ...(resetDate ? { resetDate } : {}),
+        ...(effectiveResetDate ? { resetDate: effectiveResetDate } : {}),
       };
+      if (
+        benefit &&
+        benefitNeedsActivationDate(benefit) &&
+        !["monthly", "quarterly", "semi_annual"].includes(benefit.resetPeriod)
+      ) {
+        if (rawUsed > 0 && !benefit.activatedDate) {
+          updates.activatedDate = toISODateString(new Date());
+        } else if (rawUsed === 0 && benefit.activatedDate) {
+          updates.activatedDate = undefined;
+        }
+      }
       if (benefit && benefit.resetPeriod === "monthly") {
         const threshold =
           valueSpace === "perceived"
@@ -2389,14 +2521,30 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           { ...benefit, quarterlyCompletion },
           currentYear
         );
-      } else if (benefit && isAnnualCredit(benefit)) {
-        const userCard = await db.userCards.where("cardId").equals(benefit.cardId).first();
-        const targetYear = year ?? getAnnualBenefitCycleYear(benefit, userCard?.renewalDate);
+      } else if (benefit && isYearTrackedCredit(benefit)) {
+        const isAnn = isAnnualCredit(benefit);
+        const userCard = isAnn
+          ? await db.userCards.where("cardId").equals(benefit.cardId).first()
+          : undefined;
+        const today = new Date();
+        const activeCycleYear = isAnn
+          ? getAnnualBenefitCycleYear(benefit, userCard?.renewalDate, today)
+          : today.getFullYear();
+        const targetYear = year ?? activeCycleYear;
         const annualCompletion = {
           ...(benefit.annualCompletion || {}),
           [String(targetYear)]: rawUsed,
         };
         updates.annualCompletion = annualCompletion;
+        updates.usedValue =
+          targetYear === activeCycleYear
+            ? rawUsed
+            : getBenefitRawAnnualValueUsed(
+                { ...benefit, annualCompletion },
+                activeCycleYear,
+                isAnn ? userCard?.renewalDate : undefined,
+                today
+              );
       }
       await db.benefits.update(benefitId, updates);
       setBenefits((prev) => prev.map((b) => (b.id === benefitId ? { ...b, ...updates } : b)));
@@ -2639,6 +2787,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             usedValue: 0,
             monthlyCompletion: {},
             quarterlyCompletion: {},
+            annualCompletion: {},
           };
         });
         if (resetBenefits.length > 0) {
@@ -2711,7 +2860,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       } else if (next.endNote) {
         next.endNote = next.endNote.trim();
       }
-      if ("isHidden" in patch && !next.isHidden) {
+      if ("isHidden" in patch && typeof next.isHidden !== "boolean") {
         delete next.isHidden;
       }
       if (next.resetPeriod === "monthly" || next.resetPeriod === "quarterly") {
@@ -3145,6 +3294,67 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setCreditRecoveryPeriod = React.useCallback(
+    async (period: CreditRecoveryPeriod) => {
+      const prev = creditRecoveryPeriod;
+      setCreditRecoveryPeriodState(period);
+      try {
+        await db.appSettings.put({
+          key: CREDIT_RECOVERY_PERIOD_SETTING_KEY,
+          value: period,
+        });
+      } catch (err) {
+        setCreditRecoveryPeriodState(prev);
+        throw err;
+      }
+    },
+    [creditRecoveryPeriod]
+  );
+
+  const setHiddenNavRoutes = React.useCallback(
+    async (routes: HideableNavRoute[]) => {
+      const sanitized = parseHiddenNavRoutes(JSON.stringify(routes));
+      const prev = hiddenNavRoutes;
+      setHiddenNavRoutesState(sanitized);
+      try {
+        await db.appSettings.put({
+          key: HIDDEN_NAV_ROUTES_SETTING_KEY,
+          value: JSON.stringify(sanitized),
+        });
+      } catch (err) {
+        setHiddenNavRoutesState(prev);
+        throw err;
+      }
+    },
+    [hiddenNavRoutes]
+  );
+
+  const setHideThemeToggle = React.useCallback(async (hide: boolean) => {
+    setHideThemeToggleState(hide);
+    try {
+      await db.appSettings.put({
+        key: HIDE_THEME_TOGGLE_SETTING_KEY,
+        value: hide ? "true" : "false",
+      });
+    } catch (err) {
+      setHideThemeToggleState(!hide);
+      throw err;
+    }
+  }, []);
+
+  const setHideReportIssue = React.useCallback(async (hide: boolean) => {
+    setHideReportIssueState(hide);
+    try {
+      await db.appSettings.put({
+        key: HIDE_REPORT_ISSUE_SETTING_KEY,
+        value: hide ? "true" : "false",
+      });
+    } catch (err) {
+      setHideReportIssueState(!hide);
+      throw err;
+    }
+  }, []);
+
   const exportDatabaseBackup = React.useCallback(
     async (options?: { format?: "delta" | "full" }): Promise<ValidatedBackupPayload> => {
       const requestedFormat = options?.format ?? "delta";
@@ -3416,6 +3626,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     }
     await restoreCachedDefaultStateToDb();
     setHideGlobalEntryCreditsState(false);
+    setCreditRecoveryPeriodState("cardmember");
+    setHiddenNavRoutesState([]);
+    setHideThemeToggleState(false);
+    setHideReportIssueState(false);
     refresh();
   }, [refresh]);
 
@@ -3515,6 +3729,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       updateOptimizerMonthlySpend,
       resetOptimizerMonthlySpend,
       setHideGlobalEntryCredits,
+      setCreditRecoveryPeriod,
+      setHiddenNavRoutes,
+      setHideThemeToggle,
+      setHideReportIssue,
       exportDatabaseBackup,
       importDatabaseBackup,
       syncDefaultCatalog,
@@ -3560,6 +3778,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       updateOptimizerMonthlySpend,
       resetOptimizerMonthlySpend,
       setHideGlobalEntryCredits,
+      setCreditRecoveryPeriod,
+      setHiddenNavRoutes,
+      setHideThemeToggle,
+      setHideReportIssue,
       exportDatabaseBackup,
       importDatabaseBackup,
       syncDefaultCatalog,
@@ -3637,6 +3859,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       visibleCardValuations,
       optimizerMonthlySpend,
       hideGlobalEntryCredits,
+      creditRecoveryPeriod,
+      hiddenNavRoutes,
+      hideThemeToggle,
+      hideReportIssue,
     }),
     [
       loading,
@@ -3647,6 +3873,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       visibleCardValuations,
       optimizerMonthlySpend,
       hideGlobalEntryCredits,
+      creditRecoveryPeriod,
+      hiddenNavRoutes,
+      hideThemeToggle,
+      hideReportIssue,
     ]
   );
 

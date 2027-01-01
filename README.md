@@ -12,7 +12,7 @@ An offline-first personal credit card portfolio manager, statement credit tracke
 
 **Live Application:** [https://howcard.vercel.app/](https://howcard.vercel.app/)
 
-**Card database last updated:** December 28, 2026 (`SEED_VERSION = 261218` · TPG transfer guide: December 28, 2026 · TPG valuations: December 1, 2026)
+**Card database last updated:** January 1, 2027 (`SEED_VERSION = 270104` · TPG transfer guide: December 28, 2026 · TPG valuations: December 1, 2026)
 
 ---
 
@@ -25,7 +25,7 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 | **Asset Optimization** | Converted all card images from PNG (**43.24 MB** initial 68-card suite) to 640px-wide transparent WebP (**1.52 MB** initial — **-96.5% / 41.73 MB saved**, now **109 unique WebPs** covering 112 cards) and compressed app icons, served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
 | **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js), split read/write context selectors preventing unrelated re-renders, lazy `next/dynamic` route tabs, dynamic static-catalog loaders, and edge-cached `/api/catalog-snapshot` & `/api/transfer-database` (`s-maxage=86400, stale-while-revalidate=3600`). |
 | **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, segmented offline SW (`howcard-shell-v4` / `howcard-static-v4` / `howcard-media-v4` / `howcard-api-v4`), and compact v4 delta JSON backups (`schemaVersion: 4`, `format: "delta"`, ~5–20 KB, plus v3 full snapshots) with dry-run preview. |
-| **Catalog & Domain Scale** | **112** curated cards (**436** earn rates & **427** benefits) + live CardAPI catalog sync (611+ US cards upstream), **59** transfer partners across **12** ecosystems (**210** links), **20** transfer bonuses, and **150** sourced policy/fee/devaluation updates (2024–2027). |
+| **Catalog & Domain Scale** | **112** curated cards (**436** earn rates & **432** benefits) + live CardAPI catalog sync (611+ US cards upstream), **59** transfer partners across **12** ecosystems (**210** links), **20** transfer bonuses, and **151** sourced policy/fee/devaluation updates (2024–2027). |
 | **Engineering Invariants** | React 19 SSR-safe hydration (`useSyncExternalStore`), timezone-safe local date arithmetic, strict isolation of monetary statement credits from soft perks in break-even math, and universal `.ics` calendar export. |
 
 ---
@@ -62,7 +62,7 @@ Most credit card portfolio apps either require linking sensitive bank credential
 - 📅 **Granular Month & Quarter Tracking:** Monthly (Uber, Resy, DoorDash) and quarterly (Hilton) credits feature interactive checklists with individual checkmarks, customizable **Perceived Value ($)** overrides, and scheduled end-date tracking for limited-term partner benefits. Credits start at $0 used so you only track what you actually redeem.
 - ✈️ **Unified Transfer Hub:** Master matrix comparing 59 airline, hotel, and rail partners across 12 transfer ecosystems, with active promotional bonus tracking, countdowns, and December 1, 2026 TPG valuation benchmarks.
 - ⚡ **Category Spend Optimizer:** Ranks your wallet cards by effective return percentage (`Multiplier × Point Valuation`) for every spend category and compares your monthly return against a flat 2% cash-back baseline.
-- 📰 **150 Curated Policy Shifts & Devaluations (2024–2027):** Dedicated intelligence tracking fee hikes, benefit adjustments, points devaluations, transfer partner & ratio shifts (e.g. Bilt Hyatt 4:3, Hyatt 5-tier chart, Citi Choice/iPrefer cuts), and upcoming benefit sunsets — every entry linked directly to its verified source article.
+- 📰 **151 Curated Policy Shifts & Devaluations (2024–2027):** Dedicated intelligence tracking fee hikes, benefit adjustments, points devaluations, transfer partner & ratio shifts (e.g. Bilt Hyatt 4:3, Hyatt 5-tier chart, Citi Choice/iPrefer cuts), and upcoming benefit sunsets — every entry linked directly to its verified source article.
 - 🗓️ **Universal iCalendar (.ics) Export:** Export credit expiration deadlines, card annual fee renewals, and transfer bonus end dates to Apple Calendar, Google Calendar, and Microsoft Outlook with one click.
 
 ---
@@ -75,14 +75,14 @@ The centralized command center for your credit card wallet:
 - **Upcoming Expirations & Renewals:** Responsive grid (`Soonest`, `Value`) highlighting up to 15 upcoming statement credit expirations (with optimistic one-click `Mark Used` / `Undo` actions + Undo toast feedback, including H1/H2 `semi_annual` installment tracking) and annual fee renewals (`Soonest` includes renewals and multi-year credits; `Value` focuses on highest-value recurring/annual statement credits), automatically omitting credits past their scheduled `endDate`.
 - **Wallet Cards Grid & Reference Table:** Toggle between unified dark-graphite `DashboardCardTile` cards (with miniature artwork, perceived credit utilization, and uniform progress tracks) and a decluttered, sticky-column `WalletReferenceTable` (`All`, `Credits Only`, `Benefits Only`, showing scheduled sunset badges).
 - **Scheduled End / Sunset Notices:** Collapsible accordion summary (`SunsetNoticesCard`, collapsed by default) surfacing upcoming partner credit end dates and sunset notes across your active wallet.
-- **Active & Past Transfer Bonuses:** Shown when you have active wallet cards, with segmented `Active | Past` tabs displaying filtered transfer bonuses, live bonus ratio badges, and expiration countdowns.
+- **Active & Past Transfer Bonuses:** Shown when you have active wallet cards, with segmented `Active | Past` tabs displaying filtered transfer bonuses, live bonus ratio badges, expiration countdowns, and quick empty-state shortcuts to Past or All Active bonuses.
 - **Empty-Wallet Onboarding:** Clean-slate welcome state offering quick catalog search, custom card creation, or instant loading of the 5-card starter wallet.
 
 ### 💳 My Cards & Card Details (`/cards` & `/cards/[id]`)
 Manage your personal card portfolio with complete visibility:
 - **Portfolio Overview:** Filter wallet cards by issuer or annual fee, view an active-wallet statement credit summary bar (`Credits Available`, `Credits Used`, `Remaining`, `Net Value`), inspect renewal dates, and review personal notes across dense full-artwork `CreditCardTile` cards with gradient scrims.
 - **Card Detail View (`/cards/[id]`):** High-contrast dark-graphite hero banner displaying official card artwork, deduplicated issuer/network badges, inline renewal date and `$0 (Waived)` fee status, and a single `Edit` wallet settings modal (with **Annual fee waived**, visibility toggle, and `Remove from Wallet` confirmation).
-- **Segregated Benefits:** Dedicated sections for **Statement Credits** (monetary value) and **Card Benefits & Perks** (lounge passes, travel protections, status) with frequency and type filters, per-item **Hide / Unhide** controls (`isHidden`) excluding hidden items from KPIs, break-even math, calendar, dashboard expirations, and `.ics` exports, and automatic hiding past scheduled `endDate` (with a collapsible `SunsetNoticesCard` showing active end notices and hidden ended counts).
+- **Segregated Benefits:** Dedicated sections for **Statement Credits** (monetary value) and **Card Benefits & Perks** (lounge passes, travel protections, status) with frequency and type filters, per-item **Hide / Unhide** controls (`isHidden`) excluding hidden items from KPIs, break-even math, calendar, dashboard expirations, and `.ics` exports, and automatic exclusion past scheduled `endDate` (with a collapsed-by-default `DiscontinuedBenefitsSection` preserving historical logs and a collapsible `SunsetNoticesCard` showing active end notices).
 - **Interactive Tracking Dialogs:**
   - `MonthlyBenefitDialog`: 12-month interactive grid to mark monthly credits used month by month, edit benefit descriptions inline (`BenefitDescriptionEditor`), auto-save **Perceived Value ($)** overrides (`BenefitPerceivedValueEditor`), track trial/promo **Activation Date** (`BenefitActivationEditor`), and inspect scheduled end-date notices.
   - `QuarterlyBenefitDialog`: 4-quarter interactive grid (Q1 Jan–Mar, Q2 Apr–Jun, Q3 Jul–Sep, Q4 Oct–Dec) with inline description editing, auto-saving **Perceived Value ($)** customization, activation-date tracking, and sunset advisories.
@@ -103,7 +103,7 @@ Explore our pre-loaded library or configure custom cards:
 ### ✈️ Unified Transfer Partners & Bonuses Hub (`/transfer-partners`)
 A unified command center for airline, hotel, and rail loyalty transfers:
 - **3-Way View Switcher:**
-  - **Transfer Bonuses (Default):** Real-time tracker with `Active | Past` tabs and a `Cards | Table` view toggle for promotional transfer bonuses with countdown badges, effective ratio previews, **Hide / Show** toggles (moving hidden promos into a collapsible-style `Hidden Bonuses` section excluded from dashboard counts and preserved across snapshot syncs), `Activate Now` for upcoming promos, and `Custom Bonus` / `Reset Default` actions.
+  - **Transfer Bonuses (Default):** Real-time tracker with a unified card view, a header `Add Bonus` button, a collapsible `Past Bonuses` section, countdown badges, effective ratio previews, **Hide / Show** toggles (moving hidden promos into a hidden section excluded from dashboard counts and preserved across snapshot syncs), `Activate Now` for upcoming promos, and `Reset Default` actions.
   - **Transfer Partners:** Sticky-header, sticky-first-column matrix comparing transfer options across the ecosystems in your wallet (dynamically scoped to the highest annual fee card per ecosystem to prevent table clutter), with bonus expiry details folded into ratio badges/tooltips.
   - **All Ecosystems:** Comprehensive sticky-scroll matrix across all 12 ecosystems and 59 partners with a multi-select checkbox dropdown (defaulting to Major US Banks) and neutral-backed official issuer logos.
 - **Dynamic Partner Matrix:**
@@ -135,9 +135,9 @@ Maximize your return on everyday spending:
 
 ### 📰 Credit Card Changes & Policy Directory (`/cards/changes`)
 Industry-leading tracking directory for credit card policy, fee, and benefit updates:
-- **150 Curated Updates (2024–2027):** Tracks major industry shifts, including points devaluations (World of Hyatt 5-tier chart, Chase Sapphire Reserve Points Boost, Hilton 250K cap, Flying Blue award bundles, Aeroplan chart hikes), transfer partner/ratio changes (Bilt Hyatt 4:3, Citi Choice/iPrefer cuts, Amex Cathay 5:4, Chase Cathay/Qantas 1:1), and upcoming benefit sunsets.
+- **151 Curated Updates (2024–2027):** Tracks major industry shifts, including points devaluations (World of Hyatt 5-tier chart, Chase Sapphire Reserve Points Boost, Hilton 250K cap, Flying Blue award bundles, Aeroplan chart hikes), transfer partner/ratio changes (Bilt Hyatt 4:3, Citi Choice/iPrefer cuts, Amex Cathay 5:4, Chase Cathay/Qantas 1:1), and upcoming benefit sunsets.
 - **Smart Filtering & Pagination:** Filter by your wallet cards, issuer, category (annual fee, new benefit, removed benefit, transfer partner, transfer ratio, points devaluation, earn rate, policy, refresh), impact (positive, negative, mixed, neutral), and full-text search across flat paginated cards (`12` at a time + `Load More`) with collapsible bulleted details.
-- **Direct Article Linking & History:** Before-and-after values, effective dates, key breakdowns, and **150/150 verified direct source article URLs** — clicking any change card opens its source article in a new tab while keeping `View Card` / `Card Details` links as separate clickable controls on both `/cards/changes` and `SelectedCardChanges`.
+- **Direct Article Linking & History:** Before-and-after values, effective dates, key breakdowns, and **151/151 verified direct source article URLs** — clicking any change card opens its source article in a new tab while keeping `View Card` / `Card Details` links as separate clickable controls on both `/cards/changes` and `SelectedCardChanges`.
 - *Note: `/card-changes` automatically redirects to `/cards/changes`.*
 
 ### ⚙️ Settings & Privacy (`/settings`)
@@ -145,7 +145,7 @@ Industry-leading tracking directory for credit card policy, fee, and benefit upd
 - **Point Valuations:** Includes Amex Membership Rewards alongside wallet currencies in a balanced 6-card grid with `ValuationNumberInput`.
 - **PWA Capabilities:** Installable web app with full offline support via service worker.
 - **Creator Support & Transparency:** Voluntary creator support URLs (when configured via environment variables) with built-in FTC affiliate disclosures.
-- **Credit Display Preferences:** Optional **Hide Global Entry / TSA PreCheck credits** toggle excluding every-4-year Global Entry, TSA PreCheck, NEXUS, and SENTRI statement credits from cards, KPIs, break-even calculations, and calendar exports while preserving saved progress.
+- **Options & Display Preferences:** Customize **credit recovery period** (`Cardmember year` renewal cycle vs. `Calendar year`), **Hide Global Entry / TSA PreCheck credits** (preserving saved progress), hidden sidebar/mobile navigation routes, and optional toggles to hide the theme switcher or report-issue link.
 - **JSON Backup & Restore:** Export compact delta backups (`howcard-backup-YYYY-MM-DD.json`, `schemaVersion: 4`, `format: "delta"`, ~5–20 KB) or full catalog snapshots (`howcard-full-backup-YYYY-MM-DD.json`, `schemaVersion: 3`, `format: "full"`), validate imports with inline error reporting and a dry-run count preview modal (including hidden card/benefit counts), and restore via non-destructive `Merge` or full `Replace`.
 - **Pre-Loaded Starter Pack:** One-click button to load the 5-card starter wallet.
 - **Local Data Reset:** Wipe local data back to clean defaults anytime via confirmation dialog.
@@ -169,13 +169,13 @@ For users looking to explore the app with a realistic multi-issuer wallet:
 | **World of Hyatt** | $95 | $120 Instacart ($10/mo, ends Dec 2027), $120 DoorDash ($10/mo, ends Dec 2027) | 4x Hyatt, 2x Dining/Airfare/Transit/Fitness | High-value hotel points & annual Cat 1–4 free night cert |
 
 ### Pre-Seeded Catalog Data
-The local database seeds curated, high-accuracy data (`SEED_VERSION = 261218`):
-- **112 US Credit Cards** across major issuers (**436** earn rates, **427** credits & benefits — 193 statement credits, 234 perks/access/insurance; **41** with scheduled `endDate`/`endNote` tracking).
+The local database seeds curated, high-accuracy data (`SEED_VERSION = 270104`):
+- **112 US Credit Cards** across major issuers (**436** earn rates, **432** credits & benefits — 198 statement credits, 234 perks/access/insurance; **51** with scheduled `endDate`/`endNote` tracking).
 - **59 Transfer Partners** (49 airlines, 9 hotels, 1 rail).
 - **12 Transfer Ecosystems** (**210** ecosystem links + **3** card-level overrides).
 - **12 Point Valuations** with December 1, 2026 TPG valuation benchmarks (covering 54 valued currencies and loyalty programs, plus Best Western).
-- **20 Pre-Loaded Transfer Bonuses** (3 active, 17 historical) with countdown badges and ratio previews.
-- **150 Credit Card Policy, Devaluation & Fee Updates** spanning 2024 through 2027 (**150/150** with verified direct source article URLs).
+- **20 Pre-Loaded Transfer Bonuses** (0 active, 20 historical) with countdown badges and ratio previews.
+- **151 Credit Card Policy, Devaluation & Fee Updates** spanning 2024 through 2027 (**151/151** with verified direct source article URLs).
 - **112 Standardized Retina Card WebPs** (640px-wide transparent WebPs, $1.586$ CR80 aspect ratio) with procedural CSS canvas fallback.
 - **Theme-Aware Partner Logos** (48 airlines, 9 hotels, 1 rail with light/dark variants).
 
@@ -231,7 +231,7 @@ flowchart TB
 | **Client Storage** | IndexedDB (`HowCardDB` v3) via Dexie.js 4.4.7 |
 | **PWA & Offline** | Web App Manifest (`app/manifest.ts`), Service Worker (`public/sw.js`) |
 | **Calendar Sync** | Universal iCalendar `.ics` generator (`lib/ics-export.ts`) |
-| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 108 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
+| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 121 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
 | **Server Sync** | Node.js `instrumentation.ts`, CardAPI client, Window Seats Club bonus feed |
 
 ### Request Budget & Privacy Invariants

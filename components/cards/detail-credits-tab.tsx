@@ -5,6 +5,7 @@ import { EyeOff, Plus, RotateCcw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BenefitTrackerCard } from "@/components/cards/benefit-tracker-card";
+import { DiscontinuedBenefitsSection } from "@/components/cards/discontinued-benefits-section";
 import {
   calculateBenefitUsedValue,
   cn,
@@ -12,6 +13,7 @@ import {
   getBenefitPerceivedValue,
   isCuratedCatalogCard,
   isOtherCredit,
+  resolveBenefitUsageYear,
 } from "@/lib/utils";
 import type { Benefit, CardWithDetails, UserCard } from "@/lib/types";
 
@@ -22,6 +24,7 @@ interface DetailCreditsTabProps {
   userCard: UserCard | undefined;
   credits: Benefit[];
   hiddenCredits: Benefit[];
+  endedCredits: Benefit[];
   currentYear: number;
   currentMonth: number;
   today: Date;
@@ -41,6 +44,7 @@ export function DetailCreditsTab({
   userCard,
   credits,
   hiddenCredits,
+  endedCredits,
   currentYear,
   currentMonth,
   today,
@@ -73,7 +77,12 @@ export function DetailCreditsTab({
     (sum, b) =>
       sum +
       Math.min(
-        calculateBenefitUsedValue(b, currentYear, today, userCard?.renewalDate),
+        calculateBenefitUsedValue(
+          b,
+          resolveBenefitUsageYear(b, currentYear, userCard?.renewalDate, today),
+          today,
+          userCard?.renewalDate
+        ),
         getBenefitPerceivedValue(b)
       ),
     0
@@ -175,7 +184,7 @@ export function DetailCreditsTab({
                   : "No statement credits tracked for this card yet. Add a custom credit or restore defaults."
                 : "No credits match the selected filter."}
             </p>
-            {credits.length === 0 && hiddenCredits.length === 0 && isCuratedCatalogCard(card) && (
+            {credits.length === 0 && hiddenCredits.length === 0 && endedCredits.length === 0 && isCuratedCatalogCard(card) && (
               <Button variant="outline" size="sm" onClick={onOpenResetCard}>
                 <RotateCcw className="h-3.5 w-3.5" />
                 Restore Default Credits
@@ -233,6 +242,13 @@ export function DetailCreditsTab({
           </div>
         </div>
       )}
+
+      <DiscontinuedBenefitsSection
+        card={card}
+        benefits={endedCredits}
+        kind="credit"
+        onEditBenefit={onEditBenefit}
+      />
     </div>
   );
 }

@@ -44,8 +44,10 @@ import {
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
   isOtherCredit,
+  isYearTrackedCredit,
   MONTH_NAMES,
   parseLocalDate,
+  resolveBenefitUsageYear,
 } from "@/lib/utils";
 import type { Benefit, UserCard } from "@/lib/types";
 import { exportCalendarToFile } from "@/lib/ics-export";
@@ -195,7 +197,7 @@ export default function CalendarPage() {
     (benefit: Benefit, userCard?: UserCard) => {
       const wasComplete = isBenefitCompleteForPeriod(
         benefit,
-        selectedYear,
+        today ? resolveBenefitUsageYear(benefit, selectedYear, userCard?.renewalDate, today) : selectedYear,
         selectedMonth,
         today ?? undefined,
         userCard?.renewalDate
@@ -263,14 +265,24 @@ export default function CalendarPage() {
         }
 
         const cycleYear = isAnnualCredit(benefit)
-          ? getAnnualBenefitCycleYear(benefit, userCard?.renewalDate, today ?? undefined)
+          ? (today
+              ? resolveBenefitUsageYear(benefit, selectedYear, userCard?.renewalDate, today)
+              : getAnnualBenefitCycleYear(benefit, userCard?.renewalDate, undefined))
           : selectedYear;
-        const prevRawUsed = isAnnualCredit(benefit)
-          ? getBenefitRawAnnualValueUsed(benefit, cycleYear, userCard?.renewalDate, today ?? undefined)
+        const prevRawUsed = isYearTrackedCredit(benefit)
+          ? getBenefitRawAnnualValueUsed(
+              benefit,
+              cycleYear,
+              isAnnualCredit(benefit) ? userCard?.renewalDate : undefined,
+              today ?? undefined
+            )
           : benefit.usedValue;
         const targetUsed =
           benefit.resetPeriod === "semi_annual"
-            ? getSemiAnnualCompletionTargetRaw(benefit, selectedMonth)
+            ? getSemiAnnualCompletionTargetRaw(
+                { annualValue: benefit.annualValue, usedValue: prevRawUsed },
+                selectedMonth
+              )
             : benefit.annualValue > 0
               ? benefit.annualValue
               : 1;
@@ -366,10 +378,17 @@ export default function CalendarPage() {
         }
 
         const cycleYear = isAnnualCredit(benefit)
-          ? getAnnualBenefitCycleYear(benefit, userCard?.renewalDate, today ?? undefined)
+          ? (today
+              ? resolveBenefitUsageYear(benefit, selectedYear, userCard?.renewalDate, today)
+              : getAnnualBenefitCycleYear(benefit, userCard?.renewalDate, undefined))
           : selectedYear;
-        const prevRawUsed = isAnnualCredit(benefit)
-          ? getBenefitRawAnnualValueUsed(benefit, cycleYear, userCard?.renewalDate, today ?? undefined)
+        const prevRawUsed = isYearTrackedCredit(benefit)
+          ? getBenefitRawAnnualValueUsed(
+              benefit,
+              cycleYear,
+              isAnnualCredit(benefit) ? userCard?.renewalDate : undefined,
+              today ?? undefined
+            )
           : benefit.usedValue;
         const nextRawUsed =
           benefit.resetPeriod === "semi_annual"
@@ -471,11 +490,12 @@ export default function CalendarPage() {
           continue;
         }
 
+        const usageYear = resolveBenefitUsageYear(b, selectedYear, userCard.renewalDate, today);
         const perceivedMax = getBenefitPerceivedValue(b);
         if (b.type === "credit") {
           totalCredits += perceivedMax;
           usedCredits += Math.min(
-            calculateBenefitUsedValue(b, selectedYear, today, userCard.renewalDate),
+            calculateBenefitUsedValue(b, usageYear, today, userCard.renewalDate),
             perceivedMax
           );
         }
@@ -487,7 +507,7 @@ export default function CalendarPage() {
         const isFull =
           b.id in pinnedStatuses
             ? pinnedStatuses[b.id]
-            : isBenefitCompleteForPeriod(b, selectedYear, selectedMonth, today, userCard.renewalDate);
+            : isBenefitCompleteForPeriod(b, usageYear, selectedMonth, today, userCard.renewalDate);
         if (statusFilter === "remaining" && isFull) continue;
         if (statusFilter === "completed" && !isFull) continue;
 
@@ -534,7 +554,9 @@ export default function CalendarPage() {
           ? pinnedStatuses[a.benefit.id]
           : isBenefitCompleteForPeriod(
               a.benefit,
-              selectedYear,
+              today
+                ? resolveBenefitUsageYear(a.benefit, selectedYear, a.userCard?.renewalDate, today)
+                : selectedYear,
               selectedMonth,
               today ?? undefined,
               a.userCard?.renewalDate
@@ -544,7 +566,9 @@ export default function CalendarPage() {
           ? pinnedStatuses[b.benefit.id]
           : isBenefitCompleteForPeriod(
               b.benefit,
-              selectedYear,
+              today
+                ? resolveBenefitUsageYear(b.benefit, selectedYear, b.userCard?.renewalDate, today)
+                : selectedYear,
               selectedMonth,
               today ?? undefined,
               b.userCard?.renewalDate
@@ -951,7 +975,14 @@ export default function CalendarPage() {
                   Math.min(
                     calculateBenefitUsedValue(
                       item.benefit,
-                      selectedYear,
+                      today
+                        ? resolveBenefitUsageYear(
+                            item.benefit,
+                            selectedYear,
+                            item.userCard?.renewalDate,
+                            today
+                          )
+                        : selectedYear,
                       today ?? undefined,
                       item.userCard?.renewalDate
                     ),

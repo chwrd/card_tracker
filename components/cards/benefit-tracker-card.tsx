@@ -30,9 +30,12 @@ import {
   hasCustomPerceivedValue,
   isAnnualCredit,
   isBenefitCompleteForPeriod,
+  isTrustedTravelerCredit,
+  isYearTrackedCredit,
   MONTH_NAMES,
   parseLocalDate,
   QUARTER_DEFINITIONS,
+  resolveBenefitUsageYear,
 } from "@/lib/utils";
 import type { Benefit, CreditCard, UserCard } from "@/lib/types";
 import { Check, Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
@@ -98,6 +101,7 @@ export function BenefitTrackerCard({
   const effectiveYear = year ?? now.getFullYear();
   const effectiveMonth = typeof month === "number" ? month : now.getMonth();
   const effectiveQuarter = getQuarterIndexFromMonth(effectiveMonth);
+  const usageYear = resolveBenefitUsageYear(benefit, effectiveYear, userCard?.renewalDate, now);
 
   const { dateStr: termResetDate, daysLeft: dLeft } = getBenefitTermResetInfo(
     benefit,
@@ -109,18 +113,23 @@ export function BenefitTrackerCard({
 
   const displayedUsedValue = calculateBenefitUsedValue(
     benefit,
-    effectiveYear,
+    usageYear,
     now,
     userCard?.renewalDate
   );
   const perceivedValue = getBenefitPerceivedValue(benefit);
   const isCustomPerceived = hasCustomPerceivedValue(benefit);
-  const rawUsed = isAnnualCredit(benefit)
-    ? getBenefitRawAnnualValueUsed(benefit, effectiveYear, userCard?.renewalDate, now)
+  const rawUsed = isYearTrackedCredit(benefit)
+    ? getBenefitRawAnnualValueUsed(
+        benefit,
+        usageYear,
+        isAnnualCredit(benefit) ? userCard?.renewalDate : undefined,
+        now
+      )
     : benefit.usedValue;
   const isBenefitComplete = isBenefitCompleteForPeriod(
     benefit,
-    effectiveYear,
+    usageYear,
     effectiveMonth,
     now,
     userCard?.renewalDate
@@ -148,6 +157,10 @@ export function BenefitTrackerCard({
         : benefit.resetPeriod === "semi_annual"
           ? getBenefitSemiAnnualHalfValue(benefit)
           : null;
+
+  const showCountdownBadge =
+    isBenefitComplete ||
+    !((benefit.resetPeriod === "four_years" || isTrustedTravelerCredit(benefit)) && dLeft <= 0);
 
   const countdownVariant = isBenefitComplete
     ? "success"
@@ -183,9 +196,12 @@ export function BenefitTrackerCard({
     } else if (benefit.resetPeriod === "semi_annual") {
       void updateBenefitUsage(
         benefit.id,
-        getSemiAnnualCompletionTargetRaw(benefit, effectiveMonth),
+        getSemiAnnualCompletionTargetRaw(
+          { annualValue: benefit.annualValue, usedValue: rawUsed },
+          effectiveMonth
+        ),
         undefined,
-        effectiveYear,
+        usageYear,
         "face"
       );
     } else {
@@ -193,7 +209,7 @@ export function BenefitTrackerCard({
         benefit.id,
         benefit.annualValue > 0 ? benefit.annualValue : 1,
         undefined,
-        effectiveYear,
+        usageYear,
         "face"
       );
     }
@@ -211,9 +227,9 @@ export function BenefitTrackerCard({
     } else if (benefit.resetPeriod === "semi_annual") {
       const halfFace = Math.round(benefit.annualValue / 2);
       const nextRaw = effectiveMonth < 6 ? 0 : Math.min(rawUsed, halfFace);
-      void updateBenefitUsage(benefit.id, nextRaw, undefined, effectiveYear, "face");
+      void updateBenefitUsage(benefit.id, nextRaw, undefined, usageYear, "face");
     } else {
-      void updateBenefitUsage(benefit.id, 0, undefined, effectiveYear, "face");
+      void updateBenefitUsage(benefit.id, 0, undefined, usageYear, "face");
     }
   };
 
@@ -294,9 +310,11 @@ export function BenefitTrackerCard({
             <Badge variant="outline" className="whitespace-nowrap">
               {getBenefitFrequencyBadgeLabel(benefit)}
             </Badge>
-            <Badge variant={countdownVariant} className="whitespace-nowrap">
-              {countdownLabel}
-            </Badge>
+            {showCountdownBadge && (
+              <Badge variant={countdownVariant} className="whitespace-nowrap">
+                {countdownLabel}
+              </Badge>
+            )}
             {onHide && !benefit.isHidden && (
               <Button
                 variant="ghost"

@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { useValuationsSettings } from "@/lib/hooks/use-tracker-data";
 import { CardSearchDialog, OPEN_CARD_SEARCH_EVENT } from "@/components/cards/card-search-dialog";
 import {
   CreditCard,
@@ -64,6 +65,20 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const { resolvedTheme, setTheme } = useTheme();
+  const { hiddenNavRoutes, hideThemeToggle, hideReportIssue } = useValuationsSettings();
+  const hiddenNavSet = React.useMemo(
+    () => new Set<string>(hiddenNavRoutes),
+    [hiddenNavRoutes]
+  );
+  const visibleNavItems = React.useMemo(
+    () => navItems.filter((item) => !hiddenNavSet.has(item.href)),
+    [hiddenNavSet]
+  );
+  const visibleMobileNavItems = React.useMemo(
+    () => mobileNavItems.filter((item) => !hiddenNavSet.has(item.href)),
+    [hiddenNavSet]
+  );
+  const showSupportLink = !hiddenNavSet.has("/support");
   const isWindows =
     isHydrated &&
     typeof navigator !== "undefined" &&
@@ -168,7 +183,7 @@ export function Sidebar() {
           </button>
 
           <ul className="flex flex-col gap-1">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const active = isActiveRoute(pathname, item.href);
               return (
                 <li key={item.href}>
@@ -229,19 +244,21 @@ export function Sidebar() {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className={cn(
-              "flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-              "text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              collapsed && "justify-center px-2"
-            )}
-            title={themeLabel}
-          >
-            <ThemeIcon className="h-4 w-4 shrink-0" />
-            <span className={cn("truncate", collapsed && "sr-only")}>{themeLabel}</span>
-          </button>
+          {!hideThemeToggle && (
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className={cn(
+                "flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+                "text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                collapsed && "justify-center px-2"
+              )}
+              title={themeLabel}
+            >
+              <ThemeIcon className="h-4 w-4 shrink-0" />
+              <span className={cn("truncate", collapsed && "sr-only")}>{themeLabel}</span>
+            </button>
+          )}
 
           <Link
             href="/settings"
@@ -260,46 +277,52 @@ export function Sidebar() {
             <span className={cn("truncate", collapsed && "sr-only")}>Settings</span>
           </Link>
 
-          <div className="space-y-1.5 border-t border-default/60 pt-2">
-            <a
-              href="https://github.com/chwrd/card_tracker/issues"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                "group flex min-h-9 w-full items-center justify-center gap-2 rounded-full border border-default px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-border-strong hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                collapsed && "px-2"
+          {(showSupportLink || !hideReportIssue) && (
+            <div className="space-y-1.5 border-t border-default/60 pt-2">
+              {!hideReportIssue && (
+                <a
+                  href="https://github.com/chwrd/card_tracker/issues"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    "group flex min-h-9 w-full items-center justify-center gap-2 rounded-full border border-default px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-border-strong hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    collapsed && "px-2"
+                  )}
+                  title={collapsed ? "Report Issue" : undefined}
+                  aria-label="Report Issue on GitHub"
+                >
+                  <Bug className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                  <span
+                    className={cn(
+                      "truncate transition-opacity duration-200",
+                      collapsed ? "sr-only" : "opacity-100"
+                    )}
+                  >
+                    Report Issue
+                  </span>
+                </a>
               )}
-              title={collapsed ? "Report Issue" : undefined}
-              aria-label="Report Issue on GitHub"
-            >
-              <Bug className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
-              <span
-                className={cn(
-                  "truncate transition-opacity duration-200",
-                  collapsed ? "sr-only" : "opacity-100"
-                )}
-              >
-                Report Issue
-              </span>
-            </a>
 
-            <Link
-              href="/support"
-              aria-current={supportActive ? "page" : undefined}
-              className={cn(
-                "flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                supportActive
-                  ? "border-amber/30 bg-amber/12 text-amber-800 font-semibold shadow-xs dark:text-amber-300"
-                  : "border-transparent text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15",
-                collapsed && "px-2"
+              {showSupportLink && (
+                <Link
+                  href="/support"
+                  aria-current={supportActive ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    supportActive
+                      ? "border-amber/30 bg-amber/12 text-amber-800 font-semibold shadow-xs dark:text-amber-300"
+                      : "border-transparent text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15",
+                    collapsed && "px-2"
+                  )}
+                  title={collapsed ? "Support howcard" : undefined}
+                  aria-label="Support howcard"
+                >
+                  <Heart className="h-4 w-4 shrink-0 fill-amber-500/20 text-amber-600 dark:text-amber-400" />
+                  <span className={cn("truncate", collapsed && "sr-only")}>Support howcard</span>
+                </Link>
               )}
-              title={collapsed ? "Support howcard" : undefined}
-              aria-label="Support howcard"
-            >
-              <Heart className="h-4 w-4 shrink-0 fill-amber-500/20 text-amber-600 dark:text-amber-400" />
-              <span className={cn("truncate", collapsed && "sr-only")}>Support howcard</span>
-            </Link>
-          </div>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -343,29 +366,33 @@ export function Sidebar() {
           >
             <Search className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11"
-            title={themeLabel}
-            aria-label={themeLabel}
-          >
-            <ThemeIcon className="h-4 w-4" />
-          </button>
-          <Link
-            href="/support"
-            aria-current={supportActive ? "page" : undefined}
-            className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11",
-              supportActive
-                ? "border-amber/30 bg-amber/12 text-amber-800 font-semibold dark:text-amber-300"
-                : "border-transparent text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15"
-            )}
-            title="Support howcard"
-            aria-label="Support howcard"
-          >
-            <Heart className="h-4 w-4 fill-amber-500/20 text-amber-600 dark:text-amber-400" />
-          </Link>
+          {!hideThemeToggle && (
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11"
+              title={themeLabel}
+              aria-label={themeLabel}
+            >
+              <ThemeIcon className="h-4 w-4" />
+            </button>
+          )}
+          {showSupportLink && (
+            <Link
+              href="/support"
+              aria-current={supportActive ? "page" : undefined}
+              className={cn(
+                "flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:w-11",
+                supportActive
+                  ? "border-amber/30 bg-amber/12 text-amber-800 font-semibold dark:text-amber-300"
+                  : "border-transparent text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15"
+              )}
+              title="Support howcard"
+              aria-label="Support howcard"
+            >
+              <Heart className="h-4 w-4 fill-amber-500/20 text-amber-600 dark:text-amber-400" />
+            </Link>
+          )}
           <Link
             href="/settings"
             aria-current={settingsActive ? "page" : undefined}
@@ -390,7 +417,7 @@ export function Sidebar() {
         aria-label="Mobile navigation"
       >
         <ul className="flex w-full">
-          {mobileNavItems.map((item) => {
+          {visibleMobileNavItems.map((item) => {
             const active = isActiveRoute(pathname, item.href);
             return (
               <li key={item.href} className="relative min-w-0 flex-1">

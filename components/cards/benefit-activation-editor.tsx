@@ -8,26 +8,19 @@ import { Input } from "@/components/ui/input";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useSyncMetadata } from "@/lib/hooks/use-tracker-data";
 import { isValidIsoDateString } from "@/lib/input-validation";
-import { cn, formatDate, getBenefitEffectiveEndDate, toISODateString } from "@/lib/utils";
+import {
+  benefitNeedsActivationDate,
+  cn,
+  formatDate,
+  getBenefitEffectiveEndDate,
+  toISODateString,
+} from "@/lib/utils";
 import type { Benefit } from "@/lib/types";
 
-const ACTIVATION_DATE_RELEVANT_PATTERN =
-  /\b(activate by|when (?:first )?activated|from activation|upon activation|during 12-mo|6-month\b.*\bdashpass|12-month\b.*\bdashpass|1-year\b.*\bapple tv)\b/i;
-
-/**
- * Returns true for benefits whose duration/terms depend on when the user activated them
- * (e.g. 6-month or 12-month DashPass trials, 1-year Apple TV+ offer), or that already have an activatedDate.
- */
-export function benefitNeedsActivationDate(
-  benefit: Pick<Benefit, "name" | "description" | "endNote" | "activatedDate">
-): boolean {
-  if (benefit.activatedDate) return true;
-  const text = `${benefit.name} ${benefit.description} ${benefit.endNote ?? ""}`;
-  return ACTIVATION_DATE_RELEVANT_PATTERN.test(text);
-}
+export { benefitNeedsActivationDate };
 
 interface BenefitActivationEditorProps {
-  benefit: Pick<Benefit, "id" | "name" | "description" | "endDate" | "endNote" | "activatedDate">;
+  benefit: Pick<Benefit, "id" | "name" | "description" | "endDate" | "endNote" | "activatedDate" | "resetPeriod">;
   open: boolean;
   onSave: (activatedDate: string | undefined) => Promise<void> | void;
   className?: string;
@@ -63,9 +56,14 @@ export function BenefitActivationEditor({
 
   const effectiveTodayStr = todayStr || (isHydrated ? toISODateString(new Date()) : "");
   const effectiveEndDate = current ? getBenefitEffectiveEndDate(benefit) : undefined;
+  const isOneTime = benefit.resetPeriod === "one_time";
   const isExpired = Boolean(
     effectiveEndDate && effectiveTodayStr && effectiveTodayStr > effectiveEndDate
   );
+  const fieldLabel = isOneTime
+    ? "Redemption / Activated Date"
+    : "Activated Date";
+  const badgePrefix = isOneTime ? "Redeemed" : "Activated";
 
   const commitDate = async (nextValue: string | undefined) => {
     if (nextValue !== undefined && !isValidIsoDateString(nextValue)) {
@@ -92,12 +90,12 @@ export function BenefitActivationEditor({
         <div className="flex flex-wrap items-center gap-2">
           <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <span className="text-xs font-semibold text-foreground">
-            Activated Date
+            {fieldLabel}
           </span>
           {current ? (
             <>
               <Badge variant="success" className="text-xs px-2 py-0.5 font-medium">
-                Activated {formatDate(current)}
+                {badgePrefix} {formatDate(current)}
               </Badge>
               {effectiveEndDate && (
                 <Badge
@@ -182,7 +180,9 @@ export function BenefitActivationEditor({
         </p>
       )}
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Track when you activated this offer to calculate promo windows and expiration dates.
+        {isOneTime
+          ? "Track when you redeemed or activated this one-time benefit to calculate promo windows and expiration dates."
+          : "Track when you activated this offer to calculate promo windows and expiration dates."}
       </p>
     </div>
   );

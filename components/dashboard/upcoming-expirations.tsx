@@ -38,6 +38,7 @@ import {
   isBenefitHidden,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
+  isYearTrackedCredit,
   parseLocalDate,
   trackAnnualCreditRenewal,
 } from "@/lib/utils";
@@ -388,7 +389,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           await setBenefitQuarterCompletion(item.id, currentYear, currentQuarter, false);
         } else {
           const targetYear = isAnnualCredit(item.benefit) ? item.cycleYear : currentYear;
-          const prevRawUsed = isAnnualCredit(item.benefit)
+          const prevRawUsed = isYearTrackedCredit(item.benefit)
             ? (snapshot.annualCompletion?.[String(targetYear)] ?? snapshot.usedValue)
             : snapshot.usedValue;
           await updateBenefitUsage(item.id, prevRawUsed, undefined, targetYear, "face");
@@ -479,7 +480,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           usedValue: calculateBenefitUsedValue({ ...benefit, quarterlyCompletion }, currentYear),
         };
       } else {
-        const annualCompletion = isAnnualCredit(benefit)
+        const annualCompletion = isYearTrackedCredit(benefit)
           ? {
               ...(benefit.annualCompletion || {}),
               [String(targetYear)]: targetRawUsed,

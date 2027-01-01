@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { CardArtwork } from "@/components/cards/card-artwork";
+import { useValuationsSettings } from "@/lib/hooks/use-tracker-data";
 import {
   calculateCardCreditStats,
   cn,
@@ -27,6 +28,7 @@ export function DashboardCardTile({
   userCard,
   referenceDate,
 }: DashboardCardTileProps) {
+  const { creditRecoveryPeriod } = useValuationsSettings();
   const now = referenceDate ?? new Date();
   const isFeeWaived = Boolean(userCard?.annualFeeWaived && card.annualFee > 0);
   const effectiveFee = getEffectiveAnnualFee(card, userCard);
@@ -34,7 +36,8 @@ export function DashboardCardTile({
     card,
     now,
     userCard?.renewalDate,
-    userCard?.annualFeeWaived
+    userCard?.annualFeeWaived,
+    creditRecoveryPeriod
   );
   const credits = stats.activeCredits;
   const totalCreditValue = stats.totalCreditValue;

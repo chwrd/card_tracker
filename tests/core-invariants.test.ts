@@ -117,14 +117,15 @@ test("monthly, quarterly, and semi-annual credit math respects perceived values 
     resetPeriod: "semi_annual",
     usedValue: 0,
   });
+  const ref2026 = parseLocalDate("2026-06-15");
   assert.equal(getBenefitSemiAnnualHalfValue(semiAnnual), 300);
-  assert.equal(isSemiAnnualPeriodCompleted(semiAnnual, 2, 2026), false); // March (H1)
+  assert.equal(isSemiAnnualPeriodCompleted(semiAnnual, 2, 2026, ref2026), false); // March (H1)
   const h1Target = getSemiAnnualCompletionTargetRaw(semiAnnual, 2);
   assert.equal(h1Target, 300);
 
   const afterH1: Benefit = { ...semiAnnual, usedValue: h1Target };
-  assert.equal(isSemiAnnualPeriodCompleted(afterH1, 2, 2026), true); // H1 done
-  assert.equal(isSemiAnnualPeriodCompleted(afterH1, 10, 2026), false); // Nov (H2) still open
+  assert.equal(isSemiAnnualPeriodCompleted(afterH1, 2, 2026, ref2026), true); // H1 done
+  assert.equal(isSemiAnnualPeriodCompleted(afterH1, 10, 2026, ref2026), false); // Nov (H2) still open
   assert.equal(getSemiAnnualCompletionTargetRaw(afterH1, 10), 600);
 });
 
@@ -1264,4 +1265,133 @@ test("annualFeeWaived zeroes only the waived card fee in card and wallet break-e
   assert.equal(walletWaivedRecord.summary.annualFee, 95);
   assert.equal(walletWaivedRecord.byCardId.get("card-waived")?.annualFee, 0);
   assert.equal(walletWaivedRecord.byCardId.get("card-regular")?.annualFee, 95);
+});
+
+test("discontinued catalog credits are excluded from active stats while keeping history", () => {
+  const defaults = getDefaultBenefits();
+  const platSaks = defaults.find((b) => b.id === "benefit-amex-plat-saks");
+  const schwabSaks = defaults.find((b) => b.id === "benefit-plat-schwab-saks");
+  assert.ok(platSaks, "expected benefit-amex-plat-saks in catalog with endDate");
+  assert.ok(schwabSaks, "expected benefit-plat-schwab-saks in catalog with endDate");
+  assert.equal(platSaks.endDate, "2026-06-30");
+  assert.equal(schwabSaks.endDate, "2026-06-30");
+
+  const refDate = parseLocalDate("2027-01-01");
+  assert.equal(isBenefitEnded(platSaks, refDate), true);
+  assert.equal(isBenefitEnded(schwabSaks, refDate), true);
+
+  const card = makeBreakEvenCard({
+    annualFee: 895,
+    benefits: [
+      makeTestBenefit({
+        id: "active-credit",
+        type: "credit",
+        annualValue: 200,
+        usedValue: 100,
+        resetPeriod: "calendar_year",
+        resetDate: "2027-12-31",
+      }),
+      {
+        ...schwabSaks,
+        usedValue: 50,
+        annualCompletion: { "2026": 50 },
+      },
+    ],
+  });
+
+  const stats = calculateCardCreditStats(card, refDate);
+  assert.equal(stats.totalCreditValue, 200);
+  assert.equal(stats.totalUsedValue, 100);
+  assert.equal(stats.activeCredits.length, 1);
+  assert.equal(card.benefits[1].annualCompletion?.["2026"], 50);
+
+  const breakEven = calculateCardBreakEven({
+    card,
+    mode: "credits-only",
+    referenceDate: refDate,
+  });
+  assert.equal(breakEven.creditsPotential, 200);
+  assert.equal(breakEven.creditsUsed, 100);
+});
+
+test("creditRecoveryPeriod propagates through calculateCardBreakEven and calculateWalletBreakEven", () => {
+  const renewalDate = "2026-05-15";
+  const jan1_2027 = parseLocalDate("2027-01-01");
+  const card = makeBreakEvenCard({
+    id: "card-recovery",
+    annualFee: 325,
+    benefits: [
+      makeTestBenefit({
+        id: "rec-monthly",
+        type: "credit",
+        annualValue: 120,
+        resetPeriod: "monthly",
+        monthlyCompletion: {
+          "2026-04": true,
+          "2026-05": true,
+          "2026-12": true,
+          "2027-01": true,
+        },
+      }),
+      makeTestBenefit({
+        id: "rec-cal",
+        type: "credit",
+        annualValue: 200,
+        resetPeriod: "calendar_year",
+        annualCompletion: { "2026": 200 },
+      }),
+    ],
+  });
+
+  const cardmemberRes = calculateCardBreakEven({
+    card,
+    mode: "credits-only",
+    referenceDate: jan1_2027,
+    renewalDate,
+    creditRecoveryPeriod: "cardmember",
+  });
+  assert.equal(cardmemberRes.creditsPotential, 320);
+  assert.equal(cardmemberRes.creditsUsed, 230); // 3 months ($30) + 2026 cal ($200)
+  assert.equal(cardmemberRes.netValue, -95);
+
+  const calendarRes = calculateCardBreakEven({
+    card,
+    mode: "credits-only",
+    referenceDate: jan1_2027,
+    renewalDate,
+    creditRecoveryPeriod: "calendar",
+  });
+  assert.equal(calendarRes.creditsPotential, 320);
+  assert.equal(calendarRes.creditsUsed, 10); // only 2027-01 ($10)
+  assert.equal(calendarRes.netValue, -315);
+
+  const ctx = {
+    pointValuations: getDefaultPointValuations(),
+    programValuations: {},
+    transferPartners: getDefaultTransferPartners(),
+    transferEcosystems: getDefaultTransferEcosystems(),
+  };
+  const walletCardmember = calculateWalletBreakEven({
+    cards: [card],
+    optimizerMonthlySpend: {},
+    valuationCtx: ctx,
+    mode: "credits-only",
+    referenceDate: jan1_2027,
+    renewalDatesByCardId: { "card-recovery": renewalDate },
+    creditRecoveryPeriod: "cardmember",
+  });
+  assert.equal(walletCardmember.summary.creditsUsed, 230);
+  assert.equal(walletCardmember.byCardId.get("card-recovery")?.creditsUsed, 230);
+
+  const walletCalendar = calculateWalletBreakEven({
+    cards: [card],
+    optimizerMonthlySpend: {},
+    valuationCtx: ctx,
+    mode: "credits-only",
+    referenceDate: jan1_2027,
+    renewalDatesByCardId: { "card-recovery": renewalDate },
+    creditRecoveryPeriod: "calendar",
+  });
+  assert.equal(walletCalendar.summary.creditsUsed, 10);
+  assert.equal(walletCalendar.byCardId.get("card-recovery")?.creditsUsed, 10);
 });

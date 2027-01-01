@@ -400,6 +400,29 @@ export function isAnnualCredit(
   );
 }
 
+/**
+ * Returns true if a credit resets on a calendar-year basis (full year or semi-annual)
+ * and tracks per-year usage in `annualCompletion` without aligning to card renewal date.
+ */
+export function isCalendarYearTrackedCredit(
+  benefit: Pick<Benefit, "type" | "resetPeriod">
+): boolean {
+  return (
+    benefit.type === "credit" &&
+    (benefit.resetPeriod === "calendar_year" || benefit.resetPeriod === "semi_annual")
+  );
+}
+
+/**
+ * Returns true if a credit stores per-year usage history in `annualCompletion`
+ * (anniversary/annual, calendar-year, or semi-annual).
+ */
+export function isYearTrackedCredit(
+  benefit: Pick<Benefit, "type" | "resetPeriod">
+): boolean {
+  return isAnnualCredit(benefit) || isCalendarYearTrackedCredit(benefit);
+}
+
 export interface AnnualAnniversaryCycle {
   /** The last anniversary date that occurred (start of current cycle, YYYY-MM-DD) */
   lastAnniversaryDate: string;
@@ -517,8 +540,9 @@ export function getNextAnnualRefreshDate(
 }
 
 /**
- * Returns the raw (face-value-relative) used amount for an annual statement credit
- * for a given year.
+ * Returns the raw (face-value-relative) used amount for a year-tracked statement credit
+ * (anniversary/annual, calendar-year, or semi-annual) for a given cycle or calendar year.
+ * Prevents stale `usedValue` from leaking into a new renewal cycle or a different year.
  */
 export function getBenefitRawAnnualValueUsed(
   benefit: Benefit,
@@ -529,11 +553,55 @@ export function getBenefitRawAnnualValueUsed(
   if (benefit.annualCompletion && String(year) in benefit.annualCompletion) {
     return Math.max(0, Number(benefit.annualCompletion[String(year)]) || 0);
   }
-  const cycle = getAnnualAnniversaryCycle(baseDateStr || benefit.resetDate, referenceDate);
-  if (year === cycle.cycleStartYear || year === referenceDate.getFullYear()) {
+  const todayStr = toISODateString(referenceDate);
+  if (benefit.resetPeriod === "four_years" || benefit.resetPeriod === "one_time") {
+    if (
+      benefit.resetPeriod === "four_years" &&
+      benefit.resetDate &&
+      isValidIsoDateString(benefit.resetDate) &&
+      benefit.resetDate <= todayStr
+    ) {
+      return 0;
+    }
     return Math.max(0, benefit.usedValue);
   }
-  return 0;
+  if (isCalendarYearTrackedCredit(benefit)) {
+    const hasOtherYearHistory = Boolean(
+      benefit.annualCompletion && Object.keys(benefit.annualCompletion).length > 0
+    );
+    if (hasOtherYearHistory) {
+      return 0;
+    }
+    if (year !== referenceDate.getFullYear()) {
+      return 0;
+    }
+    if (benefit.resetDate && isValidIsoDateString(benefit.resetDate)) {
+      const resetYear = parseLocalDate(benefit.resetDate).getFullYear();
+      if (resetYear < referenceDate.getFullYear()) {
+        return 0;
+      }
+    }
+    return Math.max(0, benefit.usedValue);
+  }
+  const cycle = getAnnualAnniversaryCycle(baseDateStr || benefit.resetDate, referenceDate);
+  if (year !== cycle.cycleStartYear) {
+    return 0;
+  }
+  const hasPriorYearHistory = Boolean(
+    benefit.annualCompletion &&
+      Object.keys(benefit.annualCompletion).some((k) => Number(k) < year)
+  );
+  if (hasPriorYearHistory) {
+    return 0;
+  }
+  if (
+    benefit.resetDate &&
+    isValidIsoDateString(benefit.resetDate) &&
+    benefit.resetDate <= todayStr
+  ) {
+    return 0;
+  }
+  return Math.max(0, benefit.usedValue);
 }
 
 /**
@@ -863,10 +931,66 @@ export function getResetPeriodLabel(period: BenefitResetPeriod): string {
 }
 
 export const HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY = 'hideGlobalEntryCredits';
+export const CREDIT_RECOVERY_PERIOD_SETTING_KEY = 'creditRecoveryPeriod';
+export type CreditRecoveryPeriod = 'cardmember' | 'calendar';
+
+export const HIDDEN_NAV_ROUTES_SETTING_KEY = 'hiddenNavRoutes';
+export const HIDE_THEME_TOGGLE_SETTING_KEY = 'hideThemeToggle';
+export const HIDE_REPORT_ISSUE_SETTING_KEY = 'hideReportIssue';
+
+export const HIDEABLE_NAV_ROUTES = [
+  { href: '/cards', label: 'My Cards' },
+  { href: '/calendar', label: 'Benefit Calendar' },
+  { href: '/transfer-partners', label: 'Transfer Partners' },
+  { href: '/optimizer', label: 'Spend Optimizer' },
+  { href: '/cards/changes', label: 'Card Changes' },
+  { href: '/support', label: 'Support howcard' },
+] as const;
+
+export type HideableNavRoute = (typeof HIDEABLE_NAV_ROUTES)[number]['href'];
+
+const HIDEABLE_NAV_ROUTE_SET = new Set<string>(HIDEABLE_NAV_ROUTES.map((r) => r.href));
+
+/**
+ * Parses persisted `hiddenNavRoutes` JSON from `appSettings`, keeping only
+ * known hideable route paths in a deduplicated array.
+ */
+export function parseHiddenNavRoutes(raw?: string | null): HideableNavRoute[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<HideableNavRoute>();
+    for (const item of parsed) {
+      if (typeof item === 'string' && HIDEABLE_NAV_ROUTE_SET.has(item)) {
+        seen.add(item as HideableNavRoute);
+      }
+    }
+    return Array.from(seen);
+  } catch {
+    return [];
+  }
+}
 
 const TRUSTED_TRAVELER_RE = /global\s*entry|tsa\s*pre\s*check|precheck|nexus|sentri/;
 const ONE_TIME_CREDIT_RE = /one[\s-]time|single[\s-]use/;
 const MULTI_YEAR_CREDIT_RE = /every\s+(?:2|3|4|5)\s+years?|multi[\s-]year|once\s+every/;
+const ACTIVATION_DATE_RELEVANT_RE =
+  /\b(activate by|when (?:first )?activated|from activation|upon activation|during 12-mo|dashpass|apple\s*tv)\b/i;
+
+/**
+ * Returns true for benefits whose duration/terms depend on when the user activated or redeemed them
+ * (e.g. one-time credits, DashPass trials, Apple TV+ offers), or that already have an activatedDate.
+ */
+export function benefitNeedsActivationDate(
+  benefit: Pick<Benefit, 'name' | 'description' | 'endNote' | 'activatedDate'> &
+    Partial<Pick<Benefit, 'resetPeriod'>>
+): boolean {
+  if (benefit.activatedDate) return true;
+  if (benefit.resetPeriod === 'one_time') return true;
+  const text = `${benefit.name} ${benefit.description} ${benefit.endNote ?? ''}`;
+  return ACTIVATION_DATE_RELEVANT_RE.test(text);
+}
 
 /**
  * Returns true if the benefit is a Global Entry, TSA PreCheck, NEXUS, or SENTRI credit.
@@ -1186,18 +1310,22 @@ export function getBenefitSemiAnnualHalfValue(
 export function isSemiAnnualPeriodCompleted(
   benefit: Benefit,
   monthZeroIndexed: number,
-  year: number = new Date().getFullYear()
+  year: number = new Date().getFullYear(),
+  referenceDate?: Date
 ): boolean {
   const perceivedMax = getBenefitPerceivedValue(benefit);
-  const used = calculateBenefitUsedValue(benefit, year);
+  const used = calculateBenefitUsedValue(benefit, year, referenceDate);
+  const rawUsed = isYearTrackedCredit(benefit)
+    ? getBenefitRawAnnualValueUsed(benefit, year, undefined, referenceDate)
+    : benefit.usedValue;
   if (monthZeroIndexed < 6) {
     const halfPerceived = getBenefitSemiAnnualHalfValue(benefit);
     if (halfPerceived > 0) return used >= halfPerceived;
     const halfFace = Math.round(benefit.annualValue / 2);
-    return halfFace > 0 ? benefit.usedValue >= halfFace : benefit.usedValue > 0;
+    return halfFace > 0 ? rawUsed >= halfFace : rawUsed > 0;
   }
   if (perceivedMax > 0) return used >= perceivedMax;
-  return benefit.annualValue > 0 ? benefit.usedValue >= benefit.annualValue : benefit.usedValue > 0;
+  return benefit.annualValue > 0 ? rawUsed >= benefit.annualValue : rawUsed > 0;
 }
 
 /**
@@ -1233,10 +1361,27 @@ export function getAnnualBenefitCycleYear(
 }
 
 /**
+ * Resolves the effective cycle year for querying or persisting a benefit's usage:
+ * anniversary/annual credits use the card's `cycleStartYear` when viewing the current year;
+ * all other periods (and explicit non-current year views) use `viewYear`.
+ */
+export function resolveBenefitUsageYear(
+  benefit: Pick<Benefit, 'type' | 'resetPeriod' | 'resetDate'>,
+  viewYear: number,
+  renewalDate?: string,
+  referenceDate: Date = new Date()
+): number {
+  if (isAnnualCredit(benefit) && viewYear === referenceDate.getFullYear()) {
+    return getAnnualBenefitCycleYear(benefit, renewalDate, referenceDate);
+  }
+  return viewYear;
+}
+
+/**
  * Calculates the total perceived used value for a benefit based on its completion state.
  * For monthly benefits, computes completed months * perceived monthly credit value, capped at perceived annual value.
  * For quarterly benefits, computes completed quarters * perceived quarterly credit value, capped at perceived annual value.
- * For annual and other benefits, scales raw face-relative usage proportionally to perceived annual value.
+ * For annual, calendar-year, and semi-annual credits, scales year-scoped usage proportionally to perceived annual value.
  */
 export function calculateBenefitUsedValue(
   benefit: Benefit,
@@ -1261,11 +1406,11 @@ export function calculateBenefitUsedValue(
     }
     return Math.min(perceivedMax, completedCount * quarterlyVal);
   }
-  if (isAnnualCredit(benefit)) {
+  if (isYearTrackedCredit(benefit)) {
     return getBenefitAnnualValueUsed(
       benefit,
       year,
-      renewalDate || benefit.resetDate,
+      isAnnualCredit(benefit) ? (renewalDate || benefit.resetDate) : undefined,
       referenceDate
     );
   }
@@ -1382,15 +1527,20 @@ export function isBenefitCompleteForPeriod(
     return isBenefitQuarterCompleted(benefit, year, Math.floor(monthZeroIndexed / 3));
   }
   if (benefit.resetPeriod === "semi_annual") {
-    return isSemiAnnualPeriodCompleted(benefit, monthZeroIndexed, year);
+    return isSemiAnnualPeriodCompleted(benefit, monthZeroIndexed, year, referenceDate);
   }
   const perceivedMax = getBenefitPerceivedValue(benefit);
   const used = calculateBenefitUsedValue(benefit, year, referenceDate, renewalDate);
   if (perceivedMax > 0) {
     return used >= perceivedMax;
   }
-  const rawUsed = isAnnualCredit(benefit)
-    ? getBenefitRawAnnualValueUsed(benefit, year, renewalDate, referenceDate)
+  const rawUsed = isYearTrackedCredit(benefit)
+    ? getBenefitRawAnnualValueUsed(
+        benefit,
+        year,
+        isAnnualCredit(benefit) ? renewalDate : undefined,
+        referenceDate
+      )
     : benefit.usedValue;
   return benefit.annualValue > 0 ? rawUsed >= benefit.annualValue : rawUsed > 0;
 }
@@ -1415,11 +1565,126 @@ export function getEffectiveAnnualFee(
   return Math.max(0, Number.isFinite(card.annualFee) ? card.annualFee : 0);
 }
 
+/**
+ * Returns the 12 consecutive `YYYY-MM` keys covering the cardmember year
+ * starting at the last anniversary on or before `referenceDate`.
+ */
+export function getCardmemberYearMonthKeys(
+  renewalDate: string,
+  referenceDate: Date = new Date()
+): string[] {
+  const cycle = getAnnualAnniversaryCycle(renewalDate, referenceDate);
+  const start = parseLocalDate(cycle.lastAnniversaryDate);
+  if (Number.isNaN(start.getTime())) return [];
+  const startYear = start.getFullYear();
+  const startMonth = start.getMonth();
+  const keys: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const total = startMonth + i;
+    const y = startYear + Math.floor(total / 12);
+    const m = total % 12;
+    keys.push(getBenefitMonthKey(y, m));
+  }
+  return keys;
+}
+
+/**
+ * Returns the 4 consecutive `YYYY-Q#` keys covering the cardmember year
+ * starting at the quarter of the last anniversary on or before `referenceDate`.
+ */
+export function getCardmemberYearQuarterKeys(
+  renewalDate: string,
+  referenceDate: Date = new Date()
+): string[] {
+  const cycle = getAnnualAnniversaryCycle(renewalDate, referenceDate);
+  const start = parseLocalDate(cycle.lastAnniversaryDate);
+  if (Number.isNaN(start.getTime())) return [];
+  const startYear = start.getFullYear();
+  const startQuarter = getQuarterIndexFromMonth(start.getMonth());
+  const keys: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const total = startQuarter + i;
+    const y = startYear + Math.floor(total / 4);
+    const q = total % 4;
+    keys.push(getBenefitQuarterKey(y, q));
+  }
+  return keys;
+}
+
+/**
+ * Calculates a credit's used value for annual-fee recovery / card utilization bars.
+ * - In `'cardmember'` mode (default) with a valid `renewalDate`: measures usage over the
+ *   current renewal cycle (`lastAnniversary -> nextAnniversary`) so monthly, quarterly,
+ *   semi-annual, and calendar-year credits do not drop to `$0` on Jan 1 before renewal.
+ *   (`calendar_year` and `semi_annual` map 1-to-1 to `cycleStartYear` so a mid-year
+ *   renewal never double-counts 2x value.)
+ * - In `'calendar'` mode (or without a valid `renewalDate`): uses the calendar year
+ *   for non-anniversary credits and `cycleStartYear` for anniversary credits.
+ */
+export function calculateBenefitUsedValueForRecovery(
+  benefit: Benefit,
+  referenceDate: Date = new Date(),
+  renewalDate?: string,
+  recoveryPeriod: CreditRecoveryPeriod = 'cardmember'
+): number {
+  const parsedRenewal = renewalDate ? parseLocalDate(renewalDate) : null;
+  const hasValidRenewal = Boolean(parsedRenewal && !Number.isNaN(parsedRenewal.getTime()));
+
+  if (recoveryPeriod === 'calendar' || !hasValidRenewal || !renewalDate) {
+    const cycleYear = getAnnualBenefitCycleYear(benefit, renewalDate, referenceDate);
+    return calculateBenefitUsedValue(benefit, cycleYear, referenceDate, renewalDate);
+  }
+
+  const perceivedMax = getBenefitPerceivedValue(benefit);
+  if (benefit.resetPeriod === 'monthly') {
+    const monthKeys = getCardmemberYearMonthKeys(renewalDate, referenceDate);
+    let completedCount = 0;
+    for (const key of monthKeys) {
+      if (benefit.monthlyCompletion && benefit.monthlyCompletion[key]) {
+        completedCount++;
+      }
+    }
+    const monthlyVal = getBenefitMonthlyValue(benefit);
+    if (monthlyVal === 0 && perceivedMax > 0 && completedCount > 0) {
+      return Math.min(perceivedMax, Math.max(1, Math.round((completedCount / 12) * perceivedMax)));
+    }
+    return Math.min(perceivedMax, completedCount * monthlyVal);
+  }
+
+  if (benefit.resetPeriod === 'quarterly') {
+    const quarterKeys = getCardmemberYearQuarterKeys(renewalDate, referenceDate);
+    let completedCount = 0;
+    for (const key of quarterKeys) {
+      if (benefit.quarterlyCompletion && benefit.quarterlyCompletion[key]) {
+        completedCount++;
+      }
+    }
+    const quarterlyVal = getBenefitQuarterlyValue(benefit);
+    if (quarterlyVal === 0 && perceivedMax > 0 && completedCount > 0) {
+      return Math.min(perceivedMax, Math.max(1, Math.round((completedCount / 4) * perceivedMax)));
+    }
+    return Math.min(perceivedMax, completedCount * quarterlyVal);
+  }
+
+  if (isYearTrackedCredit(benefit)) {
+    const cycle = getAnnualAnniversaryCycle(renewalDate, referenceDate);
+    return getBenefitAnnualValueUsed(
+      benefit,
+      cycle.cycleStartYear,
+      isAnnualCredit(benefit) ? renewalDate : undefined,
+      referenceDate
+    );
+  }
+
+  return scaleRawUsedToPerceived(benefit, benefit.usedValue);
+}
+
 export function calculateCardCreditStats(
   card: Pick<CreditCard, "annualFee"> & { benefits: Benefit[] },
   referenceDate?: Date | null,
   renewalDate?: string,
-  annualFeeWaived?: boolean
+  annualFeeWaived?: boolean,
+  creditRecoveryPeriod: CreditRecoveryPeriod = 'cardmember'
 ): CardCreditStats {
   const safeFee = getEffectiveAnnualFee(card, { annualFeeWaived });
   const activeCredits = card.benefits.filter(
@@ -1437,9 +1702,8 @@ export function calculateCardCreditStats(
     totalCreditValue += perceived;
     faceCreditValue += b.annualValue;
     if (referenceDate) {
-      const cycleYear = getAnnualBenefitCycleYear(b, renewalDate, referenceDate);
       totalUsedValue += Math.min(
-        calculateBenefitUsedValue(b, cycleYear, referenceDate, renewalDate),
+        calculateBenefitUsedValueForRecovery(b, referenceDate, renewalDate, creditRecoveryPeriod),
         perceived
       );
     }
@@ -1478,7 +1742,8 @@ export function calculateWalletCreditSummary(
     card: Pick<CreditCard, "annualFee"> & { benefits: Benefit[] };
     userCard?: { renewalDate?: string; annualFeeWaived?: boolean };
   }>,
-  referenceDate?: Date | null
+  referenceDate?: Date | null,
+  creditRecoveryPeriod: CreditRecoveryPeriod = 'cardmember'
 ): WalletCreditSummary {
   let totalAnnualFees = 0;
   let totalCreditValue = 0;
@@ -1489,7 +1754,8 @@ export function calculateWalletCreditSummary(
       card,
       referenceDate,
       userCard?.renewalDate,
-      userCard?.annualFeeWaived
+      userCard?.annualFeeWaived,
+      creditRecoveryPeriod
     );
     totalAnnualFees += stats.safeFee;
     totalCreditValue += stats.totalCreditValue;

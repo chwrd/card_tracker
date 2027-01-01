@@ -37,7 +37,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn, exportFileBlob, formatDateTime, getTotalCatalogCardCount, toISODateString } from "@/lib/utils";
+import {
+  cn,
+  exportFileBlob,
+  formatDateTime,
+  getTotalCatalogCardCount,
+  HIDEABLE_NAV_ROUTES,
+  toISODateString,
+} from "@/lib/utils";
 import { TARGET_CARD_IDS } from "@/lib/catalog-constants";
 import { getVisibleCardValuations } from "@/lib/valuations";
 import type { ThemeMode } from "@/lib/types";
@@ -117,11 +124,19 @@ export default function SettingsPage() {
     programValuations,
     visibleCardValuations,
     hideGlobalEntryCredits,
+    creditRecoveryPeriod,
+    hiddenNavRoutes,
+    hideThemeToggle,
+    hideReportIssue,
   } = useValuationsSettings();
   const {
     updateCardValuation,
     resetPointValuations,
     setHideGlobalEntryCredits,
+    setCreditRecoveryPeriod,
+    setHiddenNavRoutes,
+    setHideThemeToggle,
+    setHideReportIssue,
     exportDatabaseBackup,
     importDatabaseBackup,
     resetAllData,
@@ -464,114 +479,224 @@ export default function SettingsPage() {
         </Card>
       </div>
 
-      {/* Automatic Daily Server Sync */}
+      {/* Options */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Clock className="h-4 w-4 text-emerald-500" />
-            Automatic Daily Server Sync
-          </CardTitle>
+          <CardTitle className="text-base">Options</CardTitle>
           <CardDescription>
-            The server automatically pulls catalog &amp; transfer bonus updates once every 24 hours and
-            caches them locally. No direct API requests are triggered from the website.
+            Customize credit tracking and display preferences. No saved data is changed.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 text-sm">
-            <div className="rounded-lg border border-border p-3">
-              <div className="text-xs text-muted-foreground">Last Server Sync</div>
-              <div className="mt-0.5 font-semibold">
-                {lastDailySyncAt ? formatDateTime(lastDailySyncAt) : "Pending initial server sync"}
+        <CardContent className="space-y-3">
+          <label
+            htmlFor="credit-recovery-calendar-year"
+            className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
+          >
+            <input
+              id="credit-recovery-calendar-year"
+              type="checkbox"
+              checked={creditRecoveryPeriod === "calendar"}
+              onChange={async (e) => {
+                const next = e.target.checked ? "calendar" : "cardmember";
+                try {
+                  await setCreditRecoveryPeriod(next);
+                  setStatusMessage(null);
+                  showToast({
+                    type: "success",
+                    message:
+                      next === "calendar"
+                        ? "Fee recovery bars now reset on Jan 1 (calendar year)."
+                        : "Fee recovery bars now reset on each card's renewal date.",
+                  });
+                } catch {
+                  setStatusMessage({
+                    type: "error",
+                    text: "Failed to save fee recovery reset preference.",
+                  });
+                }
+              }}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-emerald"
+            />
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-foreground">
+                Reset fee recovery bars on Jan 1 (not recommended)
               </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Defaults to each card&apos;s renewal date. Issuer credit reset schedules stay unchanged.
+              </p>
             </div>
-            <div className="rounded-lg border border-border p-3">
-              <div className="text-xs text-muted-foreground">Next Scheduled Update</div>
-              <div className="mt-0.5 font-semibold">
-                {nextDailySyncAt ? formatDateTime(nextDailySyncAt) : "Every 24 hours"}
+          </label>
+
+          <label
+            htmlFor="hide-global-entry-credits"
+            className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
+          >
+            <input
+              id="hide-global-entry-credits"
+              type="checkbox"
+              checked={hideGlobalEntryCredits}
+              onChange={async (e) => {
+                const next = e.target.checked;
+                try {
+                  await setHideGlobalEntryCredits(next);
+                  setStatusMessage(null);
+                  showToast({
+                    type: "success",
+                    message: next
+                      ? "Global Entry / TSA PreCheck credits are now hidden."
+                      : "Global Entry / TSA PreCheck credits are now visible.",
+                  });
+                } catch {
+                  setStatusMessage({
+                    type: "error",
+                    text: "Failed to save option preference.",
+                  });
+                }
+              }}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-emerald"
+            />
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-foreground">
+                Hide Global Entry / TSA PreCheck credits
               </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Moves Global Entry, TSA PreCheck, NEXUS, and SENTRI credits to each card&apos;s Hidden Credits section and excludes them from totals and exports.
+              </p>
             </div>
-          </div>
+          </label>
         </CardContent>
       </Card>
 
-      {/* Import / Export JSON */}
+      {/* Display */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Backup &amp; Restore (JSON)</CardTitle>
+          <CardTitle className="text-base">Display</CardTitle>
           <CardDescription>
-            Export a compact delta backup of your wallet, valuations, settings, and customized
-            cards/benefits/bonuses (~5–20 KB), or save a full catalog snapshot. Restoring supports
-            both v4 delta and legacy v3 full backups.
+            Choose which pages appear in navigation. Hidden pages stay accessible by URL.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <div className="rounded-lg border border-border p-3">
-              <div className="text-xs text-muted-foreground">Catalog Cards</div>
-              <div className="text-xl font-bold tabular-nums">{getTotalCatalogCardCount(allCardsWithDetails)}</div>
-            </div>
-            <div className="rounded-lg border border-border p-3">
-              <div className="text-xs text-muted-foreground">In Your Wallet</div>
-              <div className="text-xl font-bold tabular-nums">{walletCards.length}</div>
-            </div>
-            <div className="rounded-lg border border-border p-3">
-              <div className="text-xs text-muted-foreground">Benefits / Earn Rates</div>
-              <div className="text-xl font-bold tabular-nums">
-                {visibleBenefitsCount} / {visibleEarnRatesCount}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border p-3">
-              <div className="text-xs text-muted-foreground">Partners / Bonuses</div>
-              <div className="text-xl font-bold tabular-nums">
-                {transferPartners.length} / {visibleBonusesCount}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" onClick={handleExport} className="w-full sm:w-auto">
-              <Download className="h-4 w-4" />
-              Export Backup JSON
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleExportFull}
-              className="w-full sm:w-auto"
+        <CardContent>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {HIDEABLE_NAV_ROUTES.filter((r) => r.href !== "/support").map((route) => {
+              const isVisible = !hiddenNavRoutes.includes(route.href);
+              const inputId = `show-nav-${route.href.replace(/\W+/g, "-")}`;
+              return (
+                <label
+                  key={route.href}
+                  htmlFor={inputId}
+                  className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:bg-muted/40"
+                >
+                  <input
+                    id={inputId}
+                    type="checkbox"
+                    checked={isVisible}
+                    aria-label={`Show ${route.label} in navigation`}
+                    onChange={async (e) => {
+                      const next = e.target.checked
+                        ? hiddenNavRoutes.filter((href) => href !== route.href)
+                        : [...hiddenNavRoutes, route.href];
+                      try {
+                        await setHiddenNavRoutes(next);
+                        setStatusMessage(null);
+                      } catch {
+                        setStatusMessage({
+                          type: "error",
+                          text: "Failed to save navigation display preference.",
+                        });
+                      }
+                    }}
+                    className="h-4 w-4 shrink-0 rounded border-border accent-emerald"
+                  />
+                  <span className="min-w-0 truncate font-medium text-foreground">
+                    {route.label}
+                  </span>
+                </label>
+              );
+            })}
+            <label
+              htmlFor="show-nav-theme-toggle"
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:bg-muted/40"
             >
-              <Download className="h-4 w-4" />
-              Export Full Snapshot
-            </Button>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              aria-label="Import backup JSON file"
-              accept="application/json,.json"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setImportError(null);
-                fileInputRef.current?.click();
-              }}
-              className="w-full sm:w-auto"
+              <input
+                id="show-nav-theme-toggle"
+                type="checkbox"
+                checked={!hideThemeToggle}
+                aria-label="Show Theme Selector in navigation"
+                onChange={async (e) => {
+                  const nextHide = !e.target.checked;
+                  try {
+                    await setHideThemeToggle(nextHide);
+                    setStatusMessage(null);
+                  } catch {
+                    setStatusMessage({
+                      type: "error",
+                      text: "Failed to save navigation display preference.",
+                    });
+                  }
+                }}
+                className="h-4 w-4 shrink-0 rounded border-border accent-emerald"
+              />
+              <span className="min-w-0 truncate font-medium text-foreground">
+                Theme Selector
+              </span>
+            </label>
+            <label
+              htmlFor="show-nav-report-issue"
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:bg-muted/40"
             >
-              <Upload className="h-4 w-4" />
-              Import Backup JSON
-            </Button>
+              <input
+                id="show-nav-report-issue"
+                type="checkbox"
+                checked={!hideReportIssue}
+                aria-label="Show Report Issue in navigation"
+                onChange={async (e) => {
+                  const nextHide = !e.target.checked;
+                  try {
+                    await setHideReportIssue(nextHide);
+                    setStatusMessage(null);
+                  } catch {
+                    setStatusMessage({
+                      type: "error",
+                      text: "Failed to save navigation display preference.",
+                    });
+                  }
+                }}
+                className="h-4 w-4 shrink-0 rounded border-border accent-emerald"
+              />
+              <span className="min-w-0 truncate font-medium text-foreground">
+                Report Issue
+              </span>
+            </label>
+            <label
+              htmlFor="show-nav--support"
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors hover:bg-muted/40"
+            >
+              <input
+                id="show-nav--support"
+                type="checkbox"
+                checked={!hiddenNavRoutes.includes("/support")}
+                aria-label="Show Support howcard in navigation"
+                onChange={async (e) => {
+                  const next = e.target.checked
+                    ? hiddenNavRoutes.filter((href) => href !== "/support")
+                    : [...hiddenNavRoutes, "/support" as const];
+                  try {
+                    await setHiddenNavRoutes(next);
+                    setStatusMessage(null);
+                  } catch {
+                    setStatusMessage({
+                      type: "error",
+                      text: "Failed to save navigation display preference.",
+                    });
+                  }
+                }}
+                className="h-4 w-4 shrink-0 rounded border-border accent-emerald"
+              />
+              <span className="min-w-0 truncate font-medium text-foreground">
+                Support howcard
+              </span>
+            </label>
           </div>
-          {importError && (
-            <StatusBanner
-              message={{ type: "error", text: importError }}
-              onDismiss={() => setImportError(null)}
-              compact
-            />
-          )}
         </CardContent>
       </Card>
 
@@ -659,61 +784,118 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Hidden: Card Database Maintenance & Custom Cards (non-target cards hidden) */}
-
-      {/* Creator Support */}
-      <ReferralManagerCard />
-
-      {/* Credit Display Preferences */}
+      {/* Import / Export JSON */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Credit Display</CardTitle>
+          <CardTitle className="text-base">Backup &amp; Restore (JSON)</CardTitle>
           <CardDescription>
-            Customize which statement credits appear across your dashboard, wallet, calendar, and calculations.
+            Export a compact delta backup of your wallet, valuations, settings, and customized
+            cards/benefits/bonuses (~5–20 KB), or save a full catalog snapshot. Restoring supports
+            both v4 delta and legacy v3 full backups.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Catalog Cards</div>
+              <div className="text-xl font-bold tabular-nums">{getTotalCatalogCardCount(allCardsWithDetails)}</div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">In Your Wallet</div>
+              <div className="text-xl font-bold tabular-nums">{walletCards.length}</div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Benefits / Earn Rates</div>
+              <div className="text-xl font-bold tabular-nums">
+                {visibleBenefitsCount} / {visibleEarnRatesCount}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Partners / Bonuses</div>
+              <div className="text-xl font-bold tabular-nums">
+                {transferPartners.length} / {visibleBonusesCount}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" onClick={handleExport} className="w-full sm:w-auto">
+              <Download className="h-4 w-4" />
+              Export Backup JSON
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportFull}
+              className="w-full sm:w-auto"
+            >
+              <Download className="h-4 w-4" />
+              Export Full Snapshot
+            </Button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              aria-label="Import backup JSON file"
+              accept="application/json,.json"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setImportError(null);
+                fileInputRef.current?.click();
+              }}
+              className="w-full sm:w-auto"
+            >
+              <Upload className="h-4 w-4" />
+              Import Backup JSON
+            </Button>
+          </div>
+          {importError && (
+            <StatusBanner
+              message={{ type: "error", text: importError }}
+              onDismiss={() => setImportError(null)}
+              compact
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Automatic Daily Server Sync */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Clock className="h-4 w-4 text-emerald-500" />
+            Automatic Daily Server Sync
+          </CardTitle>
+          <CardDescription>
+            The server automatically pulls catalog &amp; transfer bonus updates once every 24 hours and
+            caches them locally. No direct API requests are triggered from the website.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <label
-            htmlFor="hide-global-entry-credits"
-            className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
-          >
-            <input
-              id="hide-global-entry-credits"
-              type="checkbox"
-              checked={hideGlobalEntryCredits}
-              onChange={async (e) => {
-                const next = e.target.checked;
-                try {
-                  await setHideGlobalEntryCredits(next);
-                  setStatusMessage(null);
-                  showToast({
-                    type: "success",
-                    message: next
-                      ? "Global Entry / TSA PreCheck credits are now hidden."
-                      : "Global Entry / TSA PreCheck credits are now visible.",
-                  });
-                } catch {
-                  setStatusMessage({
-                    type: "error",
-                    text: "Failed to save credit display preference.",
-                  });
-                }
-              }}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-emerald"
-            />
-            <div className="min-w-0">
-              <div className="text-sm font-medium text-foreground">
-                Hide Global Entry / TSA PreCheck credits
+          <div className="grid gap-3 sm:grid-cols-2 text-sm">
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Last Server Sync</div>
+              <div className="mt-0.5 font-semibold">
+                {lastDailySyncAt ? formatDateTime(lastDailySyncAt) : "Pending initial server sync"}
               </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Excludes every-4-year Global Entry, TSA PreCheck, NEXUS, and SENTRI statement
-                credits from cards, KPIs, break-even calculations, and calendar exports. Your saved
-                progress is preserved if you turn this back off.
-              </p>
             </div>
-          </label>
+            <div className="rounded-lg border border-border p-3">
+              <div className="text-xs text-muted-foreground">Next Scheduled Update</div>
+              <div className="mt-0.5 font-semibold">
+                {nextDailySyncAt ? formatDateTime(nextDailySyncAt) : "Every 24 hours"}
+              </div>
+            </div>
+          </div>
         </CardContent>
       </Card>
+
+      {/* Hidden: Card Database Maintenance & Custom Cards (non-target cards hidden) */}
 
       {/* Sample Cards (Demo Mode) */}
       <Card>
@@ -805,6 +987,9 @@ export default function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Creator Support */}
+      <ReferralManagerCard />
 
       {/* Danger Zone */}
       <Card className="border-crimson/30">

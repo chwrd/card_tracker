@@ -38,6 +38,7 @@ import {
   isBenefitEnded,
   isBenefitHidden,
   isCuratedCatalogCard,
+  isTrustedTravelerCredit,
   parseLocalDate,
   SPEND_CATEGORIES,
 } from "@/lib/utils";
@@ -87,6 +88,7 @@ function CardDetailContent() {
     walletByCardId,
     activeWalletCards,
     optimizerMonthlySpend,
+    hideGlobalEntryCredits,
     pointValuations,
     programValuations,
     transferPartners,
@@ -259,6 +261,20 @@ function CardDetailContent() {
         ? card.benefits.filter(
             (b) => b.type !== "credit" && isBenefitHidden(b) && !isBenefitEnded(b, today)
           )
+        : [],
+    [card, today]
+  );
+  const endedCredits = React.useMemo(
+    () =>
+      card
+        ? card.benefits.filter((b) => b.type === "credit" && isBenefitEnded(b, today))
+        : [],
+    [card, today]
+  );
+  const endedBenefits = React.useMemo(
+    () =>
+      card
+        ? card.benefits.filter((b) => b.type !== "credit" && isBenefitEnded(b, today))
         : [],
     [card, today]
   );
@@ -523,14 +539,19 @@ function CardDetailContent() {
       action: {
         label: "Undo",
         onClick: () => {
-          void updateBenefit(benefit.id, { isHidden: undefined });
+          void updateBenefit(benefit.id, {
+            isHidden:
+              hideGlobalEntryCredits && isTrustedTravelerCredit(benefit) ? false : undefined,
+          });
         },
       },
     });
   };
 
   const handleUnhideBenefit = async (benefit: Benefit) => {
-    await updateBenefit(benefit.id, { isHidden: undefined });
+    await updateBenefit(benefit.id, {
+      isHidden: hideGlobalEntryCredits && isTrustedTravelerCredit(benefit) ? false : undefined,
+    });
     showToast({
       type: "success",
       title: benefit.type === "credit" ? "Credit restored" : "Benefit restored",
@@ -583,6 +604,7 @@ function CardDetailContent() {
               userCard={userCard}
               credits={credits}
               hiddenCredits={hiddenCredits}
+              endedCredits={endedCredits}
               currentYear={currentYear}
               currentMonth={currentMonth}
               today={today}
@@ -602,6 +624,7 @@ function CardDetailContent() {
               userCard={userCard}
               benefits={benefits}
               hiddenBenefits={hiddenBenefits}
+              endedBenefits={endedBenefits}
               currentYear={currentYear}
               currentMonth={currentMonth}
               currentQuarter={currentQuarter}

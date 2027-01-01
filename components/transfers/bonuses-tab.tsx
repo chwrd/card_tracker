@@ -34,20 +34,19 @@ import type { TransferBonus } from "@/lib/types";
 import {
   AlertTriangle,
   Calendar,
+  ChevronDown,
   Eye,
   EyeOff,
-  LayoutGrid,
   Pencil,
   Plus,
   RotateCcw,
   Sparkles,
-  Table2,
   Trash2,
-  Wallet,
 } from "lucide-react";
 
 export function BonusesTab() {
   const bonusFormId = React.useId();
+  const pastSectionId = React.useId();
   const { transferBonuses, activeBonuses, upcomingBonuses, expiredBonuses } = useTransferBonuses();
   const {
     transferPartners,
@@ -61,13 +60,11 @@ export function BonusesTab() {
     addTransferBonus,
     updateTransferBonus,
     deleteTransferBonus,
-    seedSampleBonusesOnly,
     restoreDefaultWalletCards,
   } = useDatabaseActions();
 
   const [bonusWalletOnly, setBonusWalletOnly] = React.useState(true);
-  const [bonusTab, setBonusTab] = React.useState<"active" | "past">("active");
-  const [bonusDisplayMode, setBonusDisplayMode] = React.useState<"cards" | "table">("cards");
+  const [pastExpanded, setPastExpanded] = React.useState(false);
 
   const [bonusModalOpen, setBonusModalOpen] = React.useState(false);
   const [editingBonus, setEditingBonus] = React.useState<TransferBonus | null>(null);
@@ -91,35 +88,44 @@ export function BonusesTab() {
   const [bonusDateError, setBonusDateError] = React.useState<string | null>(null);
   const [isSavingBonus, setIsSavingBonus] = React.useState(false);
 
-  const openNewBonusModal = (prefill?: TransferBonus) => {
-    setBonusDateError(null);
-    const defaultCard = transferableCards[0]?.id ?? cardsWithDetails[0]?.id ?? "";
-    const chosenCardId = prefill?.cardId ?? defaultCard;
-    const chosenCard = cardDetailsMap.get(chosenCardId);
-    const defaultPartner =
-      prefill?.partnerId ??
-      chosenCard?.transfers[0]?.partnerId ??
-      transferPartners[0]?.id ??
-      "";
+  const openNewBonusModal = React.useCallback(
+    (prefill?: TransferBonus) => {
+      setBonusDateError(null);
+      const defaultCard = transferableCards[0]?.id ?? cardsWithDetails[0]?.id ?? "";
+      const chosenCardId = prefill?.cardId ?? defaultCard;
+      const chosenCard = cardDetailsMap.get(chosenCardId);
+      const defaultPartner =
+        prefill?.partnerId ??
+        chosenCard?.transfers[0]?.partnerId ??
+        transferPartners[0]?.id ??
+        "";
 
-    setEditingBonus(prefill ?? null);
-    setBonusCardId(chosenCardId);
-    setBonusPartnerId(defaultPartner);
-    setBonusPercent(prefill ? String(prefill.bonusPercent) : "30");
-    setBonusStartDate(prefill?.startDate ?? toISODateString(new Date()));
-    if (prefill) {
-      setBonusEndDate(prefill.endDate);
-      setBonusNotes(prefill.notes);
-      setBonusIsActive(prefill.isActive);
-    } else {
-      const d = new Date();
-      d.setDate(d.getDate() + 30);
-      setBonusEndDate(toISODateString(d));
-      setBonusNotes("");
-      setBonusIsActive(true);
-    }
-    setBonusModalOpen(true);
-  };
+      setEditingBonus(prefill ?? null);
+      setBonusCardId(chosenCardId);
+      setBonusPartnerId(defaultPartner);
+      setBonusPercent(prefill ? String(prefill.bonusPercent) : "30");
+      setBonusStartDate(prefill?.startDate ?? toISODateString(new Date()));
+      if (prefill) {
+        setBonusEndDate(prefill.endDate);
+        setBonusNotes(prefill.notes);
+        setBonusIsActive(prefill.isActive);
+      } else {
+        const d = new Date();
+        d.setDate(d.getDate() + 30);
+        setBonusEndDate(toISODateString(d));
+        setBonusNotes("");
+        setBonusIsActive(true);
+      }
+      setBonusModalOpen(true);
+    },
+    [cardDetailsMap, cardsWithDetails, transferableCards, transferPartners]
+  );
+
+  React.useEffect(() => {
+    const handleOpenNewBonus = () => openNewBonusModal();
+    window.addEventListener("howcard:open-new-bonus", handleOpenNewBonus);
+    return () => window.removeEventListener("howcard:open-new-bonus", handleOpenNewBonus);
+  }, [openNewBonusModal]);
 
   const selectedBonusCard = cardDetailsMap.get(bonusCardId);
   const bonusPartnerOptions = React.useMemo(() => {
@@ -416,264 +422,59 @@ export function BonusesTab() {
 
   return (
     <div className="space-y-5">
-      {/* Top Toolbar: Filter + Log Bonus + Status Tabs + Display Layout */}
-      <div className="space-y-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center justify-between gap-3">
-            <div
-              role="tablist"
-              aria-label="Bonus status filter"
-              className="inline-flex items-center gap-4 border-b border-transparent text-sm"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={bonusTab === "active"}
-                onClick={() => setBonusTab("active")}
-                className={cn(
-                  "relative inline-flex min-h-10 items-center gap-1.5 pb-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0",
-                  bonusTab === "active"
-                    ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span>Active</span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {visibleActiveBonuses.length + visibleUpcomingBonuses.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={bonusTab === "past"}
-                onClick={() => setBonusTab("past")}
-                className={cn(
-                  "relative inline-flex min-h-10 items-center gap-1.5 pb-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0",
-                  bonusTab === "past"
-                    ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span>Past</span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {visibleExpiredBonuses.length}
-                </span>
-              </button>
-            </div>
+      {/* Top Toolbar: Active Heading + Scope Filter */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-foreground">
+            Active Bonuses
+          </h2>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {visibleActiveBonuses.length + visibleUpcomingBonuses.length}
+          </span>
+        </div>
 
-            <div
-              role="group"
-              aria-label="Bonus display layout"
-              className="inline-flex h-10 items-center rounded-lg border border-default bg-subtle p-0.5 sm:hidden"
-            >
-              <button
-                type="button"
-                aria-label="Cards view"
-                title="Cards view"
-                aria-pressed={bonusDisplayMode === "cards"}
-                onClick={() => setBonusDisplayMode("cards")}
-                className={cn(
-                  "inline-flex h-full w-10 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  bonusDisplayMode === "cards"
-                    ? "border-border-strong bg-elevated text-foreground shadow-xs"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                aria-label="Table view"
-                title="Table view"
-                aria-pressed={bonusDisplayMode === "table"}
-                onClick={() => setBonusDisplayMode("table")}
-                className={cn(
-                  "inline-flex h-full w-10 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  bonusDisplayMode === "table"
-                    ? "border-border-strong bg-elevated text-foreground shadow-xs"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <Table2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="default"
-              aria-pressed={bonusWalletOnly}
-              onClick={() => setBonusWalletOnly((v) => !v)}
-              className={cn(
-                "flex-1 gap-2 whitespace-nowrap sm:flex-initial",
-                bonusWalletOnly
-                  ? "border-border-strong bg-elevated font-medium text-foreground"
-                  : "border-default bg-surface font-normal text-muted-foreground hover:text-foreground"
-              )}
-              title={
-                bonusWalletOnly
-                  ? "Showing bonuses for cards in your wallet. Click to show all bonuses."
-                  : "Showing all bonuses. Click to show wallet cards only."
-              }
-            >
-              <Wallet className="h-4 w-4 shrink-0" />
-              <span>Wallet Only</span>
-            </Button>
-
-            <Button size="default" onClick={() => openNewBonusModal()} className="flex-1 whitespace-nowrap sm:flex-initial">
-              <Plus className="h-4 w-4" />
-              Custom Bonus
-            </Button>
-
-            <div
-              role="group"
-              aria-label="Bonus display layout"
-              className="hidden h-9 items-center rounded-lg border border-default bg-subtle p-0.5 sm:inline-flex"
-            >
-              <button
-                type="button"
-                aria-label="Cards view"
-                title="Cards view"
-                aria-pressed={bonusDisplayMode === "cards"}
-                onClick={() => setBonusDisplayMode("cards")}
-                className={cn(
-                  "inline-flex h-full w-8 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  bonusDisplayMode === "cards"
-                    ? "border-border-strong bg-elevated text-foreground shadow-xs"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                aria-label="Table view"
-                title="Table view"
-                aria-pressed={bonusDisplayMode === "table"}
-                onClick={() => setBonusDisplayMode("table")}
-                className={cn(
-                  "inline-flex h-full w-8 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  bonusDisplayMode === "table"
-                    ? "border-border-strong bg-elevated text-foreground shadow-xs"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <Table2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
+        <div
+          role="group"
+          aria-label="Filter transfer bonuses"
+          className="inline-flex h-10 w-full items-center rounded-lg border border-default bg-subtle p-0.5 text-xs sm:h-9 sm:w-auto"
+        >
+          <button
+            type="button"
+            aria-pressed={bonusWalletOnly}
+            onClick={() => setBonusWalletOnly(true)}
+            className={cn(
+              "inline-flex h-full flex-1 items-center justify-center whitespace-nowrap rounded-md border px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-initial",
+              bonusWalletOnly
+                ? "border-border-strong bg-elevated text-foreground shadow-xs"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            My Wallet
+          </button>
+          <button
+            type="button"
+            aria-pressed={!bonusWalletOnly}
+            onClick={() => setBonusWalletOnly(false)}
+            className={cn(
+              "inline-flex h-full flex-1 items-center justify-center whitespace-nowrap rounded-md border px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-initial",
+              !bonusWalletOnly
+                ? "border-border-strong bg-elevated text-foreground shadow-xs"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            All
+          </button>
         </div>
       </div>
 
-      {/* Bonus Content */}
-      {bonusTab === "active" ? (
-        bonusDisplayMode === "cards" ? (
-          <section className="space-y-4">
-            {visibleActiveBonuses.length === 0 && visibleUpcomingBonuses.length === 0 ? (
-              bonusWalletOnly && walletByCardId.size === 0 ? (
-                renderEmptyWalletState(
-                  "transfers",
-                  restoreDefaultWalletCards,
-                  activeBonuses.length + upcomingBonuses.length > 0
-                    ? {
-                        extraActions: (
-                          <Button
-                            variant="outline"
-                            className="min-h-10 sm:min-h-9"
-                            onClick={() => setBonusWalletOnly(false)}
-                          >
-                            Show All ({activeBonuses.length + upcomingBonuses.length})
-                          </Button>
-                        ),
-                      }
-                    : undefined
-                )
-              ) : (
-                <EmptyState
-                  icon={Sparkles}
-                  title={
-                    bonusWalletOnly && activeBonuses.length > 0
-                      ? "No active bonuses for wallet cards"
-                      : "No active transfer bonuses"
-                  }
-                  description={
-                    bonusWalletOnly && activeBonuses.length > 0
-                      ? "There are active bonuses available for cards not currently in your wallet."
-                      : "Log a current airline or hotel transfer promotion to track its countdown and boosted ratio."
-                  }
-                  action={
-                    <div className="flex flex-wrap justify-center gap-2">
-                      {bonusWalletOnly && activeBonuses.length > 0 && (
-                        <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
-                          Show All ({activeBonuses.length})
-                        </Button>
-                      )}
-                      <Button
-                        variant={bonusWalletOnly && activeBonuses.length > 0 ? "outline" : "default"}
-                        onClick={() => void seedSampleBonusesOnly()}
-                      >
-                        <RotateCcw className="h-4 w-4" />
-                        Reset Default
-                      </Button>
-                    </div>
-                  }
-                />
-              )
-            ) : (
-              <>
-                {visibleActiveBonuses.length > 0 && (
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
-                    {visibleActiveBonuses.map((b) => renderBonusCard(b, "active"))}
-                  </div>
-                )}
-
-                {visibleUpcomingBonuses.length > 0 && (
-                  <div className="space-y-3 pt-2">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-muted-foreground">
-                        Upcoming Bonuses
-                      </h3>
-                      <Badge variant="secondary">{visibleUpcomingBonuses.length}</Badge>
-                    </div>
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
-                      {visibleUpcomingBonuses.map((b) => renderBonusCard(b, "upcoming"))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-        ) : (
-          <TransferBonusesTable
-            bonuses={[...visibleActiveBonuses, ...visibleUpcomingBonuses]}
-            cardDetailsMap={cardDetailsMap}
-            partnerMap={partnerMap}
-            walletByCardId={walletByCardId}
-            embedded
-            hideInWalletBadge={bonusWalletOnly}
-            emptyMessage={
-              bonusWalletOnly && activeBonuses.length > 0
-                ? "No active bonuses for wallet cards."
-                : "No current transfer bonuses."
-            }
-            onEdit={(bonus) => openNewBonusModal(bonus)}
-            onToggleHidden={handleToggleBonusHidden}
-            onDelete={(id) => {
-              const b = transferBonuses.find((item) => item.id === id);
-              if (b) setBonusToDelete(b);
-              else void deleteTransferBonus(id);
-            }}
-          />
-        )
-      ) : bonusDisplayMode === "cards" ? (
-        visibleExpiredBonuses.length === 0 ? (
+      {/* Active & Upcoming Bonuses */}
+      <section className="space-y-4 lg:min-h-[calc(100dvh-22rem)]">
+        {visibleActiveBonuses.length === 0 && visibleUpcomingBonuses.length === 0 ? (
           bonusWalletOnly && walletByCardId.size === 0 ? (
             renderEmptyWalletState(
               "transfers",
               restoreDefaultWalletCards,
-              expiredBonuses.length > 0
+              activeBonuses.length + upcomingBonuses.length > 0
                 ? {
                     extraActions: (
                       <Button
@@ -681,7 +482,7 @@ export function BonusesTab() {
                         className="min-h-10 sm:min-h-9"
                         onClick={() => setBonusWalletOnly(false)}
                       >
-                        Show All ({expiredBonuses.length})
+                        Show All ({activeBonuses.length + upcomingBonuses.length})
                       </Button>
                     ),
                   }
@@ -689,53 +490,143 @@ export function BonusesTab() {
             )
           ) : (
             <EmptyState
-              icon={Calendar}
+              icon={Sparkles}
               title={
-                bonusWalletOnly && expiredBonuses.length > 0
-                  ? "No past bonuses for wallet cards"
-                  : "No past bonuses yet"
+                bonusWalletOnly && activeBonuses.length + upcomingBonuses.length > 0
+                  ? "No active bonuses for wallet cards"
+                  : "No active transfer bonuses right now"
               }
               description={
-                bonusWalletOnly && expiredBonuses.length > 0
-                  ? "There are historical bonuses available for cards not currently in your wallet."
-                  : "Ended or expired transfer bonuses appear here for reference."
+                bonusWalletOnly && activeBonuses.length + upcomingBonuses.length > 0
+                  ? "There are current or upcoming bonuses for cards not in your wallet."
+                  : "Check back after the daily sync or log a promotion manually."
               }
               action={
-                bonusWalletOnly && expiredBonuses.length > 0 ? (
-                  <Button variant="outline" onClick={() => setBonusWalletOnly(false)}>
-                    Show All ({expiredBonuses.length})
+                <div className="flex flex-wrap justify-center gap-2">
+                  {bonusWalletOnly && activeBonuses.length + upcomingBonuses.length > 0 && (
+                    <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
+                      Show All ({activeBonuses.length + upcomingBonuses.length})
+                    </Button>
+                  )}
+                  {visibleExpiredBonuses.length > 0 && (
+                    <Button
+                      variant={
+                        bonusWalletOnly && activeBonuses.length + upcomingBonuses.length > 0
+                          ? "outline"
+                          : "default"
+                      }
+                      onClick={() => setPastExpanded(true)}
+                    >
+                      View Past ({visibleExpiredBonuses.length})
+                    </Button>
+                  )}
+                  <Button variant="outline" onClick={() => openNewBonusModal()}>
+                    <Plus className="h-4 w-4" />
+                    Custom Bonus
                   </Button>
-                ) : undefined
+                </div>
               }
             />
           )
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
-            {visibleExpiredBonuses.map((b) => renderBonusCard(b, "expired"))}
+          <>
+            {visibleActiveBonuses.length > 0 && (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
+                {visibleActiveBonuses.map((b) => renderBonusCard(b, "active"))}
+              </div>
+            )}
+
+            {visibleUpcomingBonuses.length > 0 && (
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-muted-foreground">
+                    Upcoming Bonuses
+                  </h3>
+                  <Badge variant="secondary">{visibleUpcomingBonuses.length}</Badge>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
+                  {visibleUpcomingBonuses.map((b) => renderBonusCard(b, "upcoming"))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* Collapsible Past & Hidden Bonuses */}
+      <div className="space-y-6 pt-4 lg:pt-6">
+        {/* Collapsible Past Bonuses Section */}
+        <div className="overflow-hidden rounded-xl border border-default bg-surface">
+        <button
+          type="button"
+          aria-expanded={pastExpanded}
+          aria-controls={pastSectionId}
+          onClick={() => setPastExpanded((prev) => !prev)}
+          className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="truncate text-sm font-semibold text-foreground">
+              Past Bonuses ({visibleExpiredBonuses.length})
+            </span>
           </div>
-        )
-      ) : (
-        <TransferBonusesTable
-          bonuses={visibleExpiredBonuses}
-          cardDetailsMap={cardDetailsMap}
-          partnerMap={partnerMap}
-          walletByCardId={walletByCardId}
-          embedded
-          hideInWalletBadge={bonusWalletOnly}
-          emptyMessage="No past bonuses yet — ended or expired transfer bonuses appear here."
-          onEdit={(bonus) => openNewBonusModal(bonus)}
-          onToggleHidden={handleToggleBonusHidden}
-          onDelete={(id) => {
-            const b = transferBonuses.find((item) => item.id === id);
-            if (b) setBonusToDelete(b);
-            else void deleteTransferBonus(id);
-          }}
-        />
-      )}
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200",
+              pastExpanded && "rotate-180"
+            )}
+          />
+        </button>
+
+        {pastExpanded && (
+          <div id={pastSectionId} className="border-t border-default p-3 sm:p-4">
+            {visibleExpiredBonuses.length === 0 ? (
+              <EmptyState
+                icon={Calendar}
+                title={
+                  bonusWalletOnly && expiredBonuses.length > 0
+                    ? "No past bonuses for wallet cards"
+                    : "No past bonuses yet"
+                }
+                description={
+                  bonusWalletOnly && expiredBonuses.length > 0
+                    ? "There are historical bonuses available for cards not currently in your wallet."
+                    : "Ended or expired transfer bonuses appear here for reference."
+                }
+                action={
+                  bonusWalletOnly && expiredBonuses.length > 0 ? (
+                    <Button variant="outline" onClick={() => setBonusWalletOnly(false)}>
+                      Show All ({expiredBonuses.length})
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <TransferBonusesTable
+                bonuses={visibleExpiredBonuses}
+                cardDetailsMap={cardDetailsMap}
+                partnerMap={partnerMap}
+                walletByCardId={walletByCardId}
+                embedded
+                hideInWalletBadge={bonusWalletOnly}
+                hideStatusColumn
+                emptyMessage="No past bonuses yet — ended or expired transfer bonuses appear here."
+                onEdit={(bonus) => openNewBonusModal(bonus)}
+                onToggleHidden={handleToggleBonusHidden}
+                onDelete={(id) => {
+                  const b = transferBonuses.find((item) => item.id === id);
+                  if (b) setBonusToDelete(b);
+                  else void deleteTransferBonus(id);
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Hidden Bonuses Section */}
       {visibleHiddenBonuses.length > 0 && (
-        <div className="mt-10 space-y-4 rounded-2xl border border-dashed border-zinc-400/70 bg-zinc-200/70 p-5 sm:p-6 dark:border-border-strong dark:bg-muted/25">
+        <div className="space-y-4 rounded-2xl border border-dashed border-zinc-400/70 bg-zinc-200/70 p-5 sm:p-6 dark:border-border-strong dark:bg-muted/25">
           <div>
             <h3 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
               <EyeOff className="h-4 w-4 text-muted-foreground" />
@@ -745,46 +636,27 @@ export function BonusesTab() {
               Excluded from active, upcoming, past lists, and your dashboard.
             </p>
           </div>
-          {bonusDisplayMode === "cards" ? (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
-              {visibleHiddenBonuses.map((b) => {
-                const today = toISODateString(new Date());
-                const mode = !b.isActive || b.endDate < today
-                  ? "expired"
-                  : b.startDate > today
-                    ? "upcoming"
-                    : "active";
-                return (
-                  <div
-                    key={b.id}
-                    className="grayscale brightness-90 contrast-75 opacity-60 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 focus-within:grayscale-0 focus-within:brightness-100 focus-within:contrast-100 focus-within:opacity-100 dark:brightness-100 dark:contrast-100"
-                  >
-                    {renderBonusCard(b, mode)}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grayscale brightness-90 contrast-75 opacity-80 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 focus-within:grayscale-0 focus-within:brightness-100 focus-within:contrast-100 focus-within:opacity-100 dark:brightness-100 dark:contrast-100">
-              <TransferBonusesTable
-                bonuses={visibleHiddenBonuses}
-                cardDetailsMap={cardDetailsMap}
-                partnerMap={partnerMap}
-                walletByCardId={walletByCardId}
-                embedded
-                hideInWalletBadge={bonusWalletOnly}
-                onEdit={(bonus) => openNewBonusModal(bonus)}
-                onToggleHidden={handleToggleBonusHidden}
-                onDelete={(id) => {
-                  const b = transferBonuses.find((item) => item.id === id);
-                  if (b) setBonusToDelete(b);
-                  else void deleteTransferBonus(id);
-                }}
-              />
-            </div>
-          )}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
+            {visibleHiddenBonuses.map((b) => {
+              const today = toISODateString(new Date());
+              const mode = !b.isActive || b.endDate < today
+                ? "expired"
+                : b.startDate > today
+                  ? "upcoming"
+                  : "active";
+              return (
+                <div
+                  key={b.id}
+                  className="grayscale brightness-90 contrast-75 opacity-60 transition-all duration-200 hover:grayscale-0 hover:brightness-100 hover:contrast-100 hover:opacity-100 focus-within:grayscale-0 focus-within:brightness-100 focus-within:contrast-100 focus-within:opacity-100 dark:brightness-100 dark:contrast-100"
+                >
+                  {renderBonusCard(b, mode)}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
+      </div>
 
       {/* Add / Edit Bonus Modal */}
       <Dialog

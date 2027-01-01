@@ -33,6 +33,7 @@ import type {
   TransferPartner,
   UserCard,
 } from "@/lib/types";
+import type { CreditRecoveryPeriod, HideableNavRoute } from "@/lib/utils";
 
 export {
   useDatabaseActions,
@@ -72,6 +73,10 @@ export interface TrackerState {
   programValuations: Record<string, number>;
   optimizerMonthlySpend: Record<SpendCategory, number>;
   hideGlobalEntryCredits: boolean;
+  creditRecoveryPeriod: CreditRecoveryPeriod;
+  hiddenNavRoutes: HideableNavRoute[];
+  hideThemeToggle: boolean;
+  hideReportIssue: boolean;
   todayStr: string;
   lastDailySyncAt: string | null;
   nextDailySyncAt: string | null;
@@ -109,6 +114,10 @@ export function useTrackerData() {
       programValuations: valuations.programValuations,
       optimizerMonthlySpend: valuations.optimizerMonthlySpend,
       hideGlobalEntryCredits: valuations.hideGlobalEntryCredits,
+      creditRecoveryPeriod: valuations.creditRecoveryPeriod,
+      hiddenNavRoutes: valuations.hiddenNavRoutes,
+      hideThemeToggle: valuations.hideThemeToggle,
+      hideReportIssue: valuations.hideReportIssue,
       todayStr: syncMeta.todayStr,
       lastDailySyncAt: syncMeta.lastDailySyncAt,
       nextDailySyncAt: syncMeta.nextDailySyncAt,
@@ -165,6 +174,10 @@ export function useTrackerData() {
       updateOptimizerMonthlySpend: actions.updateOptimizerMonthlySpend,
       resetOptimizerMonthlySpend: actions.resetOptimizerMonthlySpend,
       setHideGlobalEntryCredits: actions.setHideGlobalEntryCredits,
+      setCreditRecoveryPeriod: actions.setCreditRecoveryPeriod,
+      setHiddenNavRoutes: actions.setHiddenNavRoutes,
+      setHideThemeToggle: actions.setHideThemeToggle,
+      setHideReportIssue: actions.setHideReportIssue,
       exportDatabaseBackup: actions.exportDatabaseBackup,
       importDatabaseBackup: actions.importDatabaseBackup,
       syncDefaultCatalog: actions.syncDefaultCatalog,
