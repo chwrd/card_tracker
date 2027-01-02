@@ -21,9 +21,7 @@ import { loadSeedCatalog } from "@/lib/data-loaders";
 import {
   DEFAULT_MONTHLY_SPEND,
   EMPTY_MONTHLY_SPEND,
-  ensureDefaultStateCache,
-  restoreCachedDefaultStateToDb,
-} from "@/lib/default-cache";
+} from "@/lib/spend-defaults";
 import { isValidIsoDateString } from "@/lib/input-validation";
 import {
   advanceResetDate,
@@ -1355,7 +1353,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         if (!snapshot.fetchedAt && !transferDbKey) return;
 
         if (snapshot.fetchedAt) {
-          ensureDefaultStateCache(snapshot);
+          const { ensureDefaultStateCache } = await import("@/lib/default-cache");
+          await ensureDefaultStateCache(snapshot);
         }
 
         const clearedSetting = await db.appSettings.get("localDataCleared");
@@ -1586,7 +1585,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             }
           }
         }
-        ensureDefaultStateCache();
+        const { ensureDefaultStateCache } = await import("@/lib/default-cache");
+        await ensureDefaultStateCache();
         // Benefit Auto-Reset Engine: check and reset expired credits on load
         await checkAndResetExpiredBenefits();
 
@@ -1791,7 +1791,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         console.error("Failed to load tracker data from storage:", error);
         if (!cancelled) {
-          const fallback = ensureDefaultStateCache();
+          const { ensureDefaultStateCache } = await import("@/lib/default-cache");
+          const fallback = await ensureDefaultStateCache();
           setCards(fallback.cards);
           setEarnRates(fallback.earnRates);
           setBenefits(fallback.benefits);
@@ -2813,7 +2814,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   const resetCardToDefault = React.useCallback(
     async (cardId: string) => {
-      const cached = ensureDefaultStateCache();
+      const { ensureDefaultStateCache } = await import("@/lib/default-cache");
+      const cached = await ensureDefaultStateCache();
       const defaultCard = cached.cards.find((c) => c.id === cardId);
 
       if (defaultCard) {
@@ -3717,6 +3719,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         })
       );
     }
+    const { restoreCachedDefaultStateToDb } = await import("@/lib/default-cache");
     await restoreCachedDefaultStateToDb();
     setHideGlobalEntryCreditsState(false);
     setCreditRecoveryPeriodState("cardmember");
@@ -3727,7 +3730,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const seedSampleBonusesOnly = React.useCallback(async () => {
-    const cached = ensureDefaultStateCache();
+    const { ensureDefaultStateCache } = await import("@/lib/default-cache");
+    const cached = await ensureDefaultStateCache();
     await db.transferBonuses.bulkPut(cached.transferBonuses);
     refresh();
   }, [refresh]);

@@ -1,4 +1,7 @@
-import { selectBestCategoryRate } from "./optimizer-rates";
+import {
+  calculateCappedEffectiveReturnPct,
+  selectBestCategoryRate,
+} from "./optimizer-rates";
 import {
   calculateCardCreditStats,
   parseLocalDate,
@@ -140,12 +143,12 @@ function resolveCardEffectiveReturnPct(
   poolingCards: BreakEvenRewardCard[],
   cardValuationsMap: Map<string, CardValuationEntry>,
   valuationCtx: ValuationResolverContext,
-  includePortalAndPromoRates?: boolean
+  includePortalAndPromoRates?: boolean,
+  annualSpend?: number
 ): number {
   const chosen = selectBestCategoryRate(card, category, {
     includePortalAndPromoRates,
   });
-  const multiplier = chosen?.multiplier ?? 1;
   const valuation = resolveEffectiveWalletCardValuation(
     card,
     poolingCards,
@@ -154,7 +157,12 @@ function resolveCardEffectiveReturnPct(
   );
   const cpp =
     valuation?.centsPerPoint ?? (valuationCtx.pointValuations.length === 0 ? 0 : 1.0);
-  return multiplier * cpp;
+  return calculateCappedEffectiveReturnPct({
+    card,
+    rate: chosen,
+    annualSpend,
+    cpp,
+  });
 }
 
 /**
@@ -201,6 +209,7 @@ export function calculateWalletRewardsYieldByCard(
   for (const category of EVERYDAY_BREAK_EVEN_CATEGORIES) {
     const spend = getCategoryMonthlySpend(optimizerMonthlySpend, category);
     if (spend <= 0) continue;
+    const annualSpend = spend * 12;
 
     const ranked = cards
       .map((card, index) => ({
@@ -212,7 +221,8 @@ export function calculateWalletRewardsYieldByCard(
           cards,
           cardValuationsMap,
           valuationCtx,
-          options?.includePortalAndPromoRates
+          options?.includePortalAndPromoRates,
+          annualSpend
         ),
       }))
       .sort((a, b) => {
@@ -226,7 +236,7 @@ export function calculateWalletRewardsYieldByCard(
 
     const winner = ranked[0];
     if (winner) {
-      const annualYield = spend * (winner.effectiveReturnPct / 100) * 12;
+      const annualYield = annualSpend * (winner.effectiveReturnPct / 100);
       rawYieldByCardId.set(
         winner.card.id,
         (rawYieldByCardId.get(winner.card.id) ?? 0) + annualYield
@@ -336,15 +346,17 @@ function calculateStandaloneCardYield(
   for (const category of EVERYDAY_BREAK_EVEN_CATEGORIES) {
     const spend = getCategoryMonthlySpend(optimizerMonthlySpend, category);
     if (spend <= 0) continue;
+    const annualSpend = spend * 12;
     const effectiveReturnPct = resolveCardEffectiveReturnPct(
       card,
       category,
       poolingCards,
       cardValuationsMap,
       valuationCtx,
-      includePortalAndPromoRates
+      includePortalAndPromoRates,
+      annualSpend
     );
-    rawAnnualYield += spend * (effectiveReturnPct / 100) * 12;
+    rawAnnualYield += annualSpend * (effectiveReturnPct / 100);
   }
 
   return {

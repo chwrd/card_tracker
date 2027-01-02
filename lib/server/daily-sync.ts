@@ -22,6 +22,8 @@ import { toISODateString } from "@/lib/utils";
 export const DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000; // 1 day (daily checks)
 const DAILY_INTERVAL_SECONDS = Math.floor(DAILY_INTERVAL_MS / 1000); // 86400 seconds
 const CHECK_INTERVAL_MS = 60 * 60 * 1000; // Check hourly whether 24 hours elapsed
+export const FAILURE_BACKOFF_BASE_MS = 5 * 60 * 1000; // 5 minutes
+export const FAILURE_BACKOFF_MAX_MS = 60 * 60 * 1000; // 1 hour
 
 const SNAPSHOT_FILENAME = "daily-snapshot.json";
 
@@ -126,7 +128,34 @@ const globalStore = globalThis as unknown as {
   __howCardSnapshotMtimeMs?: number | null;
   __howCardRefreshPromise?: Promise<DailyCatalogSnapshot | null> | null;
   __howCardSchedulerStarted?: boolean;
+  __howCardNextRetryAt?: number;
+  __howCardFailureCount?: number;
 };
+
+export function getFailureBackoffMs(failureCount: number): number {
+  const exponent = Math.max(0, Math.floor(failureCount) - 1);
+  return Math.min(FAILURE_BACKOFF_BASE_MS * 2 ** exponent, FAILURE_BACKOFF_MAX_MS);
+}
+
+export function isInFailureBackoff(nowMs: number = Date.now()): boolean {
+  return (
+    typeof globalStore.__howCardNextRetryAt === "number" &&
+    nowMs < globalStore.__howCardNextRetryAt
+  );
+}
+
+export function recordRefreshFailure(nowMs: number = Date.now()): number {
+  const nextCount = (globalStore.__howCardFailureCount ?? 0) + 1;
+  const delayMs = getFailureBackoffMs(nextCount);
+  globalStore.__howCardFailureCount = nextCount;
+  globalStore.__howCardNextRetryAt = nowMs + delayMs;
+  return delayMs;
+}
+
+export function resetRefreshBackoff(): void {
+  globalStore.__howCardFailureCount = 0;
+  globalStore.__howCardNextRetryAt = 0;
+}
 
 async function readSnapshotFromDisk(): Promise<DailyCatalogSnapshot | null> {
   const diskMtimeMs = await getServerDataJsonMtimeMs(SNAPSHOT_FILENAME);
@@ -156,13 +185,19 @@ function getUpstreamFetchRevalidateSeconds(): number | undefined {
   return isServerlessRuntime() ? DAILY_INTERVAL_SECONDS : undefined;
 }
 
-async function fetchCardApiDailyCards(): Promise<LiveCardCandidate[]> {
-  if (!getCardApiKey()) return [];
+export interface CardApiDailyCardsResult {
+  cards: LiveCardCandidate[];
+  complete: boolean;
+}
+
+async function fetchCardApiDailyCards(): Promise<CardApiDailyCardsResult> {
+  if (!getCardApiKey()) return { cards: [], complete: true };
 
   const cards: LiveCardCandidate[] = [];
   let offset = 0;
   const limit = 100;
   let total = Infinity;
+  let complete = true;
   const revalidateSeconds = getUpstreamFetchRevalidateSeconds();
 
   while (offset < total && offset < 1000) {
@@ -171,6 +206,7 @@ async function fetchCardApiDailyCards(): Promise<LiveCardCandidate[]> {
       { revalidateSeconds }
     );
     if (!res.ok) {
+      complete = false;
       console.warn(`[daily-sync] CardAPI fetch stopped: ${res.error}`);
       break;
     }
@@ -193,7 +229,7 @@ async function fetchCardApiDailyCards(): Promise<LiveCardCandidate[]> {
     }
   }
 
-  return uniqueCards;
+  return { cards: uniqueCards, complete };
 }
 
 async function fetchDailyTransferBonuses(): Promise<{
@@ -282,29 +318,60 @@ async function ensureSnapshotTransferDbRef(
   return updated;
 }
 
+export function resolveRefreshedSnapshot(input: {
+  existing: DailyCatalogSnapshot | null;
+  cardsResult: CardApiDailyCardsResult;
+  bonusResult: { bonuses: TransferBonus[]; attribution?: string };
+  transferDbUpdatedAt: string;
+  now?: Date;
+}): { snapshot: DailyCatalogSnapshot | null; hadFailure: boolean } {
+  const { existing, cardsResult, bonusResult, transferDbUpdatedAt, now = new Date() } = input;
+  const hasCompleteFreshCards = cardsResult.complete && cardsResult.cards.length > 0;
+  const hasFreshBonuses = bonusResult.bonuses.length > 0;
+
+  if (!hasCompleteFreshCards && !hasFreshBonuses) {
+    return { snapshot: null, hadFailure: true };
+  }
+
+  const next = new Date(now.getTime() + DAILY_INTERVAL_MS);
+  const snapshot: DailyCatalogSnapshot = {
+    // Keep previous timestamps when CardAPI failed mid-pagination so a retry runs after backoff
+    fetchedAt: cardsResult.complete || !existing ? now.toISOString() : existing.fetchedAt,
+    nextSyncAt: cardsResult.complete || !existing ? next.toISOString() : existing.nextSyncAt,
+    cards: hasCompleteFreshCards ? cardsResult.cards : (existing?.cards ?? []),
+    bonuses: hasFreshBonuses ? bonusResult.bonuses : (existing?.bonuses ?? []),
+    attribution: bonusResult.attribution ?? existing?.attribution,
+    transferDbUpdatedAt,
+  };
+
+  return { snapshot, hadFailure: !cardsResult.complete };
+}
+
 async function performDailyRefresh(
   existing: DailyCatalogSnapshot | null
 ): Promise<DailyCatalogSnapshot | null> {
-  const [cards, bonusResult] = await Promise.all([
+  const [cardsResult, bonusResult] = await Promise.all([
     fetchCardApiDailyCards(),
     fetchDailyTransferBonuses(),
     getServerTransferDatabase(),
   ]);
 
-  if (cards.length === 0 && bonusResult.bonuses.length === 0) {
-    return existing ? ensureSnapshotTransferDbRef(existing) : null;
+  const { snapshot, hadFailure } = resolveRefreshedSnapshot({
+    existing,
+    cardsResult,
+    bonusResult,
+    transferDbUpdatedAt: getTransferDatabaseKey(),
+  });
+
+  if (hadFailure) {
+    recordRefreshFailure();
+  } else {
+    resetRefreshBackoff();
   }
 
-  const now = new Date();
-  const next = new Date(now.getTime() + DAILY_INTERVAL_MS);
-  const snapshot: DailyCatalogSnapshot = {
-    fetchedAt: now.toISOString(),
-    nextSyncAt: next.toISOString(),
-    cards: cards.length > 0 ? cards : (existing?.cards ?? []),
-    bonuses: bonusResult.bonuses.length > 0 ? bonusResult.bonuses : (existing?.bonuses ?? []),
-    attribution: bonusResult.attribution ?? existing?.attribution,
-    transferDbUpdatedAt: getTransferDatabaseKey(),
-  };
+  if (!snapshot) {
+    return existing ? ensureSnapshotTransferDbRef(existing) : null;
+  }
 
   await persistSnapshot(snapshot);
 
@@ -328,10 +395,19 @@ export async function getDailyCatalogSnapshotWithMeta(): Promise<DailyCatalogSna
     return { snapshot: updated, isStale: false, refreshPromise: null };
   }
 
+  if (isInFailureBackoff()) {
+    return { snapshot: existing, isStale: Boolean(existing), refreshPromise: null };
+  }
+
   if (!globalStore.__howCardRefreshPromise) {
-    globalStore.__howCardRefreshPromise = performDailyRefresh(existing).finally(() => {
-      globalStore.__howCardRefreshPromise = null;
-    });
+    globalStore.__howCardRefreshPromise = performDailyRefresh(existing)
+      .catch((err) => {
+        recordRefreshFailure();
+        throw err;
+      })
+      .finally(() => {
+        globalStore.__howCardRefreshPromise = null;
+      });
   }
 
   // Serve stale disk snapshot immediately while upstream refresh writes the updated file
@@ -352,7 +428,10 @@ export async function getDailyCatalogSnapshotWithMeta(): Promise<DailyCatalogSna
  * when no snapshot exists yet or at least 24 hours have passed since the last sync.
  */
 export async function getDailyCatalogSnapshot(): Promise<DailyCatalogSnapshot | null> {
-  const { snapshot } = await getDailyCatalogSnapshotWithMeta();
+  const { snapshot, refreshPromise } = await getDailyCatalogSnapshotWithMeta();
+  refreshPromise?.catch((err) => {
+    console.warn("[daily-sync] Background refresh failed:", err);
+  });
   return snapshot;
 }
 
@@ -365,13 +444,17 @@ export function startDailyServerSyncScheduler(): void {
 
   // Initial check shortly after server boot
   const bootTimer = setTimeout(() => {
-    void getDailyCatalogSnapshot();
+    void getDailyCatalogSnapshot().catch((err) => {
+      console.warn("[daily-sync] Initial scheduled sync failed:", err);
+    });
   }, 1500);
   bootTimer.unref?.();
 
   // Periodic check hourly; actual upstream fetch is gated by DAILY_INTERVAL_MS (24 hours)
   const interval = setInterval(() => {
-    void getDailyCatalogSnapshot();
+    void getDailyCatalogSnapshot().catch((err) => {
+      console.warn("[daily-sync] Periodic scheduled sync failed:", err);
+    });
   }, CHECK_INTERVAL_MS);
   interval.unref?.();
 }

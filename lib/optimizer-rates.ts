@@ -156,11 +156,133 @@ export function selectBestCategoryRate(
     exactRates = exactRates.filter((r) => !isPortalOrPromoCategoryRate(r));
   }
 
-  const fallbackRates = card.earnRates.filter((r) => isBaselineOtherRate(r));
   const bestExact = [...exactRates].sort((a, b) => b.multiplier - a.multiplier)[0];
-  const bestFallback = [...fallbackRates].sort((a, b) => b.multiplier - a.multiplier)[0];
+  const bestFallback = getBaselineOtherRate(card);
 
   return bestExact && (!bestFallback || bestExact.multiplier >= bestFallback.multiplier)
     ? bestExact
     : bestFallback;
+}
+
+/**
+ * Returns the highest genuine baseline unbonused (`other`) earn rate for a card, if any.
+ */
+export function getBaselineOtherRate(
+  card: Pick<CardWithDetails, "earnRates">
+): EarnRate | undefined {
+  const fallbackRates = card.earnRates.filter((r) => isBaselineOtherRate(r));
+  return [...fallbackRates].sort((a, b) => b.multiplier - a.multiplier)[0];
+}
+
+/**
+ * Converts an earn rate's spending cap to an annual dollar cap based on `capPeriod`.
+ * Returns `null` when the rate has no valid positive finite cap.
+ */
+export function getAnnualizedCapAmount(
+  rate: Pick<EarnRate, "capAmount" | "capPeriod"> | undefined
+): number | null {
+  if (
+    !rate ||
+    typeof rate.capAmount !== "number" ||
+    !Number.isFinite(rate.capAmount) ||
+    rate.capAmount <= 0
+  ) {
+    return null;
+  }
+  const factor =
+    rate.capPeriod === "monthly" ? 12 : rate.capPeriod === "quarterly" ? 4 : 1;
+  return rate.capAmount * factor;
+}
+
+/**
+ * Computes annual dollar rewards yield for a single card and category rate,
+ * pricing spend up to the annualized cap at the winning bonus rate and any
+ * overflow spend at the card's `isBaselineOtherRate` fallback multiplier.
+ */
+export function calculateCappedAnnualYield(params: {
+  card: Pick<CardWithDetails, "earnRates">;
+  rate: EarnRate | undefined;
+  annualSpend: number;
+  cpp: number;
+}): number {
+  const { card, rate, annualSpend, cpp } = params;
+  if (
+    typeof annualSpend !== "number" ||
+    !Number.isFinite(annualSpend) ||
+    annualSpend <= 0
+  ) {
+    return 0;
+  }
+  if (typeof cpp !== "number" || !Number.isFinite(cpp) || cpp <= 0) {
+    return 0;
+  }
+
+  const primaryMultiplier =
+    rate === undefined
+      ? 1
+      : typeof rate.multiplier === "number" &&
+          Number.isFinite(rate.multiplier) &&
+          rate.multiplier >= 0
+        ? rate.multiplier
+        : 0;
+
+  const annualCap = getAnnualizedCapAmount(rate);
+  if (annualCap === null || annualSpend <= annualCap) {
+    return annualSpend * ((primaryMultiplier * cpp) / 100);
+  }
+
+  const fallbackRate = getBaselineOtherRate(card);
+  const fallbackMultiplier =
+    fallbackRate &&
+    typeof fallbackRate.multiplier === "number" &&
+    Number.isFinite(fallbackRate.multiplier) &&
+    fallbackRate.multiplier >= 0
+      ? fallbackRate.multiplier
+      : 0;
+
+  const cappedSpend = Math.min(annualSpend, annualCap);
+  const overflowSpend = Math.max(0, annualSpend - cappedSpend);
+  const effectivePoints =
+    cappedSpend * primaryMultiplier + overflowSpend * fallbackMultiplier;
+  return effectivePoints * (cpp / 100);
+}
+
+/**
+ * Computes the effective return percentage (e.g. `3.5` for 3.5%) for a rate.
+ * When a positive finite `annualSpend` is provided, returns the cap-weighted
+ * average return across capped bonus spend and baseline overflow spend.
+ */
+export function calculateCappedEffectiveReturnPct(params: {
+  card: Pick<CardWithDetails, "earnRates">;
+  rate: EarnRate | undefined;
+  annualSpend?: number;
+  cpp: number;
+}): number {
+  const { card, rate, annualSpend, cpp } = params;
+  const safeCpp =
+    typeof cpp === "number" && Number.isFinite(cpp) && cpp > 0 ? cpp : 0;
+  const primaryMultiplier =
+    rate === undefined
+      ? 1
+      : typeof rate.multiplier === "number" &&
+          Number.isFinite(rate.multiplier) &&
+          rate.multiplier >= 0
+        ? rate.multiplier
+        : 0;
+
+  if (
+    typeof annualSpend !== "number" ||
+    !Number.isFinite(annualSpend) ||
+    annualSpend <= 0
+  ) {
+    return primaryMultiplier * safeCpp;
+  }
+
+  const annualYield = calculateCappedAnnualYield({
+    card,
+    rate,
+    annualSpend,
+    cpp: safeCpp,
+  });
+  return (annualYield * 100) / annualSpend;
 }

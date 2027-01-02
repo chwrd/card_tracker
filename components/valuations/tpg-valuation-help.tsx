@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { ArrowRight, ExternalLink, HelpCircle } from "lucide-react";
-import { TPG_VALUATIONS_URL } from "@/lib/transfer-catalog";
+import { TPG_VALUATIONS_URL } from "@/lib/catalog-constants";
 import { cn } from "@/lib/utils";
 
 interface TpgValuationHelpProps {

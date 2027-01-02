@@ -4,12 +4,23 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  FAILURE_BACKOFF_BASE_MS,
+  FAILURE_BACKOFF_MAX_MS,
+  getFailureBackoffMs,
+  isInFailureBackoff,
+  recordRefreshFailure,
+  resetRefreshBackoff,
+  resolveRefreshedSnapshot,
+  type DailyCatalogSnapshot,
+} from "../lib/server/daily-sync";
+import {
   getServerDataJsonMtimeMs,
   getUpstreamFetchCacheInit,
   isServerlessRuntime,
   readServerDataJson,
   writeServerDataJson,
 } from "../lib/server/storage";
+import { makeTestCard } from "./helpers";
 import {
   CREDIT_CARD_CHANGES,
   filterCardChanges,
@@ -81,11 +92,120 @@ test("storage read/write uses temp directory in serverless mode and honors skipI
 
     const parsed = await readServerDataJson<{ hello: string; count: number }>(testFile);
     assert.deepEqual(parsed, { hello: "world", count: 3 });
+
+    const rewritten = await writeServerDataJson(testFile, { hello: "updated", count: 4 });
+    assert.equal(rewritten, true);
+    const updated = await readServerDataJson<{ hello: string; count: number }>(testFile);
+    assert.deepEqual(updated, { hello: "updated", count: 4 });
+
+    const leftoverTmpFiles = fs
+      .readdirSync(path.dirname(tempPath))
+      .filter((name) => name.startsWith(testFile) && name.endsWith(".tmp"));
+    assert.deepEqual(leftoverTmpFiles, []);
   } finally {
     if (prevVercel === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = prevVercel;
     fs.rmSync(tempPath, { force: true });
   }
+});
+
+test("daily-sync failure backoff grows exponentially, caps at 1 hour, and resets on success", () => {
+  try {
+    resetRefreshBackoff();
+    const baseNow = 1_800_000_000_000;
+    assert.equal(isInFailureBackoff(baseNow), false);
+
+    assert.equal(getFailureBackoffMs(1), FAILURE_BACKOFF_BASE_MS);
+    assert.equal(getFailureBackoffMs(2), FAILURE_BACKOFF_BASE_MS * 2);
+    assert.equal(getFailureBackoffMs(3), FAILURE_BACKOFF_BASE_MS * 4);
+    assert.equal(getFailureBackoffMs(5), FAILURE_BACKOFF_MAX_MS);
+    assert.equal(getFailureBackoffMs(10), FAILURE_BACKOFF_MAX_MS);
+
+    const firstDelay = recordRefreshFailure(baseNow);
+    assert.equal(firstDelay, FAILURE_BACKOFF_BASE_MS);
+    assert.equal(isInFailureBackoff(baseNow + firstDelay - 1), true);
+    assert.equal(isInFailureBackoff(baseNow + firstDelay), false);
+
+    const secondDelay = recordRefreshFailure(baseNow + firstDelay);
+    assert.equal(secondDelay, FAILURE_BACKOFF_BASE_MS * 2);
+    assert.equal(isInFailureBackoff(baseNow + firstDelay + secondDelay - 1), true);
+
+    resetRefreshBackoff();
+    assert.equal(isInFailureBackoff(baseNow), false);
+    assert.equal(recordRefreshFailure(baseNow), FAILURE_BACKOFF_BASE_MS);
+  } finally {
+    resetRefreshBackoff();
+  }
+});
+
+test("resolveRefreshedSnapshot preserves existing cards on partial pagination failure", () => {
+  const existingCard = {
+    slug: "existing-card",
+    card: makeTestCard({ id: "card-existing", name: "Existing Card" }),
+    earnRates: [],
+  };
+  const partialCard = {
+    slug: "partial-card",
+    card: makeTestCard({ id: "card-partial", name: "Partial Card" }),
+    earnRates: [],
+  };
+  const existingSnapshot: DailyCatalogSnapshot = {
+    fetchedAt: "2026-12-28T00:00:00.000Z",
+    nextSyncAt: "2026-12-29T00:00:00.000Z",
+    cards: [existingCard],
+    bonuses: [],
+    transferDbUpdatedAt: "2026-12-28",
+  };
+  const freshBonus = {
+    id: "live-wsc-1",
+    cardId: "card-chase-sapphire-preferred",
+    partnerId: "partner-world-of-hyatt",
+    bonusPercent: 25,
+    startDate: "2027-01-01",
+    endDate: "2027-01-31",
+    notes: "Test bonus",
+    isActive: true,
+  };
+  const now = new Date("2027-01-02T12:00:00.000Z");
+
+  // Partial cards + no bonuses => do not overwrite snapshot at all
+  const skipped = resolveRefreshedSnapshot({
+    existing: existingSnapshot,
+    cardsResult: { cards: [partialCard], complete: false },
+    bonusResult: { bonuses: [] },
+    transferDbUpdatedAt: "2026-12-28",
+    now,
+  });
+  assert.equal(skipped.snapshot, null);
+  assert.equal(skipped.hadFailure, true);
+
+  // Partial cards + fresh bonuses => preserve existing cards & timestamps, update bonuses
+  const preservedWithBonuses = resolveRefreshedSnapshot({
+    existing: existingSnapshot,
+    cardsResult: { cards: [partialCard], complete: false },
+    bonusResult: { bonuses: [freshBonus], attribution: "Window Seats Club" },
+    transferDbUpdatedAt: "2026-12-28",
+    now,
+  });
+  assert.equal(preservedWithBonuses.hadFailure, true);
+  assert.ok(preservedWithBonuses.snapshot);
+  assert.deepEqual(preservedWithBonuses.snapshot.cards, [existingCard]);
+  assert.deepEqual(preservedWithBonuses.snapshot.bonuses, [freshBonus]);
+  assert.equal(preservedWithBonuses.snapshot.fetchedAt, existingSnapshot.fetchedAt);
+  assert.equal(preservedWithBonuses.snapshot.nextSyncAt, existingSnapshot.nextSyncAt);
+
+  // Complete cards => replace cards & advance timestamps cleanly
+  const complete = resolveRefreshedSnapshot({
+    existing: existingSnapshot,
+    cardsResult: { cards: [partialCard], complete: true },
+    bonusResult: { bonuses: [freshBonus] },
+    transferDbUpdatedAt: "2026-12-28",
+    now,
+  });
+  assert.equal(complete.hadFailure, false);
+  assert.ok(complete.snapshot);
+  assert.deepEqual(complete.snapshot.cards, [partialCard]);
+  assert.equal(complete.snapshot.fetchedAt, now.toISOString());
 });
 
 test("card-changes helpers filter accurately and format category/impact metadata", () => {

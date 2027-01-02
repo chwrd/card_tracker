@@ -57,8 +57,8 @@ function installMockWindowStorage(options?: { throwQuotaOnSet?: boolean }) {
   };
 }
 
-test("buildDefaultStateCache builds clean seed baseline and resets spend to zero", () => {
-  const cache = buildDefaultStateCache();
+test("buildDefaultStateCache builds clean seed baseline and resets spend to zero", async () => {
+  const cache = await buildDefaultStateCache();
   assert.equal(cache.version, SEED_VERSION);
   assert.equal(cache.snapshotFetchedAt, null);
   assert.equal(cache.nextDailySyncAt, null);
@@ -68,11 +68,11 @@ test("buildDefaultStateCache builds clean seed baseline and resets spend to zero
   assert.equal(cache.ecosystemTransfers.length > 0, true);
 });
 
-test("buildDefaultStateCache overlays daily snapshot while preserving curated fee and canonical slug", () => {
+test("buildDefaultStateCache overlays daily snapshot while preserving curated fee and canonical slug", async () => {
   const curatedSavor = getDefaultCards().find((c) => c.id === "card-capital-one-savor");
   assert.ok(curatedSavor, "expected curated Savor card in seed catalog");
 
-  const cache = buildDefaultStateCache({
+  const cache = await buildDefaultStateCache({
     fetchedAt: "2026-12-29T12:00:00.000Z",
     nextSyncAt: "2026-12-30T12:00:00.000Z",
     cards: [
@@ -142,7 +142,7 @@ test("buildDefaultStateCache overlays daily snapshot while preserving curated fe
   );
 });
 
-test("buildDefaultStateCache accepts DefaultDeltaCache and preserves metadata", () => {
+test("buildDefaultStateCache accepts DefaultDeltaCache and preserves metadata", async () => {
   const delta: DefaultDeltaCache = {
     version: SEED_VERSION,
     cachedAt: "2026-12-20T00:00:00.000Z",
@@ -163,23 +163,23 @@ test("buildDefaultStateCache accepts DefaultDeltaCache and preserves metadata", 
     optimizerMonthlySpend: { ...EMPTY_MONTHLY_SPEND, dining: 250 },
   };
 
-  const cache = buildDefaultStateCache(delta);
+  const cache = await buildDefaultStateCache(delta);
   assert.equal(cache.cachedAt, "2026-12-20T00:00:00.000Z");
   assert.equal(cache.optimizerMonthlySpend.dining, 250);
   const csp = cache.cards.find((c) => c.id === "card-chase-sapphire-preferred");
   assert.notEqual(csp?.signupBonus, "Should Not Apply");
 });
 
-test("localStorage cache helpers validate version, clean legacy keys, reuse fresh delta, and handle quota errors", () => {
+test("localStorage cache helpers validate version, clean legacy keys, reuse fresh delta, and handle quota errors", async () => {
   // Without window, read returns null and write/clear are safe no-ops
-  assert.equal(readDefaultStateCache(), null);
+  assert.equal(await readDefaultStateCache(), null);
 
   const mock = installMockWindowStorage();
   try {
     mock.store.set("howcard-default-cache-v1", "{}");
     mock.store.set("cardtracker-default-cache-v1", "{}");
     mock.store.set(DEFAULT_CACHE_STORAGE_KEY, "{broken-json");
-    assert.equal(readDefaultStateCache(), null);
+    assert.equal(await readDefaultStateCache(), null);
 
     // Wrong seed version rejected
     mock.store.set(
@@ -194,10 +194,10 @@ test("localStorage cache helpers validate version, clean legacy keys, reuse fres
         optimizerMonthlySpend: EMPTY_MONTHLY_SPEND,
       })
     );
-    assert.equal(readDefaultStateCache(), null);
+    assert.equal(await readDefaultStateCache(), null);
 
     // ensureDefaultStateCache writes slim delta and clears legacy keys
-    const first = ensureDefaultStateCache({
+    const first = await ensureDefaultStateCache({
       fetchedAt: "2026-12-29T10:00:00.000Z",
       nextSyncAt: "2026-12-30T10:00:00.000Z",
       cards: [],
@@ -208,9 +208,9 @@ test("localStorage cache helpers validate version, clean legacy keys, reuse fres
     assert.equal(mock.store.has("cardtracker-default-cache-v1"), false);
 
     // Reuses cached delta when snapshot fetchedAt matches
-    const cachedRaw = readDefaultStateCache();
+    const cachedRaw = await readDefaultStateCache();
     assert.ok(cachedRaw);
-    const reused = ensureDefaultStateCache({
+    const reused = await ensureDefaultStateCache({
       fetchedAt: "2026-12-29T10:00:00.000Z",
       nextSyncAt: "2026-12-31T10:00:00.000Z",
       cards: [],
@@ -220,7 +220,7 @@ test("localStorage cache helpers validate version, clean legacy keys, reuse fres
     assert.equal(reused.nextDailySyncAt, "2026-12-30T10:00:00.000Z");
 
     // Refreshes when snapshot fetchedAt changes
-    const refreshed = ensureDefaultStateCache({
+    const refreshed = await ensureDefaultStateCache({
       fetchedAt: "2026-12-30T10:00:00.000Z",
       nextSyncAt: "2026-12-31T10:00:00.000Z",
       cards: [],

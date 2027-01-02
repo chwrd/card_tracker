@@ -25,6 +25,8 @@ import {
   resolveEffectiveWalletCardValuation,
 } from "@/lib/valuations";
 import {
+  calculateCappedAnnualYield,
+  calculateCappedEffectiveReturnPct,
   isOtherUniqueSpendRate,
   selectBestCategoryRate,
 } from "@/lib/optimizer-rates";
@@ -182,7 +184,7 @@ export default function OptimizerPage() {
   );
 
   const getCardCategoryBest = React.useCallback(
-    (card: CardWithDetails, category: SpendCategory) => {
+    (card: CardWithDetails, category: SpendCategory, annualSpend?: number) => {
       const chosen = selectBestCategoryRate(card, category, {
         includePortalAndPromoRates: includePortalRates,
       });
@@ -201,7 +203,12 @@ export default function OptimizerPage() {
       const currencyDisplayName = valuation?.pooledViaCardName
         ? `${valuation.label} via ${valuation.pooledViaCardName}`
         : card.pointsCurrencyName;
-      const effectiveReturnPct = multiplier * cpp;
+      const effectiveReturnPct = calculateCappedEffectiveReturnPct({
+        card,
+        rate: chosen,
+        annualSpend,
+        cpp,
+      });
 
       return {
         card,
@@ -323,17 +330,25 @@ export default function OptimizerPage() {
         );
         spend += nicheTotal;
       }
+      const annualSpend = spend * 12;
       const ranked = candidateCards
-        .map((c) => getCardCategoryBest(c, cat.value))
+        .map((c) => getCardCategoryBest(c, cat.value, annualSpend))
         .sort((a, b) => b.effectiveReturnPct - a.effectiveReturnPct);
       const winner = ranked[0];
-      const monthlyValue = winner ? spend * (winner.effectiveReturnPct / 100) : 0;
+      const annualValue = winner
+        ? calculateCappedAnnualYield({
+            card: winner.card,
+            rate: winner.rate,
+            annualSpend,
+            cpp: winner.cpp,
+          })
+        : 0;
       return {
         category: cat,
         spend,
         winner,
-        monthlyValue,
-        annualValue: monthlyValue * 12,
+        monthlyValue: annualValue / 12,
+        annualValue,
       };
     });
   }, [candidateCards, getCardCategoryBest, optimizerMonthlySpend]);

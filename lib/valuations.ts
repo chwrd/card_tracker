@@ -5,7 +5,7 @@ import type {
   TransferEcosystem,
   TransferPartner,
 } from "./types";
-import { PARTNER_IDS, getDefaultPointValuations } from "./transfer-catalog";
+import { PARTNER_IDS, getDefaultPointValuations } from "./catalog-constants";
 
 export const PROGRAM_VALUATIONS_SETTING_KEY = "programValuations";
 

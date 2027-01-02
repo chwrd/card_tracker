@@ -12,10 +12,17 @@ import {
   type ValuationResolverContext,
 } from "../lib/valuations";
 import {
+  calculateCappedAnnualYield,
+  calculateCappedEffectiveReturnPct,
+  getAnnualizedCapAmount,
   isBaselineOtherRate,
   isPortalOrPromoCategoryRate,
   selectBestCategoryRate,
 } from "../lib/optimizer-rates";
+import {
+  calculateCardBreakEven,
+  calculateWalletRewardsYieldByCard,
+} from "../lib/break-even";
 import {
   getDefaultPointValuations,
   getDefaultTransferEcosystems,
@@ -282,5 +289,263 @@ test("conditional 'if top 2' rates are filtered across dining, gas, and transit 
   assert.equal(
     selectBestCategoryRate({ earnRates: rates }, "transit", { includePortalAndPromoRates: true })?.id,
     "lyft"
+  );
+});
+
+test("capped annual yield prices Amex BCP grocery overflow at baseline rate", () => {
+  const bcp = {
+    ...makeTestCard({
+      id: "card-amex-bcp",
+      name: "Blue Cash Preferred",
+      issuer: "amex",
+      pointsCurrency: "cash_back",
+      pointsCurrencyName: "Cash Back",
+      annualFee: 95,
+    }),
+    benefits: [],
+    transfers: [],
+    earnRates: [
+      {
+        id: "bcp-groc",
+        cardId: "card-amex-bcp",
+        category: "groceries" as const,
+        categoryLabel: "U.S. Supermarkets (up to $6k/yr)",
+        multiplier: 6,
+        capAmount: 6000,
+        capPeriod: "annual" as const,
+      },
+      {
+        id: "bcp-other",
+        cardId: "card-amex-bcp",
+        category: "other" as const,
+        categoryLabel: "Everything Else",
+        multiplier: 1,
+      },
+    ],
+  };
+
+  const groceryRate = bcp.earnRates[0];
+  assert.equal(getAnnualizedCapAmount(groceryRate), 6000);
+  // $1,000/mo = $12,000/yr => $6,000 * 6% ($360) + $6,000 * 1% ($60) = $420/yr
+  assert.equal(
+    calculateCappedAnnualYield({
+      card: bcp,
+      rate: groceryRate,
+      annualSpend: 12000,
+      cpp: 1,
+    }),
+    420
+  );
+  assert.equal(
+    calculateCappedEffectiveReturnPct({
+      card: bcp,
+      rate: groceryRate,
+      annualSpend: 12000,
+      cpp: 1,
+    }),
+    3.5
+  );
+
+  // Under the cap: $400/mo = $4,800/yr => $4,800 * 6% = $288/yr
+  assert.equal(
+    calculateCappedAnnualYield({
+      card: bcp,
+      rate: groceryRate,
+      annualSpend: 4800,
+      cpp: 1,
+    }),
+    288
+  );
+
+  const walletYield = calculateWalletRewardsYieldByCard(
+    [bcp],
+    { groceries: 1000 },
+    makeCtx()
+  );
+  assert.equal(walletYield.yieldByCardId.get(bcp.id), 420);
+  assert.equal(walletYield.totalRewardsYield, 420);
+
+  const breakEven = calculateCardBreakEven({
+    card: bcp,
+    optimizerMonthlySpend: { groceries: 1000 },
+    valuationCtx: makeCtx(),
+  });
+  assert.equal(breakEven.estimatedRewardsYield, 420);
+  assert.equal(breakEven.netValue, 325);
+});
+
+test("capped annual yield annualizes monthly and quarterly caps and handles uncapped rates", () => {
+  const monthlyCard = {
+    ...makeTestCard({
+      id: "card-monthly-cap",
+      pointsCurrency: "cash_back",
+      pointsCurrencyName: "Cash Back",
+    }),
+    benefits: [],
+    transfers: [],
+    earnRates: [
+      {
+        id: "m-dining",
+        cardId: "card-monthly-cap",
+        category: "dining" as const,
+        categoryLabel: "Dining",
+        multiplier: 5,
+        capAmount: 500,
+        capPeriod: "monthly" as const,
+      },
+      {
+        id: "m-other",
+        cardId: "card-monthly-cap",
+        category: "other" as const,
+        categoryLabel: "All Other Purchases",
+        multiplier: 1,
+      },
+    ],
+  };
+  // Monthly cap $500 => $6,000/yr; spend $10,000/yr => $6,000*5% ($300) + $4,000*1% ($40) = $340
+  assert.equal(getAnnualizedCapAmount(monthlyCard.earnRates[0]), 6000);
+  assert.equal(
+    calculateCappedAnnualYield({
+      card: monthlyCard,
+      rate: monthlyCard.earnRates[0],
+      annualSpend: 10000,
+      cpp: 1,
+    }),
+    340
+  );
+
+  const quarterlyCard = {
+    ...makeTestCard({
+      id: "card-quarterly-cap",
+      pointsCurrency: "cash_back",
+      pointsCurrencyName: "Cash Back",
+    }),
+    benefits: [],
+    transfers: [],
+    earnRates: [
+      {
+        id: "q-gas",
+        cardId: "card-quarterly-cap",
+        category: "gas" as const,
+        categoryLabel: "Gas Stations",
+        multiplier: 5,
+        capAmount: 1500,
+        capPeriod: "quarterly" as const,
+      },
+      {
+        id: "q-other",
+        cardId: "card-quarterly-cap",
+        category: "other" as const,
+        categoryLabel: "Everything Else",
+        multiplier: 1.5,
+      },
+    ],
+  };
+  // Quarterly cap $1,500 => $6,000/yr; spend $8,000/yr => $6,000*5% ($300) + $2,000*1.5% ($30) = $330
+  assert.equal(getAnnualizedCapAmount(quarterlyCard.earnRates[0]), 6000);
+  assert.equal(
+    calculateCappedAnnualYield({
+      card: quarterlyCard,
+      rate: quarterlyCard.earnRates[0],
+      annualSpend: 8000,
+      cpp: 1,
+    }),
+    330
+  );
+
+  // Uncapped rate: full spend at bonus multiplier
+  const uncappedRate: EarnRate = {
+    id: "u-dining",
+    cardId: "card-uncapped",
+    category: "dining",
+    categoryLabel: "Dining",
+    multiplier: 4,
+  };
+  assert.equal(getAnnualizedCapAmount(uncappedRate), null);
+  assert.equal(
+    calculateCappedAnnualYield({
+      card: { earnRates: [uncappedRate] },
+      rate: uncappedRate,
+      annualSpend: 12000,
+      cpp: 1,
+    }),
+    480
+  );
+});
+
+test("capped annual yield guards invalid caps, spend, cpp, and missing baseline rates", () => {
+  const baseCard = {
+    earnRates: [
+      {
+        id: "base",
+        cardId: "c1",
+        category: "other" as const,
+        categoryLabel: "Everything Else",
+        multiplier: 1,
+      },
+    ],
+  };
+
+  for (const badCap of [0, -500, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const rate: EarnRate = {
+      id: "r-bad",
+      cardId: "c1",
+      category: "groceries",
+      categoryLabel: "Groceries",
+      multiplier: 6,
+      capAmount: badCap,
+      capPeriod: "annual",
+    };
+    assert.equal(getAnnualizedCapAmount(rate), null);
+    // Treated as uncapped rather than producing NaN/negative/zero cap
+    assert.equal(
+      calculateCappedAnnualYield({ card: baseCard, rate, annualSpend: 1000, cpp: 1 }),
+      60
+    );
+  }
+
+  const validCappedRate: EarnRate = {
+    id: "r-ok",
+    cardId: "c1",
+    category: "groceries",
+    categoryLabel: "Groceries",
+    multiplier: 6,
+    capAmount: 6000,
+    capPeriod: "annual",
+  };
+
+  for (const badSpend of [0, -100, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.equal(
+      calculateCappedAnnualYield({
+        card: baseCard,
+        rate: validCappedRate,
+        annualSpend: badSpend,
+        cpp: 1,
+      }),
+      0
+    );
+  }
+
+  for (const badCpp of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.equal(
+      calculateCappedAnnualYield({
+        card: baseCard,
+        rate: validCappedRate,
+        annualSpend: 10000,
+        cpp: badCpp,
+      }),
+      0
+    );
+  }
+
+  // Missing baseline `other` rate defaults overflow multiplier safely to 0
+  assert.equal(
+    calculateCappedAnnualYield({
+      card: { earnRates: [validCappedRate] },
+      rate: validCappedRate,
+      annualSpend: 10000,
+      cpp: 1,
+    }),
+    360
   );
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -114,7 +115,17 @@ async function writeJsonToDir(
   serialized: string
 ): Promise<void> {
   await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, filename), serialized, "utf8");
+  const targetPath = path.join(dir, filename);
+  const tempPath = `${targetPath}.${process.pid}.${Date.now()}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(tempPath, serialized, "utf8");
+    await fs.rename(tempPath, targetPath);
+  } catch (err) {
+    await fs.rm(tempPath, { force: true }).catch(() => {
+      // Ignore cleanup failure for temp file
+    });
+    throw err;
+  }
 }
 
 /**

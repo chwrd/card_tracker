@@ -4,20 +4,12 @@ import {
   buildSyncedCardMetadataPatch,
   getReplacedSnapshotBonusIds,
 } from "@/lib/db-sync";
-import { getNextAnnualRefreshDate, isAnnualCredit } from "@/lib/utils";
+import { loadSeedCatalog } from "@/lib/data-loaders";
 import {
-  SEED_VERSION,
-  getDefaultBenefits,
-  getDefaultCardTransfers,
-  getDefaultCards,
-  getDefaultEarnRates,
-  getDefaultEcosystemTransfers,
-  getDefaultPointValuations,
-  getDefaultTransferBonuses,
-  getDefaultTransferEcosystems,
-  getDefaultTransferPartners,
-  getDefaultUserCards,
-} from "@/lib/seed-data";
+  DEFAULT_MONTHLY_SPEND,
+  EMPTY_MONTHLY_SPEND,
+} from "@/lib/spend-defaults";
+import { getNextAnnualRefreshDate, isAnnualCredit } from "@/lib/utils";
 import type {
   Benefit,
   CardTransfer,
@@ -33,43 +25,13 @@ import type {
   UserCard,
 } from "@/lib/types";
 
+export { DEFAULT_MONTHLY_SPEND, EMPTY_MONTHLY_SPEND };
+
 export const DEFAULT_CACHE_STORAGE_KEY = "howcard-default-cache-v2";
 const LEGACY_CACHE_STORAGE_KEYS = [
   "howcard-default-cache-v1",
   "cardtracker-default-cache-v1",
 ] as const;
-
-export const DEFAULT_MONTHLY_SPEND: Record<SpendCategory, number> = {
-  dining: 600,
-  groceries: 700,
-  travel: 300,
-  airfare: 250,
-  hotels: 200,
-  transit: 100,
-  gas: 180,
-  streaming: 60,
-  online_shopping: 300,
-  drugstores: 50,
-  home_improvement: 100,
-  rent: 2000,
-  other: 1000,
-};
-
-export const EMPTY_MONTHLY_SPEND: Record<SpendCategory, number> = {
-  dining: 0,
-  groceries: 0,
-  travel: 0,
-  airfare: 0,
-  hotels: 0,
-  transit: 0,
-  gas: 0,
-  streaming: 0,
-  online_shopping: 0,
-  drugstores: 0,
-  home_improvement: 0,
-  rent: 0,
-  other: 0,
-};
 
 export interface DailySnapshotInput {
   fetchedAt: string | null;
@@ -116,9 +78,23 @@ function isDeltaCache(
  * Builds a clean default baseline snapshot from curated seed data, optionally
  * overlaying clean server daily snapshot delta without duplicating seed arrays in storage.
  */
-export function buildDefaultStateCache(
+export async function buildDefaultStateCache(
   input?: DailySnapshotInput | DefaultDeltaCache
-): DefaultStateCache {
+): Promise<DefaultStateCache> {
+  const {
+    SEED_VERSION,
+    getDefaultBenefits,
+    getDefaultCardTransfers,
+    getDefaultCards,
+    getDefaultEarnRates,
+    getDefaultEcosystemTransfers,
+    getDefaultPointValuations,
+    getDefaultTransferBonuses,
+    getDefaultTransferEcosystems,
+    getDefaultTransferPartners,
+    getDefaultUserCards,
+  } = await loadSeedCatalog();
+
   const cards = getDefaultCards().map((c) => ({ ...c }));
   let transferBonuses = getDefaultTransferBonuses().map((b) => ({ ...b }));
   let snapshotFetchedAt: string | null = null;
@@ -204,11 +180,12 @@ export function buildDefaultStateCache(
   };
 }
 
-export function readDefaultStateCache(): DefaultDeltaCache | null {
+export async function readDefaultStateCache(): Promise<DefaultDeltaCache | null> {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(DEFAULT_CACHE_STORAGE_KEY);
     if (!raw) return null;
+    const { SEED_VERSION } = await loadSeedCatalog();
     const parsed = JSON.parse(raw) as DefaultDeltaCache;
     if (
       !parsed ||
@@ -255,13 +232,16 @@ export function writeDefaultStateCache(cache: DefaultDeltaCache): void {
  * Ensures only slim server delta metadata is cached in localStorage, composing
  * full seed defaults dynamically on demand.
  */
-export function ensureDefaultStateCache(snapshot?: DailySnapshotInput): DefaultStateCache {
-  const existing = readDefaultStateCache();
+export async function ensureDefaultStateCache(
+  snapshot?: DailySnapshotInput
+): Promise<DefaultStateCache> {
+  const existing = await readDefaultStateCache();
   if (existing) {
     if (!snapshot?.fetchedAt || existing.snapshotFetchedAt === snapshot.fetchedAt) {
       return buildDefaultStateCache(existing);
     }
   }
+  const { SEED_VERSION } = await loadSeedCatalog();
   const delta: DefaultDeltaCache = {
     version: SEED_VERSION,
     cachedAt: new Date().toISOString(),
@@ -300,7 +280,8 @@ async function clearAllDbTables(): Promise<void> {
  * and any prior localDataCleared flag).
  */
 export async function restoreCachedDefaultStateToDb(): Promise<DefaultStateCache> {
-  const cached = ensureDefaultStateCache();
+  const [{ SEED_VERSION, getDefaultTransferEcosystems, getDefaultEcosystemTransfers }, cached] =
+    await Promise.all([loadSeedCatalog(), ensureDefaultStateCache()]);
 
   if (!db.isOpen()) {
     await db.open();
