@@ -296,34 +296,31 @@ function ToastContainer() {
  * Trigger a toast notification summarizing what reset (e.g. 'Your $10/mo Uber credit is available again').
  * Strict statement credit isolation: b.type === 'credit'.
  */
-export async function checkAndResetExpiredBenefits(): Promise<{
+let activeResetPromise: Promise<{
+  resetCount: number;
+  resetBenefitNames: string[];
+}> | null = null;
+
+export function checkAndResetExpiredBenefits(): Promise<{
+  resetCount: number;
+  resetBenefitNames: string[];
+}> {
+  if (activeResetPromise) {
+    return activeResetPromise;
+  }
+  activeResetPromise = runCheckAndResetExpiredBenefits().finally(() => {
+    activeResetPromise = null;
+  });
+  return activeResetPromise;
+}
+
+async function runCheckAndResetExpiredBenefits(): Promise<{
   resetCount: number;
   resetBenefitNames: string[];
 }> {
   try {
     const today = new Date();
     const todayStr = toISODateString(today);
-    const [allBenefits, allCards, userCards] = await Promise.all([
-      db.benefits.toArray(),
-      db.cards.toArray(),
-      db.userCards.toArray(),
-    ]);
-
-    const cardMap = new Map(allCards.map((c) => [c.id, c]));
-    const userCardRenewalMap = new Map<string, string>();
-    const ownedCardIds = new Set<string>();
-    for (const u of userCards) {
-      if (u.isActive !== false) {
-        ownedCardIds.add(u.cardId);
-      }
-      if (u.renewalDate) {
-        userCardRenewalMap.set(u.cardId, u.renewalDate);
-      }
-    }
-
-    // Strict statement credit isolation per knowledgeai.md: b.type === 'credit'
-    const credits = allBenefits.filter((b) => b.type === "credit");
-
     const benefitsToUpdate: Benefit[] = [];
     const resetCreditsForNotification: {
       benefit: Benefit;
@@ -332,125 +329,152 @@ export async function checkAndResetExpiredBenefits(): Promise<{
       isOwned: boolean;
     }[] = [];
 
-    for (const b of credits) {
-      // Do not auto-reset non-recurring one-time credits or permanently ended credits
-      if (b.resetPeriod === "one_time") continue;
-      if (isBenefitEnded(b, today)) continue;
-      if (b.resetPeriod === "four_years" || isTrustedTravelerCredit(b)) {
-        // 4-year (Global Entry/TSA PreCheck/NEXUS) credits reset 4 years after redemption.
-        // Never auto-advance resetDate on reload so the stored redemption date is preserved.
-        if (b.usedValue > 0 && b.resetDate && b.resetDate <= todayStr) {
-          benefitsToUpdate.push({ ...b, usedValue: 0 });
+    await db.transaction(
+      "rw",
+      [db.benefits, db.cards, db.userCards],
+      async () => {
+        const [allBenefits, allCards, userCards] = await Promise.all([
+          db.benefits.toArray(),
+          db.cards.toArray(),
+          db.userCards.toArray(),
+        ]);
+
+        const cardMap = new Map(allCards.map((c) => [c.id, c]));
+        const userCardRenewalMap = new Map<string, string>();
+        const ownedCardIds = new Set<string>();
+        for (const u of userCards) {
+          if (u.isActive !== false) {
+            ownedCardIds.add(u.cardId);
+          }
+          if (u.renewalDate) {
+            userCardRenewalMap.set(u.cardId, u.renewalDate);
+          }
         }
-        continue;
+
+        // Strict statement credit isolation per knowledgeai.md: b.type === 'credit'
+        const credits = allBenefits.filter((b) => b.type === "credit");
+
+        for (const b of credits) {
+          // Do not auto-reset non-recurring one-time credits or permanently ended credits
+          if (b.resetPeriod === "one_time") continue;
+          if (isBenefitEnded(b, today)) continue;
+          if (b.resetPeriod === "four_years" || isTrustedTravelerCredit(b)) {
+            // 4-year (Global Entry/TSA PreCheck/NEXUS) credits reset 4 years after redemption.
+            // Never auto-advance resetDate on reload so the stored redemption date is preserved.
+            if (b.usedValue > 0 && b.resetDate && b.resetDate <= todayStr) {
+              benefitsToUpdate.push({ ...b, usedValue: 0 });
+            }
+            continue;
+          }
+          const isAnn = isAnnualCredit(b);
+          if (!b.resetDate || (isAnn ? b.resetDate > todayStr : b.resetDate >= todayStr)) continue;
+
+          const renewalDate = isAnn ? userCardRenewalMap.get(b.cardId) : undefined;
+          let nextResetDate = b.resetDate;
+          if (isAnn && renewalDate) {
+            nextResetDate = getNextAnnualRefreshDate(renewalDate, today);
+          } else {
+            // resetDate is strictly in the past (or anniversary day for annual): advance resetDate
+            let safety = 0;
+            while ((isAnn ? nextResetDate <= todayStr : nextResetDate < todayStr) && safety < 120) {
+              nextResetDate = advanceResetDate(nextResetDate, b.resetPeriod);
+              safety++;
+            }
+          }
+
+          let updatedUsedValue = 0;
+          let updatedAnnualCompletion = b.annualCompletion;
+          if (b.resetPeriod === "monthly" || b.resetPeriod === "quarterly") {
+            updatedUsedValue = calculateBenefitUsedValue(b, today.getFullYear());
+          } else if (b.resetPeriod === "semi_annual") {
+            const parsedOldReset = parseLocalDate(b.resetDate);
+            const oldResetYear = Number.isNaN(parsedOldReset.getTime())
+              ? today.getFullYear() - 1
+              : parsedOldReset.getFullYear();
+            const currentYearKey = String(today.getFullYear());
+            if (oldResetYear === today.getFullYear()) {
+              // H1 -> H2 inside the same calendar year: keep H1 usage in annual total
+              updatedUsedValue =
+                b.annualCompletion && currentYearKey in b.annualCompletion
+                  ? Math.max(0, Number(b.annualCompletion[currentYearKey]) || 0)
+                  : Math.max(0, b.usedValue);
+            } else if (
+              b.annualCompletion &&
+              Object.prototype.hasOwnProperty.call(b.annualCompletion, currentYearKey)
+            ) {
+              updatedAnnualCompletion = { ...b.annualCompletion };
+              delete updatedAnnualCompletion[currentYearKey];
+            }
+          } else if (b.resetPeriod === "calendar_year") {
+            const currentYearKey = String(today.getFullYear());
+            if (
+              b.annualCompletion &&
+              Object.prototype.hasOwnProperty.call(b.annualCompletion, currentYearKey)
+            ) {
+              updatedAnnualCompletion = { ...b.annualCompletion };
+              delete updatedAnnualCompletion[currentYearKey];
+            }
+          } else if (isAnn) {
+            const parsedOldReset = parseLocalDate(b.resetDate);
+            const oldRefDate = Number.isNaN(parsedOldReset.getTime())
+              ? today
+              : new Date(
+                  parsedOldReset.getFullYear(),
+                  parsedOldReset.getMonth(),
+                  parsedOldReset.getDate() - 1
+                );
+            const oldCycleStartYear = getAnnualBenefitCycleYear(b, renewalDate, oldRefDate);
+            const newCycleStartYear = getAnnualBenefitCycleYear(b, renewalDate, today);
+            if (
+              oldCycleStartYear !== newCycleStartYear &&
+              b.annualCompletion &&
+              Object.prototype.hasOwnProperty.call(b.annualCompletion, String(newCycleStartYear))
+            ) {
+              updatedAnnualCompletion = { ...b.annualCompletion };
+              delete updatedAnnualCompletion[String(newCycleStartYear)];
+            }
+          }
+
+          const updatedBenefit: Benefit = {
+            ...b,
+            usedValue: updatedUsedValue,
+            resetDate: nextResetDate,
+            ...(updatedAnnualCompletion !== undefined
+              ? { annualCompletion: updatedAnnualCompletion }
+              : {}),
+          };
+          benefitsToUpdate.push(updatedBenefit);
+
+          const perceivedAnnual = getBenefitPerceivedValue(b);
+          if (perceivedAnnual <= 0) continue;
+
+          const card = cardMap.get(b.cardId);
+          const cardName = card ? card.name : "Card";
+
+          let amountStr = formatCurrency(perceivedAnnual);
+          if (b.resetPeriod === "monthly") {
+            amountStr = `${formatCurrency(getBenefitMonthlyValue(b))}/mo`;
+          } else if (b.resetPeriod === "quarterly") {
+            amountStr = `${formatCurrency(getBenefitQuarterlyValue(b))}/quarter`;
+          } else if (b.resetPeriod === "semi_annual") {
+            amountStr = `${formatCurrency(Math.round(perceivedAnnual / 2))} semi-annual`;
+          } else if (b.resetPeriod === "annual" || b.resetPeriod === "cardmember_year") {
+            amountStr = `${formatCurrency(perceivedAnnual)} annual`;
+          }
+
+          resetCreditsForNotification.push({
+            benefit: b,
+            cardName,
+            amountStr,
+            isOwned: ownedCardIds.has(b.cardId),
+          });
+        }
+
+        if (benefitsToUpdate.length > 0) {
+          await db.benefits.bulkPut(benefitsToUpdate);
+        }
       }
-      const isAnn = isAnnualCredit(b);
-      if (!b.resetDate || (isAnn ? b.resetDate > todayStr : b.resetDate >= todayStr)) continue;
-
-      const renewalDate = isAnn ? userCardRenewalMap.get(b.cardId) : undefined;
-      let nextResetDate = b.resetDate;
-      if (isAnn && renewalDate) {
-        nextResetDate = getNextAnnualRefreshDate(renewalDate, today);
-      } else {
-        // resetDate is strictly in the past (or anniversary day for annual): advance resetDate
-        let safety = 0;
-        while ((isAnn ? nextResetDate <= todayStr : nextResetDate < todayStr) && safety < 120) {
-          nextResetDate = advanceResetDate(nextResetDate, b.resetPeriod);
-          safety++;
-        }
-      }
-
-      let updatedUsedValue = 0;
-      let updatedAnnualCompletion = b.annualCompletion;
-      if (b.resetPeriod === "monthly" || b.resetPeriod === "quarterly") {
-        updatedUsedValue = calculateBenefitUsedValue(b, today.getFullYear());
-      } else if (b.resetPeriod === "semi_annual") {
-        const parsedOldReset = parseLocalDate(b.resetDate);
-        const oldResetYear = Number.isNaN(parsedOldReset.getTime())
-          ? today.getFullYear() - 1
-          : parsedOldReset.getFullYear();
-        const currentYearKey = String(today.getFullYear());
-        if (oldResetYear === today.getFullYear()) {
-          // H1 -> H2 inside the same calendar year: keep H1 usage in annual total
-          updatedUsedValue =
-            b.annualCompletion && currentYearKey in b.annualCompletion
-              ? Math.max(0, Number(b.annualCompletion[currentYearKey]) || 0)
-              : Math.max(0, b.usedValue);
-        } else if (
-          b.annualCompletion &&
-          Object.prototype.hasOwnProperty.call(b.annualCompletion, currentYearKey)
-        ) {
-          updatedAnnualCompletion = { ...b.annualCompletion };
-          delete updatedAnnualCompletion[currentYearKey];
-        }
-      } else if (b.resetPeriod === "calendar_year") {
-        const currentYearKey = String(today.getFullYear());
-        if (
-          b.annualCompletion &&
-          Object.prototype.hasOwnProperty.call(b.annualCompletion, currentYearKey)
-        ) {
-          updatedAnnualCompletion = { ...b.annualCompletion };
-          delete updatedAnnualCompletion[currentYearKey];
-        }
-      } else if (isAnn) {
-        const parsedOldReset = parseLocalDate(b.resetDate);
-        const oldRefDate = Number.isNaN(parsedOldReset.getTime())
-          ? today
-          : new Date(
-              parsedOldReset.getFullYear(),
-              parsedOldReset.getMonth(),
-              parsedOldReset.getDate() - 1
-            );
-        const oldCycleStartYear = getAnnualBenefitCycleYear(b, renewalDate, oldRefDate);
-        const newCycleStartYear = getAnnualBenefitCycleYear(b, renewalDate, today);
-        if (
-          oldCycleStartYear !== newCycleStartYear &&
-          b.annualCompletion &&
-          Object.prototype.hasOwnProperty.call(b.annualCompletion, String(newCycleStartYear))
-        ) {
-          updatedAnnualCompletion = { ...b.annualCompletion };
-          delete updatedAnnualCompletion[String(newCycleStartYear)];
-        }
-      }
-
-      const updatedBenefit: Benefit = {
-        ...b,
-        usedValue: updatedUsedValue,
-        resetDate: nextResetDate,
-        ...(updatedAnnualCompletion !== undefined
-          ? { annualCompletion: updatedAnnualCompletion }
-          : {}),
-      };
-      benefitsToUpdate.push(updatedBenefit);
-
-      const perceivedAnnual = getBenefitPerceivedValue(b);
-      if (perceivedAnnual <= 0) continue;
-
-      const card = cardMap.get(b.cardId);
-      const cardName = card ? card.name : "Card";
-
-      let amountStr = formatCurrency(perceivedAnnual);
-      if (b.resetPeriod === "monthly") {
-        amountStr = `${formatCurrency(getBenefitMonthlyValue(b))}/mo`;
-      } else if (b.resetPeriod === "quarterly") {
-        amountStr = `${formatCurrency(getBenefitQuarterlyValue(b))}/quarter`;
-      } else if (b.resetPeriod === "semi_annual") {
-        amountStr = `${formatCurrency(Math.round(perceivedAnnual / 2))} semi-annual`;
-      } else if (b.resetPeriod === "annual" || b.resetPeriod === "cardmember_year") {
-        amountStr = `${formatCurrency(perceivedAnnual)} annual`;
-      }
-
-      resetCreditsForNotification.push({
-        benefit: b,
-        cardName,
-        amountStr,
-        isOwned: ownedCardIds.has(b.cardId),
-      });
-    }
-
-    if (benefitsToUpdate.length > 0) {
-      await db.benefits.bulkPut(benefitsToUpdate);
-    }
+    );
 
     // Trigger toast notification summarizing what reset
     if (resetCreditsForNotification.length > 0) {
@@ -519,23 +543,50 @@ export interface SeedDefaultsOptions {
   includeValuations?: boolean;
 }
 
-let activeSeedPromise: Promise<void> | null = null;
+type SeedCatalogModule = Awaited<ReturnType<typeof loadSeedCatalog>>;
 
-export async function seedMissingDefaults(
+const ALL_DB_TABLES = [
+  db.cards,
+  db.earnRates,
+  db.benefits,
+  db.transferPartners,
+  db.transferEcosystems,
+  db.ecosystemTransfers,
+  db.cardTransfers,
+  db.transferBonuses,
+  db.userCards,
+  db.pointValuations,
+  db.appSettings,
+] as const;
+
+let seedQueueTail: Promise<void> = Promise.resolve();
+
+export function seedMissingDefaults(
   options: boolean | SeedDefaultsOptions = true
-) {
-  if (activeSeedPromise) {
-    return activeSeedPromise;
-  }
-  activeSeedPromise = runSeedMissingDefaults(options).finally(() => {
-    activeSeedPromise = null;
-  });
-  return activeSeedPromise;
+): Promise<void> {
+  const run = seedQueueTail.then(() => runSeedMissingDefaults(options));
+  seedQueueTail = run.catch(() => {});
+  return run;
 }
 
 async function runSeedMissingDefaults(
   options: boolean | SeedDefaultsOptions = true
-) {
+): Promise<void> {
+  const seed = await loadSeedCatalog();
+  await db.transaction("rw", [...ALL_DB_TABLES], async () => {
+    await applySeedMissingDefaultsInTx(seed, options);
+  });
+}
+
+/**
+ * Pure Dexie transaction body for merging catalog defaults.
+ * Caller MUST hold a read-write transaction covering all 11 tables in ALL_DB_TABLES
+ * and MUST pre-load `seed` via `loadSeedCatalog()` before opening the transaction.
+ */
+async function applySeedMissingDefaultsInTx(
+  seed: SeedCatalogModule,
+  options: boolean | SeedDefaultsOptions = true
+): Promise<void> {
   const {
     PARTNER_IDS,
     RETIRED_BENEFIT_IDS,
@@ -552,7 +603,7 @@ async function runSeedMissingDefaults(
     getDefaultPointValuations,
     getDefaultTransferBonuses,
     getDefaultUserCards,
-  } = await loadSeedCatalog();
+  } = seed;
 
   const { includeWallet, includeBonuses, includeValuations } =
     typeof options === "boolean"
@@ -835,166 +886,148 @@ async function runSeedMissingDefaults(
     })
     .filter((v): v is NonNullable<typeof v> => v !== null);
 
-  await db.transaction(
-    "rw",
-    [
-      db.cards,
-      db.earnRates,
-      db.benefits,
-      db.transferPartners,
-      db.transferEcosystems,
-      db.ecosystemTransfers,
-      db.cardTransfers,
-      db.pointValuations,
-      db.transferBonuses,
-      db.userCards,
-      db.appSettings,
-    ],
-    async () => {
-      if (missingCards.length > 0) await db.cards.bulkPut(missingCards);
-      if (cardsNeedingEcosystemSync.length > 0) {
-        await db.cards.bulkPut(cardsNeedingEcosystemSync);
-      }
-      if (refreshedTargetCards.length > 0) {
-        await db.cards.bulkPut(
-          refreshedTargetCards.map((c) => {
-            const existing = existingCards.find((ec) => ec.id === c.id);
-            return existing
-              ? {
-                  ...c,
-                  signupBonus: existing.signupBonus,
-                  signupBonusPoints: existing.signupBonusPoints,
-                  signupMinSpend: existing.signupMinSpend,
-                  signupMinSpendMonths: existing.signupMinSpendMonths,
-                  applicationRules: existing.applicationRules,
-                  cardType: existing.cardType ?? c.cardType,
-                  lastSyncedAt: existing.lastSyncedAt,
-                }
-              : c;
-          })
-        );
-      }
-      // Clean up superseded duplicate cardapi-* cards across catalog entries
-      const allExistingCards = await db.cards.toArray();
-      const duplicateCardApiCards = allExistingCards.filter((c) => {
-        if (!c.id.startsWith("cardapi-")) return false;
-        const slug = c.externalSlug || c.id.replace(/^cardapi-/, "");
-        return Boolean(CARDAPI_SLUG_TO_CARD_ID[slug]);
-      });
-
-      const supersededIdsToDelete = Array.from(
-        new Set([...SUPERSEDED_CARDAPI_IDS, ...duplicateCardApiCards.map((c) => c.id)])
-      );
-
-      if (supersededIdsToDelete.length > 0) {
-        // Migrate any userCards pointing to duplicate cardapi IDs to their canonical card ID
-        const allUserCards = await db.userCards.toArray();
-        const activeOwnedCardIds = new Set(allUserCards.map((u) => u.cardId));
-
-        for (const uc of allUserCards) {
-          if (supersededIdsToDelete.includes(uc.cardId)) {
-            const slug = uc.cardId.replace(/^cardapi-/, "");
-            const canonicalId = CARDAPI_SLUG_TO_CARD_ID[slug];
-            if (canonicalId) {
-              if (!activeOwnedCardIds.has(canonicalId)) {
-                await db.userCards.update(uc.id, { cardId: canonicalId });
-                activeOwnedCardIds.add(canonicalId);
-              } else {
-                await db.userCards.delete(uc.id);
-              }
+  if (missingCards.length > 0) await db.cards.bulkPut(missingCards);
+  if (cardsNeedingEcosystemSync.length > 0) {
+    await db.cards.bulkPut(cardsNeedingEcosystemSync);
+  }
+  if (refreshedTargetCards.length > 0) {
+    await db.cards.bulkPut(
+      refreshedTargetCards.map((c) => {
+        const existing = existingCards.find((ec) => ec.id === c.id);
+        return existing
+          ? {
+              ...c,
+              signupBonus: existing.signupBonus,
+              signupBonusPoints: existing.signupBonusPoints,
+              signupMinSpend: existing.signupMinSpend,
+              signupMinSpendMonths: existing.signupMinSpendMonths,
+              applicationRules: existing.applicationRules,
+              cardType: existing.cardType ?? c.cardType,
+              lastSyncedAt: existing.lastSyncedAt,
             }
-          }
-        }
+          : c;
+      })
+    );
+  }
+  // Clean up superseded duplicate cardapi-* cards across catalog entries
+  const allExistingCards = await db.cards.toArray();
+  const duplicateCardApiCards = allExistingCards.filter((c) => {
+    if (!c.id.startsWith("cardapi-")) return false;
+    const slug = c.externalSlug || c.id.replace(/^cardapi-/, "");
+    return Boolean(CARDAPI_SLUG_TO_CARD_ID[slug]);
+  });
 
-        await db.cards.bulkDelete(supersededIdsToDelete);
-        for (const dupId of supersededIdsToDelete) {
-          await db.earnRates.where("cardId").equals(dupId).delete();
-        }
-      }
-
-      if (RETIRED_EARN_RATE_IDS.length > 0) {
-        await db.earnRates.bulkDelete([...RETIRED_EARN_RATE_IDS]);
-      }
-      if (RETIRED_BENEFIT_IDS.length > 0) {
-        await db.benefits.bulkDelete([...RETIRED_BENEFIT_IDS]);
-      }
-      if (missingEarnRates.length > 0) await db.earnRates.bulkPut(missingEarnRates);
-      if (earnRatesNeedingSync.length > 0) await db.earnRates.bulkPut(earnRatesNeedingSync);
-      if (missingOrUpdatedBenefits.length > 0) {
-        await db.benefits.bulkPut(missingOrUpdatedBenefits);
-      }
-      if (missingPartners.length > 0) await db.transferPartners.bulkPut(missingPartners);
-      if (refreshedPartners.length > 0) await db.transferPartners.bulkPut(refreshedPartners);
-      await db.transferEcosystems.bulkPut(defaultEcosystems);
-      await db.ecosystemTransfers.bulkPut(defaultEcosystemTransfers);
-      if (obsoleteSeedTransferIds.length > 0) {
-        await db.cardTransfers.bulkDelete(obsoleteSeedTransferIds);
-      }
-      if (missingTransfers.length > 0) await db.cardTransfers.bulkPut(missingTransfers);
-      if (updatedDefaultTransfers.length > 0) {
-        await db.cardTransfers.bulkPut(updatedDefaultTransfers);
-      }
-      if (missingValuations.length > 0) await db.pointValuations.bulkPut(missingValuations);
-      if (valuationsNeedingTpg.length > 0) {
-        await db.pointValuations.bulkPut(valuationsNeedingTpg);
-      }
-
-      if (includeWallet) {
-        const missingWalletCards = getDefaultUserCards().filter(
-          (uc) => !ownedCardIds.has(uc.cardId)
-        );
-        if (missingWalletCards.length > 0) {
-          await db.userCards.bulkPut(missingWalletCards);
-        }
-      }
-
-      if (includeBonuses) {
-        const staleBonusIds = existingBonuses
-          .filter(
-            (b) =>
-              b.id.startsWith("sample-bonus-") ||
-              (b.id === "live-wsc-capital-one-virgin-red-2026-11" &&
-                b.partnerId !== PARTNER_IDS.VIRGIN_RED)
-          )
-          .map((b) => b.id);
-        if (staleBonusIds.length > 0) {
-          await db.transferBonuses.bulkDelete(staleBonusIds);
-        }
-
-        const staleIdSet = new Set(staleBonusIds);
-        const remainingBonuses = existingBonuses.filter((b) => !staleIdSet.has(b.id));
-        const existingBonusById = new Map(remainingBonuses.map((b) => [b.id, b]));
-        const existingBonusKeys = new Set(
-          remainingBonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
-        );
-        const bonusesToPut: TransferBonus[] = [];
-        for (const def of getDefaultTransferBonuses()) {
-          if (deletedBonusIdSet.has(def.id)) continue;
-          const existing = existingBonusById.get(def.id);
-          if (existing) {
-            if (
-              existing.startDate !== def.startDate ||
-              existing.endDate !== def.endDate ||
-              existing.bonusPercent !== def.bonusPercent ||
-              existing.partnerId !== def.partnerId ||
-              existing.notes !== def.notes
-            ) {
-              bonusesToPut.push({ ...def, isActive: existing.isActive });
-            }
-          } else if (
-            !existingBonusKeys.has(`${def.cardId}::${def.partnerId}::${def.endDate}`)
-          ) {
-            bonusesToPut.push(def);
-          }
-        }
-        if (bonusesToPut.length > 0) {
-          await db.transferBonuses.bulkPut(bonusesToPut);
-        }
-      }
-
-      await db.appSettings.put({ key: "seedVersion", value: String(SEED_VERSION) });
-    }
+  const supersededIdsToDelete = Array.from(
+    new Set([...SUPERSEDED_CARDAPI_IDS, ...duplicateCardApiCards.map((c) => c.id)])
   );
+
+  if (supersededIdsToDelete.length > 0) {
+    // Migrate any userCards pointing to duplicate cardapi IDs to their canonical card ID
+    const allUserCards = await db.userCards.toArray();
+    const activeOwnedCardIds = new Set(allUserCards.map((u) => u.cardId));
+
+    for (const uc of allUserCards) {
+      if (supersededIdsToDelete.includes(uc.cardId)) {
+        const slug = uc.cardId.replace(/^cardapi-/, "");
+        const canonicalId = CARDAPI_SLUG_TO_CARD_ID[slug];
+        if (canonicalId) {
+          if (!activeOwnedCardIds.has(canonicalId)) {
+            await db.userCards.update(uc.id, { cardId: canonicalId });
+            activeOwnedCardIds.add(canonicalId);
+          } else {
+            await db.userCards.delete(uc.id);
+          }
+        }
+      }
+    }
+
+    await db.cards.bulkDelete(supersededIdsToDelete);
+    for (const dupId of supersededIdsToDelete) {
+      await db.earnRates.where("cardId").equals(dupId).delete();
+    }
+  }
+
+  if (RETIRED_EARN_RATE_IDS.length > 0) {
+    await db.earnRates.bulkDelete([...RETIRED_EARN_RATE_IDS]);
+  }
+  if (RETIRED_BENEFIT_IDS.length > 0) {
+    await db.benefits.bulkDelete([...RETIRED_BENEFIT_IDS]);
+  }
+  if (missingEarnRates.length > 0) await db.earnRates.bulkPut(missingEarnRates);
+  if (earnRatesNeedingSync.length > 0) await db.earnRates.bulkPut(earnRatesNeedingSync);
+  if (missingOrUpdatedBenefits.length > 0) {
+    await db.benefits.bulkPut(missingOrUpdatedBenefits);
+  }
+  if (missingPartners.length > 0) await db.transferPartners.bulkPut(missingPartners);
+  if (refreshedPartners.length > 0) await db.transferPartners.bulkPut(refreshedPartners);
+  await db.transferEcosystems.bulkPut(defaultEcosystems);
+  await db.ecosystemTransfers.bulkPut(defaultEcosystemTransfers);
+  if (obsoleteSeedTransferIds.length > 0) {
+    await db.cardTransfers.bulkDelete(obsoleteSeedTransferIds);
+  }
+  if (missingTransfers.length > 0) await db.cardTransfers.bulkPut(missingTransfers);
+  if (updatedDefaultTransfers.length > 0) {
+    await db.cardTransfers.bulkPut(updatedDefaultTransfers);
+  }
+  if (missingValuations.length > 0) await db.pointValuations.bulkPut(missingValuations);
+  if (valuationsNeedingTpg.length > 0) {
+    await db.pointValuations.bulkPut(valuationsNeedingTpg);
+  }
+
+  if (includeWallet) {
+    const missingWalletCards = getDefaultUserCards().filter(
+      (uc) => !ownedCardIds.has(uc.cardId)
+    );
+    if (missingWalletCards.length > 0) {
+      await db.userCards.bulkPut(missingWalletCards);
+    }
+  }
+
+  if (includeBonuses) {
+    const staleBonusIds = existingBonuses
+      .filter(
+        (b) =>
+          b.id.startsWith("sample-bonus-") ||
+          (b.id === "live-wsc-capital-one-virgin-red-2026-11" &&
+            b.partnerId !== PARTNER_IDS.VIRGIN_RED)
+      )
+      .map((b) => b.id);
+    if (staleBonusIds.length > 0) {
+      await db.transferBonuses.bulkDelete(staleBonusIds);
+    }
+
+    const staleIdSet = new Set(staleBonusIds);
+    const remainingBonuses = existingBonuses.filter((b) => !staleIdSet.has(b.id));
+    const existingBonusById = new Map(remainingBonuses.map((b) => [b.id, b]));
+    const existingBonusKeys = new Set(
+      remainingBonuses.map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
+    );
+    const bonusesToPut: TransferBonus[] = [];
+    for (const def of getDefaultTransferBonuses()) {
+      if (deletedBonusIdSet.has(def.id)) continue;
+      const existing = existingBonusById.get(def.id);
+      if (existing) {
+        if (
+          existing.startDate !== def.startDate ||
+          existing.endDate !== def.endDate ||
+          existing.bonusPercent !== def.bonusPercent ||
+          existing.partnerId !== def.partnerId ||
+          existing.notes !== def.notes
+        ) {
+          bonusesToPut.push({ ...def, isActive: existing.isActive });
+        }
+      } else if (
+        !existingBonusKeys.has(`${def.cardId}::${def.partnerId}::${def.endDate}`)
+      ) {
+        bonusesToPut.push(def);
+      }
+    }
+    if (bonusesToPut.length > 0) {
+      await db.transferBonuses.bulkPut(bonusesToPut);
+    }
+  }
+
+  await db.appSettings.put({ key: "seedVersion", value: String(SEED_VERSION) });
 }
 
 // ─── Domain Slice Context Types ──────────────────────────────────────────────
@@ -1141,6 +1174,12 @@ export interface DatabaseActionsValue {
     monthZeroIndexed: number,
     completed: boolean
   ) => Promise<void>;
+  setBenefitMonthsCompletion: (
+    benefitId: string,
+    year: number,
+    monthsZeroIndexed: number[],
+    completed: boolean
+  ) => Promise<void>;
   setAllBenefitMonthsCompletion: (
     benefitId: string,
     year: number,
@@ -1150,6 +1189,12 @@ export interface DatabaseActionsValue {
     benefitId: string,
     year: number,
     quarterZeroIndexed: number,
+    completed: boolean
+  ) => Promise<void>;
+  setBenefitQuartersCompletion: (
+    benefitId: string,
+    year: number,
+    quartersZeroIndexed: number[],
     completed: boolean
   ) => Promise<void>;
   setAllBenefitQuartersCompletion: (
@@ -1205,10 +1250,12 @@ export interface DatabaseActionsValue {
   applyValuationPreset: (preset: ValuationPreset) => Promise<void>;
   resetPointValuations: () => Promise<void>;
   updateOptimizerMonthlySpend: (next: Record<SpendCategory, number>) => Promise<void>;
+  updateOptimizerCategorySpend: (category: string, amount: number) => Promise<void>;
   resetOptimizerMonthlySpend: (mode?: "default" | "empty") => Promise<void>;
   setHideGlobalEntryCredits: (hide: boolean) => Promise<void>;
   setCreditRecoveryPeriod: (period: CreditRecoveryPeriod) => Promise<void>;
   setHiddenNavRoutes: (routes: HideableNavRoute[]) => Promise<void>;
+  toggleHiddenNavRoute: (href: string) => Promise<void>;
   setHideThemeToggle: (hide: boolean) => Promise<void>;
   setHideReportIssue: (hide: boolean) => Promise<void>;
   exportDatabaseBackup: (options?: { format?: "delta" | "full" }) => Promise<ValidatedBackupPayload>;
@@ -1323,6 +1370,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const [hideThemeToggle, setHideThemeToggleState] = React.useState(false);
   const [hideReportIssue, setHideReportIssueState] = React.useState(false);
 
+  const mutationEpochRef = React.useRef(0);
+
   const refresh = React.useCallback(() => {
     setRefreshKey((k) => k + 1);
   }, []);
@@ -1335,12 +1384,14 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       timeoutMs?: number;
       skipRefresh?: boolean;
     }) {
+      const syncEpoch = mutationEpochRef.current;
       try {
         const fetchInit: RequestInit | undefined =
           options?.timeoutMs && typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
             ? { signal: AbortSignal.timeout(options.timeoutMs) }
             : undefined;
         const res = await fetch("/api/catalog-snapshot", fetchInit);
+        if (cancelled || mutationEpochRef.current !== syncEpoch) return;
         if (!res.ok) return;
         const snapshot = (await res.json()) as {
           fetchedAt: string | null;
@@ -1349,15 +1400,19 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           bonuses: TransferBonus[];
           transferDbUpdatedAt?: string;
         };
+        if (cancelled || mutationEpochRef.current !== syncEpoch) return;
         const transferDbKey = snapshot.transferDbUpdatedAt ?? null;
         if (!snapshot.fetchedAt && !transferDbKey) return;
 
         if (snapshot.fetchedAt) {
           const { ensureDefaultStateCache } = await import("@/lib/default-cache");
+          if (cancelled || mutationEpochRef.current !== syncEpoch) return;
           await ensureDefaultStateCache(snapshot);
+          if (cancelled || mutationEpochRef.current !== syncEpoch) return;
         }
 
         const clearedSetting = await db.appSettings.get("localDataCleared");
+        if (cancelled || mutationEpochRef.current !== syncEpoch) return;
         if (clearedSetting?.value === "true") return;
 
         const [lastSync, legacyLastSync, lastTransferDb, currentCardCount, hasCardApiCount] =
@@ -1368,6 +1423,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             db.cards.count(),
             db.cards.filter((c) => c.id.startsWith("cardapi-")).count(),
           ]);
+        if (cancelled || mutationEpochRef.current !== syncEpoch) return;
         const lastSyncValue = lastSync?.value ?? legacyLastSync?.value;
         const hasCardApiCards = hasCardApiCount > 0;
         const snapshotHasCardApi = snapshot.cards.some((c) => c.card?.id?.startsWith("cardapi-"));
@@ -1381,32 +1437,64 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         const sameTransferDb = !transferDbKey || lastTransferDb?.value === transferDbKey;
         if (sameSnapshot && sameTransferDb) return;
 
+        let appliedAny = false;
+
         if (!sameSnapshot) {
           const deletedSetting = await db.appSettings.get(DELETED_CATALOG_IDS_SETTING_KEY);
           const deletedBonusIdSet = new Set(parseDeletedCatalogIds(deletedSetting?.value).bonusIds);
           let deletedBonusKeys: Set<string> | undefined;
           if (deletedBonusIdSet.size > 0) {
             const { getDefaultTransferBonuses } = await loadSeedCatalog();
+            if (cancelled || mutationEpochRef.current !== syncEpoch) return;
             deletedBonusKeys = new Set(
               getDefaultTransferBonuses()
                 .filter((b) => deletedBonusIdSet.has(b.id))
                 .map((b) => `${b.cardId}::${b.partnerId}::${b.endDate}`)
             );
           }
-          await mergeDailySnapshotIntoDb(snapshot, { deletedBonusKeys });
+          await db.transaction(
+            "rw",
+            [db.cards, db.earnRates, db.transferBonuses, db.appSettings],
+            async () => {
+              if (mutationEpochRef.current !== syncEpoch) return;
+              const currentCleared = await db.appSettings.get("localDataCleared");
+              if (currentCleared?.value === "true") return;
+              await mergeDailySnapshotIntoDb(snapshot, { deletedBonusKeys });
+              appliedAny = true;
+            }
+          );
         }
+        if (cancelled || mutationEpochRef.current !== syncEpoch) return;
         if (!sameTransferDb) {
           const tdbFetchInit: RequestInit | undefined =
             options?.timeoutMs && typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
               ? { signal: AbortSignal.timeout(options.timeoutMs) }
               : undefined;
           const tdbRes = await fetch("/api/transfer-database", tdbFetchInit);
+          if (cancelled || mutationEpochRef.current !== syncEpoch) return;
           if (tdbRes.ok) {
             const tdb = (await tdbRes.json()) as TransferDatabasePayload;
-            await mergeTransferDatabaseIntoDb(tdb);
+            if (cancelled || mutationEpochRef.current !== syncEpoch) return;
+            await db.transaction(
+              "rw",
+              [
+                db.transferEcosystems,
+                db.transferPartners,
+                db.ecosystemTransfers,
+                db.pointValuations,
+                db.appSettings,
+              ],
+              async () => {
+                if (mutationEpochRef.current !== syncEpoch) return;
+                const currentCleared = await db.appSettings.get("localDataCleared");
+                if (currentCleared?.value === "true") return;
+                await mergeTransferDatabaseIntoDb(tdb);
+                appliedAny = true;
+              }
+            );
           }
         }
-        if (!cancelled && !options?.skipRefresh) {
+        if (appliedAny && !cancelled && mutationEpochRef.current === syncEpoch && !options?.skipRefresh) {
           refresh();
         }
       } catch (error) {
@@ -1611,6 +1699,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   // Catch roll-overs if app is left open across midnight or month rollover
   React.useEffect(() => {
+    if (!isReady) return;
     const handleFocus = () => {
       void checkAndResetExpiredBenefits().then((res) => {
         if (res.resetCount > 0) {
@@ -1620,7 +1709,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("focus", handleFocus);
     return () => window.removeEventListener("focus", handleFocus);
-  }, [refresh]);
+  }, [isReady, refresh]);
 
   // ─── Centralized IndexedDB Hydration ───────────────────────────────────────
   React.useEffect(() => {
@@ -2171,13 +2260,24 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   const allCardsWithDetailsRef = React.useRef(allCardsWithDetails);
   const transferPartnersRef = React.useRef(transferPartners);
   const transferEcosystemsRef = React.useRef(transferEcosystems);
+  const creditRecoveryPeriodRef = React.useRef(creditRecoveryPeriod);
+  const hiddenNavRoutesRef = React.useRef(hiddenNavRoutes);
 
   React.useEffect(() => {
     cardsWithDetailsRef.current = cardsWithDetails;
     allCardsWithDetailsRef.current = allCardsWithDetails;
     transferPartnersRef.current = transferPartners;
     transferEcosystemsRef.current = transferEcosystems;
-  }, [cardsWithDetails, allCardsWithDetails, transferPartners, transferEcosystems]);
+    creditRecoveryPeriodRef.current = creditRecoveryPeriod;
+    hiddenNavRoutesRef.current = hiddenNavRoutes;
+  }, [
+    cardsWithDetails,
+    allCardsWithDetails,
+    transferPartners,
+    transferEcosystems,
+    creditRecoveryPeriod,
+    hiddenNavRoutes,
+  ]);
 
   const addCardInFlightRef = React.useRef<Map<string, Promise<void>>>(new Map());
 
@@ -2309,36 +2409,40 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         Pick<UserCard, "renewalDate" | "isActive" | "notes" | "addedDate" | "annualFeeWaived">
       >
     ) => {
-      await db.userCards.update(userCardId, patch);
       let updatedBenefitsMap: Map<string, Benefit> | null = null;
-      if (patch.renewalDate) {
-        const userCard = await db.userCards.get(userCardId);
-        if (userCard) {
-          const today = new Date();
-          const nextRefresh = getNextAnnualRefreshDate(patch.renewalDate, today);
-          const newCycle = getAnnualAnniversaryCycle(patch.renewalDate, today);
-          const annualBenefits = await db.benefits.where("cardId").equals(userCard.cardId).toArray();
-          const toUpdate = annualBenefits.filter(isAnnualCredit);
-          if (toUpdate.length > 0) {
-            const updatedRows = toUpdate.map((b) => ({
-              ...b,
-              resetDate: nextRefresh,
-              usedValue: getBenefitRawAnnualValueUsed(
-                b,
-                newCycle.cycleStartYear,
-                patch.renewalDate,
-                today
-              ),
-            }));
-            await db.benefits.bulkPut(updatedRows);
-            updatedBenefitsMap = new Map(updatedRows.map((b) => [b.id, b]));
+      await db.transaction("rw", [db.userCards, db.benefits], async () => {
+        await db.userCards.update(userCardId, patch);
+        if (patch.renewalDate) {
+          const userCard = await db.userCards.get(userCardId);
+          if (userCard) {
+            const today = new Date();
+            const nextRefresh = getNextAnnualRefreshDate(patch.renewalDate, today);
+            const newCycle = getAnnualAnniversaryCycle(patch.renewalDate, today);
+            const annualBenefits = await db.benefits.where("cardId").equals(userCard.cardId).toArray();
+            const toUpdate = annualBenefits.filter(isAnnualCredit);
+            if (toUpdate.length > 0) {
+              const updatedRows = toUpdate.map((b) => ({
+                ...b,
+                resetDate: nextRefresh,
+                usedValue: getBenefitRawAnnualValueUsed(
+                  b,
+                  newCycle.cycleStartYear,
+                  patch.renewalDate,
+                  today
+                ),
+              }));
+              await db.benefits.bulkPut(updatedRows);
+              updatedBenefitsMap = new Map(updatedRows.map((b) => [b.id, b]));
+            }
           }
         }
-      }
+      });
       setUserCards((prev) => prev.map((u) => (u.id === userCardId ? { ...u, ...patch } : u)));
-      if (updatedBenefitsMap && updatedBenefitsMap.size > 0) {
-        const nextMap = updatedBenefitsMap;
-        setBenefits((prev) => prev.map((b) => nextMap.get(b.id) ?? b));
+      if (updatedBenefitsMap) {
+        const nextMap: Map<string, Benefit> = updatedBenefitsMap;
+        if (nextMap.size > 0) {
+          setBenefits((prev) => prev.map((b) => nextMap.get(b.id) ?? b));
+        }
       }
     },
     []
@@ -2475,169 +2579,176 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       year?: number,
       valueSpace: "face" | "perceived" = "face"
     ) => {
-      const benefit = await db.benefits.get(benefitId);
-      const clampedInput = Math.max(0, Number(usedValue) || 0);
-      const rawUsed =
-        benefit && valueSpace === "perceived"
-          ? convertPerceivedUsedToRawUsed(benefit, clampedInput)
-          : clampedInput;
-      const isFourYear = Boolean(
-        benefit && (benefit.resetPeriod === "four_years" || isTrustedTravelerCredit(benefit))
-      );
-      const effectiveResetDate =
-        resetDate ??
-        (isFourYear
-          ? rawUsed > 0
-            ? getNextResetDate("four_years", new Date())
-            : toISODateString(new Date())
-          : undefined);
-      const updates: Partial<Benefit> = {
-        usedValue: rawUsed,
-        ...(effectiveResetDate ? { resetDate: effectiveResetDate } : {}),
-      };
-      if (
-        benefit &&
-        benefitNeedsActivationDate(benefit) &&
-        !["monthly", "quarterly", "semi_annual"].includes(benefit.resetPeriod)
-      ) {
-        if (rawUsed > 0 && !benefit.activatedDate) {
-          updates.activatedDate = toISODateString(new Date());
-        } else if (rawUsed === 0 && benefit.activatedDate) {
-          updates.activatedDate = undefined;
-        }
-      }
-      if (benefit && isFourYear) {
-        const today = new Date();
-        const todayStr = toISODateString(today);
-        const nextAnnualCompletion: Record<string, number> = {
-          ...(benefit.annualCompletion || {}),
-        };
-        const nextRedemptionDates: Record<string, string> = {
-          ...(benefit.redemptionDates || {}),
-        };
-        if (rawUsed > 0) {
-          let redemptionDate: string;
-          if (resetDate && isValidIsoDateString(resetDate)) {
-            const parsedReset = parseLocalDate(resetDate);
-            const rYear = parsedReset.getFullYear() - 4;
-            const rMonth = parsedReset.getMonth();
-            const rDay = Math.min(
-              parsedReset.getDate(),
-              new Date(rYear, rMonth + 1, 0).getDate()
-            );
-            redemptionDate = toISODateString(new Date(rYear, rMonth, rDay));
-          } else {
-            const targetYear = year ?? today.getFullYear();
-            const rMonth = today.getMonth();
-            const rDay = Math.min(
-              today.getDate(),
-              new Date(targetYear, rMonth + 1, 0).getDate()
-            );
-            redemptionDate = toISODateString(new Date(targetYear, rMonth, rDay));
-          }
-          const redemptionYear = parseLocalDate(redemptionDate).getFullYear();
-          nextAnnualCompletion[String(redemptionYear)] = rawUsed;
-          nextRedemptionDates[String(redemptionYear)] = redemptionDate;
-          const prunedAnnualCompletion = pruneFourYearCooldownEntries(
-            nextAnnualCompletion,
-            redemptionYear
-          );
-          const prunedRedemptionDates = pruneFourYearCooldownEntries(
-            nextRedemptionDates,
-            redemptionYear
-          );
-          const reconciled = reconcileFourYearBenefitState({
-            annualCompletion: prunedAnnualCompletion,
-            todayStr,
-            changedRedemptionDate: redemptionDate,
-            currentResetDate: benefit.resetDate,
-            redemptionDates: prunedRedemptionDates,
-          });
-          updates.annualCompletion = prunedAnnualCompletion;
-          updates.redemptionDates = prunedRedemptionDates;
-          updates.resetDate = reconciled.resetDate;
-          updates.usedValue = reconciled.usedValue;
-        } else {
-          if (year !== undefined && String(year) in nextAnnualCompletion) {
-            delete nextAnnualCompletion[String(year)];
-            delete nextRedemptionDates[String(year)];
-          } else {
-            const latestRedeemed = getFourYearRedeemedYears(benefit, today).at(-1);
-            if (latestRedeemed !== undefined) {
-              delete nextAnnualCompletion[String(latestRedeemed)];
-              delete nextRedemptionDates[String(latestRedeemed)];
-            }
-          }
-          const reconciled = reconcileFourYearBenefitState({
-            annualCompletion: nextAnnualCompletion,
-            todayStr,
-            currentResetDate: benefit.resetDate,
-            redemptionDates: nextRedemptionDates,
-          });
-          updates.annualCompletion = nextAnnualCompletion;
-          updates.redemptionDates = nextRedemptionDates;
-          updates.resetDate = reconciled.resetDate;
-          updates.usedValue = reconciled.usedValue;
-        }
-      } else if (benefit && benefit.resetPeriod === "monthly") {
-        const threshold =
-          valueSpace === "perceived"
-            ? getBenefitPerceivedValue(benefit)
-            : benefit.annualValue;
-        const isComplete = threshold > 0 ? clampedInput >= threshold : clampedInput > 0;
-        const currentYear = year ?? new Date().getFullYear();
-        const monthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
-        for (let m = 0; m < 12; m++) {
-          monthlyCompletion[getBenefitMonthKey(currentYear, m)] = isComplete;
-        }
-        updates.monthlyCompletion = monthlyCompletion;
-        updates.usedValue = calculateBenefitUsedValue(
-          { ...benefit, monthlyCompletion },
-          currentYear
+      let appliedUpdates: Partial<Benefit> | null = null;
+      await db.transaction("rw", [db.benefits, db.userCards], async () => {
+        const benefit = await db.benefits.get(benefitId);
+        const clampedInput = Math.max(0, Number(usedValue) || 0);
+        const rawUsed =
+          benefit && valueSpace === "perceived"
+            ? convertPerceivedUsedToRawUsed(benefit, clampedInput)
+            : clampedInput;
+        const isFourYear = Boolean(
+          benefit && (benefit.resetPeriod === "four_years" || isTrustedTravelerCredit(benefit))
         );
-      } else if (benefit && benefit.resetPeriod === "quarterly") {
-        const threshold =
-          valueSpace === "perceived"
-            ? getBenefitPerceivedValue(benefit)
-            : benefit.annualValue;
-        const isComplete = threshold > 0 ? clampedInput >= threshold : clampedInput > 0;
-        const currentYear = year ?? new Date().getFullYear();
-        const quarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
-        for (let q = 0; q < 4; q++) {
-          quarterlyCompletion[getBenefitQuarterKey(currentYear, q)] = isComplete;
-        }
-        updates.quarterlyCompletion = quarterlyCompletion;
-        updates.usedValue = calculateBenefitUsedValue(
-          { ...benefit, quarterlyCompletion },
-          currentYear
-        );
-      } else if (benefit && isYearTrackedCredit(benefit)) {
-        const isAnn = isAnnualCredit(benefit);
-        const userCard = isAnn
-          ? await db.userCards.where("cardId").equals(benefit.cardId).first()
-          : undefined;
-        const today = new Date();
-        const activeCycleYear = isAnn
-          ? getAnnualBenefitCycleYear(benefit, userCard?.renewalDate, today)
-          : today.getFullYear();
-        const targetYear = year ?? activeCycleYear;
-        const annualCompletion = {
-          ...(benefit.annualCompletion || {}),
-          [String(targetYear)]: rawUsed,
+        const effectiveResetDate =
+          resetDate ??
+          (isFourYear
+            ? rawUsed > 0
+              ? getNextResetDate("four_years", new Date())
+              : toISODateString(new Date())
+            : undefined);
+        const updates: Partial<Benefit> = {
+          usedValue: rawUsed,
+          ...(effectiveResetDate ? { resetDate: effectiveResetDate } : {}),
         };
-        updates.annualCompletion = annualCompletion;
-        updates.usedValue =
-          targetYear === activeCycleYear
-            ? rawUsed
-            : getBenefitRawAnnualValueUsed(
-                { ...benefit, annualCompletion },
-                activeCycleYear,
-                isAnn ? userCard?.renewalDate : undefined,
-                today
+        if (
+          benefit &&
+          benefitNeedsActivationDate(benefit) &&
+          !["monthly", "quarterly", "semi_annual"].includes(benefit.resetPeriod)
+        ) {
+          if (rawUsed > 0 && !benefit.activatedDate) {
+            updates.activatedDate = toISODateString(new Date());
+          } else if (rawUsed === 0 && benefit.activatedDate) {
+            updates.activatedDate = undefined;
+          }
+        }
+        if (benefit && isFourYear) {
+          const today = new Date();
+          const todayStr = toISODateString(today);
+          const nextAnnualCompletion: Record<string, number> = {
+            ...(benefit.annualCompletion || {}),
+          };
+          const nextRedemptionDates: Record<string, string> = {
+            ...(benefit.redemptionDates || {}),
+          };
+          if (rawUsed > 0) {
+            let redemptionDate: string;
+            if (resetDate && isValidIsoDateString(resetDate)) {
+              const parsedReset = parseLocalDate(resetDate);
+              const rYear = parsedReset.getFullYear() - 4;
+              const rMonth = parsedReset.getMonth();
+              const rDay = Math.min(
+                parsedReset.getDate(),
+                new Date(rYear, rMonth + 1, 0).getDate()
               );
+              redemptionDate = toISODateString(new Date(rYear, rMonth, rDay));
+            } else {
+              const targetYear = year ?? today.getFullYear();
+              const rMonth = today.getMonth();
+              const rDay = Math.min(
+                today.getDate(),
+                new Date(targetYear, rMonth + 1, 0).getDate()
+              );
+              redemptionDate = toISODateString(new Date(targetYear, rMonth, rDay));
+            }
+            const redemptionYear = parseLocalDate(redemptionDate).getFullYear();
+            nextAnnualCompletion[String(redemptionYear)] = rawUsed;
+            nextRedemptionDates[String(redemptionYear)] = redemptionDate;
+            const prunedAnnualCompletion = pruneFourYearCooldownEntries(
+              nextAnnualCompletion,
+              redemptionYear
+            );
+            const prunedRedemptionDates = pruneFourYearCooldownEntries(
+              nextRedemptionDates,
+              redemptionYear
+            );
+            const reconciled = reconcileFourYearBenefitState({
+              annualCompletion: prunedAnnualCompletion,
+              todayStr,
+              changedRedemptionDate: redemptionDate,
+              currentResetDate: benefit.resetDate,
+              redemptionDates: prunedRedemptionDates,
+            });
+            updates.annualCompletion = prunedAnnualCompletion;
+            updates.redemptionDates = prunedRedemptionDates;
+            updates.resetDate = reconciled.resetDate;
+            updates.usedValue = reconciled.usedValue;
+          } else {
+            if (year !== undefined && String(year) in nextAnnualCompletion) {
+              delete nextAnnualCompletion[String(year)];
+              delete nextRedemptionDates[String(year)];
+            } else {
+              const latestRedeemed = getFourYearRedeemedYears(benefit, today).at(-1);
+              if (latestRedeemed !== undefined) {
+                delete nextAnnualCompletion[String(latestRedeemed)];
+                delete nextRedemptionDates[String(latestRedeemed)];
+              }
+            }
+            const reconciled = reconcileFourYearBenefitState({
+              annualCompletion: nextAnnualCompletion,
+              todayStr,
+              currentResetDate: benefit.resetDate,
+              redemptionDates: nextRedemptionDates,
+            });
+            updates.annualCompletion = nextAnnualCompletion;
+            updates.redemptionDates = nextRedemptionDates;
+            updates.resetDate = reconciled.resetDate;
+            updates.usedValue = reconciled.usedValue;
+          }
+        } else if (benefit && benefit.resetPeriod === "monthly") {
+          const threshold =
+            valueSpace === "perceived"
+              ? getBenefitPerceivedValue(benefit)
+              : benefit.annualValue;
+          const isComplete = threshold > 0 ? clampedInput >= threshold : clampedInput > 0;
+          const currentYear = year ?? new Date().getFullYear();
+          const monthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
+          for (let m = 0; m < 12; m++) {
+            monthlyCompletion[getBenefitMonthKey(currentYear, m)] = isComplete;
+          }
+          updates.monthlyCompletion = monthlyCompletion;
+          updates.usedValue = calculateBenefitUsedValue(
+            { ...benefit, monthlyCompletion },
+            currentYear
+          );
+        } else if (benefit && benefit.resetPeriod === "quarterly") {
+          const threshold =
+            valueSpace === "perceived"
+              ? getBenefitPerceivedValue(benefit)
+              : benefit.annualValue;
+          const isComplete = threshold > 0 ? clampedInput >= threshold : clampedInput > 0;
+          const currentYear = year ?? new Date().getFullYear();
+          const quarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
+          for (let q = 0; q < 4; q++) {
+            quarterlyCompletion[getBenefitQuarterKey(currentYear, q)] = isComplete;
+          }
+          updates.quarterlyCompletion = quarterlyCompletion;
+          updates.usedValue = calculateBenefitUsedValue(
+            { ...benefit, quarterlyCompletion },
+            currentYear
+          );
+        } else if (benefit && isYearTrackedCredit(benefit)) {
+          const isAnn = isAnnualCredit(benefit);
+          const userCard = isAnn
+            ? await db.userCards.where("cardId").equals(benefit.cardId).first()
+            : undefined;
+          const today = new Date();
+          const activeCycleYear = isAnn
+            ? getAnnualBenefitCycleYear(benefit, userCard?.renewalDate, today)
+            : today.getFullYear();
+          const targetYear = year ?? activeCycleYear;
+          const annualCompletion = {
+            ...(benefit.annualCompletion || {}),
+            [String(targetYear)]: rawUsed,
+          };
+          updates.annualCompletion = annualCompletion;
+          updates.usedValue =
+            targetYear === activeCycleYear
+              ? rawUsed
+              : getBenefitRawAnnualValueUsed(
+                  { ...benefit, annualCompletion },
+                  activeCycleYear,
+                  isAnn ? userCard?.renewalDate : undefined,
+                  today
+                );
+        }
+        await db.benefits.update(benefitId, updates);
+        appliedUpdates = updates;
+      });
+      if (appliedUpdates) {
+        const nextUpdates: Partial<Benefit> = appliedUpdates;
+        setBenefits((prev) => prev.map((b) => (b.id === benefitId ? { ...b, ...nextUpdates } : b)));
       }
-      await db.benefits.update(benefitId, updates);
-      setBenefits((prev) => prev.map((b) => (b.id === benefitId ? { ...b, ...updates } : b)));
     },
     []
   );
@@ -2662,51 +2773,101 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       monthZeroIndexed: number,
       completed: boolean
     ) => {
-      const benefit = await db.benefits.get(benefitId);
-      if (!benefit) return;
-      const key = getBenefitMonthKey(year, monthZeroIndexed);
-      const monthlyCompletion = {
-        ...(benefit.monthlyCompletion || {}),
-        [key]: completed,
-      };
-      const updatedBenefit: Benefit = { ...benefit, monthlyCompletion };
-      const currentYear = new Date().getFullYear();
-      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
+      let nextState: { monthlyCompletion: Record<string, boolean>; usedValue: number } | null = null;
+      await db.transaction("rw", [db.benefits], async () => {
+        const benefit = await db.benefits.get(benefitId);
+        if (!benefit) return;
+        const key = getBenefitMonthKey(year, monthZeroIndexed);
+        const monthlyCompletion = {
+          ...(benefit.monthlyCompletion || {}),
+          [key]: completed,
+        };
+        const updatedBenefit: Benefit = { ...benefit, monthlyCompletion };
+        const currentYear = new Date().getFullYear();
+        const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
 
-      await db.benefits.update(benefitId, {
-        monthlyCompletion,
-        usedValue: newUsedValue,
+        await db.benefits.update(benefitId, {
+          monthlyCompletion,
+          usedValue: newUsedValue,
+        });
+        nextState = { monthlyCompletion, usedValue: newUsedValue };
       });
-      setBenefits((prev) =>
-        prev.map((b) =>
-          b.id === benefitId ? { ...b, monthlyCompletion, usedValue: newUsedValue } : b
-        )
+      if (nextState) {
+        const patch: { monthlyCompletion: Record<string, boolean>; usedValue: number } = nextState;
+        setBenefits((prev) =>
+          prev.map((b) => (b.id === benefitId ? { ...b, ...patch } : b))
+        );
+      }
+    },
+    []
+  );
+
+  const setBenefitMonthsCompletion = React.useCallback(
+    async (
+      benefitId: string,
+      year: number,
+      monthsZeroIndexed: number[],
+      completed: boolean
+    ) => {
+      const uniqueMonths = Array.from(
+        new Set(monthsZeroIndexed.filter((m) => Number.isInteger(m) && m >= 0 && m < 12))
       );
+      if (uniqueMonths.length === 0) return;
+
+      let nextState: { monthlyCompletion: Record<string, boolean>; usedValue: number } | null = null;
+      await db.transaction("rw", [db.benefits], async () => {
+        const benefit = await db.benefits.get(benefitId);
+        if (!benefit) return;
+        const monthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
+        for (const m of uniqueMonths) {
+          monthlyCompletion[getBenefitMonthKey(year, m)] = completed;
+        }
+        const updatedBenefit: Benefit = { ...benefit, monthlyCompletion };
+        const currentYear = new Date().getFullYear();
+        const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
+
+        await db.benefits.update(benefitId, {
+          monthlyCompletion,
+          usedValue: newUsedValue,
+        });
+        nextState = { monthlyCompletion, usedValue: newUsedValue };
+      });
+      if (nextState) {
+        const patch: { monthlyCompletion: Record<string, boolean>; usedValue: number } = nextState;
+        setBenefits((prev) =>
+          prev.map((b) => (b.id === benefitId ? { ...b, ...patch } : b))
+        );
+      }
     },
     []
   );
 
   const setAllBenefitMonthsCompletion = React.useCallback(
     async (benefitId: string, year: number, completed: boolean) => {
-      const benefit = await db.benefits.get(benefitId);
-      if (!benefit) return;
-      const monthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
-      for (let m = 0; m < 12; m++) {
-        monthlyCompletion[getBenefitMonthKey(year, m)] = completed;
-      }
-      const updatedBenefit: Benefit = { ...benefit, monthlyCompletion };
-      const currentYear = new Date().getFullYear();
-      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
+      let nextState: { monthlyCompletion: Record<string, boolean>; usedValue: number } | null = null;
+      await db.transaction("rw", [db.benefits], async () => {
+        const benefit = await db.benefits.get(benefitId);
+        if (!benefit) return;
+        const monthlyCompletion = { ...(benefit.monthlyCompletion || {}) };
+        for (let m = 0; m < 12; m++) {
+          monthlyCompletion[getBenefitMonthKey(year, m)] = completed;
+        }
+        const updatedBenefit: Benefit = { ...benefit, monthlyCompletion };
+        const currentYear = new Date().getFullYear();
+        const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
 
-      await db.benefits.update(benefitId, {
-        monthlyCompletion,
-        usedValue: newUsedValue,
+        await db.benefits.update(benefitId, {
+          monthlyCompletion,
+          usedValue: newUsedValue,
+        });
+        nextState = { monthlyCompletion, usedValue: newUsedValue };
       });
-      setBenefits((prev) =>
-        prev.map((b) =>
-          b.id === benefitId ? { ...b, monthlyCompletion, usedValue: newUsedValue } : b
-        )
-      );
+      if (nextState) {
+        const patch: { monthlyCompletion: Record<string, boolean>; usedValue: number } = nextState;
+        setBenefits((prev) =>
+          prev.map((b) => (b.id === benefitId ? { ...b, ...patch } : b))
+        );
+      }
     },
     []
   );
@@ -2718,51 +2879,101 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       quarterZeroIndexed: number,
       completed: boolean
     ) => {
-      const benefit = await db.benefits.get(benefitId);
-      if (!benefit) return;
-      const key = getBenefitQuarterKey(year, quarterZeroIndexed);
-      const quarterlyCompletion = {
-        ...(benefit.quarterlyCompletion || {}),
-        [key]: completed,
-      };
-      const updatedBenefit: Benefit = { ...benefit, quarterlyCompletion };
-      const currentYear = new Date().getFullYear();
-      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
+      let nextState: { quarterlyCompletion: Record<string, boolean>; usedValue: number } | null = null;
+      await db.transaction("rw", [db.benefits], async () => {
+        const benefit = await db.benefits.get(benefitId);
+        if (!benefit) return;
+        const key = getBenefitQuarterKey(year, quarterZeroIndexed);
+        const quarterlyCompletion = {
+          ...(benefit.quarterlyCompletion || {}),
+          [key]: completed,
+        };
+        const updatedBenefit: Benefit = { ...benefit, quarterlyCompletion };
+        const currentYear = new Date().getFullYear();
+        const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
 
-      await db.benefits.update(benefitId, {
-        quarterlyCompletion,
-        usedValue: newUsedValue,
+        await db.benefits.update(benefitId, {
+          quarterlyCompletion,
+          usedValue: newUsedValue,
+        });
+        nextState = { quarterlyCompletion, usedValue: newUsedValue };
       });
-      setBenefits((prev) =>
-        prev.map((b) =>
-          b.id === benefitId ? { ...b, quarterlyCompletion, usedValue: newUsedValue } : b
-        )
+      if (nextState) {
+        const patch: { quarterlyCompletion: Record<string, boolean>; usedValue: number } = nextState;
+        setBenefits((prev) =>
+          prev.map((b) => (b.id === benefitId ? { ...b, ...patch } : b))
+        );
+      }
+    },
+    []
+  );
+
+  const setBenefitQuartersCompletion = React.useCallback(
+    async (
+      benefitId: string,
+      year: number,
+      quartersZeroIndexed: number[],
+      completed: boolean
+    ) => {
+      const uniqueQuarters = Array.from(
+        new Set(quartersZeroIndexed.filter((q) => Number.isInteger(q) && q >= 0 && q < 4))
       );
+      if (uniqueQuarters.length === 0) return;
+
+      let nextState: { quarterlyCompletion: Record<string, boolean>; usedValue: number } | null = null;
+      await db.transaction("rw", [db.benefits], async () => {
+        const benefit = await db.benefits.get(benefitId);
+        if (!benefit) return;
+        const quarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
+        for (const q of uniqueQuarters) {
+          quarterlyCompletion[getBenefitQuarterKey(year, q)] = completed;
+        }
+        const updatedBenefit: Benefit = { ...benefit, quarterlyCompletion };
+        const currentYear = new Date().getFullYear();
+        const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
+
+        await db.benefits.update(benefitId, {
+          quarterlyCompletion,
+          usedValue: newUsedValue,
+        });
+        nextState = { quarterlyCompletion, usedValue: newUsedValue };
+      });
+      if (nextState) {
+        const patch: { quarterlyCompletion: Record<string, boolean>; usedValue: number } = nextState;
+        setBenefits((prev) =>
+          prev.map((b) => (b.id === benefitId ? { ...b, ...patch } : b))
+        );
+      }
     },
     []
   );
 
   const setAllBenefitQuartersCompletion = React.useCallback(
     async (benefitId: string, year: number, completed: boolean) => {
-      const benefit = await db.benefits.get(benefitId);
-      if (!benefit) return;
-      const quarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
-      for (let q = 0; q < 4; q++) {
-        quarterlyCompletion[getBenefitQuarterKey(year, q)] = completed;
-      }
-      const updatedBenefit: Benefit = { ...benefit, quarterlyCompletion };
-      const currentYear = new Date().getFullYear();
-      const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
+      let nextState: { quarterlyCompletion: Record<string, boolean>; usedValue: number } | null = null;
+      await db.transaction("rw", [db.benefits], async () => {
+        const benefit = await db.benefits.get(benefitId);
+        if (!benefit) return;
+        const quarterlyCompletion = { ...(benefit.quarterlyCompletion || {}) };
+        for (let q = 0; q < 4; q++) {
+          quarterlyCompletion[getBenefitQuarterKey(year, q)] = completed;
+        }
+        const updatedBenefit: Benefit = { ...benefit, quarterlyCompletion };
+        const currentYear = new Date().getFullYear();
+        const newUsedValue = calculateBenefitUsedValue(updatedBenefit, currentYear);
 
-      await db.benefits.update(benefitId, {
-        quarterlyCompletion,
-        usedValue: newUsedValue,
+        await db.benefits.update(benefitId, {
+          quarterlyCompletion,
+          usedValue: newUsedValue,
+        });
+        nextState = { quarterlyCompletion, usedValue: newUsedValue };
       });
-      setBenefits((prev) =>
-        prev.map((b) =>
-          b.id === benefitId ? { ...b, quarterlyCompletion, usedValue: newUsedValue } : b
-        )
-      );
+      if (nextState) {
+        const patch: { quarterlyCompletion: Record<string, boolean>; usedValue: number } = nextState;
+        setBenefits((prev) =>
+          prev.map((b) => (b.id === benefitId ? { ...b, ...patch } : b))
+        );
+      }
     },
     []
   );
@@ -2929,40 +3140,47 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   const updateBenefit = React.useCallback(
     async (benefitId: string, patch: Partial<Omit<Benefit, "id" | "cardId">>) => {
-      const existing = await db.benefits.get(benefitId);
-      if (!existing) return;
-      const next: Benefit = { ...existing, ...patch };
-      for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
-        if (patch[key] === undefined) {
-          delete next[key];
+      let updatedBenefit: Benefit | null = null;
+      await db.transaction("rw", [db.benefits], async () => {
+        const existing = await db.benefits.get(benefitId);
+        if (!existing) return;
+        const next: Benefit = { ...existing, ...patch };
+        for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
+          if (patch[key] === undefined) {
+            delete next[key];
+          }
         }
+        if (
+          "perceivedValue" in patch &&
+          (typeof next.perceivedValue !== "number" || !Number.isFinite(next.perceivedValue))
+        ) {
+          delete next.perceivedValue;
+        } else if (typeof next.perceivedValue === "number") {
+          next.perceivedValue = Math.max(0, next.perceivedValue);
+        }
+        if ("endDate" in patch && !next.endDate?.trim()) {
+          delete next.endDate;
+        } else if (next.endDate) {
+          next.endDate = next.endDate.trim();
+        }
+        if ("endNote" in patch && !next.endNote?.trim()) {
+          delete next.endNote;
+        } else if (next.endNote) {
+          next.endNote = next.endNote.trim();
+        }
+        if ("isHidden" in patch && typeof next.isHidden !== "boolean") {
+          delete next.isHidden;
+        }
+        if (next.resetPeriod === "monthly" || next.resetPeriod === "quarterly") {
+          next.usedValue = calculateBenefitUsedValue(next, new Date().getFullYear());
+        }
+        await db.benefits.put(next);
+        updatedBenefit = next;
+      });
+      if (updatedBenefit) {
+        const next: Benefit = updatedBenefit;
+        setBenefits((prev) => prev.map((b) => (b.id === benefitId ? next : b)));
       }
-      if (
-        "perceivedValue" in patch &&
-        (typeof next.perceivedValue !== "number" || !Number.isFinite(next.perceivedValue))
-      ) {
-        delete next.perceivedValue;
-      } else if (typeof next.perceivedValue === "number") {
-        next.perceivedValue = Math.max(0, next.perceivedValue);
-      }
-      if ("endDate" in patch && !next.endDate?.trim()) {
-        delete next.endDate;
-      } else if (next.endDate) {
-        next.endDate = next.endDate.trim();
-      }
-      if ("endNote" in patch && !next.endNote?.trim()) {
-        delete next.endNote;
-      } else if (next.endNote) {
-        next.endNote = next.endNote.trim();
-      }
-      if ("isHidden" in patch && typeof next.isHidden !== "boolean") {
-        delete next.isHidden;
-      }
-      if (next.resetPeriod === "monthly" || next.resetPeriod === "quarterly") {
-        next.usedValue = calculateBenefitUsedValue(next, new Date().getFullYear());
-      }
-      await db.benefits.put(next);
-      setBenefits((prev) => prev.map((b) => (b.id === benefitId ? next : b)));
     },
     []
   );
@@ -3030,34 +3248,60 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       ratio: number;
       minTransfer?: number;
     }) => {
-      const existing = await db.cardTransfers
-        .where("cardId")
-        .equals(input.cardId)
-        .filter((t) => t.partnerId === input.partnerId)
-        .first();
+      let updatedId: string | null = null;
+      let updatedPatch: {
+        pointsCurrency: PointsCurrency;
+        ratio: number;
+        minTransfer: number | undefined;
+        disabled: boolean;
+      } | null = null;
+      let createdTransfer: CardTransfer | null = null;
 
-      if (existing) {
-        const patch = {
-          pointsCurrency: input.pointsCurrency,
-          ratio: input.ratio,
-          minTransfer: input.minTransfer,
-          disabled: false,
-        };
-        await db.cardTransfers.update(existing.id, patch);
+      await db.transaction("rw", [db.cardTransfers], async () => {
+        const existing = await db.cardTransfers
+          .where("cardId")
+          .equals(input.cardId)
+          .filter((t) => t.partnerId === input.partnerId)
+          .first();
+
+        if (existing) {
+          const patch = {
+            pointsCurrency: input.pointsCurrency,
+            ratio: input.ratio,
+            minTransfer: input.minTransfer,
+            disabled: false,
+          };
+          await db.cardTransfers.update(existing.id, patch);
+          updatedId = existing.id;
+          updatedPatch = patch;
+        } else {
+          const created: CardTransfer = {
+            id: generateId(),
+            cardId: input.cardId,
+            partnerId: input.partnerId,
+            pointsCurrency: input.pointsCurrency,
+            ratio: input.ratio,
+            minTransfer: input.minTransfer,
+            disabled: false,
+          };
+          await db.cardTransfers.add(created);
+          createdTransfer = created;
+        }
+      });
+
+      if (updatedId && updatedPatch) {
+        const id: string = updatedId;
+        const patch: {
+          pointsCurrency: PointsCurrency;
+          ratio: number;
+          minTransfer: number | undefined;
+          disabled: boolean;
+        } = updatedPatch;
         setRawCardTransfers((prev) =>
-          prev.map((t) => (t.id === existing.id ? { ...t, ...patch } : t))
+          prev.map((t) => (t.id === id ? { ...t, ...patch } : t))
         );
-      } else {
-        const created: CardTransfer = {
-          id: generateId(),
-          cardId: input.cardId,
-          partnerId: input.partnerId,
-          pointsCurrency: input.pointsCurrency,
-          ratio: input.ratio,
-          minTransfer: input.minTransfer,
-          disabled: false,
-        };
-        await db.cardTransfers.add(created);
+      } else if (createdTransfer) {
+        const created: CardTransfer = createdTransfer;
         setRawCardTransfers((prev) => [...prev, created]);
       }
     },
@@ -3065,73 +3309,88 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteCardTransfer = React.useCallback(async (transferId: string) => {
-    if (transferId.startsWith("joined::")) {
-      const rest = transferId.slice("joined::".length);
-      const sepIdx = rest.indexOf("::");
-      if (sepIdx > 0) {
-        const cardId = rest.slice(0, sepIdx);
-        const partnerId = rest.slice(sepIdx + 2);
-        const [card, existing] = await Promise.all([
-          db.cards.get(cardId),
-          db.cardTransfers
-            .where("cardId")
-            .equals(cardId)
-            .filter((t) => t.partnerId === partnerId)
-            .first(),
-        ]);
-        if (existing) {
-          await db.cardTransfers.update(existing.id, { disabled: true, ratio: 0 });
-          setRawCardTransfers((prev) =>
-            prev.map((t) =>
-              t.id === existing.id ? { ...t, disabled: true, ratio: 0 } : t
-            )
-          );
-        } else {
-          const tombstone: CardTransfer = {
-            id: `override-${cardId}-${partnerId}`,
-            cardId,
-            partnerId,
-            pointsCurrency: card?.pointsCurrency ?? "ultimate_rewards",
-            ratio: 0,
-            disabled: true,
-          };
-          await db.cardTransfers.put(tombstone);
-          setRawCardTransfers((prev) => {
-            const idx = prev.findIndex((t) => t.id === tombstone.id);
-            if (idx >= 0) {
-              const next = [...prev];
-              next[idx] = tombstone;
-              return next;
-            }
-            return [...prev, tombstone];
-          });
-        }
-      }
-      return;
-    }
+    let disabledId: string | null = null;
+    let putTombstone: CardTransfer | null = null;
+    let deletedId: string | null = null;
 
-    const existing = await db.cardTransfers.get(transferId);
-    if (existing) {
-      const card = await db.cards.get(existing.cardId);
-      if (card?.ecosystemId) {
-        const ecoLink = await db.ecosystemTransfers
-          .filter(
-            (et) =>
-              et.ecosystemId === card.ecosystemId && et.partnerId === existing.partnerId
-          )
-          .first();
-        if (ecoLink) {
-          await db.cardTransfers.update(existing.id, { disabled: true, ratio: 0 });
-          setRawCardTransfers((prev) =>
-            prev.map((t) =>
-              t.id === existing.id ? { ...t, disabled: true, ratio: 0 } : t
-            )
-          );
+    await db.transaction(
+      "rw",
+      [db.cardTransfers, db.cards, db.ecosystemTransfers],
+      async () => {
+        if (transferId.startsWith("joined::")) {
+          const rest = transferId.slice("joined::".length);
+          const sepIdx = rest.indexOf("::");
+          if (sepIdx > 0) {
+            const cardId = rest.slice(0, sepIdx);
+            const partnerId = rest.slice(sepIdx + 2);
+            const [card, existing] = await Promise.all([
+              db.cards.get(cardId),
+              db.cardTransfers
+                .where("cardId")
+                .equals(cardId)
+                .filter((t) => t.partnerId === partnerId)
+                .first(),
+            ]);
+            if (existing) {
+              await db.cardTransfers.update(existing.id, { disabled: true, ratio: 0 });
+              disabledId = existing.id;
+            } else {
+              const tombstone: CardTransfer = {
+                id: `override-${cardId}-${partnerId}`,
+                cardId,
+                partnerId,
+                pointsCurrency: card?.pointsCurrency ?? "ultimate_rewards",
+                ratio: 0,
+                disabled: true,
+              };
+              await db.cardTransfers.put(tombstone);
+              putTombstone = tombstone;
+            }
+          }
           return;
         }
+
+        const existing = await db.cardTransfers.get(transferId);
+        if (existing) {
+          const card = await db.cards.get(existing.cardId);
+          if (card?.ecosystemId) {
+            const ecoLink = await db.ecosystemTransfers
+              .filter(
+                (et) =>
+                  et.ecosystemId === card.ecosystemId && et.partnerId === existing.partnerId
+              )
+              .first();
+            if (ecoLink) {
+              await db.cardTransfers.update(existing.id, { disabled: true, ratio: 0 });
+              disabledId = existing.id;
+              return;
+            }
+          }
+          await db.cardTransfers.delete(transferId);
+          deletedId = transferId;
+        }
       }
-      await db.cardTransfers.delete(transferId);
-      setRawCardTransfers((prev) => prev.filter((t) => t.id !== transferId));
+    );
+
+    if (disabledId) {
+      const id = disabledId;
+      setRawCardTransfers((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, disabled: true, ratio: 0 } : t))
+      );
+    } else if (putTombstone) {
+      const tombstone: CardTransfer = putTombstone;
+      setRawCardTransfers((prev) => {
+        const idx = prev.findIndex((t) => t.id === tombstone.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = tombstone;
+          return next;
+        }
+        return [...prev, tombstone];
+      });
+    } else if (deletedId) {
+      const id = deletedId;
+      setRawCardTransfers((prev) => prev.filter((t) => t.id !== id));
     }
   }, []);
 
@@ -3244,32 +3503,35 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const existingSetting = await db.appSettings.get(PROGRAM_VALUATIONS_SETTING_KEY);
       let next: Record<string, number> = {};
-      if (existingSetting?.value) {
-        try {
-          next = JSON.parse(existingSetting.value) as Record<string, number>;
-        } catch {
-          next = {};
+      await db.transaction("rw", [db.appSettings], async () => {
+        const existingSetting = await db.appSettings.get(PROGRAM_VALUATIONS_SETTING_KEY);
+        next = {};
+        if (existingSetting?.value) {
+          try {
+            next = JSON.parse(existingSetting.value) as Record<string, number>;
+          } catch {
+            next = {};
+          }
         }
-      }
-      if (
-        entry.tpgValuationCpp != null &&
-        Math.abs(clamped - entry.tpgValuationCpp) < 1e-6
-      ) {
-        delete next[entry.key];
-      } else {
-        next[entry.key] = clamped;
-      }
+        if (
+          entry.tpgValuationCpp != null &&
+          Math.abs(clamped - entry.tpgValuationCpp) < 1e-6
+        ) {
+          delete next[entry.key];
+        } else {
+          next[entry.key] = clamped;
+        }
 
-      if (Object.keys(next).length === 0) {
-        await db.appSettings.delete(PROGRAM_VALUATIONS_SETTING_KEY);
-      } else {
-        await db.appSettings.put({
-          key: PROGRAM_VALUATIONS_SETTING_KEY,
-          value: JSON.stringify(next),
-        });
-      }
+        if (Object.keys(next).length === 0) {
+          await db.appSettings.delete(PROGRAM_VALUATIONS_SETTING_KEY);
+        } else {
+          await db.appSettings.put({
+            key: PROGRAM_VALUATIONS_SETTING_KEY,
+            value: JSON.stringify(next),
+          });
+        }
+      });
       setProgramValuations(next);
     },
     [updatePointValuation]
@@ -3356,6 +3618,47 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const updateOptimizerCategorySpend = React.useCallback(
+    async (category: string, amount: number) => {
+      const safeAmount = Number.isFinite(amount) && amount > 0 ? amount : 0;
+      let next: Record<SpendCategory, number> = { ...EMPTY_MONTHLY_SPEND };
+      await db.transaction("rw", [db.appSettings], async () => {
+        const spendSetting = await db.appSettings.get("optimizerMonthlySpend");
+        let current: Record<SpendCategory, number> = { ...EMPTY_MONTHLY_SPEND };
+        if (spendSetting?.value) {
+          try {
+            const parsed = JSON.parse(spendSetting.value) as Partial<
+              Record<SpendCategory, number>
+            >;
+            current = {
+              ...EMPTY_MONTHLY_SPEND,
+              ...parsed,
+            };
+          } catch {
+            current = { ...EMPTY_MONTHLY_SPEND };
+          }
+        }
+        next = {
+          ...current,
+          [category]: safeAmount,
+        } as Record<SpendCategory, number>;
+        await db.appSettings.put({
+          key: "optimizerMonthlySpend",
+          value: JSON.stringify(next),
+        });
+      });
+      setOptimizerMonthlySpend(next);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent<Record<SpendCategory, number>>(OPTIMIZER_SPEND_CHANGE_EVENT, {
+            detail: next,
+          })
+        );
+      }
+    },
+    []
+  );
+
   const resetOptimizerMonthlySpend = React.useCallback(
     async (mode: "default" | "empty" = "default") => {
       const next =
@@ -3391,7 +3694,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
 
   const setCreditRecoveryPeriod = React.useCallback(
     async (period: CreditRecoveryPeriod) => {
-      const prev = creditRecoveryPeriod;
+      const prev = creditRecoveryPeriodRef.current;
+      creditRecoveryPeriodRef.current = period;
       setCreditRecoveryPeriodState(period);
       try {
         await db.appSettings.put({
@@ -3399,17 +3703,19 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           value: period,
         });
       } catch (err) {
+        creditRecoveryPeriodRef.current = prev;
         setCreditRecoveryPeriodState(prev);
         throw err;
       }
     },
-    [creditRecoveryPeriod]
+    []
   );
 
   const setHiddenNavRoutes = React.useCallback(
     async (routes: HideableNavRoute[]) => {
       const sanitized = parseHiddenNavRoutes(JSON.stringify(routes));
-      const prev = hiddenNavRoutes;
+      const prev = hiddenNavRoutesRef.current;
+      hiddenNavRoutesRef.current = sanitized;
       setHiddenNavRoutesState(sanitized);
       try {
         await db.appSettings.put({
@@ -3417,12 +3723,31 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           value: JSON.stringify(sanitized),
         });
       } catch (err) {
+        hiddenNavRoutesRef.current = prev;
         setHiddenNavRoutesState(prev);
         throw err;
       }
     },
-    [hiddenNavRoutes]
+    []
   );
+
+  const toggleHiddenNavRoute = React.useCallback(async (href: string) => {
+    let next: HideableNavRoute[] = hiddenNavRoutesRef.current;
+    await db.transaction("rw", [db.appSettings], async () => {
+      const setting = await db.appSettings.get(HIDDEN_NAV_ROUTES_SETTING_KEY);
+      const current = parseHiddenNavRoutes(setting?.value);
+      const candidate = current.includes(href as HideableNavRoute)
+        ? current.filter((r) => r !== href)
+        : [...current, href];
+      next = parseHiddenNavRoutes(JSON.stringify(candidate));
+      await db.appSettings.put({
+        key: HIDDEN_NAV_ROUTES_SETTING_KEY,
+        value: JSON.stringify(next),
+      });
+    });
+    hiddenNavRoutesRef.current = next;
+    setHiddenNavRoutesState(next);
+  }, []);
 
   const setHideThemeToggle = React.useCallback(async (hide: boolean) => {
     setHideThemeToggleState(hide);
@@ -3554,145 +3879,95 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       const { format, deletedIds } = validation.payload;
       const d = validation.payload.data;
 
-      if (format === "delta") {
+      mutationEpochRef.current += 1;
+
+      const preloadedSeed = format === "delta" ? await loadSeedCatalog() : null;
+
+      await db.transaction("rw", [...ALL_DB_TABLES], async () => {
         if (mode === "replace") {
-          await db.transaction(
-            "rw",
-            [
-              db.cards,
-              db.earnRates,
-              db.benefits,
-              db.transferPartners,
-              db.transferEcosystems,
-              db.ecosystemTransfers,
-              db.cardTransfers,
-              db.transferBonuses,
-              db.userCards,
-              db.pointValuations,
-              db.appSettings,
-            ],
-            async () => {
-              await Promise.all([
-                db.cards.clear(),
-                db.earnRates.clear(),
-                db.benefits.clear(),
-                db.transferPartners.clear(),
-                db.transferEcosystems.clear(),
-                db.ecosystemTransfers.clear(),
-                db.cardTransfers.clear(),
-                db.transferBonuses.clear(),
-                db.userCards.clear(),
-                db.pointValuations.clear(),
-                db.appSettings.clear(),
-              ]);
-            }
+          await Promise.all([
+            db.cards.clear(),
+            db.earnRates.clear(),
+            db.benefits.clear(),
+            db.transferPartners.clear(),
+            db.transferEcosystems.clear(),
+            db.ecosystemTransfers.clear(),
+            db.cardTransfers.clear(),
+            db.transferBonuses.clear(),
+            db.userCards.clear(),
+            db.pointValuations.clear(),
+            db.appSettings.clear(),
+          ]);
+        }
+
+        if (preloadedSeed) {
+          await applySeedMissingDefaultsInTx(
+            preloadedSeed,
+            mode === "replace"
+              ? { includeWallet: false, includeBonuses: true, includeValuations: true }
+              : { includeWallet: false, includeBonuses: false, includeValuations: false }
           );
-          await seedMissingDefaults({
-            includeWallet: false,
-            includeBonuses: true,
-            includeValuations: true,
-          });
-        } else {
-          await seedMissingDefaults({
-            includeWallet: false,
-            includeBonuses: false,
-            includeValuations: false,
-          });
         }
-      }
 
-      await db.transaction(
-        "rw",
-        [
-          db.cards,
-          db.earnRates,
-          db.benefits,
-          db.transferPartners,
-          db.transferEcosystems,
-          db.ecosystemTransfers,
-          db.cardTransfers,
-          db.transferBonuses,
-          db.userCards,
-          db.pointValuations,
-          db.appSettings,
-        ],
-        async () => {
-          if (mode === "replace" && format === "full") {
-            await Promise.all([
-              db.cards.clear(),
-              db.earnRates.clear(),
-              db.benefits.clear(),
-              db.transferPartners.clear(),
-              db.transferEcosystems.clear(),
-              db.ecosystemTransfers.clear(),
-              db.cardTransfers.clear(),
-              db.transferBonuses.clear(),
-              db.userCards.clear(),
-              db.pointValuations.clear(),
-              db.appSettings.clear(),
-            ]);
-          }
-
-          if (d.cards?.length) await db.cards.bulkPut(d.cards);
-          if (d.earnRates?.length) await db.earnRates.bulkPut(d.earnRates);
-          if (d.benefits?.length) await db.benefits.bulkPut(d.benefits);
-          if (d.transferPartners?.length) await db.transferPartners.bulkPut(d.transferPartners);
-          if (d.transferEcosystems?.length) await db.transferEcosystems.bulkPut(d.transferEcosystems);
-          if (d.ecosystemTransfers?.length) await db.ecosystemTransfers.bulkPut(d.ecosystemTransfers);
-          if (d.cardTransfers?.length) await db.cardTransfers.bulkPut(d.cardTransfers);
-          if (d.transferBonuses?.length) await db.transferBonuses.bulkPut(d.transferBonuses);
-          if (d.userCards?.length) {
-            if (mode === "merge") {
-              const existingUserCards = await db.userCards.toArray();
-              const existingByCardId = new Map(existingUserCards.map((u) => [u.cardId, u]));
-              const dedupedByCardId = new Map<string, UserCard>();
-              for (const uc of d.userCards) {
-                const existing = existingByCardId.get(uc.cardId);
-                dedupedByCardId.set(uc.cardId, existing ? { ...uc, id: existing.id } : uc);
-              }
-              await db.userCards.bulkPut(Array.from(dedupedByCardId.values()));
-            } else {
-              await db.userCards.bulkPut(d.userCards);
+        if (d.cards?.length) await db.cards.bulkPut(d.cards);
+        if (d.earnRates?.length) await db.earnRates.bulkPut(d.earnRates);
+        if (d.benefits?.length) await db.benefits.bulkPut(d.benefits);
+        if (d.transferPartners?.length) await db.transferPartners.bulkPut(d.transferPartners);
+        if (d.transferEcosystems?.length) await db.transferEcosystems.bulkPut(d.transferEcosystems);
+        if (d.ecosystemTransfers?.length) await db.ecosystemTransfers.bulkPut(d.ecosystemTransfers);
+        if (d.cardTransfers?.length) await db.cardTransfers.bulkPut(d.cardTransfers);
+        if (d.transferBonuses?.length) await db.transferBonuses.bulkPut(d.transferBonuses);
+        if (d.userCards?.length) {
+          if (mode === "merge") {
+            const existingUserCards = await db.userCards.toArray();
+            const existingByCardId = new Map(existingUserCards.map((u) => [u.cardId, u]));
+            const dedupedByCardId = new Map<string, UserCard>();
+            for (const uc of d.userCards) {
+              const existing = existingByCardId.get(uc.cardId);
+              dedupedByCardId.set(uc.cardId, existing ? { ...uc, id: existing.id } : uc);
             }
-          }
-          if (d.pointValuations?.length) await db.pointValuations.bulkPut(d.pointValuations);
-          if (d.appSettings?.length) {
-            const settingsToPut =
-              deletedIds && format === "delta"
-                ? d.appSettings.filter((s) => s.key !== DELETED_CATALOG_IDS_SETTING_KEY)
-                : d.appSettings;
-            if (settingsToPut.length) await db.appSettings.bulkPut(settingsToPut);
-          }
-
-          if (hasAnyDeletedCatalogIds(deletedIds)) {
-            const existingDeletedSetting =
-              mode === "merge"
-                ? await db.appSettings.get(DELETED_CATALOG_IDS_SETTING_KEY)
-                : undefined;
-            const mergedDeleted = mergeDeletedCatalogIds(
-              parseDeletedCatalogIds(existingDeletedSetting?.value),
-              deletedIds
-            );
-            if (mergedDeleted.benefitIds.length > 0) {
-              await db.benefits.bulkDelete(mergedDeleted.benefitIds);
-            }
-            if (mergedDeleted.earnRateIds.length > 0) {
-              await db.earnRates.bulkDelete(mergedDeleted.earnRateIds);
-            }
-            if (mergedDeleted.bonusIds.length > 0) {
-              await db.transferBonuses.bulkDelete(mergedDeleted.bonusIds);
-            }
-            await db.appSettings.put({
-              key: DELETED_CATALOG_IDS_SETTING_KEY,
-              value: JSON.stringify(mergedDeleted),
-            });
-          }
-
-          if (d.cards?.length || d.userCards?.length) {
-            await db.appSettings.delete("localDataCleared");
+            await db.userCards.bulkPut(Array.from(dedupedByCardId.values()));
+          } else {
+            await db.userCards.bulkPut(d.userCards);
           }
         }
-      );
+        if (d.pointValuations?.length) await db.pointValuations.bulkPut(d.pointValuations);
+        if (d.appSettings?.length) {
+          const settingsToPut =
+            deletedIds && format === "delta"
+              ? d.appSettings.filter((s) => s.key !== DELETED_CATALOG_IDS_SETTING_KEY)
+              : d.appSettings;
+          if (settingsToPut.length) await db.appSettings.bulkPut(settingsToPut);
+        }
+
+        if (hasAnyDeletedCatalogIds(deletedIds)) {
+          const existingDeletedSetting =
+            mode === "merge"
+              ? await db.appSettings.get(DELETED_CATALOG_IDS_SETTING_KEY)
+              : undefined;
+          const mergedDeleted = mergeDeletedCatalogIds(
+            parseDeletedCatalogIds(existingDeletedSetting?.value),
+            deletedIds
+          );
+          if (mergedDeleted.benefitIds.length > 0) {
+            await db.benefits.bulkDelete(mergedDeleted.benefitIds);
+          }
+          if (mergedDeleted.earnRateIds.length > 0) {
+            await db.earnRates.bulkDelete(mergedDeleted.earnRateIds);
+          }
+          if (mergedDeleted.bonusIds.length > 0) {
+            await db.transferBonuses.bulkDelete(mergedDeleted.bonusIds);
+          }
+          await db.appSettings.put({
+            key: DELETED_CATALOG_IDS_SETTING_KEY,
+            value: JSON.stringify(mergedDeleted),
+          });
+        }
+
+        if (d.cards?.length || d.userCards?.length) {
+          await db.appSettings.delete("localDataCleared");
+        }
+      });
       refresh();
     },
     [refresh]
@@ -3708,6 +3983,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const resetAllData = React.useCallback(async () => {
+    mutationEpochRef.current += 1;
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem("howcard_dismiss_posting_tip");
@@ -3721,6 +3997,8 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
     }
     const { restoreCachedDefaultStateToDb } = await import("@/lib/default-cache");
     await restoreCachedDefaultStateToDb();
+    creditRecoveryPeriodRef.current = "cardmember";
+    hiddenNavRoutesRef.current = [];
     setHideGlobalEntryCreditsState(false);
     setCreditRecoveryPeriodState("cardmember");
     setHiddenNavRoutesState([]);
@@ -3801,8 +4079,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       updateBenefitUsage,
       setBenefitAnnualUsage,
       setBenefitMonthCompletion,
+      setBenefitMonthsCompletion,
       setAllBenefitMonthsCompletion,
       setBenefitQuarterCompletion,
+      setBenefitQuartersCompletion,
       setAllBenefitQuartersCompletion,
       advanceBenefitPeriod,
       resetBenefitsUsage,
@@ -3824,10 +4104,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       applyValuationPreset,
       resetPointValuations,
       updateOptimizerMonthlySpend,
+      updateOptimizerCategorySpend,
       resetOptimizerMonthlySpend,
       setHideGlobalEntryCredits,
       setCreditRecoveryPeriod,
       setHiddenNavRoutes,
+      toggleHiddenNavRoute,
       setHideThemeToggle,
       setHideReportIssue,
       exportDatabaseBackup,
@@ -3850,8 +4132,10 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       updateBenefitUsage,
       setBenefitAnnualUsage,
       setBenefitMonthCompletion,
+      setBenefitMonthsCompletion,
       setAllBenefitMonthsCompletion,
       setBenefitQuarterCompletion,
+      setBenefitQuartersCompletion,
       setAllBenefitQuartersCompletion,
       advanceBenefitPeriod,
       resetBenefitsUsage,
@@ -3873,10 +4157,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       applyValuationPreset,
       resetPointValuations,
       updateOptimizerMonthlySpend,
+      updateOptimizerCategorySpend,
       resetOptimizerMonthlySpend,
       setHideGlobalEntryCredits,
       setCreditRecoveryPeriod,
       setHiddenNavRoutes,
+      toggleHiddenNavRoute,
       setHideThemeToggle,
       setHideReportIssue,
       exportDatabaseBackup,

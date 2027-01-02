@@ -9,6 +9,7 @@ import {
   useValuationsSettings,
   useWalletCards,
 } from "@/lib/hooks/use-tracker-data";
+import { showToast } from "@/components/providers/database-provider";
 import { useBreakEven } from "@/lib/hooks/use-break-even";
 import { Button } from "@/components/ui/button";
 import { DynamicTabErrorBoundary } from "@/components/ui/dynamic-tab-error-boundary";
@@ -88,7 +89,7 @@ export default function OptimizerPage() {
     updateCardValuation,
     applyValuationPreset,
     resetPointValuations,
-    updateOptimizerMonthlySpend,
+    updateOptimizerCategorySpend,
     resetOptimizerMonthlySpend,
     restoreDefaultWalletCards,
   } = useDatabaseActions();
@@ -367,22 +368,32 @@ export default function OptimizerPage() {
 
   const handleMonthlySpendChange = React.useCallback(
     (catValue: SpendCategory, amount: number) => {
-      const nextSpend = {
-        ...optimizerMonthlySpend,
-        [catValue]: Math.max(0, amount),
-      };
+      const safeAmount = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+      const updates: Promise<void>[] = [
+        updateOptimizerCategorySpend(catValue, safeAmount),
+      ];
       if (catValue === "other") {
         // Clear niche entries so they are consolidated cleanly into 'other'
-        nextSpend.airfare = 0;
-        nextSpend.hotels = 0;
-        nextSpend.online_shopping = 0;
-        nextSpend.drugstores = 0;
-        nextSpend.home_improvement = 0;
-        nextSpend.rent = 0;
+        const nicheKeys: SpendCategory[] = [
+          "airfare",
+          "hotels",
+          "online_shopping",
+          "drugstores",
+          "home_improvement",
+          "rent",
+        ];
+        for (const key of nicheKeys) {
+          updates.push(updateOptimizerCategorySpend(key, 0));
+        }
       }
-      void updateOptimizerMonthlySpend(nextSpend);
+      void Promise.all(updates).catch(() => {
+        showToast({
+          type: "warning",
+          message: "Failed to save monthly spend preference.",
+        });
+      });
     },
-    [optimizerMonthlySpend, updateOptimizerMonthlySpend]
+    [updateOptimizerCategorySpend]
   );
 
   const handleSelectCategoryAndOpenBreakdown = React.useCallback(

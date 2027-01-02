@@ -11,6 +11,7 @@ import {
 import { BenefitDescriptionEditor } from "@/components/cards/benefit-description-editor";
 import { BenefitActivationEditor } from "@/components/cards/benefit-activation-editor";
 import { BenefitPerceivedValueEditor } from "@/components/cards/benefit-perceived-value-editor";
+import { showToast } from "@/components/providers/database-provider";
 import { useTrackerData } from "@/lib/hooks/use-tracker-data";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
@@ -62,7 +63,7 @@ export function MonthlyBenefitDialog({
   onDelete,
 }: MonthlyBenefitDialogProps) {
   const isHydrated = useHydrated();
-  const { updateBenefit, todayStr } = useTrackerData();
+  const { updateBenefit, setBenefitMonthsCompletion, todayStr } = useTrackerData();
   const handleUpdateBenefit = onUpdateBenefit ?? updateBenefit;
 
   const currentYear = React.useMemo(() => {
@@ -102,11 +103,21 @@ export function MonthlyBenefitDialog({
       onSetAllMonths(benefit.id, selectedYear, true);
       return;
     }
-    for (const mIdx of activeMonthIndices) {
-      if (!isBenefitMonthCompleted(benefit, selectedYear, mIdx)) {
-        onToggleMonth(benefit.id, selectedYear, mIdx, true);
-      }
-    }
+    const uncompletedActiveMonths = activeMonthIndices.filter(
+      (mIdx) => !isBenefitMonthCompleted(benefit, selectedYear, mIdx)
+    );
+    if (uncompletedActiveMonths.length === 0) return;
+    void setBenefitMonthsCompletion(
+      benefit.id,
+      selectedYear,
+      uncompletedActiveMonths,
+      true
+    ).catch(() => {
+      showToast({
+        type: "warning",
+        message: "Failed to mark active months as used.",
+      });
+    });
   };
 
   return (

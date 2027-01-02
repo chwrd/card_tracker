@@ -173,6 +173,8 @@ function CardDetailContent() {
   const [bEndDate, setBEndDate] = React.useState("");
   const [bEndNote, setBEndNote] = React.useState("");
   const [benefitError, setBenefitError] = React.useState<string | null>(null);
+  const [isSavingBenefit, setIsSavingBenefit] = React.useState(false);
+  const savingBenefitRef = React.useRef(false);
 
   // Add Earn Rate dialog
   const [earnDialogOpen, setEarnDialogOpen] = React.useState(false);
@@ -182,6 +184,8 @@ function CardDetailContent() {
   const [eCapAmount, setECapAmount] = React.useState("");
   const [eCapPeriod, setECapPeriod] = React.useState<"monthly" | "quarterly" | "annual">("annual");
   const [earnError, setEarnError] = React.useState<string | null>(null);
+  const [isSavingEarn, setIsSavingEarn] = React.useState(false);
+  const savingEarnRef = React.useRef(false);
 
   // Add/Edit Transfer Partner dialog
   const [partnerDialogOpen, setPartnerDialogOpen] = React.useState(false);
@@ -189,6 +193,8 @@ function CardDetailContent() {
   const [pRatio, setPRatio] = React.useState("1");
   const [pMin, setPMin] = React.useState("");
   const [partnerError, setPartnerError] = React.useState<string | null>(null);
+  const [isSavingPartner, setIsSavingPartner] = React.useState(false);
+  const savingPartnerRef = React.useRef(false);
 
   // Edit wallet renewal
   const [walletEditOpen, setWalletEditOpen] = React.useState(false);
@@ -362,6 +368,7 @@ function CardDetailContent() {
 
   const handleAddBenefit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingBenefitRef.current) return;
     if (!bName.trim()) {
       setBenefitError("Please enter a name.");
       return;
@@ -399,34 +406,48 @@ function CardDetailContent() {
       setBenefitError("End Date must be a valid date.");
       return;
     }
+    savingBenefitRef.current = true;
+    setIsSavingBenefit(true);
     setBenefitError(null);
     const isMonthly = bPeriod === "monthly";
 
-    await addBenefit({
-      cardId: card.id,
-      name: bName.trim(),
-      description: bDesc.trim(),
-      type: bType,
-      annualValue: parsedVal.value,
-      ...(effectivePerceived !== undefined ? { perceivedValue: effectivePerceived } : {}),
-      usedValue: 0,
-      resetPeriod: bPeriod,
-      resetDate: bResetDate.trim() || getNextResetDate(bPeriod, today),
-      ...(bEndDate.trim() ? { endDate: bEndDate.trim() } : {}),
-      ...(bEndNote.trim() ? { endNote: bEndNote.trim() } : {}),
-      ...(isMonthly ? { monthlyCompletion: {} } : {}),
-      ...(bPeriod === "quarterly" ? { quarterlyCompletion: {} } : {}),
-    });
-    setBName("");
-    setBDesc("");
-    setBPerceivedValue("");
-    setBEndDate("");
-    setBEndNote("");
-    setBenefitDialogOpen(false);
+    try {
+      await addBenefit({
+        cardId: card.id,
+        name: bName.trim(),
+        description: bDesc.trim(),
+        type: bType,
+        annualValue: parsedVal.value,
+        ...(effectivePerceived !== undefined ? { perceivedValue: effectivePerceived } : {}),
+        usedValue: 0,
+        resetPeriod: bPeriod,
+        resetDate: bResetDate.trim() || getNextResetDate(bPeriod, today),
+        ...(bEndDate.trim() ? { endDate: bEndDate.trim() } : {}),
+        ...(bEndNote.trim() ? { endNote: bEndNote.trim() } : {}),
+        ...(isMonthly ? { monthlyCompletion: {} } : {}),
+        ...(bPeriod === "quarterly" ? { quarterlyCompletion: {} } : {}),
+      });
+      setBName("");
+      setBDesc("");
+      setBPerceivedValue("");
+      setBEndDate("");
+      setBEndNote("");
+      setBenefitDialogOpen(false);
+    } catch (err) {
+      setBenefitError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to save. Please try again."
+      );
+    } finally {
+      savingBenefitRef.current = false;
+      setIsSavingBenefit(false);
+    }
   };
 
   const handleAddEarnRate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingEarnRef.current) return;
     const parsedMult = parseBoundedNumber(eMultiplier, {
       min: 0,
       exclusiveMin: true,
@@ -450,19 +471,33 @@ function CardDetailContent() {
       }
       capAmount = parsedCap.value;
     }
+    savingEarnRef.current = true;
+    setIsSavingEarn(true);
     setEarnError(null);
-    await addEarnRate({
-      cardId: card.id,
-      category: eCategory,
-      categoryLabel: eLabel.trim() || eCategory,
-      multiplier: parsedMult.value,
-      ...(capAmount !== undefined ? { capAmount, capPeriod: eCapPeriod } : {}),
-    });
-    setEarnDialogOpen(false);
+    try {
+      await addEarnRate({
+        cardId: card.id,
+        category: eCategory,
+        categoryLabel: eLabel.trim() || eCategory,
+        multiplier: parsedMult.value,
+        ...(capAmount !== undefined ? { capAmount, capPeriod: eCapPeriod } : {}),
+      });
+      setEarnDialogOpen(false);
+    } catch (err) {
+      setEarnError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to save earn rate. Please try again."
+      );
+    } finally {
+      savingEarnRef.current = false;
+      setIsSavingEarn(false);
+    }
   };
 
   const handleUpsertTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingPartnerRef.current) return;
     if (!pId) {
       setPartnerError("Please select a transfer partner.");
       return;
@@ -491,15 +526,28 @@ function CardDetailContent() {
       }
       minTransfer = parsedMin.value;
     }
+    savingPartnerRef.current = true;
+    setIsSavingPartner(true);
     setPartnerError(null);
-    await upsertCardTransfer({
-      cardId: card.id,
-      partnerId: pId,
-      pointsCurrency: card.pointsCurrency,
-      ratio: parsedRatio.value,
-      minTransfer,
-    });
-    setPartnerDialogOpen(false);
+    try {
+      await upsertCardTransfer({
+        cardId: card.id,
+        partnerId: pId,
+        pointsCurrency: card.pointsCurrency,
+        ratio: parsedRatio.value,
+        minTransfer,
+      });
+      setPartnerDialogOpen(false);
+    } catch (err) {
+      setPartnerError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to save transfer partner. Please try again."
+      );
+    } finally {
+      savingPartnerRef.current = false;
+      setIsSavingPartner(false);
+    }
   };
 
   const handleDeleteCustom = () => {
@@ -694,9 +742,24 @@ function CardDetailContent() {
       />
 
       {/* Add Benefit / Credit Dialog */}
-      <Dialog open={benefitDialogOpen} onOpenChange={setBenefitDialogOpen}>
+      <Dialog
+        open={benefitDialogOpen}
+        preventClose={isSavingBenefit}
+        onOpenChange={(open) => {
+          if (!open && isSavingBenefit) return;
+          setBenefitDialogOpen(open);
+          if (!open) setBenefitError(null);
+        }}
+      >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setBenefitDialogOpen(false)} />
+          <DialogClose
+            disabled={isSavingBenefit}
+            onClose={() => {
+              if (isSavingBenefit) return;
+              setBenefitDialogOpen(false);
+              setBenefitError(null);
+            }}
+          />
           <DialogHeader>
             <DialogTitle>
               {dialogKind === "credit" ? "Add Statement Credit" : "Add Card Benefit or Perk"}
@@ -729,7 +792,10 @@ function CardDetailContent() {
                     : "e.g., Priority Pass Select Lounge Access"
                 }
                 value={bName}
-                onChange={(e) => setBName(e.target.value)}
+                onChange={(e) => {
+                  setBName(e.target.value);
+                  if (benefitError) setBenefitError(null);
+                }}
               />
             </div>
             <div>
@@ -747,7 +813,10 @@ function CardDetailContent() {
                     : "e.g., Unlimited visits for cardholder and guests"
                 }
                 value={bDesc}
-                onChange={(e) => setBDesc(e.target.value)}
+                onChange={(e) => {
+                  setBDesc(e.target.value);
+                  if (benefitError) setBenefitError(null);
+                }}
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -775,7 +844,10 @@ function CardDetailContent() {
                         ]
                   }
                   value={bType}
-                  onChange={(e) => setBType(e.target.value as Benefit["type"])}
+                  onChange={(e) => {
+                    setBType(e.target.value as Benefit["type"]);
+                    if (benefitError) setBenefitError(null);
+                  }}
                 />
               </div>
               <div>
@@ -791,7 +863,10 @@ function CardDetailContent() {
                   inputMode="decimal"
                   min="0"
                   value={bValue}
-                  onChange={(e) => setBValue(e.target.value)}
+                  onChange={(e) => {
+                    setBValue(e.target.value);
+                    if (benefitError) setBenefitError(null);
+                  }}
                 />
               </div>
               <div>
@@ -809,7 +884,10 @@ function CardDetailContent() {
                   step="1"
                   placeholder={bValue ? `${bValue} (face value)` : "Same as face value"}
                   value={bPerceivedValue}
-                  onChange={(e) => setBPerceivedValue(e.target.value)}
+                  onChange={(e) => {
+                    setBPerceivedValue(e.target.value);
+                    if (benefitError) setBenefitError(null);
+                  }}
                 />
               </div>
               <div>
@@ -842,6 +920,7 @@ function CardDetailContent() {
                     } else {
                       setBResetDate(getNextResetDate(p, today));
                     }
+                    if (benefitError) setBenefitError(null);
                   }}
                 />
               </div>
@@ -856,7 +935,10 @@ function CardDetailContent() {
                   id="card-benefit-reset-date"
                   type="date"
                   value={bResetDate}
-                  onChange={(e) => setBResetDate(e.target.value)}
+                  onChange={(e) => {
+                    setBResetDate(e.target.value);
+                    if (benefitError) setBenefitError(null);
+                  }}
                 />
               </div>
               <div>
@@ -870,7 +952,10 @@ function CardDetailContent() {
                   id="card-benefit-end-date"
                   type="date"
                   value={bEndDate}
-                  onChange={(e) => setBEndDate(e.target.value)}
+                  onChange={(e) => {
+                    setBEndDate(e.target.value);
+                    if (benefitError) setBenefitError(null);
+                  }}
                 />
               </div>
               <div className="sm:col-span-2">
@@ -884,16 +969,32 @@ function CardDetailContent() {
                   id="card-benefit-end-note"
                   placeholder="e.g., Ends Dec 31, 2027 (partner promo)"
                   value={bEndNote}
-                  onChange={(e) => setBEndNote(e.target.value)}
+                  onChange={(e) => {
+                    setBEndNote(e.target.value);
+                    if (benefitError) setBenefitError(null);
+                  }}
                 />
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setBenefitDialogOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSavingBenefit}
+                onClick={() => {
+                  if (isSavingBenefit) return;
+                  setBenefitDialogOpen(false);
+                  setBenefitError(null);
+                }}
+              >
                 Cancel
               </Button>
-              <Button type="submit">
-                {dialogKind === "credit" ? "Add Credit" : "Add Benefit"}
+              <Button type="submit" disabled={isSavingBenefit}>
+                {isSavingBenefit
+                  ? "Saving..."
+                  : dialogKind === "credit"
+                    ? "Add Credit"
+                    : "Add Benefit"}
               </Button>
             </DialogFooter>
           </form>
@@ -901,9 +1002,24 @@ function CardDetailContent() {
       </Dialog>
 
       {/* Add Earn Rate Dialog */}
-      <Dialog open={earnDialogOpen} onOpenChange={setEarnDialogOpen}>
+      <Dialog
+        open={earnDialogOpen}
+        preventClose={isSavingEarn}
+        onOpenChange={(open) => {
+          if (!open && isSavingEarn) return;
+          setEarnDialogOpen(open);
+          if (!open) setEarnError(null);
+        }}
+      >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setEarnDialogOpen(false)} />
+          <DialogClose
+            disabled={isSavingEarn}
+            onClose={() => {
+              if (isSavingEarn) return;
+              setEarnDialogOpen(false);
+              setEarnError(null);
+            }}
+          />
           <DialogHeader>
             <DialogTitle>Add Earn Rate</DialogTitle>
           </DialogHeader>
@@ -930,6 +1046,7 @@ function CardDetailContent() {
                     const v = e.target.value as SpendCategory;
                     setECategory(v);
                     setELabel(SPEND_CATEGORIES.find((c) => c.value === v)?.label ?? v);
+                    if (earnError) setEarnError(null);
                   }}
                 />
               </div>
@@ -947,7 +1064,10 @@ function CardDetailContent() {
                   step="0.25"
                   min="0.5"
                   value={eMultiplier}
-                  onChange={(e) => setEMultiplier(e.target.value)}
+                  onChange={(e) => {
+                    setEMultiplier(e.target.value);
+                    if (earnError) setEarnError(null);
+                  }}
                 />
               </div>
               <div className="sm:col-span-2">
@@ -960,7 +1080,10 @@ function CardDetailContent() {
                 <Input
                   id="card-earn-label"
                   value={eLabel}
-                  onChange={(e) => setELabel(e.target.value)}
+                  onChange={(e) => {
+                    setELabel(e.target.value);
+                    if (earnError) setEarnError(null);
+                  }}
                   placeholder="e.g., U.S. Supermarkets"
                 />
               </div>
@@ -978,7 +1101,10 @@ function CardDetailContent() {
                   min="0"
                   placeholder="No cap"
                   value={eCapAmount}
-                  onChange={(e) => setECapAmount(e.target.value)}
+                  onChange={(e) => {
+                    setECapAmount(e.target.value);
+                    if (earnError) setEarnError(null);
+                  }}
                 />
               </div>
               <div>
@@ -997,26 +1123,53 @@ function CardDetailContent() {
                     { value: "annual", label: "Annual" },
                   ]}
                   value={eCapPeriod}
-                  onChange={(e) =>
-                    setECapPeriod(e.target.value as "monthly" | "quarterly" | "annual")
-                  }
+                  onChange={(e) => {
+                    setECapPeriod(e.target.value as "monthly" | "quarterly" | "annual");
+                    if (earnError) setEarnError(null);
+                  }}
                 />
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setEarnDialogOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSavingEarn}
+                onClick={() => {
+                  if (isSavingEarn) return;
+                  setEarnDialogOpen(false);
+                  setEarnError(null);
+                }}
+              >
                 Cancel
               </Button>
-              <Button type="submit">Save Earn Rate</Button>
+              <Button type="submit" disabled={isSavingEarn}>
+                {isSavingEarn ? "Saving..." : "Save Earn Rate"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
       {/* Upsert Transfer Partner Link Dialog */}
-      <Dialog open={partnerDialogOpen} onOpenChange={setPartnerDialogOpen}>
+      <Dialog
+        open={partnerDialogOpen}
+        preventClose={isSavingPartner}
+        onOpenChange={(open) => {
+          if (!open && isSavingPartner) return;
+          setPartnerDialogOpen(open);
+          if (!open) setPartnerError(null);
+        }}
+      >
         <DialogContent className="relative">
-          <DialogClose onClose={() => setPartnerDialogOpen(false)} />
+          <DialogClose
+            disabled={isSavingPartner}
+            onClose={() => {
+              if (isSavingPartner) return;
+              setPartnerDialogOpen(false);
+              setPartnerError(null);
+            }}
+          />
           <DialogHeader>
             <DialogTitle>Link Transfer Partner</DialogTitle>
             <DialogDescription>Set or update the transfer ratio for {card.name}.</DialogDescription>
@@ -1046,7 +1199,10 @@ function CardDetailContent() {
                     icon: <PartnerLogo partner={p} size="sm" />,
                   }))}
                 value={pId}
-                onChange={(e) => setPId(e.target.value)}
+                onChange={(e) => {
+                  setPId(e.target.value);
+                  if (partnerError) setPartnerError(null);
+                }}
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1064,7 +1220,10 @@ function CardDetailContent() {
                   step="0.1"
                   min="0.1"
                   value={pRatio}
-                  onChange={(e) => setPRatio(e.target.value)}
+                  onChange={(e) => {
+                    setPRatio(e.target.value);
+                    if (partnerError) setPartnerError(null);
+                  }}
                 />
               </div>
               <div>
@@ -1081,15 +1240,29 @@ function CardDetailContent() {
                   min="0"
                   placeholder="e.g. 1000"
                   value={pMin}
-                  onChange={(e) => setPMin(e.target.value)}
+                  onChange={(e) => {
+                    setPMin(e.target.value);
+                    if (partnerError) setPartnerError(null);
+                  }}
                 />
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setPartnerDialogOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSavingPartner}
+                onClick={() => {
+                  if (isSavingPartner) return;
+                  setPartnerDialogOpen(false);
+                  setPartnerError(null);
+                }}
+              >
                 Cancel
               </Button>
-              <Button type="submit">Save Partner</Button>
+              <Button type="submit" disabled={isSavingPartner}>
+                {isSavingPartner ? "Saving..." : "Save Partner"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

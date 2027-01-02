@@ -134,7 +134,7 @@ export default function SettingsPage() {
     resetPointValuations,
     setHideGlobalEntryCredits,
     setCreditRecoveryPeriod,
-    setHiddenNavRoutes,
+    toggleHiddenNavRoute,
     setHideThemeToggle,
     setHideReportIssue,
     exportDatabaseBackup,
@@ -591,12 +591,9 @@ export default function SettingsPage() {
                     type="checkbox"
                     checked={isVisible}
                     aria-label={`Show ${route.label} in navigation`}
-                    onChange={async (e) => {
-                      const next = e.target.checked
-                        ? hiddenNavRoutes.filter((href) => href !== route.href)
-                        : [...hiddenNavRoutes, route.href];
+                    onChange={async () => {
                       try {
-                        await setHiddenNavRoutes(next);
+                        await toggleHiddenNavRoute(route.href);
                         setStatusMessage(null);
                       } catch {
                         setStatusMessage({
@@ -676,12 +673,9 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={!hiddenNavRoutes.includes("/support")}
                 aria-label="Show Support howcard in navigation"
-                onChange={async (e) => {
-                  const next = e.target.checked
-                    ? hiddenNavRoutes.filter((href) => href !== "/support")
-                    : [...hiddenNavRoutes, "/support" as const];
+                onChange={async () => {
                   try {
-                    await setHiddenNavRoutes(next);
+                    await toggleHiddenNavRoute("/support");
                     setStatusMessage(null);
                   } catch {
                     setStatusMessage({
