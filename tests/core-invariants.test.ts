@@ -1023,23 +1023,6 @@ test("getAnnualAnniversaryCycle leap-day fallback and addCalendarMonthsClamped p
   assert.equal(addCalendarMonthsClamped("2026-07-31", 7), "2027-02-28");
 });
 
-test("isPortalOrPromoCategoryRate and selectBestCategoryRate filter portal airfare and hotels rates", () => {
-  const card = {
-    earnRates: [
-      { id: "er-air-portal", cardId: "c1", category: "airfare" as const, categoryLabel: "Flights via Chase Travel", multiplier: 5 },
-      { id: "er-hotel-portal", cardId: "c1", category: "hotels" as const, categoryLabel: "Hotels via Portal", multiplier: 10 },
-      { id: "er-other", cardId: "c1", category: "other" as const, categoryLabel: "Everything Else", multiplier: 1 },
-    ],
-  };
-
-  assert.equal(isPortalOrPromoCategoryRate(card.earnRates[0]), true);
-  assert.equal(isPortalOrPromoCategoryRate(card.earnRates[1]), true);
-  assert.equal(selectBestCategoryRate(card, "airfare")?.multiplier, 1);
-  assert.equal(selectBestCategoryRate(card, "hotels")?.multiplier, 1);
-  assert.equal(selectBestCategoryRate(card, "airfare", { includePortalAndPromoRates: true })?.multiplier, 5);
-  assert.equal(selectBestCategoryRate(card, "hotels", { includePortalAndPromoRates: true })?.multiplier, 10);
-});
-
 test("normalizeCardApiCard, cardapi-mapping, and db-sync preserve curated annualFee when upstream fee is null", () => {
   const normalizedNullFee = normalizeCardApiCard({
     slug: "chase-sapphire-preferred-credit-card",

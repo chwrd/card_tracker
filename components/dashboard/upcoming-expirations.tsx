@@ -29,7 +29,9 @@ import {
   getBenefitQuarterlyValue,
   getBenefitTermResetInfo,
   getEffectiveAnnualFee,
+  getFourYearRedeemedYears,
   getNextAnnualRefreshDate,
+  getNextResetDate,
   getResetPeriodLabel,
   getSemiAnnualCompletionTargetRaw,
   hasCustomPerceivedValue,
@@ -38,6 +40,7 @@ import {
   isBenefitHidden,
   isBenefitMonthCompleted,
   isBenefitQuarterCompleted,
+  isTrustedTravelerCredit,
   isYearTrackedCredit,
   parseLocalDate,
   trackAnnualCreditRenewal,
@@ -49,9 +52,11 @@ const URGENT_WINDOW_DAYS = 45;
 
 type OptimisticBenefitOverride = {
   usedValue: number;
+  resetDate?: string;
   monthlyCompletion?: Record<string, boolean>;
   quarterlyCompletion?: Record<string, boolean>;
   annualCompletion?: Record<string, number>;
+  redemptionDates?: Record<string, string>;
 };
 
 type OptimisticEntry = {
@@ -116,6 +121,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
   const { todayStr } = useSyncMetadata();
   const {
     showToast,
+    updateBenefit,
     updateBenefitUsage,
     setBenefitMonthCompletion,
     setBenefitQuarterCompletion,
@@ -387,12 +393,22 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           await setBenefitMonthCompletion(item.id, currentYear, currentMonth, false);
         } else if (item.resetPeriod === "quarterly") {
           await setBenefitQuarterCompletion(item.id, currentYear, currentQuarter, false);
+        } else if (
+          item.resetPeriod === "four_years" ||
+          isTrustedTravelerCredit(item.benefit)
+        ) {
+          await updateBenefit(item.id, {
+            usedValue: snapshot.usedValue,
+            ...(snapshot.resetDate ? { resetDate: snapshot.resetDate } : {}),
+            annualCompletion: snapshot.annualCompletion ?? {},
+            redemptionDates: snapshot.redemptionDates ?? {},
+          });
         } else {
           const targetYear = isAnnualCredit(item.benefit) ? item.cycleYear : currentYear;
           const prevRawUsed = isYearTrackedCredit(item.benefit)
             ? (snapshot.annualCompletion?.[String(targetYear)] ?? snapshot.usedValue)
             : snapshot.usedValue;
-          await updateBenefitUsage(item.id, prevRawUsed, undefined, targetYear, "face");
+          await updateBenefitUsage(item.id, prevRawUsed, snapshot.resetDate, targetYear, "face");
         }
         markOptimisticSettled(item.id);
       } catch {
@@ -422,6 +438,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
       setBenefitQuarterCompletion,
       showToast,
       undoSnapshots,
+      updateBenefit,
       updateBenefitUsage,
     ]
   );
@@ -438,8 +455,15 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
 
       const { benefit } = item;
       const targetYear = isAnnualCredit(benefit) ? item.cycleYear : currentYear;
+      const isFourYear =
+        benefit.resetPeriod === "four_years" || isTrustedTravelerCredit(benefit);
+      const nextFourYearResetDate =
+        isFourYear && today
+          ? getNextResetDate("four_years", today)
+          : undefined;
       const prevSnapshot: OptimisticBenefitOverride = {
         usedValue: benefit.usedValue,
+        resetDate: isFourYear ? benefit.resetDate : undefined,
         monthlyCompletion: benefit.monthlyCompletion
           ? { ...benefit.monthlyCompletion }
           : undefined,
@@ -448,6 +472,9 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           : undefined,
         annualCompletion: benefit.annualCompletion
           ? { ...benefit.annualCompletion }
+          : undefined,
+        redemptionDates: benefit.redemptionDates
+          ? { ...benefit.redemptionDates }
           : undefined,
       };
 
@@ -480,15 +507,17 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           usedValue: calculateBenefitUsedValue({ ...benefit, quarterlyCompletion }, currentYear),
         };
       } else {
-        const annualCompletion = isYearTrackedCredit(benefit)
-          ? {
-              ...(benefit.annualCompletion || {}),
-              [String(targetYear)]: targetRawUsed,
-            }
-          : prevSnapshot.annualCompletion;
+        const annualCompletion =
+          isYearTrackedCredit(benefit) || isFourYear
+            ? {
+                ...(benefit.annualCompletion || {}),
+                [String(targetYear)]: targetRawUsed,
+              }
+            : prevSnapshot.annualCompletion;
         nextOverride = {
           ...prevSnapshot,
           usedValue: targetRawUsed,
+          ...(nextFourYearResetDate ? { resetDate: nextFourYearResetDate } : {}),
           annualCompletion,
         };
       }
@@ -507,7 +536,13 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
         } else if (item.resetPeriod === "quarterly") {
           await setBenefitQuarterCompletion(item.id, currentYear, currentQuarter, true);
         } else {
-          await updateBenefitUsage(item.id, targetRawUsed, undefined, targetYear, "face");
+          await updateBenefitUsage(
+            item.id,
+            targetRawUsed,
+            nextFourYearResetDate,
+            targetYear,
+            "face"
+          );
         }
 
         markOptimisticSettled(item.id);
@@ -557,6 +592,7 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
       setBenefitMonthCompletion,
       setBenefitQuarterCompletion,
       showToast,
+      today,
       updateBenefitUsage,
     ]
   );
@@ -677,10 +713,25 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
         ) : (
           <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-3">
             {sortedUpcomingItems.map((item) => {
+              const isFourYear =
+                item.kind === "benefit" &&
+                (item.benefit.resetPeriod === "four_years" ||
+                  isTrustedTravelerCredit(item.benefit));
+              const lastFourYearRedeemedYear =
+                isFourYear && today
+                  ? (getFourYearRedeemedYears(item.benefit, today).at(-1) ?? null)
+                  : null;
+
               const urgencyBadge =
                 item.kind === "benefit" && item.isMarkedDone ? (
-                  <Badge variant="success" className="shrink-0 text-[11px]">
-                    Used
+                  <Badge variant="success" className="shrink-0 text-[11px] tabular-nums">
+                    {isFourYear && item.days > 0
+                      ? `${formatDaysCountdown(item.days)} left`
+                      : "Used"}
+                  </Badge>
+                ) : isFourYear ? (
+                  <Badge variant="secondary" className="shrink-0 text-[11px]">
+                    Available
                   </Badge>
                 ) : (
                   <Badge
@@ -769,7 +820,14 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
                             {item.resetPeriodLabel}
                           </span>{" "}
                           <span className="text-muted-foreground">
-                            &bull; {formatDate(item.date)}
+                            &bull;{" "}
+                            {isFourYear
+                              ? item.isMarkedDone
+                                ? lastFourYearRedeemedYear !== null
+                                  ? `Redeemed ${lastFourYearRedeemedYear} • ${formatDate(item.date)}`
+                                  : formatDate(item.date)
+                                : "Available to redeem"
+                              : formatDate(item.date)}
                           </span>
                         </div>
                       ) : (

@@ -25,6 +25,8 @@ import {
   getBenefitRawAnnualValueUsed,
   getBenefitSemiAnnualHalfValue,
   getBenefitTermResetInfo,
+  getFourYearRedeemedYears,
+  getNextResetDate,
   getQuarterIndexFromMonth,
   getSemiAnnualCompletionTargetRaw,
   hasCustomPerceivedValue,
@@ -158,31 +160,47 @@ export function BenefitTrackerCard({
           ? getBenefitSemiAnnualHalfValue(benefit)
           : null;
 
-  const showCountdownBadge =
-    isBenefitComplete ||
-    !((benefit.resetPeriod === "four_years" || isTrustedTravelerCredit(benefit)) && dLeft <= 0);
+  const isFourYear =
+    benefit.resetPeriod === "four_years" || isTrustedTravelerCredit(benefit);
+  const fourYearRedeemedYears = isFourYear ? getFourYearRedeemedYears(benefit, now) : [];
+  const lastFourYearRedeemedYear =
+    fourYearRedeemedYears.length > 0
+      ? fourYearRedeemedYears[fourYearRedeemedYears.length - 1]
+      : null;
 
-  const countdownVariant = isBenefitComplete
-    ? "success"
-    : dLeft <= 0
-      ? "destructive"
-      : dLeft <= 30
-        ? "warning"
-        : "secondary";
+  const showCountdownBadge = true;
 
-  const countdownLabel = isBenefitComplete
-    ? benefit.resetPeriod === "monthly"
-      ? `${MONTH_NAMES[effectiveMonth]} Used`
-      : benefit.resetPeriod === "quarterly"
-        ? `Q${effectiveQuarter + 1} Used`
-        : benefit.resetPeriod === "semi_annual"
-          ? `${effectiveMonth < 6 ? "Jan–Jun" : "Jul–Dec"} Used`
-          : "Used"
-    : dLeft < 0
-      ? `Expired ${formatDaysCountdown(Math.abs(dLeft))} ago`
-      : dLeft === 0
-        ? "Today"
-        : `${formatDaysCountdown(dLeft)} left`;
+  const countdownVariant = isFourYear
+    ? isBenefitComplete
+      ? "success"
+      : "secondary"
+    : isBenefitComplete
+      ? "success"
+      : dLeft <= 0
+        ? "destructive"
+        : dLeft <= 30
+          ? "warning"
+          : "secondary";
+
+  const countdownLabel = isFourYear
+    ? isBenefitComplete
+      ? dLeft > 0
+        ? `${formatDaysCountdown(dLeft)} left`
+        : "Used"
+      : "Available"
+    : isBenefitComplete
+      ? benefit.resetPeriod === "monthly"
+        ? `${MONTH_NAMES[effectiveMonth]} Used`
+        : benefit.resetPeriod === "quarterly"
+          ? `Q${effectiveQuarter + 1} Used`
+          : benefit.resetPeriod === "semi_annual"
+            ? `${effectiveMonth < 6 ? "Jan–Jun" : "Jul–Dec"} Used`
+            : "Used"
+      : dLeft < 0
+        ? `Expired ${formatDaysCountdown(Math.abs(dLeft))} ago`
+        : dLeft === 0
+          ? "Today"
+          : `${formatDaysCountdown(dLeft)} left`;
 
   const handleComplete = () => {
     if (onComplete) {
@@ -205,10 +223,13 @@ export function BenefitTrackerCard({
         "face"
       );
     } else {
+      const nextReset = isFourYear
+        ? getNextResetDate("four_years", now)
+        : undefined;
       void updateBenefitUsage(
         benefit.id,
         benefit.annualValue > 0 ? benefit.annualValue : 1,
-        undefined,
+        nextReset,
         usageYear,
         "face"
       );
@@ -229,7 +250,13 @@ export function BenefitTrackerCard({
       const nextRaw = effectiveMonth < 6 ? 0 : Math.min(rawUsed, halfFace);
       void updateBenefitUsage(benefit.id, nextRaw, undefined, usageYear, "face");
     } else {
-      void updateBenefitUsage(benefit.id, 0, undefined, usageYear, "face");
+      void updateBenefitUsage(
+        benefit.id,
+        0,
+        undefined,
+        isFourYear ? (lastFourYearRedeemedYear ?? usageYear) : usageYear,
+        "face"
+      );
     }
   };
 
@@ -363,7 +390,14 @@ export function BenefitTrackerCard({
             isBenefitComplete ? "text-muted-foreground/80" : "text-muted-foreground"
           )}
         >
-          {card.pointsCurrencyName} • Resets {formatDate(termResetDate)}
+          {card.pointsCurrencyName} •{" "}
+          {isFourYear
+            ? isBenefitComplete
+              ? lastFourYearRedeemedYear !== null
+                ? `Redeemed ${lastFourYearRedeemedYear} • Next eligible ${formatDate(termResetDate)}`
+                : `Next eligible ${formatDate(termResetDate)}`
+              : "Available to redeem"
+            : `Resets ${formatDate(termResetDate)}`}
         </div>
 
         <div

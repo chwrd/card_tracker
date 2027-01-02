@@ -95,6 +95,7 @@ export interface Benefit {
   monthlyCompletion?: Record<string, boolean>; // e.g. { "2026-01": true, "2026-02": true, ... }
   quarterlyCompletion?: Record<string, boolean>; // e.g. { "2026-Q1": true, "2026-Q2": true, ... }
   annualCompletion?: Record<string, number>; // e.g. { "2026": 300, "2027": 0 }
+  redemptionDates?: Record<string, string>; // e.g. { "2023": "2023-05-15", "2027": "2027-01-01" } for 4-year credits
 }
 
 export interface TransferPartner {

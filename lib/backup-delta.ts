@@ -187,6 +187,12 @@ export function hasBenefitUserState(benefit: Benefit): boolean {
   ) {
     return true;
   }
+  if (
+    benefit.redemptionDates &&
+    Object.keys(benefit.redemptionDates).length > 0
+  ) {
+    return true;
+  }
   return false;
 }
 

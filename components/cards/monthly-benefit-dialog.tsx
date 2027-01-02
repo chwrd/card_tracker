@@ -22,6 +22,7 @@ import {
   hasCustomPerceivedValue,
   isBenefitMonthCompleted,
   countBenefitCompletedMonths,
+  MIN_BENEFIT_YEAR,
   MONTH_NAMES,
   parseLocalDate,
   cn,
@@ -64,11 +65,14 @@ export function MonthlyBenefitDialog({
   const { updateBenefit, todayStr } = useTrackerData();
   const handleUpdateBenefit = onUpdateBenefit ?? updateBenefit;
 
-  const fallbackYear = React.useMemo(() => {
+  const currentYear = React.useMemo(() => {
     if (todayStr) return parseLocalDate(todayStr).getFullYear();
     return isHydrated ? new Date().getFullYear() : null;
   }, [todayStr, isHydrated]);
-  const resolvedYear = year ?? fallbackYear;
+  const resolvedYear =
+    year !== undefined && currentYear !== null
+      ? Math.max(MIN_BENEFIT_YEAR, Math.min(year, currentYear))
+      : (year ?? currentYear);
 
   const [selectedYear, setSelectedYear] = useBenefitDialogYear(resolvedYear);
 
@@ -151,8 +155,15 @@ export function MonthlyBenefitDialog({
       }}
       yearBar={{
         selectedYear,
+        minYear: MIN_BENEFIT_YEAR,
+        maxYear: currentYear ?? undefined,
         onYearChange: (delta) =>
-          setSelectedYear((y) => (y === null ? null : y + delta)),
+          setSelectedYear((y) => {
+            if (y === null) return null;
+            const next = y + delta;
+            if (next < MIN_BENEFIT_YEAR) return y;
+            return currentYear !== null && next > currentYear ? y : next;
+          }),
         actions: (
           <>
             <Button

@@ -351,9 +351,9 @@ test("monthly ICS events preserve true end-of-month deadlines when resetDate was
   assert.ok(dtstarts.includes("DTSTART;VALUE=DATE:20261231"));
 });
 
-test("generateCalendarIcs omits hidden credits", () => {
+test("generateCalendarIcs omits hidden credits across all frequencies while keeping visible items and renewals", () => {
   const wallet = makeWalletCard(
-    { id: "card-amex-gold", name: "Amex Gold", issuer: "amex" },
+    { id: "card-amex-plat", name: "Amex Platinum", issuer: "amex" },
     [
       makeBenefit({
         id: "b-visible",
@@ -363,34 +363,13 @@ test("generateCalendarIcs omits hidden credits", () => {
         resetDate: "2026-12-31",
       }),
       makeBenefit({
-        id: "b-hidden",
-        name: "Hidden Credit",
+        id: "b-hidden-cal",
+        name: "Hidden Calendar",
         resetPeriod: "calendar_year",
         annualValue: 120,
         resetDate: "2026-12-31",
         isHidden: true,
       }),
-    ]
-  );
-
-  const ics = generateCalendarIcs({
-    walletCards: [wallet],
-    year: 2026,
-    referenceDate: parseLocalDate("2026-01-15"),
-    includeRenewals: false,
-    includeBonuses: false,
-  });
-
-  const summaries = unfoldIcs(ics).filter((l) => l.startsWith("SUMMARY:"));
-  assert.equal(summaries.length, 1);
-  assert.ok(summaries[0].includes("Visible Credit"));
-  assert.equal(summaries.some((s) => s.includes("Hidden Credit")), false);
-});
-
-test("generateCalendarIcs omits hidden monthly/quarterly/semi-annual credits but keeps card renewal", () => {
-  const wallet = makeWalletCard(
-    { id: "card-amex-plat", name: "Amex Platinum", issuer: "amex" },
-    [
       makeBenefit({
         id: "b-hidden-monthly",
         name: "Hidden Monthly",
@@ -428,8 +407,10 @@ test("generateCalendarIcs omits hidden monthly/quarterly/semi-annual credits but
   });
 
   const summaries = unfoldIcs(ics).filter((l) => l.startsWith("SUMMARY:"));
-  assert.equal(summaries.length, 1);
-  assert.ok(summaries[0].toLowerCase().includes("renewal"));
+  assert.equal(summaries.length, 2);
+  assert.equal(summaries.some((s) => s.includes("Visible Credit")), true);
+  assert.equal(summaries.some((s) => s.toLowerCase().includes("renewal")), true);
+  assert.equal(summaries.some((s) => s.includes("Hidden")), false);
 });
 
 test("generateCalendarIcs renders waived annual fee renewals accurately", () => {

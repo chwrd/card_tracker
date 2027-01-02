@@ -540,6 +540,175 @@ export function getNextAnnualRefreshDate(
 }
 
 /**
+ * Returns sorted, unique redemption years for a 4-year (e.g. Global Entry) credit.
+ * Reads positive entries from `annualCompletion`, falling back to `resetDate - 4 years`
+ * for legacy active records without `annualCompletion` history.
+ */
+export function getFourYearRedeemedYears(
+  benefit: Pick<Benefit, "usedValue" | "resetDate" | "annualCompletion">,
+  referenceDate: Date = new Date()
+): number[] {
+  const years = new Set<number>();
+  if (benefit.annualCompletion) {
+    for (const [key, value] of Object.entries(benefit.annualCompletion)) {
+      if (!/^\d{4}$/.test(key)) continue;
+      if (Number(value) > 0) {
+        years.add(Number(key));
+      }
+    }
+  }
+  if (
+    years.size === 0 &&
+    benefit.usedValue > 0 &&
+    benefit.resetDate &&
+    isValidIsoDateString(benefit.resetDate)
+  ) {
+    const todayStr = toISODateString(referenceDate);
+    if (benefit.resetDate > todayStr) {
+      const resetYear = parseLocalDate(benefit.resetDate).getFullYear();
+      years.add(resetYear - 4);
+    }
+  }
+  return Array.from(years).sort((a, b) => a - b);
+}
+
+/** Earliest year selectable in benefit/credit year steppers and calendar navigation. */
+export const MIN_BENEFIT_YEAR = 2010;
+
+/**
+ * Steps the year selector for a 4-year credit.
+ * - Unredeemed years advance/retreat by 1 year.
+ * - Redeemed years skip the 3 intervening years (jumping +4 forward / -4 backward).
+ * - When `maxYear` / `minYear` are provided, steps never exit `[minYear, maxYear]`.
+ */
+export function stepFourYearCreditYear(
+  currentYear: number,
+  delta: -1 | 1,
+  redeemedYears: number[],
+  maxYear?: number,
+  minYear?: number
+): number {
+  const sorted = Array.from(new Set(redeemedYears)).sort((a, b) => a - b);
+  let candidate = currentYear + delta;
+
+  if (delta > 0) {
+    let adjusted = true;
+    while (adjusted) {
+      adjusted = false;
+      for (const redeemedYear of sorted) {
+        if (candidate > redeemedYear && candidate < redeemedYear + 4) {
+          candidate = redeemedYear + 4;
+          adjusted = true;
+          break;
+        }
+      }
+    }
+    if (maxYear !== undefined && candidate > maxYear) {
+      return currentYear;
+    }
+    return candidate;
+  }
+
+  let adjusted = true;
+  while (adjusted) {
+    adjusted = false;
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const redeemedYear = sorted[i];
+      if (candidate > redeemedYear && candidate < redeemedYear + 4) {
+        candidate = redeemedYear;
+        adjusted = true;
+        break;
+      }
+    }
+  }
+  if (minYear !== undefined && candidate < minYear) {
+    return currentYear;
+  }
+  return candidate;
+}
+
+/**
+ * Removes any 4-year credit redemption entries within the 3-year cooldown window
+ * strictly after `redemptionYear` (`redemptionYear + 1` through `redemptionYear + 3`).
+ */
+export function pruneFourYearCooldownEntries<T>(
+  map: Record<string, T>,
+  redemptionYear: number
+): Record<string, T> {
+  const next: Record<string, T> = { ...map };
+  for (const key of Object.keys(next)) {
+    if (!/^\d{4}$/.test(key)) continue;
+    const y = Number(key);
+    if (y > redemptionYear && y < redemptionYear + 4) {
+      delete next[key];
+    }
+  }
+  return next;
+}
+
+/**
+ * Computes consistent `usedValue` and `resetDate` for a 4-year credit from its
+ * updated `annualCompletion` map, preserving active/latest redemption semantics.
+ */
+export function reconcileFourYearBenefitState(params: {
+  annualCompletion: Record<string, number>;
+  todayStr: string;
+  changedRedemptionDate?: string;
+  currentResetDate?: string;
+  redemptionDates?: Record<string, string>;
+}): { usedValue: number; resetDate: string } {
+  const {
+    annualCompletion,
+    todayStr,
+    changedRedemptionDate,
+    currentResetDate,
+    redemptionDates,
+  } = params;
+  const positiveYears = Object.entries(annualCompletion)
+    .filter(([key, value]) => /^\d{4}$/.test(key) && Number(value) > 0)
+    .map(([key]) => Number(key))
+    .sort((a, b) => a - b);
+
+  if (positiveYears.length === 0) {
+    return { usedValue: 0, resetDate: todayStr };
+  }
+
+  const maxYear = positiveYears[positiveYears.length - 1];
+  const latestRawValue = Math.max(0, Number(annualCompletion[String(maxYear)]) || 0);
+  const storedMaxDate = redemptionDates?.[String(maxYear)];
+
+  let resetDate: string;
+  if (
+    changedRedemptionDate &&
+    isValidIsoDateString(changedRedemptionDate) &&
+    parseLocalDate(changedRedemptionDate).getFullYear() === maxYear
+  ) {
+    resetDate = getNextResetDate("four_years", parseLocalDate(changedRedemptionDate));
+  } else if (storedMaxDate && isValidIsoDateString(storedMaxDate)) {
+    resetDate = getNextResetDate("four_years", parseLocalDate(storedMaxDate));
+  } else if (
+    currentResetDate &&
+    isValidIsoDateString(currentResetDate) &&
+    parseLocalDate(currentResetDate).getFullYear() === maxYear + 4
+  ) {
+    resetDate = currentResetDate;
+  } else {
+    const refDate = isValidIsoDateString(todayStr) ? parseLocalDate(todayStr) : new Date();
+    const month = refDate.getMonth();
+    const daysInMonth = new Date(maxYear, month + 1, 0).getDate();
+    resetDate = getNextResetDate(
+      "four_years",
+      new Date(maxYear, month, Math.min(refDate.getDate(), daysInMonth))
+    );
+  }
+
+  return {
+    usedValue: resetDate > todayStr ? latestRawValue : 0,
+    resetDate,
+  };
+}
+
+/**
  * Returns the raw (face-value-relative) used amount for a year-tracked statement credit
  * (anniversary/annual, calendar-year, or semi-annual) for a given cycle or calendar year.
  * Prevents stale `usedValue` from leaking into a new renewal cycle or a different year.
@@ -561,6 +730,20 @@ export function getBenefitRawAnnualValueUsed(
       isValidIsoDateString(benefit.resetDate) &&
       benefit.resetDate <= todayStr
     ) {
+      return 0;
+    }
+    if (
+      benefit.resetPeriod === "four_years" &&
+      benefit.annualCompletion &&
+      Object.keys(benefit.annualCompletion).length > 0
+    ) {
+      if (benefit.resetDate && isValidIsoDateString(benefit.resetDate)) {
+        const resetYear = parseLocalDate(benefit.resetDate).getFullYear();
+        const cycleStartYear = resetYear - 4;
+        if (year >= cycleStartYear && year < resetYear) {
+          return Math.max(0, benefit.usedValue);
+        }
+      }
       return 0;
     }
     return Math.max(0, benefit.usedValue);

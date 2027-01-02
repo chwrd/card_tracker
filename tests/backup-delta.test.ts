@@ -93,6 +93,11 @@ test("hasBenefitUserState detects all user-owned tracking fields", () => {
   );
   assert.equal(hasBenefitUserState(makeTestBenefit({ isHidden: true })), true);
   assert.equal(hasBenefitUserState(makeTestBenefit({ isHidden: false })), false);
+  assert.equal(
+    hasBenefitUserState(makeTestBenefit({ redemptionDates: { "2026": "2026-05-15" } })),
+    true
+  );
+  assert.equal(hasBenefitUserState(makeTestBenefit({ redemptionDates: {} })), false);
 });
 
 test("buildDeltaBackupData strips unchanged defaults, unowned cardapi rows, and merges deletedIds", () => {
@@ -115,14 +120,29 @@ test("buildDeltaBackupData strips unchanged defaults, unowned cardapi rows, and 
         customCard,
         ownedCardApi,
         unownedCardApi,
+        { ...makeTestCard({ id: "card-modified", name: "Modified" }), annualFee: 150 },
       ],
       earnRates: [
+        { id: "er-default", cardId: defaultCard.id, category: "dining", categoryLabel: "Dining", multiplier: 3 },
+        { id: "er-modified", cardId: defaultCard.id, category: "travel", categoryLabel: "Travel", multiplier: 5 },
         { id: "er-owned", cardId: ownedCardApi.id, category: "dining", categoryLabel: "Dining", multiplier: 3 },
         { id: "er-unowned", cardId: unownedCardApi.id, category: "dining", categoryLabel: "Dining", multiplier: 2 },
       ],
-      benefits: [resetOnlyBenefit],
+      benefits: [
+        resetOnlyBenefit,
+        makeTestBenefit({ id: "b-custom", cardId: customCard.id }),
+      ],
       transferPartners: [],
-      cardTransfers: [],
+      cardTransfers: [
+        {
+          id: "ct-disabled",
+          cardId: defaultCard.id,
+          partnerId: "partner-default",
+          pointsCurrency: "ultimate_rewards",
+          ratio: 0,
+          disabled: true,
+        },
+      ],
       transferBonuses: [],
       userCards: [makeTestUserCard({ id: "uc-1", cardId: ownedCardApi.id })],
       pointValuations: [],
@@ -135,8 +155,11 @@ test("buildDeltaBackupData strips unchanged defaults, unowned cardapi rows, and 
       ],
     },
     {
-      cards: [defaultCard],
-      earnRates: [],
+      cards: [defaultCard, makeTestCard({ id: "card-modified", name: "Modified", annualFee: 95 })],
+      earnRates: [
+        { id: "er-default", cardId: defaultCard.id, category: "dining", categoryLabel: "Dining", multiplier: 3 },
+        { id: "er-modified", cardId: defaultCard.id, category: "travel", categoryLabel: "Travel", multiplier: 2 },
+      ],
       benefits: [defaultBenefit],
       transferPartners: [],
       cardTransfers: [],
@@ -147,13 +170,18 @@ test("buildDeltaBackupData strips unchanged defaults, unowned cardapi rows, and 
 
   assert.deepEqual(
     result.data.cards.map((c) => c.id),
-    ["custom-1", "cardapi-owned"]
+    ["custom-1", "cardapi-owned", "card-modified"]
   );
   assert.deepEqual(
     result.data.earnRates.map((r) => r.id),
-    ["er-owned"]
+    ["er-modified", "er-owned"]
   );
-  assert.deepEqual(result.data.benefits, [], "auto-advanced resetDate alone should not emit delta");
+  assert.deepEqual(
+    result.data.benefits.map((b) => b.id),
+    ["b-custom"],
+    "auto-advanced resetDate alone should not emit delta; custom benefits are preserved"
+  );
+  assert.equal(result.data.cardTransfers.length, 1, "disabled cardTransfer tombstones are preserved");
   assert.deepEqual(result.data.appSettings, [{ key: "theme", value: "dark" }]);
   assert.deepEqual(result.deletedIds, { benefitIds: ["b-new", "b-old"] });
 });
@@ -190,4 +218,46 @@ test("buildDeltaBackupData retains catalog benefit whose only modification is is
     ["b-hid"]
   );
   assert.equal(result.data.benefits[0].isHidden, true);
+});
+
+test("buildDeltaBackupData retains catalog benefit whose only modification is redemptionDates", () => {
+  const defaultCard = makeTestCard({ id: "card-default", name: "Default Card" });
+  const defaultBenefit = makeTestBenefit({
+    id: "b-ge",
+    cardId: defaultCard.id,
+    resetPeriod: "four_years",
+    resetDate: "2027-01-01",
+  });
+  const trackedBenefit = {
+    ...defaultBenefit,
+    redemptionDates: { "2022": "2022-05-15" },
+  };
+
+  const result = buildDeltaBackupData(
+    {
+      cards: [defaultCard],
+      earnRates: [],
+      benefits: [trackedBenefit],
+      transferPartners: [],
+      cardTransfers: [],
+      transferBonuses: [],
+      userCards: [],
+      pointValuations: [],
+      appSettings: [],
+    },
+    {
+      cards: [defaultCard],
+      earnRates: [],
+      benefits: [defaultBenefit],
+      transferPartners: [],
+      cardTransfers: [],
+      transferBonuses: [],
+    }
+  );
+
+  assert.deepEqual(
+    result.data.benefits.map((b) => b.id),
+    ["b-ge"]
+  );
+  assert.deepEqual(result.data.benefits[0].redemptionDates, { "2022": "2022-05-15" });
 });

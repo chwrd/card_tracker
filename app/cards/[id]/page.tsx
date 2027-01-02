@@ -46,6 +46,7 @@ import { DetailHero } from "@/components/cards/detail-hero";
 import { PartnerLogo } from "@/components/partners/partner-logo";
 import { BenefitActionDialog } from "@/components/cards/benefit-action-dialog";
 import { EditWalletCardDialog } from "@/components/cards/edit-wallet-card-dialog";
+import { RemoveWalletCardDialog } from "@/components/cards/remove-wallet-card-dialog";
 import { CalloutBanner } from "@/components/ui/callout-banner";
 import { TabPanelSkeleton } from "@/components/ui/tab-panel-skeleton";
 import {
@@ -1130,14 +1131,25 @@ function CardDetailContent() {
       />
 
       {userCard && (
-        <ConfirmDialog
+        <RemoveWalletCardDialog
           open={removeWalletConfirmOpen}
           onOpenChange={setRemoveWalletConfirmOpen}
-          title={`Remove ${card.name}?`}
-          description="This removes the card from your wallet. You can add it back from the catalog anytime."
-          confirmLabel="Remove"
-          variant="destructive"
-          onConfirm={() => removeCardFromWallet(userCard.id)}
+          cardName={card.name}
+          isCustom={card.isCustom}
+          idPrefix="detail-remove"
+          onConfirm={async (clearCardData) => {
+            if (clearCardData) {
+              if (card.isCustom) {
+                await deleteCustomCard(card.id);
+                router.push("/cards");
+                return;
+              }
+              await removeCardFromWallet(userCard.id);
+              await resetCardToDefault(card.id);
+              return;
+            }
+            await removeCardFromWallet(userCard.id);
+          }}
         />
       )}
 

@@ -45,6 +45,7 @@ import {
   isBenefitQuarterCompleted,
   isOtherCredit,
   isYearTrackedCredit,
+  MIN_BENEFIT_YEAR,
   MONTH_NAMES,
   parseLocalDate,
   resolveBenefitUsageYear,
@@ -655,8 +656,10 @@ export default function CalendarPage() {
   }, [allCredits, pinnedStatuses, selectedMonth, selectedYear, today]);
 
   const navigateMonth = (delta: number) => {
-    const baseYear = selectedYear || new Date().getFullYear();
+    const maxYear = today ? today.getFullYear() : new Date().getFullYear();
+    const baseYear = selectedYear || maxYear;
     const d = new Date(baseYear, selectedMonth + delta, 1);
+    if (d.getFullYear() < MIN_BENEFIT_YEAR || d.getFullYear() > maxYear) return;
     setSelectedYearOverride(d.getFullYear());
     setSelectedMonthOverride(d.getMonth());
   };
@@ -889,6 +892,7 @@ export default function CalendarPage() {
             <Button
               variant="ghost"
               size="icon"
+              disabled={selectedYear < MIN_BENEFIT_YEAR || (selectedYear === MIN_BENEFIT_YEAR && selectedMonth <= 0)}
               onClick={() => navigateMonth(-1)}
               title="Previous month"
               aria-label="Previous month"
@@ -901,6 +905,7 @@ export default function CalendarPage() {
             <Button
               variant="ghost"
               size="icon"
+              disabled={selectedYear > today.getFullYear() || (selectedYear === today.getFullYear() && selectedMonth >= 11)}
               onClick={() => navigateMonth(1)}
               title="Next month"
               aria-label="Next month"

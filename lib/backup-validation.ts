@@ -166,6 +166,24 @@ function validateAnnualCompletionMap(
   return { ok: true, value: safeOut };
 }
 
+function validateRedemptionDatesMap(
+  raw: unknown
+): { ok: true; value?: Record<string, string> } | { ok: false; error: string } {
+  if (raw === undefined) return { ok: true };
+  if (!isPlainObject(raw)) {
+    return { ok: false, error: `has invalid "redemptionDates" object.` };
+  }
+  const safeOut: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+    if (!/^\d{4}$/.test(k) || !isValidIsoDateString(v)) {
+      return { ok: false, error: `has malformed "redemptionDates" entry "${k}".` };
+    }
+    safeOut[k] = v;
+  }
+  return { ok: true, value: safeOut };
+}
+
 function validateArrayTable<T>(
   dataObj: Record<string, unknown>,
   key: string,
@@ -567,6 +585,11 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
         return { error: `benefits[${idx}] (${b.id}) ${annualRes.error}` };
       }
 
+      const redemptionDatesRes = validateRedemptionDatesMap(b.redemptionDates);
+      if (!redemptionDatesRes.ok) {
+        return { error: `benefits[${idx}] (${b.id}) ${redemptionDatesRes.error}` };
+      }
+
       const benefit: Benefit = {
         id: b.id.trim(),
         cardId: b.cardId.trim(),
@@ -601,6 +624,9 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       }
       if (annualRes.value) {
         benefit.annualCompletion = annualRes.value;
+      }
+      if (redemptionDatesRes.value) {
+        benefit.redemptionDates = redemptionDatesRes.value;
       }
 
       return { value: benefit, uniqueKey: benefit.id };

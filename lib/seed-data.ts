@@ -2931,7 +2931,9 @@ function makeBenefit(
     annualValue,
     usedValue: 0,
     resetPeriod,
-    resetDate: customResetDate || getNextResetDate(resetPeriod),
+    resetDate:
+      customResetDate ||
+      (resetPeriod === 'four_years' ? toISODateString(new Date()) : getNextResetDate(resetPeriod)),
     ...(endDate ? { endDate } : {}),
     ...(endNote ? { endNote } : {}),
     ...(isMonthly ? { monthlyCompletion: {} } : {}),

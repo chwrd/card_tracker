@@ -30,6 +30,7 @@ import {
   getCategoryLabel,
   getCurrencyLabel,
   getEffectiveAnnualFee,
+  getFourYearRedeemedYears,
   getIssuerColor,
   getNextResetDate,
   getQuarterIndexFromMonth,
@@ -47,9 +48,13 @@ import {
   isSemiAnnualPeriodCompleted,
   isTrustedTravelerCredit,
   isYearTrackedCredit,
+  MIN_BENEFIT_YEAR,
   parseHiddenNavRoutes,
   parseLocalDate,
+  pruneFourYearCooldownEntries,
+  reconcileFourYearBenefitState,
   resolveBenefitUsageYear,
+  stepFourYearCreditYear,
   toISODateString,
   trackAnnualCreditRenewal,
 } from "../lib/utils";
@@ -331,6 +336,28 @@ test("getBenefitRawAnnualValueUsed handles four_years credits across cycle dates
     getBenefitRawAnnualValueUsed(elapsed, 2027, undefined, refDate),
     0,
     "four_years credit whose resetDate has passed must reset to 0"
+  );
+
+  const cycled = makeTestBenefit({
+    id: "b-ge-cycled",
+    type: "credit",
+    resetPeriod: "four_years",
+    annualValue: 120,
+    usedValue: 120,
+    resetDate: "2030-05-15",
+    annualCompletion: { "2026": 120 },
+  });
+  assert.equal(getBenefitRawAnnualValueUsed(cycled, 2026, undefined, refDate), 120);
+  assert.equal(getBenefitRawAnnualValueUsed(cycled, 2027, undefined, refDate), 120);
+  assert.equal(
+    getBenefitRawAnnualValueUsed(cycled, 2030, undefined, refDate),
+    0,
+    "next 4-year cycle must show 0 used when unredeemed"
+  );
+  assert.equal(
+    getBenefitRawAnnualValueUsed(cycled, 2022, undefined, refDate),
+    0,
+    "previous 4-year cycle must show 0 used when unredeemed"
   );
 });
 
@@ -907,4 +934,245 @@ test("calculateBenefitUsedValueForRecovery covers fallbacks, tiny perceived valu
     resetDate: "2026-12-31",
   });
   assert.equal(isBenefitCompleteForPeriod(unvaluedCal, 2027, 0, jan1_2027), false);
+});
+
+test("getFourYearRedeemedYears returns sorted positive years and legacy active fallback", () => {
+  const refDate = parseLocalDate("2027-01-01");
+
+  assert.deepEqual(
+    getFourYearRedeemedYears(
+      { usedValue: 0, resetDate: "2027-01-01", annualCompletion: {} },
+      refDate
+    ),
+    []
+  );
+
+  assert.deepEqual(
+    getFourYearRedeemedYears(
+      {
+        usedValue: 0,
+        resetDate: "2026-05-15",
+        annualCompletion: { "2026": 0, "2022": 120 },
+      },
+      refDate
+    ),
+    [2022]
+  );
+
+  assert.deepEqual(
+    getFourYearRedeemedYears(
+      {
+        usedValue: 120,
+        resetDate: "2030-05-15",
+        annualCompletion: { "2026": 120, "2022": 120 },
+      },
+      refDate
+    ),
+    [2022, 2026]
+  );
+
+  // Legacy active record without annualCompletion falls back to resetYear - 4
+  assert.deepEqual(
+    getFourYearRedeemedYears({ usedValue: 120, resetDate: "2030-05-15" }, refDate),
+    [2026]
+  );
+
+  // Legacy expired record without annualCompletion is unredeemed
+  assert.deepEqual(
+    getFourYearRedeemedYears({ usedValue: 120, resetDate: "2027-01-01" }, refDate),
+    []
+  );
+});
+
+test("stepFourYearCreditYear increments by 1 until redeemed and skips 4 years after redemption", () => {
+  // Unredeemed: strictly ±1
+  assert.equal(stepFourYearCreditYear(2027, 1, []), 2028);
+  assert.equal(stepFourYearCreditYear(2027, -1, []), 2026);
+
+  // Marked 2022 -> skips 2023/2024/2025 to 2026; unredeemed 2026 continues to 2027, 2028
+  assert.equal(stepFourYearCreditYear(2021, 1, [2022]), 2022);
+  assert.equal(stepFourYearCreditYear(2022, 1, [2022]), 2026);
+  assert.equal(stepFourYearCreditYear(2026, 1, [2022]), 2027);
+  assert.equal(stepFourYearCreditYear(2027, 1, [2022]), 2028);
+  assert.equal(stepFourYearCreditYear(2028, -1, [2022]), 2027);
+  assert.equal(stepFourYearCreditYear(2027, -1, [2022]), 2026);
+  assert.equal(stepFourYearCreditYear(2026, -1, [2022]), 2022);
+  assert.equal(stepFourYearCreditYear(2022, -1, [2022]), 2021);
+
+  // Multiple redemptions: 2022 -> 2026 -> 2030 -> 2031 and exact reverse
+  assert.equal(stepFourYearCreditYear(2022, 1, [2022, 2026]), 2026);
+  assert.equal(stepFourYearCreditYear(2026, 1, [2022, 2026]), 2030);
+  assert.equal(stepFourYearCreditYear(2030, 1, [2022, 2026]), 2031);
+  assert.equal(stepFourYearCreditYear(2031, -1, [2022, 2026]), 2030);
+  assert.equal(stepFourYearCreditYear(2030, -1, [2022, 2026]), 2026);
+  assert.equal(stepFourYearCreditYear(2026, -1, [2022, 2026]), 2022);
+  assert.equal(stepFourYearCreditYear(2022, -1, [2022, 2026]), 2021);
+
+  // Starting inside an intervening window exits cleanly to the cycle boundary
+  assert.equal(stepFourYearCreditYear(2024, 1, [2022]), 2026);
+  assert.equal(stepFourYearCreditYear(2024, -1, [2022]), 2022);
+
+  // maxYear cap blocks forward steps beyond the current year (including +4 jumps)
+  assert.equal(stepFourYearCreditYear(2022, 1, [2022], 2027), 2026);
+  assert.equal(stepFourYearCreditYear(2026, 1, [2022], 2027), 2027);
+  assert.equal(stepFourYearCreditYear(2027, 1, [2022], 2027), 2027);
+  assert.equal(stepFourYearCreditYear(2026, 1, [2026], 2027), 2026);
+  assert.equal(stepFourYearCreditYear(2026, -1, [2022], 2027), 2022);
+
+  // minYear cap blocks backward steps before MIN_BENEFIT_YEAR (2010), including -4 jumps
+  assert.equal(MIN_BENEFIT_YEAR, 2010);
+  assert.equal(stepFourYearCreditYear(2011, -1, [], 2027, MIN_BENEFIT_YEAR), 2010);
+  assert.equal(stepFourYearCreditYear(2010, -1, [], 2027, MIN_BENEFIT_YEAR), 2010);
+  assert.equal(stepFourYearCreditYear(2013, -1, [2009], 2027, MIN_BENEFIT_YEAR), 2013);
+  assert.equal(stepFourYearCreditYear(2014, -1, [2010], 2027, MIN_BENEFIT_YEAR), 2010);
+});
+
+test("reconcileFourYearBenefitState handles moves, clears, stored redemptionDates, boundaries, and leap days", () => {
+  const todayStr = "2027-01-01";
+
+  // Moving redemption from 2026 to 2022 marks current cycle available again
+  assert.deepEqual(
+    reconcileFourYearBenefitState({
+      annualCompletion: { "2022": 120 },
+      todayStr,
+      changedRedemptionDate: "2022-05-15",
+      currentResetDate: "2030-05-15",
+    }),
+    { usedValue: 0, resetDate: "2026-05-15" }
+  );
+
+  // Moving redemption from 2022 to 2024 activates current 4-year cycle
+  assert.deepEqual(
+    reconcileFourYearBenefitState({
+      annualCompletion: { "2024": 120 },
+      todayStr,
+      changedRedemptionDate: "2024-06-15",
+      currentResetDate: "2026-05-15",
+    }),
+    { usedValue: 120, resetDate: "2028-06-15" }
+  );
+
+  // Editing an older year (2022 -> 2021) preserves the newer active 2026 redemption
+  assert.deepEqual(
+    reconcileFourYearBenefitState({
+      annualCompletion: { "2021": 120, "2026": 120 },
+      todayStr,
+      changedRedemptionDate: "2021-08-05",
+      currentResetDate: "2030-05-15",
+    }),
+    { usedValue: 120, resetDate: "2030-05-15" }
+  );
+
+  // Clearing the older year preserves the newer active 2026 redemption
+  assert.deepEqual(
+    reconcileFourYearBenefitState({
+      annualCompletion: { "2026": 120 },
+      todayStr,
+      currentResetDate: "2030-05-15",
+    }),
+    { usedValue: 120, resetDate: "2030-05-15" }
+  );
+
+  // Clearing all redemptions resets to today with 0 used
+  assert.deepEqual(
+    reconcileFourYearBenefitState({
+      annualCompletion: {},
+      todayStr,
+      currentResetDate: "2030-05-15",
+    }),
+    { usedValue: 0, resetDate: todayStr }
+  );
+
+  // Stored redemptionDates is used when latest year is untouched
+  assert.deepEqual(
+    reconcileFourYearBenefitState({
+      annualCompletion: { "2023": 120 },
+      todayStr,
+      currentResetDate: "2031-01-01",
+      redemptionDates: { "2023": "2023-06-15" },
+    }),
+    { usedValue: 120, resetDate: "2027-06-15" }
+  );
+
+  // Exact resetDate === todayStr means the 4-year cycle has expired and is available again
+  assert.deepEqual(
+    reconcileFourYearBenefitState({
+      annualCompletion: { "2023": 120 },
+      todayStr: "2027-06-15",
+      redemptionDates: { "2023": "2023-06-15" },
+    }),
+    { usedValue: 0, resetDate: "2027-06-15" }
+  );
+
+  // changedRedemptionDate takes precedence over stored redemptionDates for the same maxYear
+  assert.deepEqual(
+    reconcileFourYearBenefitState({
+      annualCompletion: { "2026": 120 },
+      todayStr,
+      changedRedemptionDate: "2026-09-10",
+      redemptionDates: { "2026": "2026-03-01" },
+    }),
+    { usedValue: 120, resetDate: "2030-09-10" }
+  );
+
+  // Leap-day redemption advances cleanly by 4 years
+  assert.deepEqual(
+    reconcileFourYearBenefitState({
+      annualCompletion: { "2024": 120 },
+      todayStr,
+      changedRedemptionDate: "2024-02-29",
+    }),
+    { usedValue: 120, resetDate: "2028-02-29" }
+  );
+});
+
+test("pruneFourYearCooldownEntries removes redemptions in the 3 years after a newly marked year", () => {
+  // Marking 2026 removes 2027 (and 2028/2029) while preserving 2022 and 2030+
+  assert.deepEqual(
+    pruneFourYearCooldownEntries(
+      { "2022": 120, "2026": 120, "2027": 120, "2029": 120, "2030": 120 },
+      2026
+    ),
+    { "2022": 120, "2026": 120, "2030": 120 }
+  );
+
+  // Marking 2024 removes 2026 (within 2025-2027) and keeps 2022
+  assert.deepEqual(
+    pruneFourYearCooldownEntries({ "2022": 120, "2024": 120, "2026": 120 }, 2024),
+    { "2022": 120, "2024": 120 }
+  );
+
+  // Also prunes redemptionDates maps identically
+  assert.deepEqual(
+    pruneFourYearCooldownEntries(
+      { "2022": "2022-05-10", "2026": "2026-03-01", "2027": "2027-01-01" },
+      2026
+    ),
+    { "2022": "2022-05-10", "2026": "2026-03-01" }
+  );
+});
+
+test("getBenefitRawAnnualValueUsed scopes four_years credits with annualCompletion to their active cycle", () => {
+  const refDate = parseLocalDate("2027-01-01");
+  const benefit = makeTestBenefit({
+    id: "b-ge-history",
+    resetPeriod: "four_years",
+    annualValue: 120,
+    usedValue: 120,
+    resetDate: "2030-05-15",
+    annualCompletion: { "2026": 120 },
+  });
+
+  // Inside active 4-year cycle [2026, 2030)
+  assert.equal(getBenefitRawAnnualValueUsed(benefit, 2026, undefined, refDate), 120);
+  assert.equal(getBenefitRawAnnualValueUsed(benefit, 2027, undefined, refDate), 120);
+  assert.equal(getBenefitRawAnnualValueUsed(benefit, 2029, undefined, refDate), 120);
+
+  // Outside active 4-year cycle
+  assert.equal(getBenefitRawAnnualValueUsed(benefit, 2025, undefined, refDate), 0);
+  assert.equal(getBenefitRawAnnualValueUsed(benefit, 2030, undefined, refDate), 0);
+
+  // Invalid resetDate with annualCompletion returns 0 rather than leaking active usedValue
+  const invalidResetBenefit = { ...benefit, resetDate: "not-a-date" };
+  assert.equal(getBenefitRawAnnualValueUsed(invalidResetBenefit, 2027, undefined, refDate), 0);
 });

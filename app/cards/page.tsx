@@ -13,7 +13,7 @@ import { renderEmptyWalletState } from "@/components/cards/empty-wallet-state";
 import { openCardSearchDialog } from "@/components/cards/card-search-dialog";
 import { SampleCardsBanner } from "@/components/cards/sample-cards-banner";
 import { EditWalletCardDialog } from "@/components/cards/edit-wallet-card-dialog";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { RemoveWalletCardDialog } from "@/components/cards/remove-wallet-card-dialog";
 import { TARGET_CARD_IDS } from "@/lib/catalog-constants";
 import { getCardIssuerDisplayLabel } from "@/lib/input-validation";
 import { Button, getButtonClasses } from "@/components/ui/button";
@@ -83,6 +83,8 @@ export default function CardsPage() {
     transferEcosystems,
     creditRecoveryPeriod,
     removeCardFromWallet,
+    deleteCustomCard,
+    resetCardToDefault,
     updateUserCard,
     restoreDefaultWalletCards,
     removeStarterWalletCards,
@@ -129,7 +131,9 @@ export default function CardsPage() {
   const [cardsView, setCardsView] = React.useState<"grid" | "table">("grid");
   const [cardToRemove, setCardToRemove] = React.useState<{
     userCardId: string;
+    cardId: string;
     cardName: string;
+    isCustom: boolean;
   } | null>(null);
 
   const hasAllSampleCards = React.useMemo(
@@ -613,7 +617,12 @@ export default function CardsPage() {
                           size="icon"
                           variant="ghost"
                           onClick={() =>
-                            setCardToRemove({ userCardId: userCard.id, cardName: card.name })
+                            setCardToRemove({
+                              userCardId: userCard.id,
+                              cardId: card.id,
+                              cardName: card.name,
+                              isCustom: card.isCustom,
+                            })
                           }
                           title="Remove from wallet"
                           aria-label={`Remove ${card.name} from wallet`}
@@ -704,7 +713,12 @@ export default function CardsPage() {
                             size="icon"
                             variant="ghost"
                             onClick={() =>
-                              setCardToRemove({ userCardId: userCard.id, cardName: card.name })
+                              setCardToRemove({
+                                userCardId: userCard.id,
+                                cardId: card.id,
+                                cardName: card.name,
+                                isCustom: card.isCustom,
+                              })
                             }
                             title="Remove from wallet"
                             aria-label={`Remove ${card.name} from wallet`}
@@ -751,19 +765,26 @@ export default function CardsPage() {
         }}
       />
 
-      <ConfirmDialog
+      <RemoveWalletCardDialog
         open={Boolean(cardToRemove)}
         onOpenChange={(open) => {
           if (!open) setCardToRemove(null);
         }}
-        title={`Remove ${cardToRemove?.cardName ?? "card"}?`}
-        description="This removes the card from your wallet. You can add it back from the catalog anytime."
-        confirmLabel="Remove"
-        variant="destructive"
-        onConfirm={() => {
-          if (cardToRemove) {
-            return removeCardFromWallet(cardToRemove.userCardId);
+        cardName={cardToRemove?.cardName ?? "card"}
+        isCustom={cardToRemove?.isCustom}
+        idPrefix="wallet-remove"
+        onConfirm={async (clearCardData) => {
+          if (!cardToRemove) return;
+          if (clearCardData) {
+            if (cardToRemove.isCustom) {
+              await deleteCustomCard(cardToRemove.cardId);
+            } else {
+              await removeCardFromWallet(cardToRemove.userCardId);
+              await resetCardToDefault(cardToRemove.cardId);
+            }
+            return;
           }
+          await removeCardFromWallet(cardToRemove.userCardId);
         }}
       />
     </div>

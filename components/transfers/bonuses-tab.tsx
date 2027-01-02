@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
   useCatalogData,
   useDatabaseActions,
@@ -44,7 +45,23 @@ import {
   Trash2,
 } from "lucide-react";
 
-export function BonusesTab() {
+export interface BonusesTabProps {
+  heading?: string;
+  headerAction?: React.ReactNode;
+  emptyAction?: React.ReactNode;
+  showPastSection?: boolean;
+  showHiddenSection?: boolean;
+  compact?: boolean;
+}
+
+export function BonusesTab({
+  heading = "Active Bonuses",
+  headerAction,
+  emptyAction,
+  showPastSection = true,
+  showHiddenSection = true,
+  compact = false,
+}: BonusesTabProps = {}) {
   const bonusFormId = React.useId();
   const pastSectionId = React.useId();
   const { transferBonuses, activeBonuses, upcomingBonuses, expiredBonuses } = useTransferBonuses();
@@ -63,8 +80,17 @@ export function BonusesTab() {
     restoreDefaultWalletCards,
   } = useDatabaseActions();
 
+  const isHydrated = useHydrated();
   const [bonusWalletOnly, setBonusWalletOnly] = React.useState(true);
-  const [pastExpanded, setPastExpanded] = React.useState(false);
+  const [pastExpandedOverride, setPastExpandedOverride] = React.useState<boolean | null>(null);
+  const hashRequestsPast =
+    showPastSection && isHydrated && window.location.hash === "#past-bonuses";
+  const pastExpanded = pastExpandedOverride ?? hashRequestsPast;
+
+  React.useEffect(() => {
+    if (!hashRequestsPast) return;
+    document.getElementById("past-bonuses")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [hashRequestsPast]);
 
   const [bonusModalOpen, setBonusModalOpen] = React.useState(false);
   const [editingBonus, setEditingBonus] = React.useState<TransferBonus | null>(null);
@@ -421,54 +447,57 @@ export function BonusesTab() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className={compact ? "space-y-3" : "space-y-5"}>
       {/* Top Toolbar: Active Heading + Scope Filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-foreground">
-            Active Bonuses
+            {heading}
           </h2>
           <span className="text-xs text-muted-foreground tabular-nums">
             {visibleActiveBonuses.length + visibleUpcomingBonuses.length}
           </span>
         </div>
 
-        <div
-          role="group"
-          aria-label="Filter transfer bonuses"
-          className="inline-flex h-10 w-full items-center rounded-lg border border-default bg-subtle p-0.5 text-xs sm:h-9 sm:w-auto"
-        >
-          <button
-            type="button"
-            aria-pressed={bonusWalletOnly}
-            onClick={() => setBonusWalletOnly(true)}
-            className={cn(
-              "inline-flex h-full flex-1 items-center justify-center whitespace-nowrap rounded-md border px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-initial",
-              bonusWalletOnly
-                ? "border-border-strong bg-elevated text-foreground shadow-xs"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
+        <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
+          <div
+            role="group"
+            aria-label="Filter transfer bonuses"
+            className="inline-flex h-10 flex-1 items-center rounded-lg border border-default bg-subtle p-0.5 text-xs sm:h-9 sm:flex-initial"
           >
-            My Wallet
-          </button>
-          <button
-            type="button"
-            aria-pressed={!bonusWalletOnly}
-            onClick={() => setBonusWalletOnly(false)}
-            className={cn(
-              "inline-flex h-full flex-1 items-center justify-center whitespace-nowrap rounded-md border px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-initial",
-              !bonusWalletOnly
-                ? "border-border-strong bg-elevated text-foreground shadow-xs"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
-            All
-          </button>
+            <button
+              type="button"
+              aria-pressed={bonusWalletOnly}
+              onClick={() => setBonusWalletOnly(true)}
+              className={cn(
+                "inline-flex h-full flex-1 items-center justify-center whitespace-nowrap rounded-md border px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-initial",
+                bonusWalletOnly
+                  ? "border-border-strong bg-elevated text-foreground shadow-xs"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              My Wallet
+            </button>
+            <button
+              type="button"
+              aria-pressed={!bonusWalletOnly}
+              onClick={() => setBonusWalletOnly(false)}
+              className={cn(
+                "inline-flex h-full flex-1 items-center justify-center whitespace-nowrap rounded-md border px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-initial",
+                !bonusWalletOnly
+                  ? "border-border-strong bg-elevated text-foreground shadow-xs"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              All
+            </button>
+          </div>
+          {headerAction}
         </div>
       </div>
 
       {/* Active & Upcoming Bonuses */}
-      <section className="space-y-4 lg:min-h-[calc(100dvh-22rem)]">
+      <section className={cn("space-y-4", !compact && "lg:min-h-[calc(100dvh-22rem)]")}>
         {visibleActiveBonuses.length === 0 && visibleUpcomingBonuses.length === 0 ? (
           bonusWalletOnly && walletByCardId.size === 0 ? (
             renderEmptyWalletState(
@@ -491,6 +520,7 @@ export function BonusesTab() {
           ) : (
             <EmptyState
               icon={Sparkles}
+              className={compact ? "py-6" : undefined}
               title={
                 bonusWalletOnly && activeBonuses.length + upcomingBonuses.length > 0
                   ? "No active bonuses for wallet cards"
@@ -502,29 +532,33 @@ export function BonusesTab() {
                   : "Check back after the daily sync or log a promotion manually."
               }
               action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  {bonusWalletOnly && activeBonuses.length + upcomingBonuses.length > 0 && (
-                    <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
-                      Show All ({activeBonuses.length + upcomingBonuses.length})
+                emptyAction ? (
+                  emptyAction
+                ) : (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {bonusWalletOnly && activeBonuses.length + upcomingBonuses.length > 0 && (
+                      <Button variant="default" onClick={() => setBonusWalletOnly(false)}>
+                        Show All ({activeBonuses.length + upcomingBonuses.length})
+                      </Button>
+                    )}
+                    {showPastSection && visibleExpiredBonuses.length > 0 && (
+                      <Button
+                        variant={
+                          bonusWalletOnly && activeBonuses.length + upcomingBonuses.length > 0
+                            ? "outline"
+                            : "default"
+                        }
+                        onClick={() => setPastExpandedOverride(true)}
+                      >
+                        View Past ({visibleExpiredBonuses.length})
+                      </Button>
+                    )}
+                    <Button variant="outline" onClick={() => openNewBonusModal()}>
+                      <Plus className="h-4 w-4" />
+                      Custom Bonus
                     </Button>
-                  )}
-                  {visibleExpiredBonuses.length > 0 && (
-                    <Button
-                      variant={
-                        bonusWalletOnly && activeBonuses.length + upcomingBonuses.length > 0
-                          ? "outline"
-                          : "default"
-                      }
-                      onClick={() => setPastExpanded(true)}
-                    >
-                      View Past ({visibleExpiredBonuses.length})
-                    </Button>
-                  )}
-                  <Button variant="outline" onClick={() => openNewBonusModal()}>
-                    <Plus className="h-4 w-4" />
-                    Custom Bonus
-                  </Button>
-                </div>
+                  </div>
+                )
               }
             />
           )
@@ -554,14 +588,19 @@ export function BonusesTab() {
       </section>
 
       {/* Collapsible Past & Hidden Bonuses */}
+      {(showPastSection || (showHiddenSection && visibleHiddenBonuses.length > 0)) && (
       <div className="space-y-6 pt-4 lg:pt-6">
         {/* Collapsible Past Bonuses Section */}
-        <div className="overflow-hidden rounded-xl border border-default bg-surface">
+        {showPastSection && (
+        <div
+          id="past-bonuses"
+          className="scroll-mt-20 overflow-hidden rounded-xl border border-default bg-surface"
+        >
         <button
           type="button"
           aria-expanded={pastExpanded}
           aria-controls={pastSectionId}
-          onClick={() => setPastExpanded((prev) => !prev)}
+          onClick={() => setPastExpandedOverride((prev) => !(prev ?? hashRequestsPast))}
           className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           <div className="flex min-w-0 items-center gap-2.5">
@@ -623,9 +662,10 @@ export function BonusesTab() {
           </div>
         )}
       </div>
+        )}
 
       {/* Hidden Bonuses Section */}
-      {visibleHiddenBonuses.length > 0 && (
+      {showHiddenSection && visibleHiddenBonuses.length > 0 && (
         <div className="space-y-4 rounded-2xl border border-dashed border-zinc-400/70 bg-zinc-200/70 p-5 sm:p-6 dark:border-border-strong dark:bg-muted/25">
           <div>
             <h3 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
@@ -657,6 +697,7 @@ export function BonusesTab() {
         </div>
       )}
       </div>
+      )}
 
       {/* Add / Edit Bonus Modal */}
       <Dialog

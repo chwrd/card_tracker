@@ -24,6 +24,7 @@ import {
   ensureDefaultStateCache,
   restoreCachedDefaultStateToDb,
 } from "@/lib/default-cache";
+import { isValidIsoDateString } from "@/lib/input-validation";
 import {
   advanceResetDate,
   benefitNeedsActivationDate,
@@ -46,6 +47,7 @@ import {
   getBenefitQuarterKey,
   getBenefitQuarterlyValue,
   getBenefitRawAnnualValueUsed,
+  getFourYearRedeemedYears,
   getNextAnnualRefreshDate,
   getNextResetDate,
   HIDE_GLOBAL_ENTRY_CREDITS_SETTING_KEY,
@@ -58,6 +60,8 @@ import {
   isYearTrackedCredit,
   parseHiddenNavRoutes,
   parseLocalDate,
+  pruneFourYearCooldownEntries,
+  reconcileFourYearBenefitState,
   toISODateString,
   type HideableNavRoute,
 } from "@/lib/utils";
@@ -334,6 +338,14 @@ export async function checkAndResetExpiredBenefits(): Promise<{
       // Do not auto-reset non-recurring one-time credits or permanently ended credits
       if (b.resetPeriod === "one_time") continue;
       if (isBenefitEnded(b, today)) continue;
+      if (b.resetPeriod === "four_years" || isTrustedTravelerCredit(b)) {
+        // 4-year (Global Entry/TSA PreCheck/NEXUS) credits reset 4 years after redemption.
+        // Never auto-advance resetDate on reload so the stored redemption date is preserved.
+        if (b.usedValue > 0 && b.resetDate && b.resetDate <= todayStr) {
+          benefitsToUpdate.push({ ...b, usedValue: 0 });
+        }
+        continue;
+      }
       const isAnn = isAnnualCredit(b);
       if (!b.resetDate || (isAnn ? b.resetDate > todayStr : b.resetDate >= todayStr)) continue;
 
@@ -751,6 +763,7 @@ async function runSeedMissingDefaults(
           monthlyCompletion: existing.monthlyCompletion ?? b.monthlyCompletion,
           quarterlyCompletion: existing.quarterlyCompletion ?? b.quarterlyCompletion,
           ...(nextAnnualCompletion ? { annualCompletion: nextAnnualCompletion } : {}),
+          ...(existing.redemptionDates ? { redemptionDates: existing.redemptionDates } : {}),
         };
       }
       if (isAnnualCredit(b) && cardRenewalDate) {
@@ -2467,9 +2480,12 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
         benefit && valueSpace === "perceived"
           ? convertPerceivedUsedToRawUsed(benefit, clampedInput)
           : clampedInput;
+      const isFourYear = Boolean(
+        benefit && (benefit.resetPeriod === "four_years" || isTrustedTravelerCredit(benefit))
+      );
       const effectiveResetDate =
         resetDate ??
-        (benefit?.resetPeriod === "four_years"
+        (isFourYear
           ? rawUsed > 0
             ? getNextResetDate("four_years", new Date())
             : toISODateString(new Date())
@@ -2489,7 +2505,80 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
           updates.activatedDate = undefined;
         }
       }
-      if (benefit && benefit.resetPeriod === "monthly") {
+      if (benefit && isFourYear) {
+        const today = new Date();
+        const todayStr = toISODateString(today);
+        const nextAnnualCompletion: Record<string, number> = {
+          ...(benefit.annualCompletion || {}),
+        };
+        const nextRedemptionDates: Record<string, string> = {
+          ...(benefit.redemptionDates || {}),
+        };
+        if (rawUsed > 0) {
+          let redemptionDate: string;
+          if (resetDate && isValidIsoDateString(resetDate)) {
+            const parsedReset = parseLocalDate(resetDate);
+            const rYear = parsedReset.getFullYear() - 4;
+            const rMonth = parsedReset.getMonth();
+            const rDay = Math.min(
+              parsedReset.getDate(),
+              new Date(rYear, rMonth + 1, 0).getDate()
+            );
+            redemptionDate = toISODateString(new Date(rYear, rMonth, rDay));
+          } else {
+            const targetYear = year ?? today.getFullYear();
+            const rMonth = today.getMonth();
+            const rDay = Math.min(
+              today.getDate(),
+              new Date(targetYear, rMonth + 1, 0).getDate()
+            );
+            redemptionDate = toISODateString(new Date(targetYear, rMonth, rDay));
+          }
+          const redemptionYear = parseLocalDate(redemptionDate).getFullYear();
+          nextAnnualCompletion[String(redemptionYear)] = rawUsed;
+          nextRedemptionDates[String(redemptionYear)] = redemptionDate;
+          const prunedAnnualCompletion = pruneFourYearCooldownEntries(
+            nextAnnualCompletion,
+            redemptionYear
+          );
+          const prunedRedemptionDates = pruneFourYearCooldownEntries(
+            nextRedemptionDates,
+            redemptionYear
+          );
+          const reconciled = reconcileFourYearBenefitState({
+            annualCompletion: prunedAnnualCompletion,
+            todayStr,
+            changedRedemptionDate: redemptionDate,
+            currentResetDate: benefit.resetDate,
+            redemptionDates: prunedRedemptionDates,
+          });
+          updates.annualCompletion = prunedAnnualCompletion;
+          updates.redemptionDates = prunedRedemptionDates;
+          updates.resetDate = reconciled.resetDate;
+          updates.usedValue = reconciled.usedValue;
+        } else {
+          if (year !== undefined && String(year) in nextAnnualCompletion) {
+            delete nextAnnualCompletion[String(year)];
+            delete nextRedemptionDates[String(year)];
+          } else {
+            const latestRedeemed = getFourYearRedeemedYears(benefit, today).at(-1);
+            if (latestRedeemed !== undefined) {
+              delete nextAnnualCompletion[String(latestRedeemed)];
+              delete nextRedemptionDates[String(latestRedeemed)];
+            }
+          }
+          const reconciled = reconcileFourYearBenefitState({
+            annualCompletion: nextAnnualCompletion,
+            todayStr,
+            currentResetDate: benefit.resetDate,
+            redemptionDates: nextRedemptionDates,
+          });
+          updates.annualCompletion = nextAnnualCompletion;
+          updates.redemptionDates = nextRedemptionDates;
+          updates.resetDate = reconciled.resetDate;
+          updates.usedValue = reconciled.usedValue;
+        }
+      } else if (benefit && benefit.resetPeriod === "monthly") {
         const threshold =
           valueSpace === "perceived"
             ? getBenefitPerceivedValue(benefit)
@@ -2702,6 +2791,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
       monthlyCompletion: {},
       quarterlyCompletion: {},
       annualCompletion: {},
+      redemptionDates: {},
     }));
 
     await db.benefits.bulkPut(updated);
@@ -2714,6 +2804,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
               monthlyCompletion: {},
               quarterlyCompletion: {},
               annualCompletion: {},
+              redemptionDates: {},
             }
           : b
       )
@@ -2739,6 +2830,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             monthlyCompletion: {},
             quarterlyCompletion: {},
             annualCompletion: {},
+            redemptionDates: {},
           }));
         const defaultEarnRates = cached.earnRates.filter((r) => r.cardId === cardId);
         const defaultTransfers = cached.cardTransfers.filter((t) => t.cardId === cardId);
@@ -2788,6 +2880,7 @@ export function DatabaseProvider({ children }: { children: React.ReactNode }) {
             monthlyCompletion: {},
             quarterlyCompletion: {},
             annualCompletion: {},
+            redemptionDates: {},
           };
         });
         if (resetBenefits.length > 0) {

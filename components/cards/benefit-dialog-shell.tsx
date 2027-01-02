@@ -28,11 +28,19 @@ export interface BenefitDialogCardSummary {
 }
 
 export function useBenefitDialogYear(
-  resolvedYear: number | null
+  resolvedYear: number | null,
+  resetKey?: string
 ): [number | null, React.Dispatch<React.SetStateAction<number | null>>] {
   const [selectedYear, setSelectedYear] = React.useState<number | null>(resolvedYear);
   const [prevYear, setPrevYear] = React.useState<number | null>(resolvedYear);
-  if (prevYear !== resolvedYear) {
+  const [prevResetKey, setPrevResetKey] = React.useState<string | undefined>(resetKey);
+  if (resetKey !== undefined) {
+    if (prevResetKey !== resetKey || (selectedYear === null && resolvedYear !== null)) {
+      setPrevResetKey(resetKey);
+      setPrevYear(resolvedYear);
+      setSelectedYear(resolvedYear);
+    }
+  } else if (prevYear !== resolvedYear) {
     setPrevYear(resolvedYear);
     setSelectedYear(resolvedYear);
   }
@@ -56,6 +64,11 @@ interface BenefitDialogShellProps {
   yearBar?: {
     selectedYear: number;
     onYearChange: (delta: -1 | 1) => void;
+    minYear?: number;
+    prevYearDisabled?: boolean;
+    maxYear?: number;
+    nextYearDisabled?: boolean;
+    hideStepper?: boolean;
     actions?: React.ReactNode;
   };
   footer?: React.ReactNode;
@@ -137,36 +150,56 @@ export function BenefitDialogShell({
           </div>
         )}
 
-        {yearBar && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 pt-1">
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Previous year"
-                onClick={() => yearBar.onYearChange(-1)}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="min-w-[56px] text-center text-sm font-semibold">
-                {yearBar.selectedYear}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Next year"
-                onClick={() => yearBar.onYearChange(1)}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
+        {yearBar && (() => {
+          const isPrevYearDisabled = Boolean(
+            yearBar.prevYearDisabled ||
+              (yearBar.minYear !== undefined && yearBar.selectedYear <= yearBar.minYear)
+          );
+          const isNextYearDisabled = Boolean(
+            yearBar.nextYearDisabled ||
+              (yearBar.maxYear !== undefined && yearBar.selectedYear >= yearBar.maxYear)
+          );
+          return (
+            <div
+              className={
+                yearBar.hideStepper
+                  ? "flex flex-wrap items-center justify-end gap-2 border-b border-border pb-3 pt-1"
+                  : "flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3 pt-1"
+              }
+            >
+              {!yearBar.hideStepper && (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Previous year"
+                    disabled={isPrevYearDisabled}
+                    onClick={() => yearBar.onYearChange(-1)}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="min-w-[56px] text-center text-sm font-semibold tabular-nums">
+                    {yearBar.selectedYear}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Next year"
+                    disabled={isNextYearDisabled}
+                    onClick={() => yearBar.onYearChange(1)}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+              {yearBar.actions && (
+                <div className="flex flex-wrap items-center gap-2">{yearBar.actions}</div>
+              )}
             </div>
-            {yearBar.actions && (
-              <div className="flex flex-wrap items-center gap-2">{yearBar.actions}</div>
-            )}
-          </div>
-        )}
+          );
+        })()}
 
         {children}
         {footer ?? (

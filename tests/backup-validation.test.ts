@@ -6,12 +6,6 @@ import {
   summarizeBackupPreview,
   validateBackupPayload,
 } from "../lib/backup-validation";
-import {
-  buildDeltaBackupData,
-  DELETED_CATALOG_IDS_SETTING_KEY,
-  mergeDeletedCatalogIds,
-  parseDeletedCatalogIds,
-} from "../lib/backup-delta";
 import type {
   AppSetting,
   Benefit,
@@ -181,175 +175,6 @@ test("rejects invalid format and malformed deletedIds in backups", () => {
   assert.equal(badDeleted.valid, false);
   assert.ok(badDeleted.errors.some((e) => e.includes("deletedIds.benefitIds[0]")));
   assert.ok(badDeleted.errors.some((e) => e.includes("deletedIds.earnRateIds")));
-});
-
-test("buildDeltaBackupData keeps only user state, custom/owned-synced/modified rows, and extracts deletedIds", () => {
-  const defaultCard = makeCard({ id: "card-default-1" });
-  const serverSyncedDefaultCard = makeCard({
-    id: "card-default-synced",
-    signupBonus: "50,000 points",
-    lastSyncedAt: "2026-12-19T09:00:00.000Z",
-  });
-  const modifiedDefaultCard = makeCard({ id: "card-default-2", annualFee: 95 });
-  const unownedCardApi = makeCard({ id: "cardapi-unowned", isCustom: false });
-  const ownedCardApi = makeCard({ id: "cardapi-owned", isCustom: false });
-  const customCard = makeCard({ id: "custom-1", isCustom: true });
-
-  const defaultBenefit = makeBenefit({ id: "b-default-1", cardId: "card-default-1" });
-  const resetOnlyBenefit = makeBenefit({
-    id: "b-default-reset-only",
-    cardId: "card-default-1",
-    resetDate: "2026-12-31",
-  });
-  const modifiedBenefit = makeBenefit({
-    id: "b-default-2",
-    cardId: "card-default-1",
-    description: "Original description",
-  });
-  const customBenefit = makeBenefit({ id: "b-custom-1", cardId: "custom-1" });
-
-  const delta = buildDeltaBackupData(
-    {
-      cards: [
-        defaultCard,
-        serverSyncedDefaultCard,
-        { ...modifiedDefaultCard, annualFee: 150 },
-        unownedCardApi,
-        ownedCardApi,
-        customCard,
-      ],
-      earnRates: [
-        {
-          id: "er-default",
-          cardId: "card-default-1",
-          category: "dining",
-          categoryLabel: "Dining",
-          multiplier: 3,
-        },
-        {
-          id: "er-modified",
-          cardId: "card-default-1",
-          category: "travel",
-          categoryLabel: "Travel",
-          multiplier: 5,
-        },
-        {
-          id: "er-cardapi-unowned",
-          cardId: "cardapi-unowned",
-          category: "dining",
-          categoryLabel: "Dining",
-          multiplier: 2,
-        },
-        {
-          id: "er-cardapi-owned",
-          cardId: "cardapi-owned",
-          category: "travel",
-          categoryLabel: "Travel",
-          multiplier: 4,
-        },
-      ],
-      benefits: [
-        defaultBenefit,
-        { ...resetOnlyBenefit, resetDate: "2027-12-15" },
-        { ...modifiedBenefit, usedValue: 50, perceivedValue: 200 },
-        customBenefit,
-      ],
-      transferPartners: [makePartner({ id: "partner-default" })],
-      cardTransfers: [
-        {
-          id: "ct-disabled",
-          cardId: "card-default-1",
-          partnerId: "partner-default",
-          pointsCurrency: "ultimate_rewards",
-          ratio: 0,
-          disabled: true,
-        },
-      ],
-      transferBonuses: [makeBonus({ id: "bonus-default" })],
-      userCards: [
-        makeUserCard({ cardId: "card-default-1" }),
-        makeUserCard({ id: "uc-api", cardId: "cardapi-owned" }),
-      ],
-      pointValuations: [makeValuation()],
-      appSettings: [
-        { key: "seedVersion", value: "261213" },
-        {
-          key: DELETED_CATALOG_IDS_SETTING_KEY,
-          value: JSON.stringify({ benefitIds: ["b-deleted-1"], bonusIds: ["bonus-deleted-1"] }),
-        },
-      ],
-    },
-    {
-      cards: [
-        defaultCard,
-        makeCard({ id: "card-default-synced" }),
-        modifiedDefaultCard,
-      ],
-      earnRates: [
-        {
-          id: "er-default",
-          cardId: "card-default-1",
-          category: "dining",
-          categoryLabel: "Dining",
-          multiplier: 3,
-        },
-        {
-          id: "er-modified",
-          cardId: "card-default-1",
-          category: "travel",
-          categoryLabel: "Travel",
-          multiplier: 2,
-        },
-      ],
-      benefits: [defaultBenefit, resetOnlyBenefit, modifiedBenefit],
-      transferPartners: [makePartner({ id: "partner-default" })],
-      cardTransfers: [],
-      transferBonuses: [makeBonus({ id: "bonus-default" })],
-    },
-    { earnRateIds: ["er-deleted-1"] }
-  );
-
-  assert.deepEqual(
-    delta.data.cards.map((c) => c.id),
-    ["card-default-2", "cardapi-owned", "custom-1"]
-  );
-  assert.deepEqual(
-    delta.data.earnRates.map((r) => r.id),
-    ["er-modified", "er-cardapi-owned"]
-  );
-  assert.deepEqual(delta.data.benefits.map((b) => b.id), ["b-default-2", "b-custom-1"]);
-  assert.equal(delta.data.transferPartners.length, 0);
-  assert.equal(delta.data.cardTransfers.length, 1);
-  assert.equal(delta.data.transferBonuses.length, 0);
-  assert.equal(delta.data.userCards.length, 2);
-  assert.equal(delta.data.pointValuations.length, 1);
-  assert.equal(
-    delta.data.appSettings.some((s) => s.key === DELETED_CATALOG_IDS_SETTING_KEY),
-    false
-  );
-  assert.deepEqual(delta.deletedIds, {
-    benefitIds: ["b-deleted-1"],
-    earnRateIds: ["er-deleted-1"],
-    bonusIds: ["bonus-deleted-1"],
-  });
-
-  // Verify tombstone merge/parse helpers
-  assert.deepEqual(parseDeletedCatalogIds("invalid-json"), {
-    benefitIds: [],
-    earnRateIds: [],
-    bonusIds: [],
-  });
-  assert.deepEqual(
-    mergeDeletedCatalogIds(
-      { benefitIds: ["b-2", "b-1"] },
-      { benefitIds: ["b-2", "b-3"], bonusIds: ["bon-1"] }
-    ),
-    {
-      benefitIds: ["b-1", "b-2", "b-3"],
-      earnRateIds: [],
-      bonusIds: ["bon-1"],
-    }
-  );
 });
 
 test("legacy unversioned backups (v1/v2/v3 without schemaVersion and flat format) migrate gracefully", () => {
@@ -864,4 +689,97 @@ test("validateBackupPayload validates userCards.annualFeeWaived and transferBonu
   });
   assert.equal(invalidHiddenBonus.valid, false);
   assert.ok(invalidHiddenBonus.errors.some((e) => e.includes("isHidden")));
+});
+
+test("validateBackupPayload validates benefit.redemptionDates across v3/v4 backups and rejects malformed maps", () => {
+  const validDelta = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    exportedAt: "2027-01-01T00:00:00.000Z",
+    data: {
+      benefits: [
+        makeBenefit({
+          id: "b-ge",
+          resetPeriod: "four_years",
+          redemptionDates: { "2022": "2022-05-15", "2026": "2026-08-20" },
+        }),
+        makeBenefit({ id: "b-plain" }),
+      ],
+    },
+  });
+  assert.equal(validDelta.valid, true);
+  if (!validDelta.valid) return;
+
+  assert.deepEqual(validDelta.payload.data.benefits[0].redemptionDates, {
+    "2022": "2022-05-15",
+    "2026": "2026-08-20",
+  });
+  assert.equal(validDelta.payload.data.benefits[1].redemptionDates, undefined);
+
+  const validFull = validateBackupPayload({
+    schemaVersion: LEGACY_FULL_BACKUP_SCHEMA_VERSION,
+    exportedAt: "2027-01-01T00:00:00.000Z",
+    data: {
+      cards: [makeCard()],
+      benefits: [
+        makeBenefit({
+          id: "b-ge-full",
+          resetPeriod: "four_years",
+          redemptionDates: { "2024": "2024-02-29" },
+        }),
+      ],
+    },
+  });
+  assert.equal(validFull.valid, true);
+  if (!validFull.valid) return;
+  assert.deepEqual(validFull.payload.data.benefits[0].redemptionDates, {
+    "2024": "2024-02-29",
+  });
+
+  // Prototype-pollution keys are stripped safely
+  const rawProtoMap = JSON.parse(
+    '{"__proto__":"2026-01-01","constructor":"2026-01-01","2025":"2025-07-04"}'
+  ) as Record<string, string>;
+  const stripped = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    data: {
+      benefits: [makeBenefit({ id: "b-proto", redemptionDates: rawProtoMap })],
+    },
+  });
+  assert.equal(stripped.valid, true);
+  if (!stripped.valid) return;
+  assert.deepEqual(stripped.payload.data.benefits[0].redemptionDates, {
+    "2025": "2025-07-04",
+  });
+
+  const nonObject = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    data: {
+      benefits: [{ ...makeBenefit(), redemptionDates: ["2026-01-01"] }],
+    },
+  });
+  assert.equal(nonObject.valid, false);
+  assert.ok(nonObject.errors.some((e) => e.includes("redemptionDates")));
+
+  const badKey = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    data: {
+      benefits: [{ ...makeBenefit(), redemptionDates: { "26": "2026-01-01" } }],
+    },
+  });
+  assert.equal(badKey.valid, false);
+  assert.ok(badKey.errors.some((e) => e.includes("redemptionDates")));
+
+  const badDate = validateBackupPayload({
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    format: "delta",
+    data: {
+      benefits: [{ ...makeBenefit(), redemptionDates: { "2026": "2026-02-30" } }],
+    },
+  });
+  assert.equal(badDate.valid, false);
+  assert.ok(badDate.errors.some((e) => e.includes("redemptionDates")));
 });

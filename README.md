@@ -231,7 +231,7 @@ flowchart TB
 | **Client Storage** | IndexedDB (`HowCardDB` v3) via Dexie.js 4.4.7 |
 | **PWA & Offline** | Web App Manifest (`app/manifest.ts`), Service Worker (`public/sw.js`) |
 | **Calendar Sync** | Universal iCalendar `.ics` generator (`lib/ics-export.ts`) |
-| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 121 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
+| **Testing & CI** | Node `node --test` unit suite (`tests/*.test.ts`, 131 tests) & GitHub Actions CI (`.github/workflows/ci.yml`) |
 | **Server Sync** | Node.js `instrumentation.ts`, CardAPI client, Window Seats Club bonus feed |
 
 ### Request Budget & Privacy Invariants
@@ -305,7 +305,7 @@ app/
   card-changes/           # Redirect route to /cards/changes
   cards/                  # Wallet management, Selected Card Changes, and /cards/[id] detail pages
     browse/               # Card Catalog discovery directory with search, filter bar & quick-add
-    changes/              # Credit Card Changes & Policy Updates directory (150 curated shifts)
+    changes/              # Credit Card Changes & Policy Updates directory (151 curated shifts)
   landing/                # Public landing & product showcase page
   optimizer/              # Category Spend Optimizer page
   settings/               # Theme, PWA status, validated JSON backup/restore preview, valuations, reset
@@ -339,7 +339,7 @@ lib/
   backup-validation.ts    # Runtime JSON backup schema validator (v4 delta & v3 full), legacy migration & dry-run preview
   break-even.ts           # Annual fee break-even recovery & rewards yield math
   card-artwork.ts         # Pure Node-safe card artwork URL normalization & custom-card isolation
-  card-changes-data.ts    # 150 curated policy, fee, devaluation, and ratio changes (150/150 verified sourceUrl)
+  card-changes-data.ts    # 151 curated policy, fee, devaluation, and ratio changes (151/151 verified sourceUrl)
   cardapi-mapping.ts      # Authoritative CardAPI slug/alias mappings, name normalizers, deduplication
   catalog-constants.ts    # Lightweight client-safe starter card IDs & curated catalog counts
   data-loaders.ts         # Cached async dynamic-import loaders for heavy static catalogs
@@ -351,7 +351,7 @@ lib/
   optimizer-rates.ts      # Category rate matching excluding rotating, entertainment, and portal/promo multipliers
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
-  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 261218)
+  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 270104)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 210 links, Dec 2026 TPG valuations
   types.ts                # TypeScript interfaces and type definitions
   utils.ts                # Date parsing, reset intervals, semi-annual/credit math, contrast calculations, formatters
@@ -375,13 +375,13 @@ tests/
   backup-delta.test.ts      # Delta backup diffing, row equality, user-state detection & tombstone tests
   backup-validation.test.ts # Backup schema validation (v4 delta & v3 full), tombstones, migration & preview tests
   cardapi-and-sync.test.ts  # CardAPI mapping, normalization, deduplication & snapshot/transfer DB merge tests
-  catalog-integrity.test.ts # Full catalog FK integrity, WebP artwork presence & 150 card-change sourceUrl checks
+  catalog-integrity.test.ts # Full catalog FK integrity, WebP artwork presence, 4-year seed dates & 151 card-change sourceUrl checks
   core-invariants.test.ts   # Unit tests for dates, credits, hidden-credit exclusion, valuations, break-even & optimizer matching
   default-cache.test.ts     # Default state cache overlay, localStorage validation, legacy cleanup & quota error tests
+  design-conventions.test.ts # Design tokens, no native confirm/alert, nav guards, year bounds, RemoveWalletCardDialog & BonusesTab checks
   ics-export.test.ts        # RFC 5545 iCalendar formatting, escaping, hidden-credit omission & endDate clamping tests
   input-validation.test.ts  # Unit tests for numeric bounds, ISO dates, hex colors, URLs & artwork isolation
-  referral-constants.test.ts # Support page referral card uniqueness, artwork mapping & safe URL tests
-  server-and-misc.test.ts   # Serverless storage fallback, card-change filters & artwork path normalization tests
+  server-and-misc.test.ts   # Serverless storage fallback, card-change filters, artwork normalization & referral link/disclosure checks
   transfer-database.test.ts # Server transfer database schema, key formatting & serverless caching tests
   utils-and-dates.test.ts   # Formatting, reset period, renewal tracking & wallet credit summary tests
   valuations-and-optimizer.test.ts # Valuation resolver, presets, paired pooling & optimizer rate selector tests

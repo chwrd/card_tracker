@@ -28,6 +28,7 @@ import {
 import { CREDIT_CARD_CHANGES } from "../lib/card-changes-data";
 import { DEFAULT_CARD_IMAGE_URLS } from "../lib/card-artwork";
 import { isSafeHttpUrl, isValidIsoDateString } from "../lib/input-validation";
+import { toISODateString } from "../lib/utils";
 
 const VALID_ISSUERS = new Set([
   "chase",
@@ -364,5 +365,20 @@ test("January 2027 rollover state is consistent across transfers, bonuses, benef
     assert.ok(b, `expected discontinued credit ${discontinuedId}`);
     assert.equal(b.endDate, "2026-06-30");
     assert.equal(Boolean(b.endNote && b.endNote.trim().length > 0), true);
+  }
+});
+
+test("unredeemed four_years credits are seeded with today's date (never today + 4 years)", () => {
+  const todayStr = toISODateString(new Date());
+  const fourYearCredits = getDefaultBenefits().filter((b) => b.resetPeriod === "four_years");
+  assert.equal(fourYearCredits.length > 0, true, "expected curated four_years credits");
+
+  for (const credit of fourYearCredits) {
+    assert.equal(credit.usedValue, 0, `default four_years credit should start at $0: ${credit.id}`);
+    assert.equal(
+      credit.resetDate,
+      todayStr,
+      `unredeemed four_years credit should seed with today (${todayStr}), not ${credit.resetDate}: ${credit.id}`
+    );
   }
 });

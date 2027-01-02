@@ -208,6 +208,10 @@ test("optimizer rate helpers distinguish baseline, portal/promo, and category se
   assert.equal(isBaselineOtherRate(makeRate({ category: "other", categoryLabel: "Everything Else" })), true);
   assert.equal(isBaselineOtherRate(makeRate({ category: "other", categoryLabel: "Rotating Quarterly Bonus" })), false);
   assert.equal(
+    isPortalOrPromoCategoryRate(makeRate({ category: "airfare", categoryLabel: "Flights via Chase Travel" })),
+    true
+  );
+  assert.equal(
     isPortalOrPromoCategoryRate(makeRate({ category: "hotels", categoryLabel: "Hotels via Chase Travel" })),
     true
   );
@@ -218,10 +222,19 @@ test("optimizer rate helpers distinguish baseline, portal/promo, and category se
 
   const rates: EarnRate[] = [
     makeRate({ id: "base", category: "other", categoryLabel: "Everything Else", multiplier: 1.5 }),
+    makeRate({ id: "air-portal", category: "airfare", categoryLabel: "Flights via Travel Portal", multiplier: 5 }),
     makeRate({ id: "direct", category: "hotels", categoryLabel: "Direct Hotels", multiplier: 4 }),
     makeRate({ id: "portal", category: "hotels", categoryLabel: "Hotels via Travel Portal", multiplier: 10 }),
   ];
 
+  assert.equal(
+    selectBestCategoryRate({ earnRates: rates }, "airfare", { includePortalAndPromoRates: false })?.id,
+    "base"
+  );
+  assert.equal(
+    selectBestCategoryRate({ earnRates: rates }, "airfare", { includePortalAndPromoRates: true })?.id,
+    "air-portal"
+  );
   assert.equal(
     selectBestCategoryRate({ earnRates: rates }, "hotels", { includePortalAndPromoRates: false })?.id,
     "direct"
