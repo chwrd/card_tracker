@@ -18,6 +18,57 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   // 1. UPCOMING CHANGES (Effective Late 2026 – 2027)
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   {
+    id: 'change-chase-pyb-q1-2027',
+    cardId: 'card-chase-sapphire-reserve',
+    affectedEcosystemIds: ['chase-ur'],
+    cardName: 'Chase Sapphire Reserve, Preferred, Ink & Freedom',
+    issuer: 'chase',
+    network: 'visa',
+    title: 'Q1 2027 Pay Yourself Back: Sapphire Reserve Everyday Categories at 1.10¢/pt',
+    summary:
+      'Effective January 1 through March 31, 2027, Chase updated Pay Yourself Back categories across its Ultimate Rewards lineup, placing Sapphire Reserve everyday categories (grocery, dining, gas, utilities, fitness, vacation homes) at 1.10¢ per point.',
+    category: 'points_devaluation',
+    impact: 'negative',
+    effectiveDate: '2027-01-01',
+    isUpcoming: false,
+    highlight: false,
+    source: 'Doctor of Credit, Upgraded Points & Danny the Deal Guru',
+    sourceUrl: 'https://www.doctorofcredit.com/chase-sapphire-reserve-1-10-pay-yourself-back-categories-grocery-dining-gas-more-q1-2027/',
+    previousValue: 'Higher historical 1.20¢–1.25¢/pt PYB tiers on select Sapphire Reserve categories',
+    newValue: '1.10¢/pt on CSR everyday categories through Mar 31, 2027 (1.25¢ AF; 1.50¢ charities)',
+    details: [
+      'Sapphire Reserve & J.P. Morgan Reserve: 1.10¢/pt on grocery stores (excl. Target and Walmart), dining, gas stations, utilities, fitness clubs/gym memberships, and vacation homes through March 31, 2027.',
+      'Sapphire Reserve & J.P. Morgan Reserve retain 1.25¢/pt toward the $795 annual fee and 1.50¢/pt for qualifying charities through March 31, 2027.',
+      'Sapphire Preferred: 1.10¢/pt toward the $95 annual fee, 1.05¢/pt on fitness clubs/gym memberships, and 1.25¢/pt for qualifying charities through March 31, 2027.',
+      'Sapphire Reserve for Business, Ink Business (Preferred/Cash/Unlimited/Premier), and Freedom (Flex/Unlimited) offer 1.25¢/pt for select charities through March 31, 2027.',
+    ],
+  },
+  {
+    id: 'change-boa-atmos-choose-how-you-earn-2027',
+    cardId: 'card-boa-alaska-airlines',
+    cardName: 'Atmos Rewards (Alaska & Hawaiian Airlines Co-Brand Cards)',
+    issuer: 'bank_of_america',
+    network: 'visa',
+    title: 'Atmos Rewards "Choose How You Earn" Flight Options Go Live',
+    summary:
+      'Effective January 1, 2027, Atmos Rewards members can select once per calendar year whether to earn redeemable and status points on Alaska and Hawaiian flights by distance flown, price paid, or segments flown.',
+    category: 'earn_rate',
+    impact: 'mixed',
+    effectiveDate: '2027-01-01',
+    isUpcoming: false,
+    highlight: false,
+    source: 'Alaska Airlines & One Mile at a Time',
+    sourceUrl: 'https://onemileatatime.com/guides/atmos-rewards-choose-how-earn-points/',
+    previousValue: 'Single distance-based earning structure with 500-mile minimums',
+    newValue: 'Annual choice: distance (1 pt/mi), price paid (5 pts/$1), or segments (500 pts/segment)',
+    details: [
+      'Distance traveled: 1 redeemable point per mile flown (removes class-of-service bonuses and 500-point segment minimums).',
+      'Price paid: 5 points per $1 spent on eligible Alaska Airlines and Hawaiian Airlines flights.',
+      'Segments flown: flat 500 points per flight segment regardless of distance, favoring short-haul flyers.',
+      'Members may switch their preferred earning method once per calendar year for future travel.',
+    ],
+  },
+  {
     id: 'change-bilt-hyatt-ratio-2027',
     cardId: 'card-bilt-mastercard',
     cardName: 'Bilt Mastercard',
@@ -2710,6 +2761,31 @@ export const CREDIT_CARD_CHANGES: CreditCardChange[] = [
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // 10. BANK OF AMERICA & BARCLAYS ECOSYSTEM
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  {
+    id: 'change-boa-atmos-business-refresh-2026',
+    cardId: 'card-boa-atmos-business',
+    cardName: 'Atmos Rewards Visa Signature Business Card',
+    issuer: 'bank_of_america',
+    network: 'visa',
+    title: 'Atmos Rewards Business Card Refresh: Flat $195 Fee, 10x Portal & Companion Fare Removed',
+    summary:
+      'Effective November 18, 2026, Bank of America and Alaska Air Group overhauled the Atmos Rewards Visa Business card with a flat $195 company annual fee (no fee for employee cards), 10x Atmos for Business flights, 4 lounge passes, and removal of the $99 Companion Fare.',
+    category: 'refresh',
+    impact: 'mixed',
+    effectiveDate: '2026-11-18',
+    isUpcoming: false,
+    highlight: true,
+    source: 'Bank of America, Alaska Air Group, Doctor of Credit & The Points Guy',
+    sourceUrl: 'https://www.doctorofcredit.com/bank-of-america-refreshes-atmos-business-card-90000-bonus-195-annual-fee-new-benefits-companion-fare-removed/',
+    previousValue: '$70 company fee + $25 per employee card; annual $99 Companion Fare',
+    newValue: '$195 flat company fee ($0 employee cards), 10x portal flights, 4 lounge passes & no Companion Fare',
+    details: [
+      'Replaces the $70 company + $25 per employee card fee structure with a flat $195 annual fee and $0 extra for employee cards.',
+      'Adds 10x points on flights booked via Atmos for Business (plus 3x direct Alaska/Hawaiian, 2x dining), four quarterly Alaska Lounge passes, Global Entry/TSA PreCheck credit, $50 instant travel delay vouchers (2+ hr delays), and waived same-day confirmed change fees.',
+      'Removes the annual $99 Companion Fare, legacy 2x everyday bonus categories, and the $100 Alaska Lounge+ discount for new applicants.',
+      'Existing business cardholders prior to November 18, 2026 may keep their legacy terms unless they opt to switch.',
+    ],
+  },
   {
     id: 'change-barclays-wyndham-earner-overhaul-2026',
     cardName: 'Wyndham Rewards Earner Premier, Plus & Business Cards',

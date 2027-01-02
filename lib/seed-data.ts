@@ -27,7 +27,7 @@ export {
   getDefaultTransferPartners,
 };
 
-export const SEED_VERSION = 270104;
+export const SEED_VERSION = 270105;
 
 /**
  * Duplicate or mistaken catalog IDs purged during seed sync.
@@ -3078,7 +3078,7 @@ export function getDefaultBenefits(): Benefit[] {
     makeBenefit('benefit-aeroplan-award-discount', CARD_IDS.AEROPLAN, '15% Air Canada Award Flight Discount', '15% points discount on eligible Air Canada flight rewards', 'perk', 0, 'annual'),
     makeBenefit('benefit-aeroplan-ge', CARD_IDS.AEROPLAN, 'Global Entry / TSA PreCheck / NEXUS Credit', 'Up to $120 statement credit every 4 years for Global Entry, TSA PreCheck, or NEXUS', 'credit', 120, 'four_years'),
     makeBenefit('benefit-aeroplan-bag', CARD_IDS.AEROPLAN, 'Free First Checked Bag', 'First checked bag free on Air Canada flights for cardholder and up to 8 companions', 'perk', 0, 'annual'),
-    makeBenefit('benefit-aeroplan-pyb', CARD_IDS.AEROPLAN, 'Pay Yourself Back (2¢/pt AF, 1.25¢/pt Travel)', 'Redeem Aeroplan points at 2¢/pt for annual fee (ongoing) and 1.25¢/pt for travel purchases (through 2026-12-31)', 'perk', 0, 'calendar_year', undefined, '2026-12-31', '1.25¢/pt travel PYB scheduled through Dec 31, 2026 (AF PYB ongoing)'),
+    makeBenefit('benefit-aeroplan-pyb', CARD_IDS.AEROPLAN, 'Pay Yourself Back (2¢/pt AF, 1.25¢/pt Travel)', 'Redeem Aeroplan points at 2¢/pt for annual fee (ongoing) and 1.25¢/pt for travel purchases (up to 200k pts/yr through 2027-12-31)', 'perk', 0, 'calendar_year', undefined, '2027-12-31', '1.25¢/pt travel PYB extended through Dec 31, 2027 (200k pts/yr cap; AF PYB ongoing)'),
 
     // Amex Gold
     makeBenefit('benefit-amex-gold-dining-credit', CARD_IDS.AMEX_GOLD, '$10 Dining Credit', '$120 total annual, $10/month credit at Grubhub (incl. Seamless), The Cheesecake Factory, Five Guys, Buffalo Wild Wings, and Wonder (enrollment required)', 'credit', 120, 'monthly'),
@@ -3189,7 +3189,7 @@ export function getDefaultBenefits(): Benefit[] {
     // Capital One Venture X / Business / Venture
     makeBenefit('benefit-cap1-vx-travel-credit', CARD_IDS.CAP1_VX, '$300 Travel Credit', '$300 annual credit for bookings through Capital One Travel', 'credit', 300, 'cardmember_year', addMonths(5)),
     makeBenefit('benefit-cap1-vx-anniversary', CARD_IDS.CAP1_VX, '10,000 Anniversary Miles', '10,000 bonus miles on every account anniversary (worth $100–$185+)', 'perk', 185, 'cardmember_year', addMonths(5)),
-    makeBenefit('benefit-cap1-vx-priority-pass', CARD_IDS.CAP1_VX, 'Capital One & Priority Pass Lounges', 'Unlimited primary cardholder access to Capital One Lounges, Landings & Priority Pass (no free guests as of Feb 1, 2026 unless $75K/yr spend; $125/yr per AU)', 'access', 429, 'annual'),
+    makeBenefit('benefit-cap1-vx-priority-pass', CARD_IDS.CAP1_VX, 'Capital One & Priority Pass Lounges', 'Unlimited primary cardholder access to Capital One Lounges, Landings & Priority Pass (no free guests as of Feb 1, 2026 unless $75K/yr spend; $38/guest Priority Pass fee as of Jan 6, 2027; $125/yr per AU)', 'access', 429, 'annual'),
     makeBenefit('benefit-cap1-vx-global-entry', CARD_IDS.CAP1_VX, 'Global Entry / TSA PreCheck Credit', 'Up to $120 statement credit every 4 years for Global Entry or TSA PreCheck', 'credit', 120, 'four_years'),
     makeBenefit('benefit-cap1-vx-hertz', CARD_IDS.CAP1_VX, 'Hertz President\'s Circle Status', 'Complimentary Hertz Gold Plus Rewards President\'s Circle elite status', 'perk', 0, 'annual'),
     makeBenefit('benefit-cap1-vx-hotel-collection', CARD_IDS.CAP1_VX, 'Premier & Lifestyle Collection Perks', '$100 experience credit, daily breakfast for 2, and upgrades on luxury portal stays', 'perk', 0, 'annual'),

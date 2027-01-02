@@ -12,7 +12,7 @@ An offline-first personal credit card portfolio manager, statement credit tracke
 
 **Live Application:** [https://howcard.vercel.app/](https://howcard.vercel.app/)
 
-**Card database last updated:** January 1, 2027 (`SEED_VERSION = 270104` · TPG transfer guide: December 28, 2026 · TPG valuations: December 1, 2026)
+**Card database last updated:** January 1, 2027 (`SEED_VERSION = 270105` · TPG transfer guide: December 28, 2026 · TPG valuations: December 1, 2026)
 
 ---
 
@@ -25,7 +25,7 @@ Designed as a **zero-backend-login, offline-first** financial web app with fast 
 | **Asset Optimization** | Converted all card images from PNG (**43.24 MB** initial 68-card suite) to 640px-wide transparent WebP (**1.52 MB** initial — **-96.5% / 41.73 MB saved**, now **109 unique WebPs** covering 112 cards) and compressed app icons, served statically (`unoptimized={true}`) with backwards-compatible `.png → .webp` URL normalization. |
 | **Load Time & Sync** | **0ms non-blocking first paint** from local IndexedDB (`HowCardDB` v3 via Dexie.js), split read/write context selectors preventing unrelated re-renders, lazy `next/dynamic` route tabs, dynamic static-catalog loaders, and edge-cached `/api/catalog-snapshot` & `/api/transfer-database` (`s-maxage=86400, stale-while-revalidate=3600`). |
 | **Bundle & Storage** | Keeps ~300 KB of live snapshot JSON and heavy static catalogs out of cold route JS chunks via dynamic `import()` loaders (`lib/data-loaders.ts`); uses slim `localStorage` delta caching, segmented offline SW (`howcard-shell-v4` / `howcard-static-v4` / `howcard-media-v4` / `howcard-api-v4`), and compact v4 delta JSON backups (`schemaVersion: 4`, `format: "delta"`, ~5–20 KB, plus v3 full snapshots) with dry-run preview. |
-| **Catalog & Domain Scale** | **112** curated cards (**436** earn rates & **432** benefits) + live CardAPI catalog sync (611+ US cards upstream), **59** transfer partners across **12** ecosystems (**210** links), **20** transfer bonuses, and **151** sourced policy/fee/devaluation updates (2024–2027). |
+| **Catalog & Domain Scale** | **112** curated cards (**436** earn rates & **432** benefits) + live CardAPI catalog sync (611+ US cards upstream), **59** transfer partners across **12** ecosystems (**210** links), **20** transfer bonuses, and **154** sourced policy/fee/devaluation updates (2024–2027). |
 | **Engineering Invariants** | React 19 SSR-safe hydration (`useSyncExternalStore`), timezone-safe local date arithmetic, strict isolation of monetary statement credits from soft perks in break-even math, and universal `.ics` calendar export. |
 
 ---
@@ -62,7 +62,7 @@ Most credit card portfolio apps either require linking sensitive bank credential
 - 📅 **Granular Month & Quarter Tracking:** Monthly (Uber, Resy, DoorDash) and quarterly (Hilton) credits feature interactive checklists with individual checkmarks, customizable **Perceived Value ($)** overrides, and scheduled end-date tracking for limited-term partner benefits. Credits start at $0 used so you only track what you actually redeem.
 - ✈️ **Unified Transfer Hub:** Master matrix comparing 59 airline, hotel, and rail partners across 12 transfer ecosystems, with active promotional bonus tracking, countdowns, and December 1, 2026 TPG valuation benchmarks.
 - ⚡ **Category Spend Optimizer:** Ranks your wallet cards by effective return percentage (`Multiplier × Point Valuation`) for every spend category and compares your monthly return against a flat 2% cash-back baseline.
-- 📰 **151 Curated Policy Shifts & Devaluations (2024–2027):** Dedicated intelligence tracking fee hikes, benefit adjustments, points devaluations, transfer partner & ratio shifts (e.g. Bilt Hyatt 4:3, Hyatt 5-tier chart, Citi Choice/iPrefer cuts), and upcoming benefit sunsets — every entry linked directly to its verified source article.
+- 📰 **154 Curated Policy Shifts & Devaluations (2024–2027):** Dedicated intelligence tracking fee hikes, benefit adjustments, points devaluations, transfer partner & ratio shifts (e.g. Bilt Hyatt 4:3, Hyatt 5-tier chart, Citi Choice/iPrefer cuts), and upcoming benefit sunsets — every entry linked directly to its verified source article.
 - 🗓️ **Universal iCalendar (.ics) Export:** Export credit expiration deadlines, card annual fee renewals, and transfer bonus end dates to Apple Calendar, Google Calendar, and Microsoft Outlook with one click.
 
 ---
@@ -135,9 +135,9 @@ Maximize your return on everyday spending:
 
 ### 📰 Credit Card Changes & Policy Directory (`/cards/changes`)
 Industry-leading tracking directory for credit card policy, fee, and benefit updates:
-- **151 Curated Updates (2024–2027):** Tracks major industry shifts, including points devaluations (World of Hyatt 5-tier chart, Chase Sapphire Reserve Points Boost, Hilton 250K cap, Flying Blue award bundles, Aeroplan chart hikes), transfer partner/ratio changes (Bilt Hyatt 4:3, Citi Choice/iPrefer cuts, Amex Cathay 5:4, Chase Cathay/Qantas 1:1), and upcoming benefit sunsets.
+- **154 Curated Updates (2024–2027):** Tracks major industry shifts, including points devaluations (World of Hyatt 5-tier chart, Chase Sapphire Reserve Points Boost, Hilton 250K cap, Flying Blue award bundles, Aeroplan chart hikes), transfer partner/ratio changes (Bilt Hyatt 4:3, Citi Choice/iPrefer cuts, Amex Cathay 5:4, Chase Cathay/Qantas 1:1), and upcoming benefit sunsets.
 - **Smart Filtering & Pagination:** Filter by your wallet cards, issuer, category (annual fee, new benefit, removed benefit, transfer partner, transfer ratio, points devaluation, earn rate, policy, refresh), impact (positive, negative, mixed, neutral), and full-text search across flat paginated cards (`12` at a time + `Load More`) with collapsible bulleted details.
-- **Direct Article Linking & History:** Before-and-after values, effective dates, key breakdowns, and **151/151 verified direct source article URLs** — clicking any change card opens its source article in a new tab while keeping `View Card` / `Card Details` links as separate clickable controls on both `/cards/changes` and `SelectedCardChanges`.
+- **Direct Article Linking & History:** Before-and-after values, effective dates, key breakdowns, and **154/154 verified direct source article URLs** — clicking any change card opens its source article in a new tab while keeping `View Card` / `Card Details` links as separate clickable controls on both `/cards/changes` and `SelectedCardChanges`.
 - *Note: `/card-changes` automatically redirects to `/cards/changes`.*
 
 ### ⚙️ Settings & Privacy (`/settings`)
@@ -169,13 +169,13 @@ For users looking to explore the app with a realistic multi-issuer wallet:
 | **World of Hyatt** | $95 | $120 Instacart ($10/mo, ends Dec 2027), $120 DoorDash ($10/mo, ends Dec 2027) | 4x Hyatt, 2x Dining/Airfare/Transit/Fitness | High-value hotel points & annual Cat 1–4 free night cert |
 
 ### Pre-Seeded Catalog Data
-The local database seeds curated, high-accuracy data (`SEED_VERSION = 270104`):
+The local database seeds curated, high-accuracy data (`SEED_VERSION = 270105`):
 - **112 US Credit Cards** across major issuers (**436** earn rates, **432** credits & benefits — 198 statement credits, 234 perks/access/insurance; **51** with scheduled `endDate`/`endNote` tracking).
 - **59 Transfer Partners** (49 airlines, 9 hotels, 1 rail).
 - **12 Transfer Ecosystems** (**210** ecosystem links + **3** card-level overrides).
 - **12 Point Valuations** with December 1, 2026 TPG valuation benchmarks (covering 54 valued currencies and loyalty programs, plus Best Western).
 - **20 Pre-Loaded Transfer Bonuses** (0 active, 20 historical) with countdown badges and ratio previews.
-- **151 Credit Card Policy, Devaluation & Fee Updates** spanning 2024 through 2027 (**151/151** with verified direct source article URLs).
+- **154 Credit Card Policy, Devaluation & Fee Updates** spanning 2024 through 2027 (**154/154** with verified direct source article URLs).
 - **112 Standardized Retina Card WebPs** (640px-wide transparent WebPs, $1.586$ CR80 aspect ratio) with procedural CSS canvas fallback.
 - **Theme-Aware Partner Logos** (48 airlines, 9 hotels, 1 rail with light/dark variants).
 
@@ -305,7 +305,7 @@ app/
   card-changes/           # Redirect route to /cards/changes
   cards/                  # Wallet management, Selected Card Changes, and /cards/[id] detail pages
     browse/               # Card Catalog discovery directory with search, filter bar & quick-add
-    changes/              # Credit Card Changes & Policy Updates directory (151 curated shifts)
+    changes/              # Credit Card Changes & Policy Updates directory (154 curated shifts)
   landing/                # Public landing & product showcase page
   optimizer/              # Category Spend Optimizer page
   settings/               # Theme, PWA status, validated JSON backup/restore preview, valuations, reset
@@ -339,7 +339,7 @@ lib/
   backup-validation.ts    # Runtime JSON backup schema validator (v4 delta & v3 full), legacy migration & dry-run preview
   break-even.ts           # Annual fee break-even recovery & rewards yield math
   card-artwork.ts         # Pure Node-safe card artwork URL normalization & custom-card isolation
-  card-changes-data.ts    # 151 curated policy, fee, devaluation, and ratio changes (151/151 verified sourceUrl)
+  card-changes-data.ts    # 154 curated policy, fee, devaluation, and ratio changes (154/154 verified sourceUrl)
   cardapi-mapping.ts      # Authoritative CardAPI slug/alias mappings, name normalizers, deduplication
   catalog-constants.ts    # Lightweight client-safe starter card IDs & curated catalog counts
   data-loaders.ts         # Cached async dynamic-import loaders for heavy static catalogs
@@ -351,7 +351,7 @@ lib/
   optimizer-rates.ts      # Category rate matching excluding rotating, entertainment, and portal/promo multipliers
   referral-constants.ts   # FTC affiliate disclosure copy and shared referral constants
   referral-links.ts       # Referral links & creator support configuration (SSR-safe sync)
-  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 270104)
+  seed-data.ts            # Curated cards, benefits, bonuses, catalog defaults (SEED_VERSION = 270105)
   transfer-catalog.ts     # 12 ecosystems, 59 partners, 210 links, Dec 2026 TPG valuations
   types.ts                # TypeScript interfaces and type definitions
   utils.ts                # Date parsing, reset intervals, semi-annual/credit math, contrast calculations, formatters
@@ -375,7 +375,7 @@ tests/
   backup-delta.test.ts      # Delta backup diffing, row equality, user-state detection & tombstone tests
   backup-validation.test.ts # Backup schema validation (v4 delta & v3 full), tombstones, migration & preview tests
   cardapi-and-sync.test.ts  # CardAPI mapping, normalization, deduplication & snapshot/transfer DB merge tests
-  catalog-integrity.test.ts # Full catalog FK integrity, WebP artwork presence, 4-year seed dates & 151 card-change sourceUrl checks
+  catalog-integrity.test.ts # Full catalog FK integrity, WebP artwork presence, 4-year seed dates & 154 card-change sourceUrl checks
   core-invariants.test.ts   # Unit tests for dates, credits, hidden-credit exclusion, valuations, break-even & optimizer matching
   default-cache.test.ts     # Default state cache overlay, localStorage validation, legacy cleanup & quota error tests
   design-conventions.test.ts # Design tokens, no native confirm/alert, nav guards, year bounds, RemoveWalletCardDialog & BonusesTab checks
