@@ -320,9 +320,17 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
   const filteredUpcomingItems = React.useMemo(
     () =>
       upcomingSort === "soonest"
-        ? upcomingItems.filter((item) => item.days <= URGENT_WINDOW_DAYS)
+        ? upcomingItems.filter((item) => {
+            if (item.kind === "benefit" && item.resetPeriod === "four_years") {
+              const normalizedEndDate = item.benefit.endDate?.trim().split("T")[0];
+              if (!normalizedEndDate || !today) return false;
+              const endDays = daysUntil(normalizedEndDate, today);
+              return endDays >= -7 && endDays <= URGENT_WINDOW_DAYS;
+            }
+            return item.days <= URGENT_WINDOW_DAYS;
+          })
         : upcomingItems,
-    [upcomingItems, upcomingSort]
+    [upcomingItems, upcomingSort, today]
   );
 
   const sortedUpcomingItems = React.useMemo(() => {

@@ -41,7 +41,6 @@ import {
   EyeOff,
   Plus,
   Search,
-  Trash2,
   TrendingUp,
   Pencil,
 } from "lucide-react";
@@ -146,12 +145,20 @@ export default function CardsPage() {
   // Edit wallet metadata modal
   const [editingWallet, setEditingWallet] = React.useState<{
     userCard: UserCard;
+    cardId: string;
     cardName: string;
     annualFee: number;
+    isCustom: boolean;
   } | null>(null);
 
-  const openEditWallet = (userCard: UserCard, cardName: string, annualFee: number) => {
-    setEditingWallet({ userCard, cardName, annualFee });
+  const openEditWallet = (
+    userCard: UserCard,
+    cardId: string,
+    cardName: string,
+    annualFee: number,
+    isCustom: boolean
+  ) => {
+    setEditingWallet({ userCard, cardId, cardName, annualFee, isCustom });
   };
 
   const walletEcosystemIds = React.useMemo(
@@ -606,29 +613,14 @@ export default function CardsPage() {
                         <Button
                           size="icon"
                           variant="ghost"
-                          onClick={() => openEditWallet(userCard, card.name, card.annualFee)}
-                          title="Edit last annual payment, card open date, or notes"
+                          onClick={() =>
+                            openEditWallet(userCard, card.id, card.name, card.annualFee, card.isCustom)
+                          }
+                          title="Edit card details"
                           aria-label={`Edit ${card.name} settings`}
                           className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground dark:hover:bg-black/45 dark:hover:text-white"
                         >
                           <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() =>
-                            setCardToRemove({
-                              userCardId: userCard.id,
-                              cardId: card.id,
-                              cardName: card.name,
-                              isCustom: card.isCustom,
-                            })
-                          }
-                          title="Remove from wallet"
-                          aria-label={`Remove ${card.name} from wallet`}
-                          className="h-11 w-11 md:h-9 md:w-9 text-crimson hover:bg-crimson/15 hover:text-red-700 dark:hover:bg-crimson/25 dark:hover:text-red-200 focus-visible:ring-crimson/60"
-                        >
-                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </>
                     }
@@ -702,29 +694,20 @@ export default function CardsPage() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            onClick={() => openEditWallet(userCard, card.name, card.annualFee)}
-                            title="Edit last annual payment, card open date, or notes"
+                            onClick={() =>
+                              openEditWallet(
+                                userCard,
+                                card.id,
+                                card.name,
+                                card.annualFee,
+                                card.isCustom
+                              )
+                            }
+                            title="Edit card details"
                             aria-label={`Edit ${card.name} settings`}
                             className="h-11 w-11 md:h-9 md:w-9 text-muted-foreground hover:bg-hover hover:text-foreground dark:hover:bg-black/45 dark:hover:text-white"
                           >
                             <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() =>
-                              setCardToRemove({
-                                userCardId: userCard.id,
-                                cardId: card.id,
-                                cardName: card.name,
-                                isCustom: card.isCustom,
-                              })
-                            }
-                            title="Remove from wallet"
-                            aria-label={`Remove ${card.name} from wallet`}
-                            className="h-11 w-11 md:h-9 md:w-9 text-crimson hover:bg-crimson/15 hover:text-red-700 dark:hover:bg-crimson/25 dark:hover:text-red-200 focus-visible:ring-crimson/60"
-                          >
-                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </>
                       }
@@ -763,6 +746,20 @@ export default function CardsPage() {
           if (!editingWallet) return;
           await updateUserCard(editingWallet.userCard.id, patch);
         }}
+        onRemove={
+          editingWallet
+            ? () => {
+                const target = editingWallet;
+                setEditingWallet(null);
+                setCardToRemove({
+                  userCardId: target.userCard.id,
+                  cardId: target.cardId,
+                  cardName: target.cardName,
+                  isCustom: target.isCustom,
+                });
+              }
+            : undefined
+        }
       />
 
       <RemoveWalletCardDialog
