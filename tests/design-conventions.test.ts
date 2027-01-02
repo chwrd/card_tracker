@@ -141,8 +141,9 @@ test("RemoveWalletCardDialog uses non-destructive default, opt-in erase checkbox
   const detailPageSrc = readRepoFile("app/cards/[id]/page.tsx");
 
   assert.ok(dialogSrc.includes("ConfirmDialog"), "should wrap ConfirmDialog");
-  assert.ok(
-    dialogSrc.includes("useState(false)"),
+  assert.match(
+    dialogSrc,
+    /\bconst\s+\[\s*clearCardData\s*,\s*setClearCardData\s*\]\s*=\s*(?:React\.)?useState\(\s*false\s*\)/,
     "clearCardData checkbox should default to unchecked (non-destructive)"
   );
   assert.ok(dialogSrc.includes("Remove & Erase"), "should label destructive catalog removal");
@@ -185,12 +186,14 @@ test("four_years credits show neutral Available messaging and advisory panels de
   assert.ok(upcomingSrc.includes("Available to redeem"), "UpcomingExpirations should show neutral copy");
   assert.ok(upcomingSrc.includes("Available"), "UpcomingExpirations should show neutral Available badge");
 
-  assert.ok(
-    sunsetSrc.includes("useState(false)"),
+  assert.match(
+    sunsetSrc,
+    /\bconst\s+\[\s*expanded\s*,\s*setExpanded\s*\]\s*=\s*(?:React\.)?useState\(\s*false\s*\)/,
     "SunsetNoticesCard should default to collapsed"
   );
-  assert.ok(
-    discontinuedSrc.includes("useState(false)"),
+  assert.match(
+    discontinuedSrc,
+    /\bconst\s+\[\s*isOpen\s*,\s*setIsOpen\s*\]\s*=\s*(?:React\.)?useState\(\s*false\s*\)/,
     "DiscontinuedBenefitsSection should default to collapsed"
   );
 
