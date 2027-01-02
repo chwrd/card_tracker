@@ -104,7 +104,8 @@ export function WalletReferenceTable({
         card,
         today,
         userCard.renewalDate,
-        userCard.annualFeeWaived
+        userCard.annualFeeWaived,
+        creditRecoveryPeriod
       );
       annualFees += stats.safeFee;
       totalBenefitValue += stats.totalValue;
@@ -119,7 +120,7 @@ export function WalletReferenceTable({
       netUsed: totalUsedValue - annualFees,
       netPotential: totalBenefitValue - annualFees,
     };
-  }, [walletCards, today]);
+  }, [walletCards, today, creditRecoveryPeriod]);
 
   if (walletCards.length === 0) return null;
 

@@ -91,6 +91,9 @@ export function getReplacedSnapshotBonusIds(
 export interface TransferDatabasePayload {
   schemaVersion?: number;
   updatedAt?: string;
+  sources?: {
+    transferPartnersUpdatedAt?: string;
+  };
   ecosystems?: TransferEcosystem[];
   transferPartners?: TransferPartner[];
   ecosystemTransfers?: EcosystemTransfer[];
@@ -138,9 +141,12 @@ export async function mergeTransferDatabaseIntoDb(
         });
         await db.pointValuations.bulkPut(mergedVals);
       }
+      const transferPartnersUpdatedAt = tdb.sources?.transferPartnersUpdatedAt;
       await db.appSettings.put({
         key: "lastTransferDbUpdatedAt",
-        value: `${tdb.schemaVersion ?? 2}:${tdb.updatedAt}`,
+        value: transferPartnersUpdatedAt
+          ? `${tdb.schemaVersion ?? 2}:${tdb.updatedAt}:${transferPartnersUpdatedAt}`
+          : `${tdb.schemaVersion ?? 2}:${tdb.updatedAt}`,
       });
     }
   );

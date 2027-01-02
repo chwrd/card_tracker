@@ -74,7 +74,7 @@ const DEFAULT_HERO_CARDS: CreditCardType[] = [
     isCustom: false,
     color: "#1A2937",
     iconEmoji: "✈️",
-    imageUrl: "/cards/capital-one-venture-x.webp",
+    imageUrl: "/cards/venture-x.webp",
   },
 ];
 

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Calendar, Clock, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { getCategoryLabel, getImpactBadgeInfo } from "@/lib/card-changes-data";
+import { getCategoryLabel, getImpactBadgeInfo } from "@/lib/card-changes-utils";
 import { isSafeHttpUrl } from "@/lib/input-validation";
 import type { CreditCardChange } from "@/lib/types";
 import { cn, formatDate, getIssuerLabel } from "@/lib/utils";

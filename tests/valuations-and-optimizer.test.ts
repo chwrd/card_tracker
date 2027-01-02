@@ -244,3 +244,43 @@ test("optimizer rate helpers distinguish baseline, portal/promo, and category se
     "portal"
   );
 });
+
+test("conditional 'if top 2' rates are filtered across dining, gas, and transit unless portal/promo rates are included", () => {
+  const makeRate = (overrides: Partial<EarnRate>): EarnRate => ({
+    id: "r1",
+    cardId: "c1",
+    category: "other",
+    categoryLabel: "Everything Else",
+    multiplier: 1,
+    ...overrides,
+  });
+
+  const base = makeRate({ id: "base", category: "other", categoryLabel: "Everything Else", multiplier: 1 });
+  const conditionalDining = makeRate({ id: "dyn-dining", category: "dining", categoryLabel: "Dining (if top 2)", multiplier: 3 });
+  const conditionalGas = makeRate({ id: "dyn-gas", category: "gas", categoryLabel: "Gas Stations (if top 2)", multiplier: 3 });
+  const conditionalTransit = makeRate({ id: "dyn-transit", category: "transit", categoryLabel: "Transit (if top 2)", multiplier: 3 });
+  const lyftTransit = makeRate({ id: "lyft", category: "transit", categoryLabel: "Lyft Rides", multiplier: 5 });
+
+  assert.equal(isPortalOrPromoCategoryRate(conditionalDining), true);
+  assert.equal(isPortalOrPromoCategoryRate(conditionalGas), true);
+  assert.equal(isPortalOrPromoCategoryRate(conditionalTransit), true);
+  assert.equal(isPortalOrPromoCategoryRate(lyftTransit), true);
+
+  const rates = [base, conditionalDining, conditionalGas, conditionalTransit, lyftTransit];
+  assert.equal(selectBestCategoryRate({ earnRates: rates }, "dining")?.id, "base");
+  assert.equal(selectBestCategoryRate({ earnRates: rates }, "gas")?.id, "base");
+  assert.equal(selectBestCategoryRate({ earnRates: rates }, "transit")?.id, "base");
+
+  assert.equal(
+    selectBestCategoryRate({ earnRates: rates }, "dining", { includePortalAndPromoRates: true })?.id,
+    "dyn-dining"
+  );
+  assert.equal(
+    selectBestCategoryRate({ earnRates: rates }, "gas", { includePortalAndPromoRates: true })?.id,
+    "dyn-gas"
+  );
+  assert.equal(
+    selectBestCategoryRate({ earnRates: rates }, "transit", { includePortalAndPromoRates: true })?.id,
+    "lyft"
+  );
+});

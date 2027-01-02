@@ -252,11 +252,13 @@ export const UpcomingExpirations = React.memo(function UpcomingExpirations() {
           const resetInfo = getBenefitTermResetInfo(benefit, currentYear, currentMonth, today);
           termDate = resetInfo.dateStr;
           d = resetInfo.daysLeft;
-          termValue = Math.round(perceivedValue / 2);
+          const h1Value = Math.round(perceivedValue / 2);
+          const h2Value = perceivedValue - h1Value;
+          termValue = currentMonth < 6 ? h1Value : h2Value;
           const usedInCurrentHalf =
             currentMonth < 6
-              ? Math.min(termValue, perceivedUsed)
-              : Math.max(0, perceivedUsed - termValue);
+              ? Math.min(h1Value, perceivedUsed)
+              : Math.max(0, perceivedUsed - h1Value);
           remaining = Math.max(0, termValue - usedInCurrentHalf);
         } else {
           const resetInfo = getBenefitTermResetInfo(benefit, currentYear, currentMonth, today);

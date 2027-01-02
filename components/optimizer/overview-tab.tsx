@@ -414,7 +414,7 @@ export function OverviewTab({
                       <CardArtwork card={topCard.card} size="xs" />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-emerald text-white text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0 tabular-nums">
+                          <span className="rounded bg-emerald text-white dark:text-zinc-950 text-[11px] font-bold px-1.5 py-0.5 leading-none shrink-0 tabular-nums">
                             #1
                           </span>
                           <span className="font-semibold text-xs truncate">{topCard.card.name}</span>

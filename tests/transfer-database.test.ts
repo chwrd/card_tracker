@@ -5,6 +5,7 @@ import {
   buildServerTransferDatabase,
   getServerTransferDatabase,
   getTransferDatabaseKey,
+  isCurrentTransferDatabase,
 } from "../lib/server/transfer-database";
 import {
   TPG_TRANSFER_GUIDE_UPDATED_AT,
@@ -17,7 +18,7 @@ import { isSafeHttpUrl } from "../lib/input-validation";
 test("getTransferDatabaseKey and buildServerTransferDatabase match catalog constants", () => {
   assert.equal(
     getTransferDatabaseKey(),
-    `${TRANSFER_DB_SCHEMA_VERSION}:${TPG_VALUATIONS_UPDATED_AT}`
+    `${TRANSFER_DB_SCHEMA_VERSION}:${TPG_VALUATIONS_UPDATED_AT}:${TPG_TRANSFER_GUIDE_UPDATED_AT}`
   );
 
   const built = buildServerTransferDatabase();
@@ -56,4 +57,18 @@ test("getServerTransferDatabase returns current cached database safely in server
     else process.env.VERCEL = prevVercel;
     globalStore.__cardTrackerTransferDbCache = prevCache;
   }
+});
+
+test("isCurrentTransferDatabase rejects stale sources.transferPartnersUpdatedAt", () => {
+  const current = buildServerTransferDatabase();
+  assert.equal(isCurrentTransferDatabase(current), true);
+
+  const staleGuide = {
+    ...current,
+    sources: {
+      ...current.sources,
+      transferPartnersUpdatedAt: "2020-01-01",
+    },
+  };
+  assert.equal(isCurrentTransferDatabase(staleGuide), false);
 });

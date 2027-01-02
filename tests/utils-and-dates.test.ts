@@ -70,6 +70,10 @@ test("formatting helpers handle currency, signed values, ratios, and dates safel
   assert.equal(formatSignedCurrency(150), "+$150");
   assert.equal(formatSignedCurrency(-75), "-$75");
   assert.equal(formatSignedCurrency(0), "+$0");
+  assert.equal(formatSignedCurrency(-0), "+$0");
+  assert.equal(formatSignedCurrency(-0.4), "+$0");
+  assert.equal(formatSignedCurrency(-0.5), "+$0");
+  assert.equal(formatSignedCurrency(-0.6), "-$1");
 
   assert.equal(formatRatio(1, 0), "1:1");
   assert.equal(formatRatio(1, 30), "1:1.3");

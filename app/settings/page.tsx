@@ -1008,7 +1008,7 @@ export default function SettingsPage() {
             <Button
               type="button"
               variant="destructive"
-              className="w-full sm:w-auto bg-crimson/12 border-crimson/30 text-crimson hover:bg-crimson hover:text-white"
+              className="w-full sm:w-auto bg-crimson/12 border-crimson/30 text-red-700 dark:text-red-300 hover:bg-crimson hover:text-white dark:hover:bg-red-700"
               disabled={isResetting || isRestoringDefaults || isRemovingSamples}
               onClick={() => {
                 setResetError(null);

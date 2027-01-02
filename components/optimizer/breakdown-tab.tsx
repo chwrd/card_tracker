@@ -320,7 +320,7 @@ export function BreakdownTab({
                   <span
                     className={cn(
                       "w-7 shrink-0 rounded py-0.5 text-center text-xs font-bold tabular-nums",
-                      idx === 0 ? "bg-emerald text-white" : "text-muted-foreground"
+                      idx === 0 ? "bg-emerald text-white dark:text-zinc-950" : "text-muted-foreground"
                     )}
                   >
                     #{idx + 1}

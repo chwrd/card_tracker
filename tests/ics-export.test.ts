@@ -22,7 +22,7 @@ const makeBenefit = (overrides: Partial<Benefit> = {}) =>
   });
 
 function unfoldIcs(ics: string): string[] {
-  return ics.replace(/\r\n /g, "").split("\r\n");
+  return ics.replace(/\r\n /g, "").replace(/\r\n$/, "").split("\r\n");
 }
 
 test("generateCalendarIcs outputs valid RFC 5545 VCALENDAR/VEVENT envelope and CRLF line endings", () => {
@@ -45,6 +45,7 @@ test("generateCalendarIcs outputs valid RFC 5545 VCALENDAR/VEVENT envelope and C
   });
 
   assert.ok(ics.includes("\r\n"));
+  assert.ok(ics.endsWith("END:VCALENDAR\r\n"));
   const lines = unfoldIcs(ics);
   assert.equal(lines[0], "BEGIN:VCALENDAR");
   assert.equal(lines[1], "VERSION:2.0");
@@ -56,10 +57,10 @@ test("generateCalendarIcs outputs valid RFC 5545 VCALENDAR/VEVENT envelope and C
 });
 
 test("escapeIcsText and foldIcsLine follow RFC 5545 escaping and 75-char folding rules", () => {
-  const raw = "Credit; 100% off, C:\\temp\nLine 2\r\nLine 3";
+  const raw = "Credit; 100% off, C:\\temp\nLine 2\r\nLine 3\rLine 4";
   assert.equal(
     escapeIcsText(raw),
-    "Credit\\; 100% off\\, C:\\\\temp\\nLine 2\\nLine 3"
+    "Credit\\; 100% off\\, C:\\\\temp\\nLine 2\\nLine 3\\nLine 4"
   );
 
   const longLine = "DESCRIPTION:" + "A".repeat(160);
@@ -93,8 +94,10 @@ test("escapeIcsText and foldIcsLine follow RFC 5545 escaping and 75-char folding
   const lines = unfoldIcs(ics);
   const summaryLine = lines.find((l) => l.startsWith("SUMMARY:"));
   const descLine = lines.find((l) => l.startsWith("DESCRIPTION:"));
+  const categoriesLine = lines.find((l) => l.startsWith("CATEGORIES:"));
   assert.ok(summaryLine?.includes("Card\\; One\\, Two\\\\Three: Special\\; Credit\\, Test"));
   assert.ok(descLine?.includes("Details: Line A\\nLine B\\; C\\, D\\\\E"));
+  assert.equal(categoriesLine, "CATEGORIES:Credit Expiration,Finance");
 });
 
 test("recurring monthly, quarterly, and annual credits respect perceived values, ended benefits, and endDate clamping", () => {

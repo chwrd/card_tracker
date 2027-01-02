@@ -1039,7 +1039,7 @@ export function advanceResetDate(currentDateStr: string, period: BenefitResetPer
 }
 
 export function formatSignedCurrency(amount: number): string {
-  const rounded = Math.round(amount);
+  const rounded = Math.round(amount) || 0;
   return `${rounded >= 0 ? "+" : ""}${formatCurrency(rounded)}`;
 }
 

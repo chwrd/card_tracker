@@ -83,7 +83,7 @@ export function escapeIcsText(text: string): string {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n|\r|\n/g, "\\n");
 }
 
 const utf8Encoder = new TextEncoder();
@@ -154,6 +154,12 @@ function buildVEvent(event: IcsEventItem): string[] {
   const dtstart = toIcsDateOnly(event.startDate);
   const dtend = getIcsNextDayDateOnly(event.startDate);
 
+  const categories = event.categories
+    .split(",")
+    .map((c) => escapeIcsText(c.trim()))
+    .filter(Boolean)
+    .join(",");
+
   const lines = [
     "BEGIN:VEVENT",
     `UID:${safeUid}`,
@@ -162,7 +168,7 @@ function buildVEvent(event: IcsEventItem): string[] {
     `DTEND;VALUE=DATE:${dtend}`,
     `SUMMARY:${escapeIcsText(event.summary)}`,
     `DESCRIPTION:${escapeIcsText(event.description)}`,
-    `CATEGORIES:${escapeIcsText(event.categories)}`,
+    `CATEGORIES:${categories}`,
     "STATUS:CONFIRMED",
     "TRANSP:TRANSPARENT",
     "END:VEVENT",
@@ -469,7 +475,7 @@ export function generateCalendarIcs(options: IcsExportOptions): string {
     "END:VCALENDAR",
   ];
 
-  return lines.join("\r\n");
+  return lines.join("\r\n") + "\r\n";
 }
 
 /**

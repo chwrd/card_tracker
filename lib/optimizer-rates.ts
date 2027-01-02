@@ -42,10 +42,13 @@ const PORTAL_OR_PROMO_TRAVEL_KEYWORDS = [
   "booking.com",
 ];
 
+const CONDITIONAL_TOP_N_KEYWORDS = [
+  "if top 2",
+];
+
 const CONDITIONAL_TRANSIT_KEYWORDS = [
   "lyft",
   "uber",
-  "if top 2",
 ];
 
 const CONDITIONAL_GAS_KEYWORDS = [
@@ -74,6 +77,12 @@ export function isPortalOrPromoCategoryRate(
   const label = (rate.categoryLabel || "").toLowerCase();
   if (rate.category === "travel" || rate.category === "airfare" || rate.category === "hotels") {
     return PORTAL_OR_PROMO_TRAVEL_KEYWORDS.some((kw) => label.includes(kw));
+  }
+  if (
+    (rate.category === "dining" || rate.category === "gas" || rate.category === "transit") &&
+    CONDITIONAL_TOP_N_KEYWORDS.some((kw) => label.includes(kw))
+  ) {
+    return true;
   }
   if (rate.category === "transit") {
     return CONDITIONAL_TRANSIT_KEYWORDS.some((kw) => label.includes(kw));

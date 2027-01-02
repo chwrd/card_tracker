@@ -46,7 +46,7 @@ const globalDbStore = globalThis as unknown as {
 };
 
 export function getTransferDatabaseKey(): string {
-  return `${TRANSFER_DB_SCHEMA_VERSION}:${TPG_VALUATIONS_UPDATED_AT}`;
+  return `${TRANSFER_DB_SCHEMA_VERSION}:${TPG_VALUATIONS_UPDATED_AT}:${TPG_TRANSFER_GUIDE_UPDATED_AT}`;
 }
 
 export function buildServerTransferDatabase(): ServerTransferDatabase {
@@ -67,12 +67,13 @@ export function buildServerTransferDatabase(): ServerTransferDatabase {
   };
 }
 
-function isCurrentTransferDatabase(db: unknown): db is ServerTransferDatabase {
+export function isCurrentTransferDatabase(db: unknown): db is ServerTransferDatabase {
   if (!db || typeof db !== "object") return false;
   const candidate = db as Partial<ServerTransferDatabase>;
   return (
     candidate.schemaVersion === TRANSFER_DB_SCHEMA_VERSION &&
     candidate.updatedAt === TPG_VALUATIONS_UPDATED_AT &&
+    candidate.sources?.transferPartnersUpdatedAt === TPG_TRANSFER_GUIDE_UPDATED_AT &&
     Array.isArray(candidate.ecosystems) &&
     candidate.ecosystems.length > 0 &&
     Array.isArray(candidate.transferPartners) &&
